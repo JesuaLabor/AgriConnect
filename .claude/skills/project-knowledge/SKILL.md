@@ -24,5 +24,8 @@ Agri marketplace/community platform: produce listings, supply, prices, financial
 ## Audit trail
 `models/audit.go`, `repository/audit_repository.go` (insert-only), `service/audit_service.go` (`Log`, `List`), `handler/audit_handler.go`, `middleware/auditmeta.go`. Services call `s.audit.Log(ctx, actor, entry)` after a privileged action succeeds (nil-safe, never fails the caller). Staff visibility = entries whose stored region/province/municipality match the staff profile. Web page: `web/src/pages/AuditTrailPage.tsx`.
 
+## Beneficiary-list programs
+`ProgramType` (`application` | `beneficiary_list`) on `Program`; list metadata in `Program.ListFile` (file ID and uploader are `json:"-"`). Backend: `service/program_list.go` (`UploadList`, `OpenList`, `RemoveList`, `canViewList`, notifications), GridFS methods in `repository/program_repository.go`, routes `PUT/GET/DELETE /api/programs/{id}/list`. Web: `components/ProgramListViewer.tsx` (fetches the PDF as a Blob with the login token), staff UI in `ManageGovernmentProgramsPage.tsx`, farmer UI in `GovernmentProgramsPage.tsx`. Audit actions: `program.list_upload|list_replace|list_remove`.
+
 ## Adding a backend feature
 Model → repository → service → handler → register route in `router/router.go` (apply auth/rbac middleware) → add the call to `web/src/api` and/or `mobile/src/api`.

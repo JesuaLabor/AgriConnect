@@ -80,6 +80,7 @@ func main() {
 	priceService := service.NewPriceService(priceRepo, userRepo, auditService)
 	financialService := service.NewFinancialService(financialRepo)
 	programService := service.NewProgramService(programRepo, userRepo, notifRepo, auditService)
+	programService.SetListLimitMB(cfg.ProgramListMaxMB)
 	communityService := service.NewCommunityService(communityRepo, userRepo, notifRepo)
 	analyticsService := service.NewAnalyticsService(analyticsRepo)
 	notifService := service.NewNotificationService(notifRepo)

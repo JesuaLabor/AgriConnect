@@ -180,6 +180,11 @@ func New(
 			r.With(middleware.RequireRole(models.RoleFarmer)).Post("/{id}/applications", programHandler.SubmitApplication)
 			r.With(middleware.RequireRole(models.RoleFarmer)).Get("/applications/my", programHandler.ListApplicationsByFarmer)
 
+			// Beneficiary list PDF: view is checked per program in the service; changes are staff/admin only.
+			r.Get("/{id}/list", programHandler.DownloadList)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Put("/{id}/list", programHandler.UploadList)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Delete("/{id}/list", programHandler.RemoveList)
+
 			// LGU / Admin endpoints
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Post("/", programHandler.CreateProgram)
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Put("/{id}/status", programHandler.UpdateProgramStatus)

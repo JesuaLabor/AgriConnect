@@ -52,3 +52,30 @@ func TestAuditRouteAccessControl(t *testing.T) {
 		}
 	}
 }
+
+// Beneficiary-list routes: anonymous callers are refused, and only staff/admin may change a list.
+// Handlers are nil: only auth and role checks, which run before the handler, are exercised.
+func TestProgramListRouteAccessControl(t *testing.T) {
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	do := func(method, authz string) int {
+		req := httptest.NewRequest(method, "/api/programs/507f1f77bcf86cd799439011/list", nil)
+		if authz != "" {
+			req.Header.Set("Authorization", "Bearer "+authz)
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for _, m := range []string{"GET", "PUT", "DELETE"} {
+		if got := do(m, ""); got != http.StatusUnauthorized {
+			t.Errorf("anonymous %s: %d, want 401", m, got)
+		}
+	}
+	for _, role := range []string{"farmer", "buyer", "supplier"} {
+		for _, m := range []string{"PUT", "DELETE"} {
+			if got := do(m, token(t, role)); got != http.StatusForbidden {
+				t.Errorf("%s %s: %d, want 403", role, m, got)
+			}
+		}
+	}
+}

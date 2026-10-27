@@ -2,10 +2,16 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
 	"net/http"
+	"strconv"
 
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/go-chi/chi/v5"
 )
@@ -149,4 +155,87 @@ func (h *ProgramHandler) ReviewApplication(w http.ResponseWriter, r *http.Reques
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"message": "application status reviewed"})
+}
+
+// writeListError maps beneficiary-list errors to HTTP statuses. Messages starting with "unauthorized to"
+// become 403 inside writeError.
+func (h *ProgramHandler) writeListError(w http.ResponseWriter, err error) {
+	var tooBig *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooBig):
+		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("file is too large (max %d MB)", h.progService.ListLimitBytes()>>20))
+	case errors.Is(err, service.ErrListTooLarge):
+		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+	case errors.Is(err, repository.ErrProgramNotFound), errors.Is(err, service.ErrNoList):
+		writeError(w, http.StatusNotFound, err.Error())
+	default:
+		writeError(w, http.StatusBadRequest, err.Error())
+	}
+}
+
+// UploadList handles PUT /api/programs/{id}/list (LGU staff / Super Admin).
+// The multipart body is streamed: the PDF is never held in memory in full.
+func (h *ProgramHandler) UploadList(w http.ResponseWriter, r *http.Request) {
+	actorID := middleware.GetUserID(r.Context())
+	id := chi.URLParam(r, "id")
+
+	r.Body = http.MaxBytesReader(w, r.Body, h.progService.ListLimitBytes()+(1<<20)) // 1 MB slack for multipart framing
+	mr, err := r.MultipartReader()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "expected a multipart/form-data upload")
+		return
+	}
+	for {
+		part, err := mr.NextPart()
+		if err == io.EOF {
+			writeError(w, http.StatusBadRequest, `a PDF file is required (form field "file")`)
+			return
+		}
+		if err != nil {
+			h.writeListError(w, err)
+			return
+		}
+		if part.FormName() != "file" {
+			continue
+		}
+		prog, err := h.progService.UploadList(r.Context(), actorID, id, part.FileName(), part)
+		if err != nil {
+			// Read the rest of the (size-capped) body first: Go closes the connection if a large request body
+			// is left unread, and the browser would then see a network error instead of this response.
+			_, _ = io.Copy(io.Discard, r.Body)
+			h.writeListError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, prog)
+		return
+	}
+}
+
+// DownloadList handles GET /api/programs/{id}/list: streams the beneficiary-list PDF to an allowed viewer.
+func (h *ProgramHandler) DownloadList(w http.ResponseWriter, r *http.Request) {
+	list, rc, err := h.progService.OpenList(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id"))
+	if err != nil {
+		h.writeListError(w, err)
+		return
+	}
+	defer rc.Close()
+
+	disposition := mime.FormatMediaType("inline", map[string]string{"filename": list.FileName})
+	if disposition == "" {
+		disposition = "inline"
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", disposition)
+	w.Header().Set("Content-Length", strconv.FormatInt(list.Size, 10))
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = io.Copy(w, rc)
+}
+
+// RemoveList handles DELETE /api/programs/{id}/list (LGU staff / Super Admin).
+func (h *ProgramHandler) RemoveList(w http.ResponseWriter, r *http.Request) {
+	if err := h.progService.RemoveList(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id")); err != nil {
+		h.writeListError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "beneficiary list removed"})
 }

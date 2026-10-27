@@ -8,6 +8,35 @@ import type {
   SubmitApplicationPayload,
 } from '../types/program';
 
+// Beneficiary-list PDFs can be large and users may be on slow mobile data, so they get a long timeout
+// instead of the 15 s default of apiClient.
+const LIST_TRANSFER_TIMEOUT_MS = 5 * 60 * 1000;
+
+/**
+ * Reads the server's error message from a failed request. With responseType 'blob' the error body is a
+ * Blob, so it has to be decoded first.
+ */
+export async function requestErrorMessage(err: any, fallback: string): Promise<string> {
+  const data = err?.response?.data;
+  try {
+    if (data instanceof Blob) {
+      return JSON.parse(await data.text())?.error || fallback;
+    }
+  } catch {
+    return fallback;
+  }
+  return data?.error || fallback;
+}
+
+/**
+ * Message for a failed list upload. A file far above the server's size limit makes the server drop the
+ * connection while the browser is still sending, so there is no response to read; say what likely happened.
+ */
+export function listUploadErrorMessage(err: any): string {
+  if (err?.response?.data?.error) return err.response.data.error;
+  return 'The upload was interrupted. If the PDF is large, it may be above the allowed size (10 MB by default): compress it or export a text PDF, then try again.';
+}
+
 export const programApi = {
   listPrograms: async (status?: string, municipality?: string, exact?: boolean): Promise<GovernmentProgram[]> => {
     const params = new URLSearchParams();
@@ -57,5 +86,30 @@ export const programApi = {
 
   reviewApplication: async (appId: string, payload: ReviewApplicationPayload): Promise<void> => {
     await apiClient.put(`/api/programs/applications/${appId}/status`, payload);
+  },
+
+  uploadList: async (programId: string, file: File): Promise<GovernmentProgram> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.put<GovernmentProgram>(`/api/programs/${programId}/list`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: LIST_TRANSFER_TIMEOUT_MS,
+    });
+    clientCache.invalidate('gov_program');
+    return res.data;
+  },
+
+  // Not cached: the file is private to the logged-in user.
+  downloadList: async (programId: string): Promise<Blob> => {
+    const res = await apiClient.get<Blob>(`/api/programs/${programId}/list`, {
+      responseType: 'blob',
+      timeout: LIST_TRANSFER_TIMEOUT_MS,
+    });
+    return new Blob([res.data], { type: 'application/pdf' });
+  },
+
+  removeList: async (programId: string): Promise<void> => {
+    await apiClient.delete(`/api/programs/${programId}/list`);
+    clientCache.invalidate('gov_program');
   },
 };

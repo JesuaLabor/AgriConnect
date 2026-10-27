@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { apiClient, getImageUrl } from '../api';
 import { programApi } from '../api/program';
-import type { ProgramApplication, ApplicationStatus } from '../types/program';
+import type { ProgramApplication, ApplicationStatus, ProgramType, ProgramList } from '../types/program';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { ProgramCardSkeleton } from '../components/PageSkeletons';
+import { ProgramListViewer } from '../components/ProgramListViewer';
+import { ContactLguModal } from '../components/ContactLguModal';
 
 interface UnifiedProgram {
   id: string;
@@ -22,6 +24,9 @@ interface UnifiedProgram {
   category: string;
   criteria?: string[];
   requiredDocs?: string[];
+  /** 'beneficiary_list' programs have a PDF of beneficiaries instead of an application. Missing means 'application'. */
+  type?: ProgramType;
+  list?: ProgramList;
 }
 
 const samplePrograms: UnifiedProgram[] = [
@@ -111,6 +116,7 @@ export const GovernmentProgramsPage: React.FC = () => {
 
   // Modals
   const [selectedProgram, setSelectedProgram] = useState<UnifiedProgram | null>(null);
+  const [showContactLgu, setShowContactLgu] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
 
   // Application Form State
@@ -142,7 +148,9 @@ export const GovernmentProgramsPage: React.FC = () => {
         const backendPrograms = await programApi.listPrograms();
         if (backendPrograms && backendPrograms.length > 0) {
           const mapped: UnifiedProgram[] = backendPrograms.map((p) => {
-            const rawDeadline = p.deadline ? new Date(p.deadline) : null;
+            const isList = p.type === 'beneficiary_list';
+            // A beneficiary-list program has no deadline (the server stores an empty date).
+            const rawDeadline = !isList && p.deadline ? new Date(p.deadline) : null;
             const isPast = rawDeadline ? rawDeadline.getTime() < Date.now() : false;
             return {
               id: p.id,
@@ -153,13 +161,15 @@ export const GovernmentProgramsPage: React.FC = () => {
               municipality: p.municipality || 'All Municipalities',
               province: p.province,
               region: p.region,
-              deadline: rawDeadline ? rawDeadline.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Open',
+              deadline: rawDeadline ? rawDeadline.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : isList ? 'No deadline' : 'Open',
               deadlineDate: rawDeadline || undefined,
               isExpired: isPast,
-              eligible: true,
+              eligible: !isList,
               category: isPast ? 'Past / Closed' : 'Available',
-              criteria: p.eligibilityCriteria && p.eligibilityCriteria.length > 0 ? p.eligibilityCriteria : ['Registered in RSBSA', 'Smallholder farmer'],
-              requiredDocs: p.requiredDocuments && p.requiredDocuments.length > 0 ? p.requiredDocuments : ['RSBSA Card / Stub', 'Valid Government ID'],
+              criteria: isList ? [] : p.eligibilityCriteria && p.eligibilityCriteria.length > 0 ? p.eligibilityCriteria : ['Registered in RSBSA', 'Smallholder farmer'],
+              requiredDocs: isList ? [] : p.requiredDocuments && p.requiredDocuments.length > 0 ? p.requiredDocuments : ['RSBSA Card / Stub', 'Valid Government ID'],
+              type: p.type,
+              list: p.list,
             };
           });
 
@@ -815,7 +825,23 @@ export const GovernmentProgramsPage: React.FC = () => {
 
                   {/* Status Badges floating over image */}
                   <div style={{ position: 'absolute', top: '12px', left: '12px', display: 'flex', gap: '6px', flexWrap: 'wrap', zIndex: 1 }}>
-                    {myApp ? (
+                    {prog.type === 'beneficiary_list' ? (
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          padding: '4px 10px',
+                          borderRadius: '20px',
+                          background: 'rgba(219, 234, 254, 0.95)',
+                          backdropFilter: 'blur(4px)',
+                          color: '#1E40AF',
+                          border: '1px solid #93C5FD',
+                          boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                        }}
+                      >
+                        📄 SUBSIDY LIST
+                      </span>
+                    ) : myApp ? (
                       <span
                         style={{
                           fontSize: '11px',
@@ -968,7 +994,12 @@ export const GovernmentProgramsPage: React.FC = () => {
                     {prog.description}
                   </p>
 
-                  {/* Requirements / Criteria Chips */}
+                  {/* Requirements / Criteria Chips (beneficiary lists have none) */}
+                  {prog.type === 'beneficiary_list' ? (
+                    <div style={{ marginBottom: '14px', marginTop: 'auto', fontSize: '13px', color: '#334155', lineHeight: 1.5 }}>
+                      Open the list and look for your name. No application is needed.
+                    </div>
+                  ) : (
                   <div style={{ marginBottom: '14px', marginTop: 'auto' }}>
                     <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
                       Key Requirements:
@@ -1002,8 +1033,20 @@ export const GovernmentProgramsPage: React.FC = () => {
                       )}
                     </div>
                   </div>
+                  )}
 
-                  {/* Deadline Notice */}
+                  {/* Deadline Notice (beneficiary lists show when the list was last updated) */}
+                  {prog.type === 'beneficiary_list' ? (
+                    <div style={{ marginBottom: '16px', fontSize: '12px', color: '#1E40AF', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <span>📄</span>
+                      <span>
+                        {prog.list
+                          ? `List updated ${new Date(prog.list.uploadedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+                          : 'List not posted yet'}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
                   <div style={{ marginBottom: '16px' }}>
                     {prog.isExpired ? (
                       <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -1017,6 +1060,8 @@ export const GovernmentProgramsPage: React.FC = () => {
                       </div>
                     )}
                   </div>
+                    </>
+                  )}
 
                   {/* Action Buttons */}
                   <div style={{ display: 'flex', gap: '10px' }}>
@@ -1027,7 +1072,65 @@ export const GovernmentProgramsPage: React.FC = () => {
                     >
                       Details
                     </button>
-                    {myApp ? (
+                    {prog.type === 'beneficiary_list' ? (
+                      isOutOfJurisdiction(prog) ? (
+                        <button
+                          disabled
+                          title={`This list is for farmers registered in ${prog.municipality}.`}
+                          style={{
+                            flex: 1.6,
+                            padding: '9px 12px',
+                            borderRadius: '10px',
+                            fontWeight: 700,
+                            fontSize: '12px',
+                            background: '#FEF3C7',
+                            color: '#92400E',
+                            border: '1px solid #FCD34D',
+                            cursor: 'not-allowed',
+                            minHeight: 'unset',
+                            height: '38px',
+                          }}
+                        >
+                          🔒 {prog.municipality} Only
+                        </button>
+                      ) : prog.list ? (
+                        <button
+                          onClick={() => handleOpenDetails(prog)}
+                          className="btn btn-primary"
+                          style={{
+                            flex: 1.6,
+                            padding: '9px 12px',
+                            borderRadius: '10px',
+                            fontWeight: 800,
+                            fontSize: '13px',
+                            minHeight: 'unset',
+                            height: '38px',
+                            boxShadow: '0 2px 8px rgba(14, 74, 39, 0.25)',
+                          }}
+                        >
+                          View list →
+                        </button>
+                      ) : (
+                        <button
+                          disabled
+                          style={{
+                            flex: 1.6,
+                            padding: '9px 12px',
+                            borderRadius: '10px',
+                            fontWeight: 700,
+                            fontSize: '13px',
+                            background: '#F1F5F9',
+                            color: '#94A3B8',
+                            border: '1px solid #E2E8F0',
+                            cursor: 'not-allowed',
+                            minHeight: 'unset',
+                            height: '38px',
+                          }}
+                        >
+                          List not posted yet
+                        </button>
+                      )
+                    ) : myApp ? (
                       <button
                         onClick={() => handleOpenTracking(prog, myApp)}
                         style={{
@@ -1116,7 +1219,7 @@ export const GovernmentProgramsPage: React.FC = () => {
       {/* ─── Program Details Modal ─── */}
       {selectedProgram && !isApplying && !successApp && (
         <div className="modal-backdrop" onClick={() => setSelectedProgram(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '640px', borderRadius: '24px', padding: '28px', overflow: 'hidden' }}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: selectedProgram.type === 'beneficiary_list' ? '880px' : '640px', borderRadius: '24px', padding: '28px', overflow: 'hidden', maxHeight: '94vh', overflowY: 'auto' }}>
             {/* Modal Cover Image Banner */}
             <div style={{ position: 'relative', height: '170px', borderRadius: '16px', overflow: 'hidden', marginBottom: '22px', background: '#E2E8F0' }}>
               <img
@@ -1202,6 +1305,42 @@ export const GovernmentProgramsPage: React.FC = () => {
               {selectedProgram.description}
             </p>
 
+            {selectedProgram.type === 'beneficiary_list' ? (
+              <>
+                {isOutOfJurisdiction(selectedProgram) ? (
+                  <div style={{ padding: '14px 18px', borderRadius: '14px', background: '#FEF3C7', border: '1.5px solid #FCD34D', color: '#92400E', fontSize: '13px', fontWeight: 600, marginBottom: '22px', lineHeight: 1.5 }}>
+                    ⚠️ <strong>Not available for your area:</strong> This list is for farmers registered in <strong>{selectedProgram.municipality}</strong>. Your account is registered in <strong>{user?.municipality || 'another municipality'}</strong>.
+                  </div>
+                ) : selectedProgram.list ? (
+                  <>
+                    <ProgramListViewer
+                      programId={selectedProgram.id}
+                      fileName={selectedProgram.list.fileName}
+                      size={selectedProgram.list.size}
+                      updatedAt={selectedProgram.list.uploadedAt}
+                    />
+                    <div style={{ marginTop: '14px', padding: '12px 16px', borderRadius: '12px', background: 'var(--color-light-green, #EFF6FF)', border: '1px solid var(--color-border, #BFDBFE)', color: 'var(--color-text, #1E3A8A)', fontSize: '14px', lineHeight: 1.5 }}>
+                      Look for your name in the list. If your name is missing or misspelled, contact your LGU.
+                      <div style={{ marginTop: '8px' }}>
+                        <button type="button" onClick={() => setShowContactLgu(true)} className="btn btn-secondary" style={{ padding: '7px 14px', borderRadius: '9px', fontSize: '13px', fontWeight: 700, minHeight: 'unset' }}>
+                          Contact my LGU
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ padding: '22px', borderRadius: '14px', background: '#F8FAFC', border: '1px solid #E2E8F0', textAlign: 'center', color: '#64748B', fontWeight: 600 }}>
+                    The LGU has not posted the list yet. You will get a notification when it is available.
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: '14px', marginTop: '22px' }}>
+                  <button onClick={() => setSelectedProgram(null)} className="btn btn-secondary btn-large" style={{ flex: 1, borderRadius: '12px' }}>
+                    Close
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
             {/* Application Status Banner (if already applied) */}
             {(() => {
               const myApp = appliedMap[selectedProgram.id];
@@ -1322,6 +1461,8 @@ export const GovernmentProgramsPage: React.FC = () => {
                 </button>
               )}
             </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -2047,6 +2188,8 @@ export const GovernmentProgramsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ContactLguModal isOpen={showContactLgu} onClose={() => setShowContactLgu(false)} />
     </div>
   );
 };

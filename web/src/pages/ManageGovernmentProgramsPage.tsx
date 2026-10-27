@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { programApi } from '../api/program';
+import { programApi, listUploadErrorMessage } from '../api/program';
 import { api, getImageUrl } from '../api';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { getRegions, getProvinces, getMunicipalities } from '../data/philippineLocations';
 import { ProgramCardSkeleton, TableRowSkeleton } from '../components/PageSkeletons';
-import type { GovernmentProgram, ProgramApplication, ApplicationStatus } from '../types/program';
+import { ProgramListViewer } from '../components/ProgramListViewer';
+import { formatBytes } from '../utils/formatBytes';
+import type { GovernmentProgram, ProgramApplication, ApplicationStatus, ProgramType } from '../types/program';
 
 interface ProgramStats {
   total: number;
@@ -65,6 +67,14 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
   const [creating, setCreating] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
 
+  // Program type and beneficiary-list PDF state
+  const [programType, setProgramType] = useState<ProgramType>('application');
+  const [listFile, setListFile] = useState<File | null>(null);
+  const listFileInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const replaceTargetRef = useRef<string | null>(null);
+  const [listBusyId, setListBusyId] = useState<string | null>(null);
+
   // Attached Image state for Program
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
@@ -94,6 +104,30 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
     }
   };
 
+  const isListProgram = (p: GovernmentProgram) => p.type === 'beneficiary_list';
+  // The server only lets LGU staff change lists of their own municipality (Super Admin: any).
+  const canManageList = (p: GovernmentProgram) =>
+    !isLguStaff || (!!p.municipality && p.municipality.trim().toLowerCase() === assignedMunicipality.trim().toLowerCase());
+  const isPdfFile = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+
+  const handleListFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!isPdfFile(file)) {
+      toastError('PDF Only', 'Please choose a PDF file.');
+      e.target.value = '';
+      return;
+    }
+    setListFile(file);
+  };
+
+  const handleRemoveListFile = () => {
+    setListFile(null);
+    if (listFileInputRef.current) {
+      listFileInputRef.current.value = '';
+    }
+  };
+
   // Review modal state
   const [reviewApp, setReviewApp] = useState<ProgramApplication | null>(null);
   const [reviewStatus, setReviewStatus] = useState<ApplicationStatus>('approved');
@@ -109,14 +143,20 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
       setPrograms(data);
 
       if (data.length > 0) {
-        if (!selectedProgId || !data.some((p) => p.id === selectedProgId)) {
-          setSelectedProgId(data[0].id);
+        // Only application programs have a review queue; beneficiary-list programs have none.
+        const reviewable = data.filter((p) => p.type !== 'beneficiary_list');
+        if (!selectedProgId || !reviewable.some((p) => p.id === selectedProgId)) {
+          setSelectedProgId(reviewable[0]?.id || '');
         }
 
         // Fetch applications for each program to build stats
         const statsMap: Record<string, ProgramStats> = {};
         await Promise.all(
           data.map(async (p) => {
+            if (p.type === 'beneficiary_list') {
+              statsMap[p.id] = { total: 0, pending: 0, approved: 0 };
+              return;
+            }
             try {
               const apps = await programApi.listProgramApplications(p.id);
               const total = apps.length;
@@ -167,11 +207,14 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
     return true;
   });
 
+  // Beneficiary-list programs have no applications to review.
+  const applicationPrograms = displayedPrograms.filter((p) => p.type !== 'beneficiary_list');
+
   // Keep selectedProgId in sync when location filters change
   useEffect(() => {
-    if (displayedPrograms.length > 0) {
-      if (!selectedProgId || !displayedPrograms.some((p) => p.id === selectedProgId)) {
-        setSelectedProgId(displayedPrograms[0].id);
+    if (applicationPrograms.length > 0) {
+      if (!selectedProgId || !applicationPrograms.some((p) => p.id === selectedProgId)) {
+        setSelectedProgId(applicationPrograms[0].id);
       }
     } else {
       setSelectedProgId('');
@@ -221,6 +264,11 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
       toastError('Unauthorized', 'Only LGU Staff have permission to publish local assistance programs.');
       return;
     }
+    const isList = programType === 'beneficiary_list';
+    if (isList && !listFile) {
+      toastError('PDF Required', 'Attach the PDF list of beneficiaries before publishing.');
+      return;
+    }
     setCreating(true);
     try {
       let uploadedImageUrl: string | undefined = undefined;
@@ -237,7 +285,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
       }
 
       const munToSave = assignedMunicipality || targetMunicipality || 'Malaybalay City';
-      await programApi.createProgram({
+      const created = await programApi.createProgram({
         title,
         description,
         agency,
@@ -245,15 +293,32 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
         municipality: munToSave,
         province: user?.province || 'Bukidnon',
         region: user?.region || 'Region X - Northern Mindanao',
-        eligibilityCriteria: criteria.split(',').map((s) => s.trim()).filter(Boolean),
-        requiredDocuments: reqDocs.split(',').map((s) => s.trim()).filter(Boolean),
-        deadline,
+        ...(isList
+          ? { type: 'beneficiary_list' as const, eligibilityCriteria: [], requiredDocuments: [] }
+          : {
+              eligibilityCriteria: criteria.split(',').map((s) => s.trim()).filter(Boolean),
+              requiredDocuments: reqDocs.split(',').map((s) => s.trim()).filter(Boolean),
+              deadline,
+            }),
       });
-      success('Program Published!', `"${title}" is now open for farmer applications in ${munToSave}.`);
+      if (isList && listFile) {
+        try {
+          await programApi.uploadList(created.id, listFile);
+          success('Beneficiary List Published!', `"${title}" and its PDF list are now visible to farmers in ${munToSave}.`);
+        } catch (uploadErr: any) {
+          toastError(
+            'List Upload Failed',
+            `${listUploadErrorMessage(uploadErr)} The program was created; use "Upload list" on its card to try again.`,
+          );
+        }
+      } else {
+        success('Program Published!', `"${title}" is now open for farmer applications in ${munToSave}.`);
+      }
       setShowCreateForm(false);
       setTitle('');
       setDescription('');
       handleRemoveImage();
+      handleRemoveListFile();
       fetchPrograms();
     } catch (err: any) {
       toastError('Failed to Create Program', err.response?.data?.error || 'Could not publish program.');
@@ -279,6 +344,49 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
       toastError('Update Failed', err.response?.data?.error || 'Failed to update review status.');
     } finally {
       setReviewing(false);
+    }
+  };
+
+  // Staff: upload / replace the PDF of an existing beneficiary-list program
+  const handleReplaceListChosen = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const progId = replaceTargetRef.current;
+    e.target.value = '';
+    if (!file || !progId) return;
+    if (!isPdfFile(file)) {
+      toastError('PDF Only', 'Please choose a PDF file.');
+      return;
+    }
+    setListBusyId(progId);
+    try {
+      await programApi.uploadList(progId, file);
+      success('Beneficiary List Updated', 'Farmers in the program area have been notified.');
+      await fetchPrograms();
+    } catch (err: any) {
+      toastError('List Upload Failed', listUploadErrorMessage(err));
+    } finally {
+      setListBusyId(null);
+      replaceTargetRef.current = null;
+    }
+  };
+
+  const startListUpload = (progId: string) => {
+    replaceTargetRef.current = progId;
+    replaceInputRef.current?.click();
+  };
+
+  const handleRemoveList = async (prog: GovernmentProgram) => {
+    if (!window.confirm(`Remove the beneficiary list of "${prog.title}"? Farmers will no longer be able to see it.`)) return;
+    setListBusyId(prog.id);
+    try {
+      await programApi.removeList(prog.id);
+      success('Beneficiary List Removed', `The PDF for "${prog.title}" was deleted.`);
+      setViewingProgram((cur) => (cur && cur.id === prog.id ? null : cur));
+      await fetchPrograms();
+    } catch (err: any) {
+      toastError('Could Not Remove List', err.response?.data?.error || 'Please try again.');
+    } finally {
+      setListBusyId(null);
     }
   };
 
@@ -634,7 +742,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => { setShowCreateForm(false); handleRemoveImage(); }}
+                onClick={() => { setShowCreateForm(false); handleRemoveImage(); handleRemoveListFile(); }}
                 style={{ background: '#F1F5F9', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer' }}
               >
                 ✕
@@ -642,6 +750,42 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleCreateProgram}>
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }} id="program-type-label">
+                  How do farmers take part? *
+                </div>
+                <div role="radiogroup" aria-labelledby="program-type-label" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  {([
+                    ['beneficiary_list', '📄 Beneficiary list (subsidy)', 'Attach a PDF of the farmers who receive it. No application form.'],
+                    ['application', '📝 Application required (training, etc.)', 'Farmers apply and you review each application.'],
+                  ] as [ProgramType, string, string][]).map(([value, label, hint]) => {
+                    const active = programType === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setProgramType(value)}
+                        style={{
+                          flex: '1 1 240px',
+                          textAlign: 'left',
+                          padding: '10px 14px',
+                          borderRadius: '12px',
+                          border: active ? '2px solid #166534' : '1.5px solid #CBD5E1',
+                          background: active ? '#F0FDF4' : '#FFFFFF',
+                          cursor: 'pointer',
+                          minHeight: 'unset',
+                        }}
+                      >
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: active ? '#166534' : '#0F172A' }}>{label}</div>
+                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>{hint}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '14px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
@@ -808,6 +952,58 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 )}
               </div>
 
+              {programType === 'beneficiary_list' ? (
+                <div style={{ marginBottom: '18px' }}>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
+                    Beneficiary List (PDF) *
+                  </label>
+                  <input
+                    ref={listFileInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={handleListFileChange}
+                    style={{ display: 'none' }}
+                  />
+                  {!listFile ? (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => listFileInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          listFileInputRef.current?.click();
+                        }
+                      }}
+                      style={{ border: '2px dashed #86EFAC', borderRadius: '12px', padding: '20px', textAlign: 'center', cursor: 'pointer', background: '#F0FDF4' }}
+                    >
+                      <div style={{ fontSize: '26px' }}>📄</div>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#166534' }}>Click to choose the PDF list</div>
+                      <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>PDF only. The maximum size is set by your administrator (10 MB by default).</div>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #86EFAC', background: '#F0FDF4' }}>
+                      <span style={{ fontSize: '22px' }}>📄</span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '13px', color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{listFile.name}</div>
+                        <div style={{ fontSize: '11px', color: '#64748B' }}>{formatBytes(listFile.size)}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveListFile}
+                        style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #FECACA', backgroundColor: '#FFFFFF', color: '#DC2626', fontWeight: 700, fontSize: '11px', cursor: 'pointer', minHeight: 'unset', whiteSpace: 'nowrap' }}
+                      >
+                        ✕ Remove
+                      </button>
+                    </div>
+                  )}
+                  <div style={{ marginTop: '8px', fontSize: '12px', color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px', padding: '8px 12px', lineHeight: 1.5 }}>
+                    🔒 This list will be visible to every registered farmer of {assignedMunicipality || 'your municipality'}. Keep it to name, barangay and (optionally) RSBSA number; leave out phone numbers, addresses and other ID numbers.
+                    <br />
+                    💡 Upload a text PDF exported from Excel or Word, not a scan, so farmers can search it for their name.
+                  </div>
+                </div>
+              ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', marginBottom: '18px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
@@ -844,6 +1040,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   />
                 </div>
               </div>
+              )}
 
               <button
                 type="submit"
@@ -851,7 +1048,11 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 className="btn btn-primary"
                 style={{ padding: '10px 22px', borderRadius: '10px', fontWeight: 800, fontSize: '13px' }}
               >
-                {creating || uploadingImage ? 'Publishing Program & Image...' : '✓ Publish Program Listing'}
+                {creating || uploadingImage
+                  ? 'Publishing...'
+                  : programType === 'beneficiary_list'
+                    ? '✓ Publish Beneficiary List'
+                    : '✓ Publish Program Listing'}
               </button>
             </form>
           </div>
@@ -1031,27 +1232,53 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                           >
                             👁️ View Details
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleSelectAndManage(prog.id);
-                              setMenuOpenProgId(null);
-                            }}
-                            style={{
-                              width: '100%',
-                              minHeight: 'unset',
-                              textAlign: 'left',
-                              padding: '9px 14px',
-                              background: 'none',
-                              border: 'none',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              color: '#166534',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            📋 Manage Applications
-                          </button>
+                          {isListProgram(prog) ? (
+                            prog.list && canManageList(prog) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMenuOpenProgId(null);
+                                  handleRemoveList(prog);
+                                }}
+                                style={{
+                                  width: '100%',
+                                  minHeight: 'unset',
+                                  textAlign: 'left',
+                                  padding: '9px 14px',
+                                  background: 'none',
+                                  border: 'none',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  color: '#B91C1C',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                🗑️ Remove list
+                              </button>
+                            )
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleSelectAndManage(prog.id);
+                                setMenuOpenProgId(null);
+                              }}
+                              style={{
+                                width: '100%',
+                                minHeight: 'unset',
+                                textAlign: 'left',
+                                padding: '9px 14px',
+                                background: 'none',
+                                border: 'none',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                color: '#166534',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              📋 Manage Applications
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1091,6 +1318,31 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                     </p>
 
                     {/* 3 Metric Counters */}
+                    {isListProgram(prog) ? (
+                      <div
+                        style={{
+                          padding: '8px 10px',
+                          backgroundColor: '#F8FAFC',
+                          borderRadius: '10px',
+                          border: '1px solid #F1F5F9',
+                          marginBottom: '14px',
+                          minHeight: '52px',
+                        }}
+                      >
+                        {prog.list ? (
+                          <>
+                            <div title={prog.list.fileName} style={{ fontSize: '12px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              📄 {prog.list.fileName}
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                              {formatBytes(prog.list.size)} · updated {new Date(prog.list.uploadedAt).toLocaleDateString('en-PH', { dateStyle: 'medium' })} · v{prog.list.version}
+                            </div>
+                          </>
+                        ) : (
+                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#B45309' }}>⚠️ No list attached yet. Farmers can't see this program's list.</div>
+                        )}
+                      </div>
+                    ) : (
                     <div
                       style={{
                         display: 'grid',
@@ -1127,6 +1379,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                         <div style={{ fontSize: '10px', color: '#64748B', marginTop: '1px' }}>Approved</div>
                       </div>
                     </div>
+                    )}
 
                     {/* Bottom Action Buttons */}
                     <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
@@ -1155,27 +1408,74 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                         View Program →
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleSelectAndManage(prog.id)}
-                        style={{
-                          flex: 1,
-                          minHeight: 'unset',
-                          height: '36px',
-                          backgroundColor: isSelected ? '#DCFCE7' : '#F8FAFC',
-                          color: '#166534',
-                          border: isSelected ? '1.5px solid #86EFAC' : '1px solid #CBD5E1',
-                          borderRadius: '9px',
-                          padding: '8px 10px',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          textAlign: 'center',
-                          transition: 'all 0.2s',
-                        }}
-                      >
-                        {isSelected ? 'Managing' : 'Manage'}
-                      </button>
+                      {isListProgram(prog) && !canManageList(prog) ? (
+                        <button
+                          type="button"
+                          disabled
+                          title="Only the LGU of this program's municipality or a Super Admin can change its list."
+                          style={{
+                            flex: 1,
+                            minHeight: 'unset',
+                            height: '36px',
+                            backgroundColor: '#F1F5F9',
+                            color: '#94A3B8',
+                            border: '1px solid #E2E8F0',
+                            borderRadius: '9px',
+                            padding: '8px 10px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'not-allowed',
+                            textAlign: 'center',
+                          }}
+                        >
+                          View only
+                        </button>
+                      ) : isListProgram(prog) ? (
+                        <button
+                          type="button"
+                          disabled={listBusyId === prog.id}
+                          onClick={() => startListUpload(prog.id)}
+                          style={{
+                            flex: 1,
+                            minHeight: 'unset',
+                            height: '36px',
+                            backgroundColor: '#F8FAFC',
+                            color: '#166534',
+                            border: '1px solid #CBD5E1',
+                            borderRadius: '9px',
+                            padding: '8px 10px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: listBusyId === prog.id ? 'wait' : 'pointer',
+                            textAlign: 'center',
+                            transition: 'all 0.2s',
+                          }}
+                        >
+                          {listBusyId === prog.id ? 'Uploading…' : prog.list ? 'Replace list' : 'Upload list'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectAndManage(prog.id)}
+                          style={{
+                            flex: 1,
+                            minHeight: 'unset',
+                            height: '36px',
+                            backgroundColor: isSelected ? '#DCFCE7' : '#F8FAFC',
+                            color: '#166534',
+                            border: isSelected ? '1.5px solid #86EFAC' : '1px solid #CBD5E1',
+                            borderRadius: '9px',
+                            padding: '8px 10px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            textAlign: 'center',
+                            transition: 'all 0.2s',
+                          }}
+                        >
+                          {isSelected ? 'Managing' : 'Manage'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1277,7 +1577,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   maxWidth: '260px',
                 }}
               >
-                {displayedPrograms.map((p) => (
+                {applicationPrograms.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.title} {p.municipality ? `(${p.municipality})` : ''}
                   </option>
@@ -1573,13 +1873,24 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
         )}
       </div>
 
+      {/* Hidden picker shared by every "Upload / Replace list" button */}
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        onChange={handleReplaceListChosen}
+        style={{ display: 'none' }}
+        aria-hidden="true"
+        tabIndex={-1}
+      />
+
       {/* ─── Program Details Modal (View Program →) ─── */}
       {viewingProgram && (
         <div className="modal-backdrop" onClick={() => setViewingProgram(null)}>
           <div
             className="modal-content"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '580px', borderRadius: '24px', padding: '0', overflow: 'hidden', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
+            style={{ maxWidth: isListProgram(viewingProgram) ? '860px' : '580px', borderRadius: '24px', padding: '0', overflow: 'hidden', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
           >
             {/* Header Image Banner */}
             <div style={{ position: 'relative', height: '160px', width: '100%' }}>
@@ -1627,6 +1938,44 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 {viewingProgram.description}
               </p>
 
+              {isListProgram(viewingProgram) ? (
+                <>
+                  {viewingProgram.list ? (
+                    <ProgramListViewer
+                      programId={viewingProgram.id}
+                      fileName={viewingProgram.list.fileName}
+                      size={viewingProgram.list.size}
+                      updatedAt={viewingProgram.list.uploadedAt}
+                    />
+                  ) : (
+                    <div style={{ padding: '24px', textAlign: 'center', color: '#B45309', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '12px', fontWeight: 600 }}>
+                      No list has been attached yet. Farmers can't see anything for this program.
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '14px', marginTop: '14px', borderTop: '1px solid #E2E8F0', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => setViewingProgram(null)}
+                      className="btn btn-secondary"
+                      style={{ padding: '8px 16px', borderRadius: '8px', fontSize: '13px' }}
+                    >
+                      Close
+                    </button>
+                    {canManageList(viewingProgram) && (
+                      <button
+                        type="button"
+                        disabled={listBusyId === viewingProgram.id}
+                        onClick={() => startListUpload(viewingProgram.id)}
+                        className="btn btn-primary"
+                        style={{ padding: '8px 16px', borderRadius: '8px', fontSize: '13px', fontWeight: 700 }}
+                      >
+                        {viewingProgram.list ? '⟳ Replace list' : '⬆ Upload list'}
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
               {/* Requirements & Criteria */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '20px' }}>
                 <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
@@ -1680,6 +2029,8 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+                </>
+              )}
             </div>
           </div>
         </div>

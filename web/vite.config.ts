@@ -45,7 +45,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg}'],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            // The beneficiary-list PDF is private to the logged-in user, so it is never kept in the cache.
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/') && !/^\/api\/programs\/[^/]+\/list$/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api-cache',

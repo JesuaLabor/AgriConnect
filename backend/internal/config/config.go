@@ -33,6 +33,9 @@ type Config struct {
 	// CORSOrigins is a comma-separated allow-list; empty means dev-only origins (localhost / private LAN).
 	CORSOrigins string
 
+	// ProgramListMaxMB caps the beneficiary-list PDF a staff member may upload (1-100).
+	ProgramListMaxMB int
+
 	// AuditRetentionDays > 0 expires audit entries after that many days; 0 keeps them forever.
 	AuditRetentionDays int
 
@@ -62,8 +65,12 @@ func Load() *Config {
 		AppBaseURL:        getEnv("APP_BASE_URL", "http://localhost:5173"),
 		CORSOrigins:       getEnv("CORS_ORIGINS", ""),
 		AuditRetentionDays: getEnvInt("AUDIT_RETENTION_DAYS", 0),
+		ProgramListMaxMB:   getEnvInt("PROGRAM_LIST_MAX_MB", 10),
 		SeedAdminEmail:    getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword: getEnv("SEED_ADMIN_PASSWORD", ""),
+	}
+	if cfg.ProgramListMaxMB < 1 || cfg.ProgramListMaxMB > 100 {
+		cfg.ProgramListMaxMB = 10
 	}
 	return cfg
 }

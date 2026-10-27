@@ -17,6 +17,8 @@ type ProgramService struct {
 	userRepo  *repository.UserRepository
 	notifRepo *repository.NotificationRepository
 	audit     *AuditService
+
+	maxListBytes int64 // beneficiary-list PDF limit; 0 means the default (see SetListLimitMB)
 }
 
 func NewProgramService(progRepo *repository.ProgramRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository, audit *AuditService) *ProgramService {
@@ -48,9 +50,22 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		return nil, fmt.Errorf("fetch creator: %w", err)
 	}
 
-	deadline, _ := time.Parse("2006-01-02", req.Deadline)
-	if deadline.IsZero() {
-		deadline = time.Now().AddDate(0, 1, 0) // Default 30 days
+	progType := models.ProgramType(req.Type)
+	switch progType {
+	case "":
+		progType = models.ProgramTypeApplication
+	case models.ProgramTypeApplication, models.ProgramTypeBeneficiaryList:
+	default:
+		return nil, errors.New("invalid program type")
+	}
+
+	// A beneficiary-list program has no deadline (the web app ignores the zero value for this type).
+	var deadline time.Time
+	if progType != models.ProgramTypeBeneficiaryList {
+		deadline, _ = time.Parse("2006-01-02", req.Deadline)
+		if deadline.IsZero() {
+			deadline = time.Now().AddDate(0, 1, 0) // Default 30 days
+		}
 	}
 
 	region := req.Region
@@ -80,7 +95,13 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		RequiredDocuments:   req.RequiredDocuments,
 		Deadline:            deadline,
 		Status:              models.ProgramStatusOpen,
+		Type:                progType,
 		CreatedBy:           cOID,
+	}
+	if progType == models.ProgramTypeBeneficiaryList {
+		// Empty (not null) so clients can always iterate these.
+		prog.EligibilityCriteria = []string{}
+		prog.RequiredDocuments = []string{}
 	}
 
 	if err := s.progRepo.CreateProgram(ctx, prog); err != nil {
@@ -180,6 +201,9 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 	prog, err := s.progRepo.GetProgramByID(ctx, pOID)
 	if err != nil {
 		return nil, err
+	}
+	if prog.Type == models.ProgramTypeBeneficiaryList {
+		return nil, errors.New("this program does not accept applications; see the beneficiary list")
 	}
 	if prog.Status != models.ProgramStatusOpen {
 		return nil, errors.New("this government program is closed for applications")

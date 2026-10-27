@@ -22,6 +22,26 @@ const (
 	ApplicationStatusRejected    ApplicationStatus = "rejected"
 )
 
+// ProgramType says how farmers take part in a program.
+type ProgramType string
+
+const (
+	// ProgramTypeApplication: farmers apply and LGU staff review (also what documents without a type mean).
+	ProgramTypeApplication ProgramType = "application"
+	// ProgramTypeBeneficiaryList: staff attach a PDF of the farmers who receive the subsidy; no applications.
+	ProgramTypeBeneficiaryList ProgramType = "beneficiary_list"
+)
+
+// ProgramList describes the beneficiary-list PDF attached to a program. The file itself lives in GridFS.
+type ProgramList struct {
+	FileID     bson.ObjectID `bson:"file_id"     json:"-"` // never sent to clients
+	FileName   string        `bson:"file_name"   json:"fileName"`
+	Size       int64         `bson:"size"        json:"size"`
+	Version    int           `bson:"version"     json:"version"`
+	UploadedAt time.Time     `bson:"uploaded_at" json:"uploadedAt"`
+	UploadedBy bson.ObjectID `bson:"uploaded_by" json:"-"`
+}
+
 // Program represents a government agricultural support program / subsidy.
 type Program struct {
 	ID                  bson.ObjectID `bson:"_id,omitempty"          json:"id"`
@@ -36,6 +56,8 @@ type Program struct {
 	Deadline            time.Time     `bson:"deadline"               json:"deadline"`
 	ImageUrl            string        `bson:"image_url,omitempty"    json:"imageUrl,omitempty"`
 	Status              ProgramStatus `bson:"status"                 json:"status"` // "open" or "closed"
+	Type                ProgramType   `bson:"type,omitempty"         json:"type,omitempty"`
+	ListFile            *ProgramList  `bson:"list_file,omitempty"    json:"list,omitempty"`
 	CreatedBy           bson.ObjectID `bson:"created_by"             json:"createdBy,omitempty"`
 	CreatedAt           time.Time     `bson:"created_at"             json:"createdAt"`
 	UpdatedAt           time.Time     `bson:"updated_at"             json:"updatedAt"`
@@ -78,6 +100,7 @@ type CreateProgramRequest struct {
 	RequiredDocuments   []string `json:"requiredDocuments"`
 	ImageUrl            string   `json:"imageUrl,omitempty"`
 	Deadline            string   `json:"deadline"` // YYYY-MM-DD
+	Type                string   `json:"type,omitempty"` // "application" (default) or "beneficiary_list"
 }
 
 // SubmitApplicationRequest payload

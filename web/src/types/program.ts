@@ -1,5 +1,16 @@
 export type ProgramStatus = 'open' | 'closed';
 
+/** 'application' (default; missing means the same) or a PDF list of beneficiaries. */
+export type ProgramType = 'application' | 'beneficiary_list';
+
+/** The PDF attached to a beneficiary-list program (the file itself is fetched with programApi.downloadList). */
+export interface ProgramList {
+  fileName: string;
+  size: number;
+  version: number;
+  uploadedAt: string;
+}
+
 export type ApplicationStatus = 'submitted' | 'under_review' | 'approved' | 'rejected';
 
 export interface GovernmentProgram {
@@ -15,6 +26,8 @@ export interface GovernmentProgram {
   requiredDocuments: string[];
   deadline: string;
   status: ProgramStatus;
+  type?: ProgramType;
+  list?: ProgramList;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -52,7 +65,8 @@ export interface CreateProgramPayload {
   region?: string;
   eligibilityCriteria: string[];
   requiredDocuments: string[];
-  deadline: string;
+  deadline?: string;
+  type?: ProgramType;
 }
 
 export interface SubmitApplicationPayload {

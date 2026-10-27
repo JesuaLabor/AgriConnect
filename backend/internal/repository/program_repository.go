@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -21,12 +22,14 @@ var (
 type ProgramRepository struct {
 	progColl *mongo.Collection
 	appColl  *mongo.Collection
+	lists    *mongo.GridFSBucket // beneficiary-list PDFs
 }
 
 func NewProgramRepository(db *mongo.Database) *ProgramRepository {
 	repo := &ProgramRepository{
 		progColl: db.Collection("government_programs"),
 		appColl:  db.Collection("program_applications"),
+		lists:    db.GridFSBucket(options.GridFSBucket().SetName("program_lists")),
 	}
 	repo.ensureIndexes()
 	return repo
@@ -238,3 +241,70 @@ func (r *ProgramRepository) UpdateApplicationStatus(ctx context.Context, appID b
 	return nil
 }
 
+
+// UploadListFile streams r into GridFS and returns the new file's ID and size in bytes.
+// A failed copy aborts the upload so no partial file is left behind.
+func (r *ProgramRepository) UploadListFile(ctx context.Context, filename string, src io.Reader) (bson.ObjectID, int64, error) {
+	stream, err := r.lists.OpenUploadStream(ctx, filename)
+	if err != nil {
+		return bson.ObjectID{}, 0, fmt.Errorf("open list upload: %w", err)
+	}
+	n, err := io.Copy(stream, src)
+	if err != nil {
+		_ = stream.Abort()
+		return bson.ObjectID{}, 0, fmt.Errorf("write list file: %w", err)
+	}
+	if err := stream.Close(); err != nil {
+		return bson.ObjectID{}, 0, fmt.Errorf("close list upload: %w", err)
+	}
+	return stream.FileID.(bson.ObjectID), n, nil
+}
+
+// OpenListFile opens a stored list PDF for reading. The caller must Close it.
+func (r *ProgramRepository) OpenListFile(ctx context.Context, fileID bson.ObjectID) (io.ReadCloser, error) {
+	ds, err := r.lists.OpenDownloadStream(ctx, fileID)
+	if err != nil {
+		return nil, fmt.Errorf("open list file: %w", err)
+	}
+	return ds, nil
+}
+
+// DeleteListFile removes a stored list PDF; a file that is already gone is not an error.
+func (r *ProgramRepository) DeleteListFile(ctx context.Context, fileID bson.ObjectID) error {
+	if err := r.lists.Delete(ctx, fileID); err != nil && !errors.Is(err, mongo.ErrFileNotFound) {
+		return fmt.Errorf("delete list file: %w", err)
+	}
+	return nil
+}
+
+// ReplaceList swaps the program's list metadata and returns the previous one (nil if none).
+func (r *ProgramRepository) ReplaceList(ctx context.Context, id bson.ObjectID, list *models.ProgramList) (*models.ProgramList, error) {
+	var before models.Program
+	err := r.progColl.FindOneAndUpdate(ctx, bson.M{"_id": id},
+		bson.M{"$set": bson.M{"list_file": list, "updated_at": time.Now()}},
+		options.FindOneAndUpdate().SetReturnDocument(options.Before),
+	).Decode(&before)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, ErrProgramNotFound
+		}
+		return nil, fmt.Errorf("replace program list: %w", err)
+	}
+	return before.ListFile, nil
+}
+
+// ClearList removes the program's list metadata and returns the previous one (nil if none).
+func (r *ProgramRepository) ClearList(ctx context.Context, id bson.ObjectID) (*models.ProgramList, error) {
+	var before models.Program
+	err := r.progColl.FindOneAndUpdate(ctx, bson.M{"_id": id},
+		bson.M{"$unset": bson.M{"list_file": ""}, "$set": bson.M{"updated_at": time.Now()}},
+		options.FindOneAndUpdate().SetReturnDocument(options.Before),
+	).Decode(&before)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, ErrProgramNotFound
+		}
+		return nil, fmt.Errorf("clear program list: %w", err)
+	}
+	return before.ListFile, nil
+}

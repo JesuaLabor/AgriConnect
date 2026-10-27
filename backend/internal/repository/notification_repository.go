@@ -89,3 +89,22 @@ func (r *NotificationRepository) MarkAllAsRead(ctx context.Context, userID bson.
 	}
 	return nil
 }
+
+// CreateMany inserts one notification per element in a single batch.
+func (r *NotificationRepository) CreateMany(ctx context.Context, notifs []models.Notification) error {
+	if len(notifs) == 0 {
+		return nil
+	}
+	now := time.Now()
+	docs := make([]any, len(notifs))
+	for i := range notifs {
+		notifs[i].ID = bson.NewObjectID()
+		notifs[i].CreatedAt = now
+		notifs[i].IsRead = false
+		docs[i] = notifs[i]
+	}
+	if _, err := r.coll.InsertMany(ctx, docs); err != nil {
+		return fmt.Errorf("create notifications: %w", err)
+	}
+	return nil
+}
