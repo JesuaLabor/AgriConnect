@@ -31,6 +31,7 @@ import { CommunityPostDetailPage } from './pages/CommunityPostDetailPage';
 import { LGUDashboardPage } from './pages/LGUDashboardPage';
 import { SuperAdminApprovalsPage } from './pages/SuperAdminApprovalsPage';
 import { LGUAccountApprovalsPage } from './pages/LGUAccountApprovalsPage';
+import { AuditTrailPage } from './pages/AuditTrailPage';
 
 export const App: React.FC = () => {
   return (
@@ -315,6 +316,28 @@ export const App: React.FC = () => {
                 <ProtectedRoute>
                   <AppLayout>
                     <LGUAccountApprovalsPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Audit Trail (Super Admin & LGU Staff; the page redirects other roles) */}
+            <Route
+              path="/admin/audit"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <AuditTrailPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/lgu/audit"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <AuditTrailPage />
                   </AppLayout>
                 </ProtectedRoute>
               }

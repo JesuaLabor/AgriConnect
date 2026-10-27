@@ -26,6 +26,7 @@ func New(
 	adminHandler *handler.AdminHandler,
 	uploadHandler *handler.UploadHandler,
 	chatHandler *handler.ChatHandler,
+	auditHandler *handler.AuditHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -37,6 +38,7 @@ func New(
 	r.Use(chimiddleware.Recoverer)
 	r.Use(chimiddleware.RequestID)
 	r.Use(chimiddleware.RealIP)
+	r.Use(middleware.AuditMeta)
 	r.Use(middleware.SecurityHeaders)
 	r.Use(middleware.CORS(corsOrigins))
 
@@ -65,6 +67,14 @@ func New(
 		r.Put("/users/{id}/reject", adminHandler.RejectUser)
 		r.Put("/users/{id}/suspend", adminHandler.SuspendUser)
 		r.Put("/users/{id}/unsuspend", adminHandler.UnsuspendUser)
+	})
+
+	// Audit trail (read-only; there is deliberately no write route)
+	r.Route("/api/audit-logs", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleSuperAdmin, models.RoleLGUStaff))
+
+		r.Get("/", auditHandler.ListAuditLogs)
 	})
 
 	// Notification routes

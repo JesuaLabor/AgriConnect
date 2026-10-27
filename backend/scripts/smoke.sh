@@ -16,6 +16,8 @@ check "register bad email"        400 "$(code -X POST -H "$J" $BASE/api/auth/reg
 check "default admin creds"       401 "$(code -X POST -H "$J" $BASE/api/auth/login -d '{"email":"superadmin@agriconnect.gov.ph","password":"SuperAdmin123!"}')"
 check "admin route, no token"     401 "$(code $BASE/api/admin/users)"
 check "admin route, garbage token" 401 "$(code -H 'Authorization: Bearer abc' $BASE/api/admin/users)"
+check "audit logs, no token"       401 "$(code $BASE/api/audit-logs)"
+check "audit logs write route"    401 "$(code -X POST $BASE/api/audit-logs)"
 check "upload, no token"          401 "$(code -X POST $BASE/api/upload)"
 check "foreign CORS origin"       0   "$(curl -si -H 'Origin: https://evil.example' $BASE/api/health | grep -ic '^access-control-allow-origin')"
 check "nosniff header"            1   "$(curl -sI $BASE/api/health | grep -ic '^x-content-type-options: nosniff')"

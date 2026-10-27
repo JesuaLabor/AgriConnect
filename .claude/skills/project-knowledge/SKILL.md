@@ -21,5 +21,8 @@ Agri marketplace/community platform: produce listings, supply, prices, financial
 - Backend: `cd backend && go run ./cmd/api/main.go`; check with `go build ./... && go vet ./...`.
 - Web: `cd web && npm run dev | build | lint` (oxlint). Mobile: `cd mobile && npm run dev | build`.
 
+## Audit trail
+`models/audit.go`, `repository/audit_repository.go` (insert-only), `service/audit_service.go` (`Log`, `List`), `handler/audit_handler.go`, `middleware/auditmeta.go`. Services call `s.audit.Log(ctx, actor, entry)` after a privileged action succeeds (nil-safe, never fails the caller). Staff visibility = entries whose stored region/province/municipality match the staff profile. Web page: `web/src/pages/AuditTrailPage.tsx`.
+
 ## Adding a backend feature
 Model → repository → service → handler → register route in `router/router.go` (apply auth/rbac middleware) → add the call to `web/src/api` and/or `mobile/src/api`.

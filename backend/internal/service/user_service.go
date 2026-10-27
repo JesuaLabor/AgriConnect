@@ -19,11 +19,12 @@ import (
 type UserService struct {
 	repo    *repository.UserRepository
 	storage storage.StorageService
+	audit   *AuditService
 }
 
 // NewUserService creates a new UserService.
-func NewUserService(repo *repository.UserRepository, storage storage.StorageService) *UserService {
-	return &UserService{repo: repo, storage: storage}
+func NewUserService(repo *repository.UserRepository, storage storage.StorageService, audit *AuditService) *UserService {
+	return &UserService{repo: repo, storage: storage, audit: audit}
 }
 
 // GetProfile retrieves a user profile by ID.
@@ -230,7 +231,21 @@ func (s *UserService) ChangePassword(ctx context.Context, userID string, req mod
 		return fmt.Errorf("hash password: %w", err)
 	}
 
-	return s.repo.Update(ctx, oid, bson.M{"password": hashed})
+	if err := s.repo.Update(ctx, oid, bson.M{"password": hashed}); err != nil {
+		return err
+	}
+	if isPrivileged(user.Role) {
+		s.audit.Log(ctx, user, models.AuditEntry{
+			Action:       models.AuditPasswordChange,
+			TargetType:   "session",
+			TargetID:     user.ID.Hex(),
+			TargetLabel:  user.Email,
+			Region:       user.Region,
+			Province:     user.Province,
+			Municipality: user.Municipality,
+		})
+	}
+	return nil
 }
 
 // ListSupportContacts returns approved support accounts (super_admin or lgu_staff).

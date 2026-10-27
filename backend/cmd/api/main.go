@@ -67,17 +67,19 @@ func main() {
 	notifRepo := repository.NewNotificationRepository(db)
 	chatRepo := repository.NewChatRepository(db)
 	resetTokenRepo := repository.NewResetTokenRepository(db)
+	auditRepo := repository.NewAuditRepository(db, cfg.AuditRetentionDays)
 
 	// Services
+	auditService := service.NewAuditService(auditRepo, userRepo)
 	emailService := service.NewEmailService(cfg.BrevoAPIKey)
-	authService := service.NewAuthService(userRepo, resetTokenRepo, emailService, cfg.JWTSecret, cfg.JWTExpiryHrs, cfg.AppBaseURL)
-	userService := service.NewUserService(userRepo, storageSvc)
-	adminService := service.NewAdminService(userRepo)
+	authService := service.NewAuthService(userRepo, resetTokenRepo, emailService, cfg.JWTSecret, cfg.JWTExpiryHrs, cfg.AppBaseURL, auditService)
+	userService := service.NewUserService(userRepo, storageSvc, auditService)
+	adminService := service.NewAdminService(userRepo, auditService)
 	produceService := service.NewProduceService(produceRepo, userRepo, notifRepo)
 	supplyService := service.NewSupplyService(supplyRepo, userRepo, notifRepo)
-	priceService := service.NewPriceService(priceRepo, userRepo)
+	priceService := service.NewPriceService(priceRepo, userRepo, auditService)
 	financialService := service.NewFinancialService(financialRepo)
-	programService := service.NewProgramService(programRepo, userRepo, notifRepo)
+	programService := service.NewProgramService(programRepo, userRepo, notifRepo, auditService)
 	communityService := service.NewCommunityService(communityRepo, userRepo, notifRepo)
 	analyticsService := service.NewAnalyticsService(analyticsRepo)
 	notifService := service.NewNotificationService(notifRepo)
@@ -118,6 +120,7 @@ func main() {
 	notifHandler := handler.NewNotificationHandler(notifService)
 	uploadHandler := handler.NewUploadHandler(storageSvc)
 	chatHandler := handler.NewChatHandler(chatService)
+	auditHandler := handler.NewAuditHandler(auditService)
 
 	// Build router
 	r := router.New(
@@ -134,6 +137,7 @@ func main() {
 		adminHandler,
 		uploadHandler,
 		chatHandler,
+		auditHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

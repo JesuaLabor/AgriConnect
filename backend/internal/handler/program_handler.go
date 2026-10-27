@@ -68,6 +68,7 @@ func (h *ProgramHandler) GetProgramByID(w http.ResponseWriter, r *http.Request) 
 // UpdateProgramStatus handles PUT /api/programs/{id}/status (LGU staff).
 func (h *ProgramHandler) UpdateProgramStatus(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
+	actorID := middleware.GetUserID(r.Context())
 
 	var payload struct {
 		Status models.ProgramStatus `json:"status"`
@@ -77,7 +78,7 @@ func (h *ProgramHandler) UpdateProgramStatus(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if err := h.progService.UpdateProgramStatus(r.Context(), id, payload.Status); err != nil {
+	if err := h.progService.UpdateProgramStatus(r.Context(), actorID, id, payload.Status); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}

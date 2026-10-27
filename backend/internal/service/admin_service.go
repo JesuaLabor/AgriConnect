@@ -14,11 +14,12 @@ import (
 // AdminService manages admin operations such as user approvals and listings.
 type AdminService struct {
 	userRepo *repository.UserRepository
+	audit    *AuditService
 }
 
 // NewAdminService creates a new AdminService.
-func NewAdminService(userRepo *repository.UserRepository) *AdminService {
-	return &AdminService{userRepo: userRepo}
+func NewAdminService(userRepo *repository.UserRepository, audit *AuditService) *AdminService {
+	return &AdminService{userRepo: userRepo, audit: audit}
 }
 
 // ListUsers retrieves accounts based on requester permissions and filters.
@@ -152,20 +153,54 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		return fmt.Errorf("target user not found: %w", err)
 	}
 
+	// The audit action is derived from the transition (unsuspend = approve of a suspended account).
+	action := models.AuditUserApprove
+	switch newStatus {
+	case models.StatusRejected:
+		action = models.AuditUserReject
+	case models.StatusSuspended:
+		action = models.AuditUserSuspend
+	case models.StatusApproved:
+		if target.Status == models.StatusSuspended {
+			action = models.AuditUserUnsuspend
+		}
+	}
+	entry := models.AuditEntry{
+		Action:       action,
+		TargetType:   "user",
+		TargetID:     target.ID.Hex(),
+		TargetLabel:  fmt.Sprintf("%s %s (%s)", target.FirstName, target.LastName, target.Role),
+		Region:       target.Region,
+		Province:     target.Province,
+		Municipality: target.Municipality,
+		Changes:      map[string][2]string{"status": {target.Status, newStatus}},
+	}
+	deny := func(msg string) error {
+		denied := entry
+		denied.Outcome = models.AuditOutcomeDenied
+		denied.Note = msg
+		s.audit.Log(ctx, requester, denied)
+		return errors.New(msg)
+	}
+
 	// ── Role-based target access checks ───────────────────────────────────────
 	if requester.Role == models.RoleSuperAdmin {
 		// Super Admin cannot act on other Super Admins
 		if target.Role == models.RoleSuperAdmin {
-			return errors.New("Super Admin accounts cannot be managed by other admins")
+			return deny("Super Admin accounts cannot be managed by other admins")
 		}
 	} else if requester.Role == models.RoleLGUStaff {
 		// LGU Staff can only manage farmer, buyer, supplier — never LGU Staff or Super Admin
 		if target.Role == models.RoleLGUStaff || target.Role == models.RoleSuperAdmin {
-			return errors.New("LGU Staff cannot modify staff or admin account status")
+			return deny("LGU Staff cannot modify staff or admin account status")
 		}
 		// Must be within the same jurisdiction
 		if requester.Region == "" || !strings.EqualFold(strings.TrimSpace(requester.Region), strings.TrimSpace(target.Region)) {
-			return errors.New("cannot manage users outside of your assigned LGU region")
+			return deny("cannot manage users outside of your assigned LGU region")
+		}
+		// ...and within the staff member's province/municipality, matching what ListUsers shows them.
+		if !inJurisdiction(requester, target.Region, target.Province, target.Municipality) {
+			return deny("unauthorized to manage users outside of your assigned municipality")
 		}
 	} else {
 		return errors.New("insufficient permissions")
@@ -201,5 +236,9 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		return fmt.Errorf("unknown target status: %s", newStatus)
 	}
 
-	return s.userRepo.UpdateStatus(ctx, targetOID, newStatus)
+	if err := s.userRepo.UpdateStatus(ctx, targetOID, newStatus); err != nil {
+		return err
+	}
+	s.audit.Log(ctx, requester, entry)
+	return nil
 }

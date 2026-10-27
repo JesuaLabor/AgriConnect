@@ -33,6 +33,9 @@ type Config struct {
 	// CORSOrigins is a comma-separated allow-list; empty means dev-only origins (localhost / private LAN).
 	CORSOrigins string
 
+	// AuditRetentionDays > 0 expires audit entries after that many days; 0 keeps them forever.
+	AuditRetentionDays int
+
 	// Optional bootstrap Super Admin; seeding is skipped unless both are set.
 	SeedAdminEmail    string
 	SeedAdminPassword string
@@ -58,6 +61,7 @@ func Load() *Config {
 		BrevoAPIKey:       getEnv("BREVO_API_KEY", ""),
 		AppBaseURL:        getEnv("APP_BASE_URL", "http://localhost:5173"),
 		CORSOrigins:       getEnv("CORS_ORIGINS", ""),
+		AuditRetentionDays: getEnvInt("AUDIT_RETENTION_DAYS", 0),
 		SeedAdminEmail:    getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword: getEnv("SEED_ADMIN_PASSWORD", ""),
 	}

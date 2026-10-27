@@ -16,13 +16,15 @@ type ProgramService struct {
 	progRepo  *repository.ProgramRepository
 	userRepo  *repository.UserRepository
 	notifRepo *repository.NotificationRepository
+	audit     *AuditService
 }
 
-func NewProgramService(progRepo *repository.ProgramRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository) *ProgramService {
+func NewProgramService(progRepo *repository.ProgramRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository, audit *AuditService) *ProgramService {
 	return &ProgramService{
 		progRepo:  progRepo,
 		userRepo:  userRepo,
 		notifRepo: notifRepo,
+		audit:     audit,
 	}
 }
 
@@ -84,6 +86,15 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 	if err := s.progRepo.CreateProgram(ctx, prog); err != nil {
 		return nil, err
 	}
+	s.audit.Log(ctx, creator, models.AuditEntry{
+		Action:       models.AuditProgramCreate,
+		TargetType:   "program",
+		TargetID:     prog.ID.Hex(),
+		TargetLabel:  prog.Title,
+		Region:       prog.Region,
+		Province:     prog.Province,
+		Municipality: prog.Municipality,
+	})
 	return prog, nil
 }
 
@@ -101,13 +112,51 @@ func (s *ProgramService) GetProgramByID(ctx context.Context, idStr string) (*mod
 	return s.progRepo.GetProgramByID(ctx, id)
 }
 
-// UpdateProgramStatus changes open/closed status.
-func (s *ProgramService) UpdateProgramStatus(ctx context.Context, idStr string, status models.ProgramStatus) error {
+// UpdateProgramStatus changes open/closed status. LGU staff may only change programs in their own
+// jurisdiction; Super Admin may change any.
+func (s *ProgramService) UpdateProgramStatus(ctx context.Context, actorID, idStr string, status models.ProgramStatus) error {
 	id, err := bson.ObjectIDFromHex(idStr)
 	if err != nil {
 		return fmt.Errorf("invalid program ID: %w", err)
 	}
-	return s.progRepo.UpdateProgramStatus(ctx, id, status)
+	aOID, err := bson.ObjectIDFromHex(actorID)
+	if err != nil {
+		return fmt.Errorf("invalid actor ID: %w", err)
+	}
+	if status != models.ProgramStatusOpen && status != models.ProgramStatusClosed {
+		return errors.New("invalid program status")
+	}
+
+	actor, err := s.userRepo.FindByID(ctx, aOID)
+	if err != nil {
+		return fmt.Errorf("fetch actor: %w", err)
+	}
+	prog, err := s.progRepo.GetProgramByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	entry := models.AuditEntry{
+		Action:       models.AuditProgramStatus,
+		TargetType:   "program",
+		TargetID:     prog.ID.Hex(),
+		TargetLabel:  prog.Title,
+		Region:       prog.Region,
+		Province:     prog.Province,
+		Municipality: prog.Municipality,
+		Changes:      map[string][2]string{"status": {string(prog.Status), string(status)}},
+	}
+	if actor.Role == models.RoleLGUStaff && !inJurisdiction(actor, prog.Region, prog.Province, prog.Municipality) {
+		entry.Outcome = models.AuditOutcomeDenied
+		s.audit.Log(ctx, actor, entry)
+		return errors.New("unauthorized to update this program")
+	}
+
+	if err := s.progRepo.UpdateProgramStatus(ctx, id, status); err != nil {
+		return err
+	}
+	s.audit.Log(ctx, actor, entry)
+	return nil
 }
 
 // SubmitApplication handles a farmer applying for a program.
@@ -209,9 +258,30 @@ func (s *ProgramService) ReviewApplication(ctx context.Context, reviewerID strin
 
 	// Fetch program to get its title
 	progTitle := "Government Assistance Program"
-	if prog, err := s.progRepo.GetProgramByID(ctx, app.ProgramID); err == nil && prog.Title != "" {
+	prog, progErr := s.progRepo.GetProgramByID(ctx, app.ProgramID)
+	if progErr == nil && prog.Title != "" {
 		progTitle = prog.Title
 	}
+
+	// Audit: the event is filed under the applicant's jurisdiction. Programs created by Super Admin can be
+	// region-wide (no municipality), which would make the entry invisible to every LGU staff member.
+	auditEntry := models.AuditEntry{
+		Action:       models.AuditApplicationRev,
+		TargetType:   "application",
+		TargetID:     app.ID.Hex(),
+		TargetLabel:  fmt.Sprintf("%s — %s", app.FarmerName, progTitle),
+		Region:       app.FarmerRegion,
+		Province:     app.FarmerProvince,
+		Municipality: app.FarmerMunicipality,
+		Changes:      map[string][2]string{"status": {string(app.Status), string(req.Status)}},
+		Note:         req.Remarks,
+	}
+	reviewer, err := s.userRepo.FindByID(ctx, rOID)
+	if err != nil {
+		reviewer = nil
+		auditEntry.ActorID = rOID
+	}
+	s.audit.Log(ctx, reviewer, auditEntry)
 
 	// Send in-app notification to the applicant farmer
 	if s.notifRepo != nil {

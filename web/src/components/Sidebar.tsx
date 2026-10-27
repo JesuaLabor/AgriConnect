@@ -88,6 +88,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (to === '/admin/approvals') return currentPath === '/admin/approvals';
     if (to === '/lgu/dashboard') return currentPath === '/lgu/dashboard';
     if (to === '/lgu/approvals') return currentPath === '/lgu/approvals';
+    if (to === '/lgu/audit') return currentPath === '/lgu/audit';
+    if (to === '/admin/audit') return currentPath === '/admin/audit';
     if (to === '/programs') return currentPath === '/programs';
     if (to === '/programs/manage') return currentPath === '/programs/manage';
     if (to === '/market-prices/manage') return currentPath === '/market-prices/manage';
@@ -197,6 +199,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><polyline points="9 12 11 14 15 10" />
       </svg>
     ),
+    audit: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" /><line x1="9" y1="12" x2="15" y2="12" /><line x1="9" y1="16" x2="15" y2="16" />
+      </svg>
+    ),
     lguDashboard: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" />
@@ -238,6 +245,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         title: 'PLATFORM GOVERNANCE',
         items: [
           { label: 'Staff & Approvals', to: '/admin/approvals', icon: icons.approvals },
+          { label: 'Audit Trail', to: '/admin/audit', icon: icons.audit },
           { label: 'LGU Monitoring', to: '/lgu/dashboard', icon: icons.lguDashboard },
           { label: 'Manage Programs', to: '/programs/manage', icon: icons.programs },
           { label: 'Manage Price Benchmarks', to: '/market-prices/manage', icon: icons.marketPrices },
@@ -261,6 +269,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         title: 'LGU TOOLS',
         items: [
           { label: 'Account Approvals', to: '/lgu/approvals', icon: icons.approvals },
+          { label: 'Audit Trail', to: '/lgu/audit', icon: icons.audit },
           { label: 'Manage Programs', to: '/programs/manage', icon: icons.programs },
           { label: 'Record Market Prices', to: '/market-prices/manage', icon: icons.marketPrices },
         ],

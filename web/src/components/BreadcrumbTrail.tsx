@@ -119,6 +119,14 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
     return { parent: 'LGU Governance', parentPath: '/lgu/approvals', current: 'Account Approvals' };
   }
 
+  if (pathname === '/admin/audit') {
+    return { parent: 'Platform Governance', parentPath: '/admin/approvals', current: 'Audit Trail' };
+  }
+
+  if (pathname === '/lgu/audit') {
+    return { parent: 'LGU Governance', parentPath: '/lgu/approvals', current: 'Audit Trail' };
+  }
+
   if (pathname === '/profile') {
     return { parent: 'Account', parentPath: '/profile', current: 'Profile' };
   }

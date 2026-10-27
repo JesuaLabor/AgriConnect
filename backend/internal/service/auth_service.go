@@ -25,6 +25,7 @@ type AuthService struct {
 	jwtSecret      []byte
 	jwtExpiry      time.Duration
 	appBaseURL     string
+	audit          *AuditService
 }
 
 // NewAuthService creates a new AuthService.
@@ -35,6 +36,7 @@ func NewAuthService(
 	jwtSecret string,
 	jwtExpiryHrs int,
 	appBaseURL string,
+	audit *AuditService,
 ) *AuthService {
 	return &AuthService{
 		repo:           repo,
@@ -43,7 +45,31 @@ func NewAuthService(
 		jwtSecret:      []byte(jwtSecret),
 		jwtExpiry:      time.Duration(jwtExpiryHrs) * time.Hour,
 		appBaseURL:     appBaseURL,
+		audit:          audit,
 	}
+}
+
+// isPrivileged reports whether the role is audited for sign-in and password events.
+func isPrivileged(r models.Role) bool {
+	return r == models.RoleLGUStaff || r == models.RoleSuperAdmin
+}
+
+// logAuth records an auth event for a privileged account; other roles are not audited.
+func (s *AuthService) logAuth(ctx context.Context, u *models.User, action, outcome, note string) {
+	if !isPrivileged(u.Role) {
+		return
+	}
+	s.audit.Log(ctx, u, models.AuditEntry{
+		Action:       action,
+		TargetType:   "session",
+		TargetID:     u.ID.Hex(),
+		TargetLabel:  u.Email,
+		Region:       u.Region,
+		Province:     u.Province,
+		Municipality: u.Municipality,
+		Outcome:      outcome,
+		Note:         note,
+	})
 }
 
 // Register creates a new user account and returns an AuthResponse.
@@ -136,10 +162,14 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 	}
 
 	if !CheckPassword(req.Password, user.Password) {
+		s.logAuth(ctx, user, models.AuditLoginFailed, models.AuditOutcomeFailed, "invalid password")
 		return nil, errors.New("invalid email or password")
 	}
 
 	// Check status
+	if user.Status != models.StatusApproved {
+		s.logAuth(ctx, user, models.AuditLoginFailed, models.AuditOutcomeFailed, "account status: "+user.Status)
+	}
 	if user.Status == models.StatusPending {
 		if user.Role == models.RoleLGUStaff {
 			return nil, errors.New("Your LGU Staff account is pending approval by the Super Admin.")
@@ -160,6 +190,7 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 		return nil, err
 	}
 
+	s.logAuth(ctx, user, models.AuditLogin, models.AuditOutcomeSuccess, "")
 	return &models.AuthResponse{Token: token, User: *user}, nil
 }
 
@@ -197,6 +228,13 @@ func (s *AuthService) SeedSuperAdmin(ctx context.Context, email, password string
 		return fmt.Errorf("seed super admin insert: %w", err)
 	}
 
+	s.audit.Log(ctx, nil, models.AuditEntry{
+		Action:      models.AuditSeedAdmin,
+		ActorName:   "system",
+		ActorRole:   "system",
+		TargetType:  "user",
+		TargetLabel: email,
+	})
 	return nil
 }
 
@@ -297,6 +335,10 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 		"password": hashed,
 	}); err != nil {
 		return fmt.Errorf("update password: %w", err)
+	}
+
+	if u, err := s.repo.FindByID(ctx, tok.UserID); err == nil {
+		s.logAuth(ctx, u, models.AuditPasswordReset, models.AuditOutcomeSuccess, "")
 	}
 
 	// Mark the token as used

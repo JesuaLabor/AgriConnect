@@ -16,12 +16,14 @@ type PriceService struct {
 	priceRepo *repository.PriceRepository
 	userRepo  *repository.UserRepository
 	cache     *cache.Cache
+	audit     *AuditService
 }
 
-func NewPriceService(priceRepo *repository.PriceRepository, userRepo *repository.UserRepository) *PriceService {
+func NewPriceService(priceRepo *repository.PriceRepository, userRepo *repository.UserRepository, audit *AuditService) *PriceService {
 	return &PriceService{
 		priceRepo: priceRepo,
 		userRepo:  userRepo,
+		audit:     audit,
 		cache:     cache.New(2*time.Minute, 5*time.Minute),
 	}
 }
@@ -67,6 +69,25 @@ func (s *PriceService) CreatePriceRecord(ctx context.Context, recorderID string,
 	if s.cache != nil {
 		s.cache.Clear()
 	}
+
+	// Price events belong to the recorder's jurisdiction (a price record only carries a region).
+	entry := models.AuditEntry{
+		Action:      models.AuditPriceRecord,
+		TargetType:  "price",
+		TargetID:    price.ID.Hex(),
+		TargetLabel: fmt.Sprintf("%s ₱%.2f/%s — %s", price.CropName, price.Price, price.Unit, price.MarketLocation),
+		Region:      price.Region,
+	}
+	var recorder *models.User
+	if !rOID.IsZero() {
+		if u, err := s.userRepo.FindByID(ctx, rOID); err == nil {
+			recorder = u
+			entry.Region, entry.Province, entry.Municipality = u.Region, u.Province, u.Municipality
+		} else {
+			entry.ActorID = rOID
+		}
+	}
+	s.audit.Log(ctx, recorder, entry)
 
 	return price, nil
 }
