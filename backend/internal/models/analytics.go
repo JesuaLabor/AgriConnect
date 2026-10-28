@@ -1,8 +1,8 @@
 package models
 
 type CropStat struct {
-	CropName     string  `bson:"_id"          json:"cropName"`
-	ListingCount int64   `bson:"listingCount" json:"listingCount"`
+	CropName     string `bson:"_id"          json:"cropName"`
+	ListingCount int64  `bson:"listingCount" json:"listingCount"`
 }
 
 type StatusStat struct {
@@ -22,14 +22,16 @@ type MonthlyTrend struct {
 }
 
 type LGUDashboardSummary struct {
-	Region                     string            `json:"region"`
-	Municipality               string            `json:"municipality,omitempty"`
-	TotalRegisteredFarmers     int64             `json:"totalRegisteredFarmers"`
-	TotalTransactionsCount     int64             `json:"totalTransactionsCount"`
-	TotalTransactionsValue     float64           `json:"totalTransactionsValue"`
-	TopCrops                   []CropStat        `json:"topCrops"`
-	ProgramApplicationsByStatus []StatusStat      `json:"programApplicationsByStatus"`
-	CommunityActivity          CommunityStat     `json:"communityActivity"`
-	RecentMarketPrices         []MarketPrice     `json:"recentMarketPrices"`
-	MonthlyTrends              []MonthlyTrend    `json:"monthlyTrends"`
+	Region                      string         `json:"region"`
+	Municipality                string         `json:"municipality,omitempty"`
+	TotalRegisteredFarmers      int64          `json:"totalRegisteredFarmers"`
+	TotalTransactionsCount      int64          `json:"totalTransactionsCount"`
+	TotalTransactionsValue      float64        `json:"totalTransactionsValue"`
+	TopCrops                    []CropStat     `json:"topCrops"`
+	ProgramApplicationsByStatus []StatusStat   `json:"programApplicationsByStatus"`
+	CommunityActivity           CommunityStat  `json:"communityActivity"`
+	RecentMarketPrices          []MarketPrice  `json:"recentMarketPrices"`
+	MonthlyTrends               []MonthlyTrend `json:"monthlyTrends"`
 }
+
+//test
