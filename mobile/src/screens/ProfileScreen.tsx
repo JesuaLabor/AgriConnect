@@ -10,23 +10,24 @@ import {
   getMunicipalities,
   getBarangays,
 } from '../data/philippineLocations';
+import { Icon } from '../components/Icon';
 
 type PurchaseTab = 'to_ship' | 'to_receive' | 'completed' | 'cancelled' | 'refunded';
 
-const purchaseTabs: { key: PurchaseTab; label: string; icon: string }[] = [
-  { key: 'to_ship',    label: 'To Ship',         icon: '📦' },
-  { key: 'to_receive', label: 'To Receive',      icon: '🚚' },
-  { key: 'completed',  label: 'Completed',       icon: '✅' },
-  { key: 'cancelled',  label: 'Cancelled',       icon: '❌' },
-  { key: 'refunded',   label: 'Return/Refund',   icon: '↩️' },
+const purchaseTabs: { key: PurchaseTab; label: string; icon: React.ReactNode }[] = [
+  { key: 'to_ship',    label: 'To Ship',         icon: <Icon name="package" /> },
+  { key: 'to_receive', label: 'To Receive',      icon: <Icon name="delivery" /> },
+  { key: 'completed',  label: 'Completed',       icon: <Icon name="approved" /> },
+  { key: 'cancelled',  label: 'Cancelled',       icon: <Icon name="rejected" /> },
+  { key: 'refunded',   label: 'Return/Refund',   icon: <Icon name="undo" /> },
 ];
 
-const paymentMethodLabels: Record<PaymentMethod, { label: string; icon: string }> = {
-  cod:           { label: 'COD',            icon: '💵' },
-  gcash:         { label: 'GCash',          icon: '📱' },
-  maya:          { label: 'Maya',           icon: '💜' },
-  bank_transfer: { label: 'Bank Transfer',  icon: '🏦' },
-  card:          { label: 'Card',           icon: '💳' },
+const paymentMethodLabels: Record<PaymentMethod, { label: string; icon: React.ReactNode }> = {
+  cod:           { label: 'COD',            icon: <Icon name="cash" /> },
+  gcash:         { label: 'GCash',          icon: <Icon name="mobile" /> },
+  maya:          { label: 'Maya',           icon: <Icon name="heart" /> },
+  bank_transfer: { label: 'Bank Transfer',  icon: <Icon name="bank" /> },
+  card:          { label: 'Card',           icon: <Icon name="card" /> },
 };
 
 const paymentStatusBadges: Record<PaymentStatus, { label: string; bg: string; color: string }> = {
@@ -140,7 +141,8 @@ export const ProfileScreen: React.FC = () => {
     buyer:       'Buyer',
     supplier:    'Supplier',
     lgu_staff:   'LGU Staff',
-    super_admin: 'Super Admin',
+    tenant_admin: 'Municipal / City Admin',
+    super_admin: 'Platform Admin',
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -210,7 +212,7 @@ export const ProfileScreen: React.FC = () => {
       {(user.role === 'farmer' || user.role === 'buyer') && (
         <div className="form-card" style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <div className="form-card-title" style={{ margin: 0 }}>🛍️ My Purchases</div>
+            <div className="form-card-title" style={{ margin: 0 }}><Icon name="bag" /> My Purchases</div>
             <button
               onClick={() => navigate('/supply')}
               style={{ border: 'none', background: 'none', color: '#ca8a04', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
@@ -304,7 +306,7 @@ export const ProfileScreen: React.FC = () => {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {currentTabOrders.map((order) => {
-                  const payMethod = paymentMethodLabels[order.paymentMethod] ?? { label: order.paymentMethod, icon: '💳' };
+                  const payMethod = paymentMethodLabels[order.paymentMethod] ?? { label: order.paymentMethod, icon: <Icon name="card" /> };
                   const payBadge = paymentStatusBadges[order.paymentStatus] ?? paymentStatusBadges['pending_payment'];
 
                   return (
@@ -349,7 +351,7 @@ export const ProfileScreen: React.FC = () => {
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ color: '#64748b', fontSize: 11 }}>
-                          {payMethod.icon} {payMethod.label} · 🚚 {order.deliveryMethod}
+                          {payMethod.icon} {payMethod.label} · <Icon name="delivery" /> {order.deliveryMethod}
                         </span>
                         <span style={{ fontWeight: 800, color: '#ca8a04', fontSize: 14 }}>
                           ₱{order.totalAmount.toLocaleString()}

@@ -26,6 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci && npx tsc -b && npx oxlint
+      - name: No stray emoji in web/mobile UI code (use <Icon/>)
+        run: node scripts/check-emoji.mjs
+        working-directory: .
   mobile:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobile } }

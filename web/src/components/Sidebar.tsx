@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import agriConnectLogo from '../assets/AgriConnect.png';
+import { hasPermission, isLguRole, PERM } from '../utils/roles';
+import { catalogApi } from '../api/crop';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -78,6 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const currentHash = location.hash;
 
   const isItemActive = (to: string): boolean => {
+    if (to === '/platform/crops') return currentPath === '/platform/crops';
     if (to === '/dashboard') return currentPath === '/dashboard';
     if (to === '/produce') return currentPath === '/produce' || currentPath === '/supply' || currentPath === '/supply/cart';
     if (to === '/produce/orders') return currentPath === '/produce/orders' || (role !== 'supplier' && currentPath === '/supply/orders');
@@ -199,6 +202,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><polyline points="9 12 11 14 15 10" />
       </svg>
     ),
+    crops: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 22 16 8" /><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94z" /><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94z" /><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94z" /><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4z" />
+      </svg>
+    ),
+    tenants: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 21h18" /><path d="M5 21V8l7-5 7 5v13" /><path d="M9 21v-6h6v6" /><line x1="9" y1="10" x2="9.01" y2="10" /><line x1="15" y1="10" x2="15.01" y2="10" />
+      </svg>
+    ),
+    team: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    ),
     audit: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" /><line x1="9" y1="12" x2="15" y2="12" /><line x1="9" y1="16" x2="15" y2="16" />
@@ -224,16 +242,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const role = user?.role || 'farmer';
 
-  let navGroups: {
-    title: string;
-    items: {
-      label: string;
-      to: string;
-      icon: React.ReactNode;
-      isAction?: boolean;
-      action?: () => void;
-    }[];
-  }[] = [];
+  // Crop requests waiting for the Platform Admin; refreshed whenever the page changes.
+  const [pendingCrops, setPendingCrops] = useState(0);
+  useEffect(() => {
+    if (role !== 'super_admin') return;
+    let live = true;
+    catalogApi.pendingCount().then((n) => live && setPendingCrops(n)).catch(() => undefined);
+    return () => { live = false; };
+  }, [role, location.pathname]);
+
+  type NavItem = {
+    label: string;
+    to: string;
+    icon: React.ReactNode;
+    isAction?: boolean;
+    action?: () => void;
+    badge?: number; // e.g. crop requests waiting for the Platform Admin
+  };
+  let navGroups: { title: string; items: NavItem[] }[] = [];
 
   if (role === 'super_admin') {
     navGroups = [
@@ -244,6 +270,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {
         title: 'PLATFORM GOVERNANCE',
         items: [
+          { label: 'Municipalities', to: '/platform/tenants', icon: icons.tenants },
+          { label: 'Crop Catalog', to: '/platform/crops', icon: icons.crops, badge: pendingCrops },
           { label: 'Staff & Approvals', to: '/admin/approvals', icon: icons.approvals },
           { label: 'Audit Trail', to: '/admin/audit', icon: icons.audit },
           { label: 'LGU Monitoring', to: '/lgu/dashboard', icon: icons.lguDashboard },
@@ -259,21 +287,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
         ],
       },
     ];
-  } else if (role === 'lgu_staff') {
+  } else if (isLguRole(role)) {
+    // A municipality's team only sees the tools its permissions allow (the server enforces the same rules).
+    const can = (perm: string) => hasPermission(user, perm);
+    const tools = ([
+      can(PERM.usersApprove) && { label: 'Account Approvals', to: '/lgu/approvals', icon: icons.approvals },
+      can(PERM.auditView) && { label: 'Audit Trail', to: '/lgu/audit', icon: icons.audit },
+      (can(PERM.programsManage) || can(PERM.applicationsReview)) && { label: 'Manage Programs', to: '/programs/manage', icon: icons.programs },
+      can(PERM.pricesRecord) && { label: 'Record Market Prices', to: '/market-prices/manage', icon: icons.marketPrices },
+      (can(PERM.staffManage) || can(PERM.usersInvite)) && { label: 'Team & Invites', to: '/team', icon: icons.team },
+    ] as (NavItem | false)[]).filter((item): item is NavItem => item !== false);
     navGroups = [
       {
         title: 'MAIN',
         items: [{ label: 'Dashboard', to: '/dashboard', icon: icons.dashboard }],
       },
-      {
-        title: 'LGU TOOLS',
-        items: [
-          { label: 'Account Approvals', to: '/lgu/approvals', icon: icons.approvals },
-          { label: 'Audit Trail', to: '/lgu/audit', icon: icons.audit },
-          { label: 'Manage Programs', to: '/programs/manage', icon: icons.programs },
-          { label: 'Record Market Prices', to: '/market-prices/manage', icon: icons.marketPrices },
-        ],
-      },
+      ...(tools.length ? [{ title: 'LGU TOOLS', items: tools }] : []),
       {
         title: 'COMMUNITY',
         items: [
@@ -569,6 +598,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         navigate(item.to);
                       }}
                       style={{
+                        position: 'relative',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '14px',
@@ -591,7 +621,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <span style={{ color: active ? '#176B3A' : '#6F716C', display: 'flex' }}>
                         {item.icon}
                       </span>
-                      {!isDisplayCollapsed && <span>{item.label}</span>}
+                      {!isDisplayCollapsed && <span style={{ flex: 1 }}>{item.label}</span>}
+                      {!!item.badge && (
+                        <span aria-label={`${item.badge} waiting`} style={{ background: '#F59E0B', color: '#FFFFFF', borderRadius: 10, padding: '1px 7px', fontSize: 11, fontWeight: 800, ...(isDisplayCollapsed ? { position: 'absolute', top: 4, right: 4 } : null) }}>{item.badge}</span>
+                      )}
                     </button>
                   );
                 })}

@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { ProgramCardSkeleton } from '../components/PageSkeletons';
 import { ProgramListViewer } from '../components/ProgramListViewer';
 import { ContactLguModal } from '../components/ContactLguModal';
+import { Icon } from '../components/Icon';
 
 interface UnifiedProgram {
   id: string;
@@ -255,15 +256,15 @@ export const GovernmentProgramsPage: React.FC = () => {
   const getStatusIcon = (status: ApplicationStatus) => {
     switch (status) {
       case 'submitted':
-        return '📋';
+        return <Icon name="list" />;
       case 'under_review':
-        return '⏳';
+        return <Icon name="pending" />;
       case 'approved':
-        return '✅';
+        return <Icon name="approved" />;
       case 'rejected':
-        return '❌';
+        return <Icon name="rejected" />;
       default:
-        return 'ℹ️';
+        return <Icon name="info" />;
     }
   };
 
@@ -541,7 +542,7 @@ export const GovernmentProgramsPage: React.FC = () => {
       {/* ─── Page Header ─── */}
       <div className="programs-header-wrap" style={{ marginBottom: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <span style={{ fontSize: '26px' }}>🏛️</span>
+          <span style={{ fontSize: '26px' }}><Icon name="government" /></span>
           <h1 className="programs-title" style={{ fontSize: '32px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
             Government Cash Assistance & Grants
           </h1>
@@ -565,7 +566,7 @@ export const GovernmentProgramsPage: React.FC = () => {
           marginBottom: '28px',
         }}
       >
-        <div style={{ fontSize: '28px', flexShrink: 0 }}>📋</div>
+        <div style={{ fontSize: '28px', flexShrink: 0 }}><Icon name="list" /></div>
         <div style={{ flex: 1 }}>
           <div className="programs-rsbsa-title" style={{ fontSize: '16px', fontWeight: 800, color: '#14532D', marginBottom: '2px' }}>
             RSBSA Registration Required for All DA Programs
@@ -606,7 +607,7 @@ export const GovernmentProgramsPage: React.FC = () => {
               pointerEvents: 'none',
             }}
           >
-            🔍
+            <Icon name="search" />
           </span>
           <input
             type="text"
@@ -649,7 +650,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                 padding: 0,
               }}
             >
-              ✕
+              <Icon name="close" />
             </button>
           )}
         </div>
@@ -680,7 +681,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   transition: 'all 0.15s ease',
                 }}
               >
-                📍 My Town ({user.municipality})
+                <Icon name="location" /> My Town ({user.municipality})
               </button>
             )}
             <button
@@ -701,7 +702,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                 transition: 'all 0.15s ease',
               }}
             >
-              🌐 All Municipalities
+              <Icon name="globe" /> All Municipalities
             </button>
           </div>
         </div>
@@ -762,7 +763,7 @@ export const GovernmentProgramsPage: React.FC = () => {
             margin: '20px 0',
           }}
         >
-          <div style={{ fontSize: '50px', marginBottom: '14px' }}>🌾</div>
+          <div style={{ fontSize: '50px', marginBottom: '14px' }}><Icon name="crop" /></div>
           <h3 style={{ fontSize: '22px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
             No Submitted Applications Yet
           </h3>
@@ -839,7 +840,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                           boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
                         }}
                       >
-                        📄 SUBSIDY LIST
+                        <Icon name="file" /> SUBSIDY LIST
                       </span>
                     ) : myApp ? (
                       <span
@@ -871,7 +872,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                           boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
                         }}
                       >
-                        ⛔ Closed
+                        <Icon name="blocked" /> Closed
                       </span>
                     ) : (
                       <span
@@ -931,7 +932,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                       zIndex: 1,
                     }}
                   >
-                    <span>📍</span>
+                    <span><Icon name="location" /></span>
                     <span>{prog.municipality || 'All Municipalities'}</span>
                   </div>
                 </div>
@@ -954,7 +955,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                         gap: '4px',
                       }}
                     >
-                      🏛️ {prog.organization}
+                      <Icon name="government" /> {prog.organization}
                     </span>
                   </div>
 
@@ -1006,7 +1007,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                     </div>
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '6px', background: '#F1F5F9', color: '#334155', fontWeight: 600 }}>
-                        🆔 RSBSA Registration
+                        <Icon name="id" /> RSBSA Registration
                       </span>
                       {prog.criteria && prog.criteria.length > 1 ? (
                         <span
@@ -1024,11 +1025,11 @@ export const GovernmentProgramsPage: React.FC = () => {
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          🌾 {prog.criteria[1]}
+                          <Icon name="crop" /> {prog.criteria[1]}
                         </span>
                       ) : (
                         <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '6px', background: '#F1F5F9', color: '#334155', fontWeight: 600 }}>
-                          🌾 Smallholder
+                          <Icon name="crop" /> Smallholder
                         </span>
                       )}
                     </div>
@@ -1038,7 +1039,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   {/* Deadline Notice (beneficiary lists show when the list was last updated) */}
                   {prog.type === 'beneficiary_list' ? (
                     <div style={{ marginBottom: '16px', fontSize: '12px', color: '#1E40AF', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <span>📄</span>
+                      <span><Icon name="file" /></span>
                       <span>
                         {prog.list
                           ? `List updated ${new Date(prog.list.uploadedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
@@ -1050,12 +1051,12 @@ export const GovernmentProgramsPage: React.FC = () => {
                   <div style={{ marginBottom: '16px' }}>
                     {prog.isExpired ? (
                       <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <span>⛔</span>
+                        <span><Icon name="blocked" /></span>
                         <span>Deadline Passed: {prog.deadline} (Closed)</span>
                       </div>
                     ) : (
                       <div style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <span>⏳</span>
+                        <span><Icon name="pending" /></span>
                         <span>Application Deadline: {prog.deadline}</span>
                       </div>
                     )}
@@ -1091,7 +1092,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                             height: '38px',
                           }}
                         >
-                          🔒 {prog.municipality} Only
+                          <Icon name="lock" /> {prog.municipality} Only
                         </button>
                       ) : prog.list ? (
                         <button
@@ -1188,7 +1189,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                           height: '38px',
                         }}
                       >
-                        🔒 {prog.municipality} Only
+                        <Icon name="lock" /> {prog.municipality} Only
                       </button>
                     ) : (
                       <button
@@ -1258,7 +1259,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   zIndex: 2,
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
               {/* Floating badges on photo banner bottom */}
               <div style={{ position: 'absolute', bottom: '12px', left: '14px', right: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
@@ -1276,7 +1277,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                     gap: '4px',
                   }}
                 >
-                  🏛️ {selectedProgram.organization}
+                  <Icon name="government" /> {selectedProgram.organization}
                 </span>
                 <span
                   style={{
@@ -1292,7 +1293,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                     gap: '4px',
                   }}
                 >
-                  📍 {selectedProgram.municipality || 'All Municipalities'}
+                  <Icon name="location" /> {selectedProgram.municipality || 'All Municipalities'}
                 </span>
               </div>
             </div>
@@ -1309,7 +1310,7 @@ export const GovernmentProgramsPage: React.FC = () => {
               <>
                 {isOutOfJurisdiction(selectedProgram) ? (
                   <div style={{ padding: '14px 18px', borderRadius: '14px', background: '#FEF3C7', border: '1.5px solid #FCD34D', color: '#92400E', fontSize: '13px', fontWeight: 600, marginBottom: '22px', lineHeight: 1.5 }}>
-                    ⚠️ <strong>Not available for your area:</strong> This list is for farmers registered in <strong>{selectedProgram.municipality}</strong>. Your account is registered in <strong>{user?.municipality || 'another municipality'}</strong>.
+                    <Icon name="warning" /> <strong>Not available for your area:</strong> This list is for farmers registered in <strong>{selectedProgram.municipality}</strong>. Your account is registered in <strong>{user?.municipality || 'another municipality'}</strong>.
                   </div>
                 ) : selectedProgram.list ? (
                   <>
@@ -1396,7 +1397,7 @@ export const GovernmentProgramsPage: React.FC = () => {
 
             {isOutOfJurisdiction(selectedProgram) && (
               <div style={{ padding: '14px 18px', borderRadius: '14px', background: '#FEF3C7', border: '1.5px solid #FCD34D', color: '#92400E', fontSize: '13px', fontWeight: 600, marginBottom: '22px', lineHeight: 1.5 }}>
-                ⚠️ <strong>Jurisdiction Restriction:</strong> This subsidy is exclusively reserved for farmers with registered farm parcels in <strong>{selectedProgram.municipality}</strong>. Your account is registered in <strong>{user?.municipality || 'another municipality'}</strong>.
+                <Icon name="warning" /> <strong>Jurisdiction Restriction:</strong> This subsidy is exclusively reserved for farmers with registered farm parcels in <strong>{selectedProgram.municipality}</strong>. Your account is registered in <strong>{user?.municipality || 'another municipality'}</strong>.
               </div>
             )}
 
@@ -1418,7 +1419,7 @@ export const GovernmentProgramsPage: React.FC = () => {
 
             <div style={{ padding: '16px 20px', borderRadius: '14px', background: '#F8FAFC', border: '1px solid #E2E8F0', marginBottom: '28px' }}>
               <div style={{ fontSize: '14px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
-                📄 Required Documents to Upload:
+                <Icon name="file" /> Required Documents to Upload:
               </div>
               <div style={{ fontSize: '14px', color: '#0F172A' }}>
                 • <strong>RSBSA Card / Official Stub Photo (Required)</strong><br />
@@ -1449,7 +1450,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   className="btn btn-secondary btn-large"
                   style={{ flex: 2, borderRadius: '12px', opacity: 0.6, cursor: 'not-allowed', fontWeight: 700 }}
                 >
-                  🔒 Ineligible ({selectedProgram.municipality} Only)
+                  <Icon name="lock" /> Ineligible ({selectedProgram.municipality} Only)
                 </button>
               ) : (
                 <button
@@ -1479,7 +1480,7 @@ export const GovernmentProgramsPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="badge badge-info" style={{ fontSize: '13px' }}>
-                  🏛️ {selectedProgram.organization}
+                  <Icon name="government" /> {selectedProgram.organization}
                 </span>
                 <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 600 }}>
                   Deadline: {selectedProgram.deadline}
@@ -1502,7 +1503,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -1526,7 +1527,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   marginBottom: '20px',
                 }}
               >
-                ⚠️ {errorMsg}
+                <Icon name="warning" /> {errorMsg}
               </div>
             )}
 
@@ -1608,7 +1609,7 @@ export const GovernmentProgramsPage: React.FC = () => {
               {/* RSBSA Card Photo Attachment (MANDATORY) */}
               <div style={{ marginBottom: '22px' }}>
                 <label style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                  📷 Attach RSBSA Card / Stub Photo *
+                  <Icon name="camera" /> Attach RSBSA Card / Stub Photo *
                 </label>
                 <p style={{ fontSize: '13px', color: '#64748B', margin: '0 0 10px 0' }}>
                   Take a photo or upload an image of your RSBSA ID card, certificate, or official registry stub.
@@ -1638,7 +1639,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                     onMouseEnter={(e) => (e.currentTarget.style.borderColor = '#176B3A')}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = '#94A3B8')}
                   >
-                    <div style={{ fontSize: '36px', marginBottom: '8px' }}>🪪</div>
+                    <div style={{ fontSize: '36px', marginBottom: '8px' }}><Icon name="id" /></div>
                     <div style={{ fontSize: '15px', fontWeight: 700, color: '#1E293B', marginBottom: '4px' }}>
                       Click to Upload RSBSA Card Photo
                     </div>
@@ -1753,7 +1754,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   className="btn btn-primary"
                   style={{ flex: 2, padding: '12px', borderRadius: '12px', fontWeight: 800, fontSize: '16px' }}
                 >
-                  {submitting || uploadingImage ? 'Submitting Application...' : '🚀 Submit Application'}
+                  {submitting || uploadingImage ? 'Submitting Application...' : <><Icon name="rocket" /> Submit Application</>}
                 </button>
               </div>
             </form>
@@ -1765,7 +1766,7 @@ export const GovernmentProgramsPage: React.FC = () => {
       {successApp && (
         <div className="modal-backdrop" onClick={() => { setSuccessApp(null); setSelectedProgram(null); setIsApplying(false); }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px', borderRadius: '24px', padding: '36px', textAlign: 'center' }}>
-            <div style={{ fontSize: '54px', marginBottom: '14px' }}>🎉</div>
+            <div style={{ fontSize: '54px', marginBottom: '14px' }}><Icon name="celebrate" /></div>
 
             <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
               Application Submitted!
@@ -1839,10 +1840,10 @@ export const GovernmentProgramsPage: React.FC = () => {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                   <span className="badge badge-info" style={{ fontSize: '13px' }}>
-                    🏛️ {trackingApp.program.organization}
+                    <Icon name="government" /> {trackingApp.program.organization}
                   </span>
                   <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 600 }}>
-                    📍 {trackingApp.program.municipality || 'All Municipalities'}
+                    <Icon name="location" /> {trackingApp.program.municipality || 'All Municipalities'}
                   </span>
                 </div>
                 <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
@@ -1866,7 +1867,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -1893,7 +1894,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                 <div style={{ fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>
                   {trackingApp.application.status === 'submitted' && 'Application Submitted & Queued'}
                   {trackingApp.application.status === 'under_review' && 'Under Active LGU Review'}
-                  {trackingApp.application.status === 'approved' && 'Application Approved! 🎉'}
+                  {trackingApp.application.status === 'approved' && <>Application Approved! <Icon name="celebrate" /></>}
                   {trackingApp.application.status === 'rejected' && 'Application Not Approved'}
                 </div>
                 <div style={{ fontSize: '14px', marginTop: '4px', lineHeight: 1.4, opacity: 0.9 }}>
@@ -1985,7 +1986,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                     fontSize: '14px',
                     flexShrink: 0,
                   }}>
-                    {trackingApp.application.status === 'approved' ? '✓' : trackingApp.application.status === 'rejected' ? '✕' : '3'}
+                    {trackingApp.application.status === 'approved' ? '✓' : trackingApp.application.status === 'rejected' ? <Icon name="close" /> : '3'}
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>
@@ -2013,7 +2014,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                 }}
               >
                 <div style={{ fontSize: '13px', fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                  🏛️ Municipal Agriculture Office Evaluation Notes:
+                  <Icon name="government" /> Municipal Agriculture Office Evaluation Notes:
                 </div>
                 <div style={{ fontSize: '15px', color: '#1E293B', fontStyle: 'italic', lineHeight: 1.5, background: '#FFFFFF', padding: '12px 14px', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.06)' }}>
                   "{trackingApp.application.remarks}"
@@ -2025,7 +2026,7 @@ export const GovernmentProgramsPage: React.FC = () => {
             {trackingApp.application.status === 'approved' && (
               <div style={{ padding: '18px 20px', borderRadius: '16px', background: '#ECFDF5', border: '1.5px solid #6EE7B7', marginBottom: '26px' }}>
                 <div style={{ fontSize: '14px', fontWeight: 800, color: '#065F46', marginBottom: '6px' }}>
-                  🌾 Next Steps to Claim Subsidy / Assistance:
+                  <Icon name="crop" /> Next Steps to Claim Subsidy / Assistance:
                 </div>
                 <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13.5px', color: '#047857', lineHeight: 1.6 }}>
                   <li>Please bring your physical <strong>RSBSA Card or Certificate</strong> and <strong>1 valid Government ID</strong>.</li>
@@ -2038,7 +2039,7 @@ export const GovernmentProgramsPage: React.FC = () => {
             {/* Submitted Details Summary */}
             <div style={{ padding: '20px', borderRadius: '18px', background: '#FFFFFF', border: '1.5px solid #E2E8F0', marginBottom: '24px' }}>
               <div style={{ fontSize: '14px', fontWeight: 800, color: '#0E4A27', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                📋 Submitted Application Summary
+                <Icon name="list" /> Submitted Application Summary
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '13.5px', marginBottom: '16px' }}>
@@ -2108,7 +2109,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                               fontSize: '12px',
                             }}
                           >
-                            🔍 Click to view full size
+                            <Icon name="search" /> Click to view full size
                           </button>
                         </div>
                       </div>
@@ -2169,7 +2170,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
             <img

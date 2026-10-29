@@ -9,6 +9,8 @@ import { ProgramCardSkeleton, TableRowSkeleton } from '../components/PageSkeleto
 import { ProgramListViewer } from '../components/ProgramListViewer';
 import { formatBytes } from '../utils/formatBytes';
 import type { GovernmentProgram, ProgramApplication, ApplicationStatus, ProgramType } from '../types/program';
+import { isLguRole } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 interface ProgramStats {
   total: number;
@@ -24,7 +26,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
-  const isLguStaff = user?.role === 'lgu_staff';
+  const isLguStaff = isLguRole(user?.role);
   const assignedMunicipality = user?.municipality || '';
 
   const [programs, setPrograms] = useState<GovernmentProgram[]>([]);
@@ -512,7 +514,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   minHeight: 'unset',
                 }}
               >
-                {showCreateForm ? '✕ Close Form' : '+ Post New Program'}
+                {showCreateForm ? <><Icon name="close" /> Close Form</> : '+ Post New Program'}
               </button>
             )}
 
@@ -573,7 +575,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   fontSize: '15px',
                 }}
               >
-                📍
+                <Icon name="location" />
               </div>
               <div>
                 <div style={{ fontSize: '13px', fontWeight: 800, color: '#0E4A27' }}>
@@ -710,7 +712,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                     transition: 'all 0.15s ease',
                   }}
                 >
-                  <span>✕</span>
+                  <span><Icon name="close" /></span>
                   <span>Reset</span>
                 </button>
               </div>
@@ -745,7 +747,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 onClick={() => { setShowCreateForm(false); handleRemoveImage(); handleRemoveListFile(); }}
                 style={{ background: '#F1F5F9', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer' }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -756,9 +758,9 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 </div>
                 <div role="radiogroup" aria-labelledby="program-type-label" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                   {([
-                    ['beneficiary_list', '📄 Beneficiary list (subsidy)', 'Attach a PDF of the farmers who receive it. No application form.'],
-                    ['application', '📝 Application required (training, etc.)', 'Farmers apply and you review each application.'],
-                  ] as [ProgramType, string, string][]).map(([value, label, hint]) => {
+                    ['beneficiary_list', <><Icon name="file" /> Beneficiary list (subsidy)</>, 'Attach a PDF of the farmers who receive it. No application form.'],
+                    ['application', <><Icon name="note" /> Application required (training, etc.)</>, 'Farmers apply and you review each application.'],
+                  ] as [ProgramType, React.ReactNode, string][]).map(([value, label, hint]) => {
                     const active = programType === value;
                     return (
                       <button
@@ -819,7 +821,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   <input
                     type="text"
                     disabled
-                    value={`📍 ${assignedMunicipality || 'Malaybalay City'}`}
+                    value={assignedMunicipality || 'Malaybalay City'}
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC', color: '#0F172A', fontWeight: 700, fontSize: '13px', boxSizing: 'border-box' }}
                   />
                 </div>
@@ -870,7 +872,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                       gap: '12px',
                     }}
                   >
-                    <div style={{ fontSize: '26px' }}>🖼️</div>
+                    <div style={{ fontSize: '26px' }}><Icon name="image" /></div>
                     <div style={{ textAlign: 'left' }}>
                       <div className="program-upload-title" style={{ fontWeight: 700, color: '#166534', fontSize: '13px' }}>
                         Click to attach program photo or banner
@@ -946,7 +948,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      ✕ Remove
+                      <Icon name="close" /> Remove
                     </button>
                   </div>
                 )}
@@ -977,13 +979,13 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                       }}
                       style={{ border: '2px dashed #86EFAC', borderRadius: '12px', padding: '20px', textAlign: 'center', cursor: 'pointer', background: '#F0FDF4' }}
                     >
-                      <div style={{ fontSize: '26px' }}>📄</div>
+                      <div style={{ fontSize: '26px' }}><Icon name="file" /></div>
                       <div style={{ fontSize: '13px', fontWeight: 700, color: '#166534' }}>Click to choose the PDF list</div>
                       <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>PDF only. The maximum size is set by your administrator (10 MB by default).</div>
                     </div>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #86EFAC', background: '#F0FDF4' }}>
-                      <span style={{ fontSize: '22px' }}>📄</span>
+                      <span style={{ fontSize: '22px' }}><Icon name="file" /></span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: '13px', color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{listFile.name}</div>
                         <div style={{ fontSize: '11px', color: '#64748B' }}>{formatBytes(listFile.size)}</div>
@@ -993,14 +995,14 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                         onClick={handleRemoveListFile}
                         style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #FECACA', backgroundColor: '#FFFFFF', color: '#DC2626', fontWeight: 700, fontSize: '11px', cursor: 'pointer', minHeight: 'unset', whiteSpace: 'nowrap' }}
                       >
-                        ✕ Remove
+                        <Icon name="close" /> Remove
                       </button>
                     </div>
                   )}
                   <div style={{ marginTop: '8px', fontSize: '12px', color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px', padding: '8px 12px', lineHeight: 1.5 }}>
-                    🔒 This list will be visible to every registered farmer of {assignedMunicipality || 'your municipality'}. Keep it to name, barangay and (optionally) RSBSA number; leave out phone numbers, addresses and other ID numbers.
+                    <Icon name="lock" /> This list will be visible to every registered farmer of {assignedMunicipality || 'your municipality'}. Keep it to name, barangay and (optionally) RSBSA number; leave out phone numbers, addresses and other ID numbers.
                     <br />
-                    💡 Upload a text PDF exported from Excel or Word, not a scan, so farmers can search it for their name.
+                    <Icon name="tip" /> Upload a text PDF exported from Excel or Word, not a scan, so farmers can search it for their name.
                   </div>
                 </div>
               ) : (
@@ -1079,7 +1081,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
               color: '#64748B',
             }}
           >
-            <div style={{ fontSize: '32px', marginBottom: '8px' }}>🌾</div>
+            <div style={{ fontSize: '32px', marginBottom: '8px' }}><Icon name="crop" /></div>
             <div style={{ fontWeight: 700, fontSize: '15px', color: '#334155' }}>No Active Programs Found</div>
             <p style={{ fontSize: '13px', margin: '4px 0 12px 0' }}>
               {isLguStaff ? 'Click "+ Post New Program" above to create an agricultural assistance program.' : 'No assistance programs found for the selected geographic filter.'}
@@ -1230,7 +1232,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                               borderBottom: '1px solid #F1F5F9',
                             }}
                           >
-                            👁️ View Details
+                            <Icon name="view" /> View Details
                           </button>
                           {isListProgram(prog) ? (
                             prog.list && canManageList(prog) && (
@@ -1253,7 +1255,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                                   cursor: 'pointer',
                                 }}
                               >
-                                🗑️ Remove list
+                                <Icon name="trash" /> Remove list
                               </button>
                             )
                           ) : (
@@ -1276,7 +1278,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                                 cursor: 'pointer',
                               }}
                             >
-                              📋 Manage Applications
+                              <Icon name="list" /> Manage Applications
                             </button>
                           )}
                         </div>
@@ -1332,14 +1334,14 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                         {prog.list ? (
                           <>
                             <div title={prog.list.fileName} style={{ fontSize: '12px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              📄 {prog.list.fileName}
+                              <Icon name="file" /> {prog.list.fileName}
                             </div>
                             <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
                               {formatBytes(prog.list.size)} · updated {new Date(prog.list.uploadedAt).toLocaleDateString('en-PH', { dateStyle: 'medium' })} · v{prog.list.version}
                             </div>
                           </>
                         ) : (
-                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#B45309' }}>⚠️ No list attached yet. Farmers can't see this program's list.</div>
+                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#B45309' }}><Icon name="warning" /> No list attached yet. Farmers can't see this program's list.</div>
                         )}
                       </div>
                     ) : (
@@ -1357,7 +1359,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                     >
                       <div style={{ textAlign: 'center' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', color: '#166534' }}>
-                          <span style={{ fontSize: '11px' }}>📄</span>
+                          <span style={{ fontSize: '11px' }}><Icon name="file" /></span>
                           <strong style={{ fontSize: '13px', color: '#0F172A' }}>{stats.total}</strong>
                         </div>
                         <div style={{ fontSize: '10px', color: '#64748B', marginTop: '1px' }}>Applications</div>
@@ -1365,7 +1367,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
 
                       <div style={{ textAlign: 'center', borderLeft: '1px solid #E2E8F0', borderRight: '1px solid #E2E8F0' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', color: '#D97706' }}>
-                          <span style={{ fontSize: '11px' }}>🕒</span>
+                          <span style={{ fontSize: '11px' }}><Icon name="clock" /></span>
                           <strong style={{ fontSize: '13px', color: '#B45309' }}>{stats.pending}</strong>
                         </div>
                         <div style={{ fontSize: '10px', color: '#64748B', marginTop: '1px' }}>Pending</div>
@@ -1412,7 +1414,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                         <button
                           type="button"
                           disabled
-                          title="Only the LGU of this program's municipality or a Super Admin can change its list."
+                          title="Only the LGU of this program's municipality or a Platform Admin can change its list."
                           style={{
                             flex: 1,
                             minHeight: 'unset',
@@ -1597,7 +1599,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   fontSize: '13px',
                 }}
               >
-                🔍
+                <Icon name="search" />
               </span>
               <input
                 type="text"
@@ -1656,7 +1658,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
           </div>
         ) : filteredApplications.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '46px 20px', color: '#64748B' }}>
-            <div style={{ fontSize: '32px', marginBottom: '8px' }}>📋</div>
+            <div style={{ fontSize: '32px', marginBottom: '8px' }}><Icon name="list" /></div>
             <div style={{ fontWeight: 700, fontSize: '15px', color: '#334155', marginBottom: '4px' }}>
               No applications found for this program
             </div>
@@ -1739,7 +1741,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                               fontSize: '13px',
                             }}
                           >
-                            {copiedRsbsa === app.rsbsaNumber ? '✓' : '📋'}
+                            {copiedRsbsa === app.rsbsaNumber ? '✓' : <Icon name="list" />}
                           </button>
                         </div>
                       ) : (
@@ -1750,7 +1752,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                     {/* LOCATION: Pin icon + Municipality + Province */}
                     <td style={{ padding: '14px' }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '5px' }}>
-                        <span style={{ color: '#166534', fontSize: '13px' }}>📍</span>
+                        <span style={{ color: '#166534', fontSize: '13px' }}><Icon name="location" /></span>
                         <div>
                           <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '12px' }}>
                             {app.farmerMunicipality || user?.municipality || 'Malaybalay City'}
@@ -1765,7 +1767,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                     {/* FARM SIZE: Seedling Icon + Size in ha */}
                     <td style={{ padding: '14px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#334155', fontWeight: 600 }}>
-                        <span style={{ color: '#16A34A' }}>🌾</span>
+                        <span style={{ color: '#16A34A' }}><Icon name="crop" /></span>
                         <span>{app.farmSizeHectares || 1.5} ha</span>
                       </div>
                     </td>
@@ -1828,7 +1830,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                     {/* SUBMITTED: Calendar Icon + Date */}
                     <td style={{ padding: '14px', fontSize: '12px', color: '#64748B' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <span>📅</span>
+                        <span><Icon name="calendar" /></span>
                         <span>
                           {new Date(app.submittedAt).toLocaleDateString('en-US', {
                             month: 'short',
@@ -1916,17 +1918,17 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   fontSize: '14px',
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
             <div style={{ padding: '24px', overflowY: 'auto' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                 <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '12px', background: '#DCFCE7', color: '#166534' }}>
-                  🏛️ {viewingProgram.agency || 'Municipal Agriculture Office'}
+                  <Icon name="government" /> {viewingProgram.agency || 'Municipal Agriculture Office'}
                 </span>
                 <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#F1F5F9', color: '#475569' }}>
-                  📍 {viewingProgram.municipality || 'All Municipalities'}
+                  <Icon name="location" /> {viewingProgram.municipality || 'All Municipalities'}
                 </span>
               </div>
 
@@ -1991,7 +1993,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
 
                 <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontSize: '12px', fontWeight: 800, color: '#166534', marginBottom: '8px' }}>
-                    📄 Required Documents:
+                    <Icon name="file" /> Required Documents:
                   </div>
                   <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#334155', lineHeight: 1.5 }}>
                     {viewingProgram.requiredDocuments?.map((d, i) => (
@@ -2025,7 +2027,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                     className="btn btn-primary"
                     style={{ padding: '8px 16px', borderRadius: '8px', fontSize: '13px', fontWeight: 700 }}
                   >
-                    📋 Manage Applications
+                    <Icon name="list" /> Manage Applications
                   </button>
                 </div>
               </div>
@@ -2058,16 +2060,16 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 onClick={() => setReviewApp(null)}
                 style={{ background: '#F1F5F9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', fontSize: '16px' }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
             <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '14px', border: '1px solid #E2E8F0', marginBottom: '16px', fontSize: '13px', color: '#334155', lineHeight: 1.6 }}>
-              <div>👤 Farmer: <strong>{reviewApp.farmerName}</strong></div>
-              {reviewApp.farmerPhone && <div>📞 Contact: <strong>{reviewApp.farmerPhone}</strong></div>}
-              <div>🪪 RSBSA ID: <strong style={{ fontFamily: 'monospace', color: '#166534' }}>{reviewApp.rsbsaNumber || 'Not specified'}</strong></div>
-              <div>📍 Location: <strong>{reviewApp.farmerMunicipality || user?.municipality || 'Malaybalay City'}{reviewApp.farmerProvince ? `, ${reviewApp.farmerProvince}` : ''}</strong></div>
-              <div>🌾 Farm Specs: <strong>{reviewApp.farmSizeHectares} ha</strong> — {reviewApp.cropsGrown.join(', ')}</div>
+              <div><Icon name="user" /> Farmer: <strong>{reviewApp.farmerName}</strong></div>
+              {reviewApp.farmerPhone && <div><Icon name="phone" /> Contact: <strong>{reviewApp.farmerPhone}</strong></div>}
+              <div><Icon name="id" /> RSBSA ID: <strong style={{ fontFamily: 'monospace', color: '#166534' }}>{reviewApp.rsbsaNumber || 'Not specified'}</strong></div>
+              <div><Icon name="location" /> Location: <strong>{reviewApp.farmerMunicipality || user?.municipality || 'Malaybalay City'}{reviewApp.farmerProvince ? `, ${reviewApp.farmerProvince}` : ''}</strong></div>
+              <div><Icon name="crop" /> Farm Specs: <strong>{reviewApp.farmSizeHectares} ha</strong> — {reviewApp.cropsGrown.join(', ')}</div>
             </div>
 
             {/* Attached RSBSA Document Preview */}
@@ -2081,7 +2083,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 <div style={{ marginBottom: '18px', background: '#F0FDF4', padding: '12px', borderRadius: '12px', border: '1.5px solid #86EFAC' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '12px', fontWeight: 800, color: '#166534' }}>
-                      📸 Attached RSBSA Card / Document:
+                      <Icon name="camera" /> Attached RSBSA Card / Document:
                     </span>
                     <a
                       href={fullUrl}
@@ -2119,9 +2121,9 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   onChange={(e) => setReviewStatus(e.target.value as ApplicationStatus)}
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '14px', fontWeight: 600, backgroundColor: '#FFFFFF' }}
                 >
-                  <option value="under_review">⏳ Under Review</option>
+                  <option value="under_review">Under Review</option>
                   <option value="approved">✓ Approved</option>
-                  <option value="rejected">✕ Rejected</option>
+                  <option value="rejected">Rejected</option>
                 </select>
               </div>
 

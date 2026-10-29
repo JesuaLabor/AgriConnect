@@ -1,4 +1,5 @@
-export type Role = 'farmer' | 'buyer' | 'supplier' | 'lgu_staff' | 'super_admin';
+// 'super_admin' is the Platform Admin (the stored value is kept); 'tenant_admin' is a municipality's or city's own admin.
+export type Role = 'farmer' | 'buyer' | 'supplier' | 'lgu_staff' | 'tenant_admin' | 'super_admin';
 
 export interface User {
   id: string;
@@ -25,6 +26,12 @@ export interface User {
   bankAccountName?: string;
   bankQrUrl?: string;
   isVerified?: boolean;
+  // Multi-tenant: the municipality/city the account belongs to, and (LGU staff only) what it may do.
+  tenantId?: string;
+  permissions?: string[];
+  /** Job title in the LGU, for example "Municipal Agriculturist". A label only; it grants nothing. */
+  position?: string;
+  mustSetPassword?: boolean;
   status: 'pending' | 'approved' | 'rejected' | 'suspended';
   createdAt: string;
   updatedAt: string;
@@ -55,6 +62,7 @@ export interface LoginPayload {
 export interface UpdateProfilePayload {
   firstName?: string;
   lastName?: string;
+  position?: string; // applied only to a Municipal/City Admin's own profile
   phone?: string;
   region?: string;
   province?: string;

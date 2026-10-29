@@ -5,6 +5,7 @@ import { api } from '../api';
 import type { Role } from '../types/auth';
 import { Spinner } from '../components/Spinner';
 import { NotificationBell } from '../components/NotificationBell';
+import { Icon } from '../components/Icon';
 
 export const DashboardScreen: React.FC = () => {
   const { user, logout } = useAuth();
@@ -38,7 +39,8 @@ export const DashboardScreen: React.FC = () => {
     buyer: 'Wholesale Buyer',
     supplier: 'Agri Supplier',
     lgu_staff: 'LGU Agriculture Officer',
-    super_admin: 'Super Admin',
+    tenant_admin: 'Municipal / City Admin',
+    super_admin: 'Platform Admin',
   };
 
   return (
@@ -47,7 +49,7 @@ export const DashboardScreen: React.FC = () => {
       <div className="dash-hero">
         <div className="dash-brand-row">
           <div className="dash-brand">
-            <div className="dash-logo-badge">🌾</div>
+            <div className="dash-logo-badge"><Icon name="crop" /></div>
             <span className="dash-app-name">AgriConnect</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -62,12 +64,12 @@ export const DashboardScreen: React.FC = () => {
           <div className="role-dot" />
           <span className="role-chip-text">{roleLabelMap[user.role] ?? user.role}</span>
         </div>
-        <div className="greeting-title">Welcome back, {user.firstName} 👋</div>
+        <div className="greeting-title">Welcome back, {user.firstName} </div>
         <div className="greeting-sub">
           {user.region ? `Regional Hub: ${user.region}` : 'Philippine Agricultural Ecosystem'}
         </div>
         <div className="tip-pill">
-          <span>☀️</span>
+          <span><Icon name="sun" /></span>
           <span>Good harvest weather reported in Central Luzon</span>
         </div>
       </div>
@@ -77,22 +79,22 @@ export const DashboardScreen: React.FC = () => {
         <div className="section-title" style={{ marginBottom: 12 }}>Quick Actions</div>
         <div className="quick-grid">
           <button className="quick-card" onClick={() => navigate('/marketplace')}>
-            <div className="quick-icon-wrap" style={{ background: '#d4ead9' }}>🏪</div>
+            <div className="quick-icon-wrap" style={{ background: '#d4ead9' }}><Icon name="store" /></div>
             <div className="quick-title">Marketplace</div>
             <div className="quick-sub">Crops & Produce</div>
           </button>
           <button className="quick-card" onClick={() => navigate('/community')}>
-            <div className="quick-icon-wrap" style={{ background: '#f3e8ff' }}>💬</div>
+            <div className="quick-icon-wrap" style={{ background: '#f3e8ff' }}><Icon name="message" /></div>
             <div className="quick-title">Forum</div>
             <div className="quick-sub">Community Q&A</div>
           </button>
           <button className="quick-card" onClick={() => navigate('/supply')}>
-            <div className="quick-icon-wrap" style={{ background: '#f2ede3' }}>🚜</div>
+            <div className="quick-icon-wrap" style={{ background: '#f2ede3' }}><Icon name="tractor" /></div>
             <div className="quick-title">Supplies</div>
             <div className="quick-sub">Seeds & Tools</div>
           </button>
           <button className="quick-card" onClick={() => navigate('/financial')}>
-            <div className="quick-icon-wrap" style={{ background: '#dbeafe' }}>📒</div>
+            <div className="quick-icon-wrap" style={{ background: '#dbeafe' }}><Icon name="ledger" /></div>
             <div className="quick-title">Finances</div>
             <div className="quick-sub">Income & Expense</div>
           </button>
@@ -120,7 +122,7 @@ export const DashboardScreen: React.FC = () => {
                 <div className="preview-title">{p.commodity}</div>
                 <div className="price-tag">₱{p.price} / {p.unit}</div>
               </div>
-              <div className="preview-sub">📍 {p.region}</div>
+              <div className="preview-sub"><Icon name="location" /> {p.region}</div>
             </div>
           ))
         )}

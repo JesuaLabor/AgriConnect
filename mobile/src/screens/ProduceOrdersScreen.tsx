@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { Spinner } from '../components/Spinner';
+import { Icon } from '../components/Icon';
 
 interface ProduceTx {
   id: string;
@@ -79,13 +80,13 @@ export const ProduceOrdersScreen: React.FC = () => {
   const getStatusBadge = (status: ProduceTx['status']) => {
     switch (status) {
       case 'pending':
-        return <span className="pending-badge" style={{ background: '#fef3c7', color: '#b45309' }}>⏳ Pending</span>;
+        return <span className="pending-badge" style={{ background: '#fef3c7', color: '#b45309' }}><Icon name="pending" /> Pending</span>;
       case 'confirmed':
         return <span className="category-badge" style={{ background: '#dbeafe', color: '#1d4ed8' }}>✓ Confirmed</span>;
       case 'completed':
         return <span className="category-badge" style={{ background: '#dcfce7', color: '#15803d' }}>★ Completed</span>;
       case 'cancelled':
-        return <span className="pending-badge" style={{ background: '#fee2e2', color: '#b91c1c' }}>✕ Cancelled</span>;
+        return <span className="pending-badge" style={{ background: '#fee2e2', color: '#b91c1c' }}><Icon name="close" /> Cancelled</span>;
     }
   };
 
@@ -137,7 +138,7 @@ export const ProduceOrdersScreen: React.FC = () => {
           <Spinner />
         ) : filteredOrders.length === 0 ? (
           <div className="empty-card">
-            <div className="empty-icon">📦</div>
+            <div className="empty-icon"><Icon name="package" /></div>
             <div className="empty-title">No crop orders found</div>
             <div className="empty-desc">
               {selectedTab === 'All'
@@ -183,7 +184,7 @@ export const ProduceOrdersScreen: React.FC = () => {
                     marginBottom: 8,
                     border: '1px solid #f1f5f9',
                   }}>
-                    💬 {ord.contactMessage}
+                    <Icon name="message" /> {ord.contactMessage}
                   </div>
                 )}
 
@@ -211,7 +212,7 @@ export const ProduceOrdersScreen: React.FC = () => {
                       disabled={updatingId === ord.id}
                       onClick={() => handleUpdateStatus(ord.id, 'cancelled')}
                     >
-                      {updatingId === ord.id ? 'Cancelling...' : '✕ Cancel Request'}
+                      {updatingId === ord.id ? 'Cancelling...' : <><Icon name="close" /> Cancel Request</>}
                     </button>
                   )}
 
@@ -239,7 +240,7 @@ export const ProduceOrdersScreen: React.FC = () => {
                         disabled={updatingId === ord.id}
                         onClick={() => handleUpdateStatus(ord.id, 'cancelled')}
                       >
-                        ✕ Reject
+                        <Icon name="close" /> Reject
                       </button>
                     </>
                   )}

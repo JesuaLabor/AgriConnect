@@ -6,12 +6,12 @@ import type { Role } from '../types/auth';
 
 import { LocationSelector } from '../components/LocationSelector';
 import agriConnectLogo from '../assets/AgriConnect.png';
+import { Icon } from '../components/Icon';
 
-const rolesList: { role: Role; title: string; desc: string; icon: string }[] = [
-  { role: 'farmer', title: 'Farmer', desc: 'Sell produce and access live market rates', icon: '🧑‍🌾' },
-  { role: 'buyer', title: 'Buyer', desc: 'Source fresh crops and livestock directly', icon: '📦' },
-  { role: 'supplier', title: 'Supplier', desc: 'Sell seeds, fertilizers, and machinery', icon: '🏪' },
-  { role: 'lgu_staff', title: 'LGU Staff', desc: 'Coordinate regional agricultural programs', icon: '🏛️' },
+const rolesList: { role: Role; title: string; desc: string; icon: React.ReactNode }[] = [
+  { role: 'farmer', title: 'Farmer', desc: 'Sell produce and access live market rates', icon: <Icon name="farmer" /> },
+  { role: 'buyer', title: 'Buyer', desc: 'Source fresh crops and livestock directly', icon: <Icon name="package" /> },
+  { role: 'supplier', title: 'Supplier', desc: 'Sell seeds, fertilizers, and machinery', icon: <Icon name="store" /> },
 ];
 
 export const RegisterPage: React.FC = () => {
@@ -53,7 +53,7 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    if (!region || !province || !municipality || (role !== 'lgu_staff' && !barangay)) {
+    if (!region || !province || !municipality || !barangay) {
       toastWarning('Incomplete Location', 'Please select your region, province, municipality, and barangay.');
       return;
     }
@@ -75,7 +75,7 @@ export const RegisterPage: React.FC = () => {
         region,
         province,
         municipality,
-        barangay: role === 'lgu_staff' ? '' : barangay,
+        barangay,
       });
       if (res && (res as any).token) {
         toastSuccess('Registration Successful!', 'Welcome to AgriConnect!');
@@ -93,10 +93,9 @@ export const RegisterPage: React.FC = () => {
   };
 
   const selectedRole = rolesList.find((r) => r.role === role);
-  const approverText =
-    role === 'lgu_staff'
-      ? 'DA (Department of Agriculture) Administrators'
-      : `LGU Officers of ${municipality || 'your municipality'}, ${province || 'your province'}`;
+  // Staff accounts are created by a municipality's administrator, so everyone who registers here is approved by
+  // the LGU staff of the place they chose.
+  const approverText = `LGU Officers of ${municipality || 'your municipality'}, ${province || 'your province'}`;
 
   if (isPendingApproval) {
     return (
@@ -120,12 +119,12 @@ export const RegisterPage: React.FC = () => {
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: '48px', marginBottom: '16px' }}>⏳</div>
+          <div style={{ fontSize: '48px', marginBottom: '16px' }}><Icon name="pending" /></div>
           <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', marginBottom: '12px' }}>
             Registration Submitted!
           </h2>
           <p style={{ color: 'var(--color-text-muted)', fontSize: '15px', lineHeight: 1.6, marginBottom: '24px' }}>
-            Your account as <strong style={{ color: 'var(--color-text)' }}>{selectedRole?.title}</strong> for <strong style={{ color: 'var(--color-text)' }}>{role === 'lgu_staff' ? `${municipality}, ${province} (${region})` : `Brgy. ${barangay}, ${municipality}, ${province} (${region})`}</strong> has been registered.
+            Your account as <strong style={{ color: 'var(--color-text)' }}>{selectedRole?.title}</strong> for <strong style={{ color: 'var(--color-text)' }}>{`Brgy. ${barangay}, ${municipality}, ${province} (${region})`}</strong> has been registered.
             <br />
             <br />
             It is currently <span style={{ color: '#d97706', fontWeight: 700 }}>Pending Approval</span> by the <strong>{approverText}</strong>. You will be able to log in once your account has been reviewed and approved.
@@ -329,26 +328,20 @@ export const RegisterPage: React.FC = () => {
           <div className="form-group" style={{ marginBottom: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
               <label className="form-label" style={{ marginBottom: 0 }}>
-                {role === 'lgu_staff' ? 'Municipal Jurisdiction' : 'Location'}
+                Location
               </label>
-              {role === 'lgu_staff' && (
-                <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: 500 }}>
-                  (Administered at municipal level)
-                </span>
-              )}
             </div>
             <LocationSelector
               region={region}
               province={province}
               municipality={municipality}
               barangay={barangay}
-              excludeBarangay={role === 'lgu_staff'}
               progressive={true}
               onChange={(r, p, m, b) => {
                 setRegion(r);
                 setProvince(p);
                 setMunicipality(m);
-                setBarangay(role === 'lgu_staff' ? '' : b);
+                setBarangay(b);
               }}
             />
           </div>

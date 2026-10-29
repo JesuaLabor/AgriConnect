@@ -4,28 +4,13 @@ import { priceApi } from '../api/price';
 import { useAuth } from '../contexts/AuthContext';
 import { PriceChart } from '../components/PriceChart';
 import { Skeleton } from '../components/Skeleton';
+import { cropApi } from '../api/crop';
+import { CropGlyph } from '../components/CropPicker';
+import type { Crop } from '../types/crop';
 import type { MarketPrice } from '../types/price';
 
-interface CropOption {
-  name: string;
-  cleanName: string;
-  icon: string;
-}
-
-const cropsList: CropOption[] = [
-  { name: 'Yellow Corn (Mais)', cleanName: 'Yellow Corn', icon: '🌽' },
-  { name: 'White Corn', cleanName: 'White Corn', icon: '🌽' },
-  { name: 'Palay (Paddy Rice)', cleanName: 'Palay', icon: '🌾' },
-  { name: 'Milled Rice (Regular)', cleanName: 'Milled Rice', icon: '🍚' },
-  { name: 'Tomato (Kamatis)', cleanName: 'Tomato', icon: '🍅' },
-  { name: 'Eggplant (Talong)', cleanName: 'Eggplant', icon: '🍆' },
-  { name: 'Red Onion (Sibuyas)', cleanName: 'Red Onion', icon: '🧅' },
-  { name: 'Garlic (Bawang)', cleanName: 'Garlic', icon: '🧄' },
-  { name: 'Cabbage (Repolyo)', cleanName: 'Cabbage', icon: '🥬' },
-  { name: 'Banana (Lakatan)', cleanName: 'Banana', icon: '🍌' },
-];
-
 import { getRegions } from '../data/philippineLocations';
+import { Icon } from '../components/Icon';
 
 const philippineRegions = [
   'All Regions',
@@ -77,7 +62,22 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
     }
   };
 
-  const [selectedCrop, setSelectedCrop] = useState<CropOption>(cropsList[0]);
+  // The crops come from the platform catalog, so every municipality's prices line up under the same names.
+  const [crops, setCrops] = useState<Crop[]>([]);
+  const [cropsLoaded, setCropsLoaded] = useState(false);
+  const [selectedCropId, setSelectedCropId] = useState('');
+  useEffect(() => {
+    cropApi.list().then((list) => {
+      setCrops(list);
+      setSelectedCropId((cur) => cur || list[0]?.id || '');
+    }).catch((err) => console.error('Failed to load crops:', err)).finally(() => setCropsLoaded(true));
+  }, []);
+  const catalogCrop = crops.find((c) => c.id === selectedCropId);
+  const selectedCrop = {
+    id: catalogCrop?.id ?? '',
+    name: catalogCrop ? (catalogCrop.localNames[0] ? `${catalogCrop.name} (${catalogCrop.localNames[0]})` : catalogCrop.name) : 'this crop',
+    cleanName: catalogCrop?.name ?? 'this crop',
+  };
   const [selectedRegion, setSelectedRegion] = useState('All Regions');
   const [timeframe, setTimeframe] = useState<'7d' | '30d' | '3m' | '1y'>('30d');
   const [prices, setPrices] = useState<MarketPrice[]>([]);
@@ -88,10 +88,15 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
   const [harvestQuantity, setHarvestQuantity] = useState<number>(100);
 
   const fetchPriceHistory = async () => {
+    if (!selectedCropId) {
+      setPrices([]);
+      setLoading(!cropsLoaded);
+      return;
+    }
     setLoading(true);
     try {
       const data = await priceApi.listHistory({
-        cropName: selectedCrop.cleanName,
+        cropId: selectedCropId,
         region: selectedRegion !== 'All Regions' ? selectedRegion : undefined,
       });
       setPrices(data);
@@ -104,7 +109,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
 
   useEffect(() => {
     fetchPriceHistory();
-  }, [selectedCrop, selectedRegion]);
+  }, [selectedCropId, cropsLoaded, selectedRegion]);
 
   const latestRecord = prices.length > 0 ? prices[prices.length - 1] : null;
   const currentBasePrice = latestRecord?.price || 25;
@@ -151,7 +156,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                   gap: '5px',
                 }}
               >
-                <span>🌾</span> Agricultural Price Bulletin
+                <span><Icon name="crop" /></span> Agricultural Price Bulletin
               </span>
               <span
                 style={{
@@ -164,7 +169,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                   border: '1px solid #CBD5E1',
                 }}
               >
-                📍 {userRegion}
+                <Icon name="location" /> {userRegion}
               </span>
             </div>
 
@@ -210,7 +215,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                 minHeight: 'unset',
               }}
             >
-              <span>🏷️</span>
+              <span><Icon name="tag" /></span>
               <span>Today's Market Prices</span>
             </button>
 
@@ -234,7 +239,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                 minHeight: 'unset',
               }}
             >
-              <span>📈</span>
+              <span><Icon name="trend" /></span>
               <span>Price Trends & History</span>
             </button>
           </div>
@@ -255,13 +260,13 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
       >
         <div className="price-filter-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
           <div className="price-filter-label" style={{ fontSize: '12px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            🌾 Select Commodity to Monitor:
+            <Icon name="crop" /> Select Commodity to Monitor:
           </div>
 
           {/* Region Quick Selector Dropdown */}
           <div className="price-region-selector-wrap" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span className="price-region-label" style={{ fontSize: '12px', fontWeight: 700, color: '#64748B' }}>
-              📍 Regional Market:
+              <Icon name="location" /> Regional Market:
             </span>
             <select
               value={selectedRegion}
@@ -282,7 +287,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
             >
               {philippineRegions.map((r) => (
                 <option key={r} value={r}>
-                  {r === 'All Regions' ? '🌐 All Regions (National Overview)' : r}
+                  {r === 'All Regions' ? <><Icon name="globe" /> All Regions (National Overview)</> : r}
                 </option>
               ))}
             </select>
@@ -291,13 +296,17 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
 
         {/* Scrollable Quick Crop Chips */}
         <div className="price-crops-scroll" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-          {cropsList.map((crop) => {
-            const isSelected = selectedCrop.cleanName === crop.cleanName;
+          {cropsLoaded && crops.length === 0 && (
+            <span style={{ fontSize: '13px', color: '#64748B' }}>No crops are listed yet.</span>
+          )}
+          {crops.map((crop) => {
+            const isSelected = selectedCropId === crop.id;
             return (
               <button
-                key={crop.name}
+                key={crop.id}
                 type="button"
-                onClick={() => setSelectedCrop(crop)}
+                aria-pressed={isSelected}
+                onClick={() => setSelectedCropId(crop.id)}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -316,7 +325,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                   boxShadow: isSelected ? '0 3px 8px rgba(22, 101, 52, 0.2)' : 'none',
                 }}
               >
-                <span style={{ fontSize: '16px' }}>{crop.icon}</span>
+                <span style={{ fontSize: '16px' }}><CropGlyph crop={crop} /></span>
                 <span>{crop.name}</span>
               </button>
             );
@@ -376,9 +385,9 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
               </div>
 
               <div style={{ fontSize: '13px', color: '#475569', marginTop: '10px', lineHeight: 1.4 }}>
-                <div>📍 {latestRecord?.marketLocation || 'Central Agri-Trading Post'}</div>
+                <div><Icon name="location" /> {latestRecord?.marketLocation || 'Central Agri-Trading Post'}</div>
                 <div style={{ color: '#94A3B8', fontSize: '12px', marginTop: '2px' }}>
-                  📅 Verified on {latestRecord?.recordedAt ? new Date(latestRecord.recordedAt).toLocaleDateString() : 'Today'}
+                  <Icon name="calendar" /> Verified on {latestRecord?.recordedAt ? new Date(latestRecord.recordedAt).toLocaleDateString() : 'Today'}
                 </div>
               </div>
             </div>
@@ -466,7 +475,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
               </div>
 
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#0F172A', margin: '10px 0 6px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>🟢</span> Stable Wholesale Demand
+                <span><Icon name="dot" size="0.75em" color="#16A34A" fill="#16A34A" /></span> Stable Wholesale Demand
               </div>
 
               <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
@@ -490,7 +499,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                  🧮 Farmer Price Benchmark & Revenue Calculator
+                  <Icon name="calculator" /> Farmer Price Benchmark & Revenue Calculator
                 </h2>
                 <p style={{ fontSize: '13px', color: '#64748B', margin: '4px 0 0 0' }}>
                   Simulate your target selling price and harvest volume to evaluate revenue and market alignment.
@@ -621,7 +630,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                   gap: '8px',
                 }}
               >
-                <span>{myListingPrice < currentBasePrice ? '✓' : myListingPrice === currentBasePrice ? '⚖️' : '⚠️'}</span>
+                <span>{myListingPrice < currentBasePrice ? '✓' : myListingPrice === currentBasePrice ? <Icon name="scale" /> : <Icon name="warning" />}</span>
                 <span>
                   {myListingPrice < currentBasePrice
                     ? `Very Competitive! (₱${(currentBasePrice - myListingPrice).toFixed(2)} / ${unit} below official market average). Great for fast inventory turnover.`
@@ -647,7 +656,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                  🗺️ Inter-Regional Market Comparison for {selectedCrop.name}
+                  <Icon name="map" /> Inter-Regional Market Comparison for {selectedCrop.name}
                 </h2>
                 <p style={{ color: '#64748B', fontSize: '13px', marginTop: '4px' }}>
                   Compare prevailing commodity wholesale rates across key trading terminals in the Philippines.
@@ -787,7 +796,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                 Volatility & Market Risk
               </div>
               <div style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A', margin: '6px 0 2px 0' }}>
-                🟢 Low Volatility
+                <Icon name="dot" size="0.75em" color="#16A34A" fill="#16A34A" /> Low Volatility
               </div>
               <div style={{ fontSize: '12px', color: '#64748B' }}>
                 Predictable price curve; ideal for forward crop contracts.
@@ -809,7 +818,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                 Seasonal Trading Advisory
               </div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#0F172A', margin: '6px 0 2px 0' }}>
-                🌾 Favorable Window
+                <Icon name="crop" /> Favorable Window
               </div>
               <div style={{ fontSize: '12px', color: '#64748B' }}>
                 Demand is climbing as wet season harvesting concludes.
@@ -892,12 +901,12 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
             }}
           >
             <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A', marginBottom: '12px' }}>
-              💡 Agronomic Market Intelligence & Cycle Analysis
+              <Icon name="tip" /> Agronomic Market Intelligence & Cycle Analysis
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
               <div>
                 <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', marginBottom: '6px' }}>
-                  📅 Peak Harvest Season Impact
+                  <Icon name="calendar" /> Peak Harvest Season Impact
                 </h4>
                 <p style={{ fontSize: '13px', color: '#64748B', lineHeight: 1.5, margin: 0 }}>
                   For {selectedCrop.cleanName}, regional harvest peaks typically bring temporary dips in farmgate prices. Farmers with safe drying/storage facilities benefit by holding stock 3–4 weeks for higher returns.
@@ -906,7 +915,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
 
               <div>
                 <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', marginBottom: '6px' }}>
-                  🚚 Wholesale Freight & Logistics Advice
+                  <Icon name="delivery" /> Wholesale Freight & Logistics Advice
                 </h4>
                 <p style={{ fontSize: '13px', color: '#64748B', lineHeight: 1.5, margin: 0 }}>
                   Shipping directly to major regional food terminals in Bukidnon and Cagayan de Oro yields 8–15% higher net margins than selling at remote farmgate gates.

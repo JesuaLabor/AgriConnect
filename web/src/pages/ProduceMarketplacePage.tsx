@@ -9,12 +9,14 @@ import type { ProduceListing, ProduceTransaction } from '../types/produce';
 import { MarketplaceGridSkeleton } from '../components/PageSkeletons';
 import gcashLogo from '../assets/gcash.png';
 import mayaLogo from '../assets/maya.webp';
+import { isLguRole } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 const categories = [
-  { label: 'All Products', icon: '🌱' },
-  { label: 'Vegetables', icon: '🥬' },
+  { label: 'All Products', icon: <Icon name="seedling" /> },
+  { label: 'Vegetables', icon: <Icon name="leaf" /> },
   { label: 'Fruits', icon: '🍌' },
-  { label: 'Grains & Cereals', icon: '🌾' },
+  { label: 'Grains & Cereals', icon: <Icon name="crop" /> },
   { label: 'Root Crops', icon: '🥔' },
   { label: 'Livestock & Poultry', icon: '🐓' },
   { label: 'Fisheries', icon: '🐟' },
@@ -238,7 +240,7 @@ export const ProduceMarketplacePage: React.FC = () => {
     }, 1500);
 
     toastSuccess(
-      'Added to Crop Cart! 🧺',
+      'Added to Crop Cart!',
       `${qty} ${item.unit || 'kg'} of "${item.cropName}" added to your cart (${newQty}${item.unit || 'kg'} total).`
     );
   };
@@ -374,7 +376,7 @@ export const ProduceMarketplacePage: React.FC = () => {
           className="marketplace-channel-btn active"
           aria-label="Farm Produce and Crops marketplace"
         >
-          <span className="channel-icon">🌾</span>
+          <span className="channel-icon"><Icon name="crop" /></span>
           <span className="channel-label">Farm Produce</span>
         </button>
 
@@ -384,7 +386,7 @@ export const ProduceMarketplacePage: React.FC = () => {
           className="marketplace-channel-btn"
           aria-label="Agri Supplies and Inputs store"
         >
-          <span className="channel-icon">🏪</span>
+          <span className="channel-icon"><Icon name="store" /></span>
           <span className="channel-label">Agri Supplies</span>
         </button>
       </div>
@@ -397,7 +399,7 @@ export const ProduceMarketplacePage: React.FC = () => {
               Farm Produce & Harvests
             </h1>
             <p className="marketplace-header-subtitle">
-              {user?.role === 'lgu_staff'
+              {isLguRole(user?.role)
                 ? 'Browse and monitor fresh harvests listed by verified local farmers in your jurisdiction.'
                 : user?.role === 'farmer'
                   ? 'Explore market listings, compare regional harvest prices, or post your new crops.'
@@ -419,7 +421,7 @@ export const ProduceMarketplacePage: React.FC = () => {
       {/* ─── Search Field & Category Pills ─── */}
       <div className="marketplace-search-card">
         <div className="marketplace-search-wrapper">
-          <span className="marketplace-search-icon">🔍</span>
+          <span className="marketplace-search-icon"><Icon name="search" /></span>
           <input
             type="text"
             value={search}
@@ -435,7 +437,7 @@ export const ProduceMarketplacePage: React.FC = () => {
               className="marketplace-search-clear"
               aria-label="Clear search text"
             >
-              ✕
+              <Icon name="close" />
             </button>
           )}
         </div>
@@ -487,7 +489,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                   />
                   {qtyInCart > 0 && (
                     <div className="marketplace-cart-badge">
-                      🛒 {qtyInCart} <span className="marketplace-cart-badge-text">{item.unit || 'kg'} in cart</span>
+                      <Icon name="cart" /> {qtyInCart} <span className="marketplace-cart-badge-text">{item.unit || 'kg'} in cart</span>
                     </div>
                   )}
                 </div>
@@ -496,10 +498,10 @@ export const ProduceMarketplacePage: React.FC = () => {
                   {/* Row 1: Overline Seller Identity & Location */}
                   <div
                     className="marketplace-card-seller"
-                    title={`Farmer: ${item.farmerName || item.sellerName || 'Verified Farmer'} • 📍 ${item.location || 'Northern Mindanao'}`}
+                    title={`Farmer: ${item.farmerName || item.sellerName || 'Verified Farmer'} • ${item.location || 'Northern Mindanao'}`}
                   >
-                    <span className="marketplace-seller-name-full">Farmer: {item.farmerName || item.sellerName || 'Verified Farmer'}{item.location ? ` • 📍 ${item.location}` : ' • 📍 Northern Mindanao'}</span>
-                    <span className="marketplace-seller-name-compact">🧑‍🌾 {item.farmerName || item.sellerName || 'Verified Farmer'}</span>
+                    <span className="marketplace-seller-name-full">Farmer: {item.farmerName || item.sellerName || 'Verified Farmer'}{item.location ? <> • <Icon name="location" /> {item.location}</> : <> • <Icon name="location" /> Northern Mindanao</>}</span>
+                    <span className="marketplace-seller-name-compact"><Icon name="farmer" /> {item.farmerName || item.sellerName || 'Verified Farmer'}</span>
                   </div>
 
                   {/* Row 2: Product Name */}
@@ -530,13 +532,13 @@ export const ProduceMarketplacePage: React.FC = () => {
                         <span className="marketplace-stock-compact">{item.quantity} {item.unit || 'kg'}</span>
                       </span>
                     ) : (
-                      <span style={{ color: '#DC2626' }}>✕ Out of Stock</span>
+                      <span style={{ color: '#DC2626' }}><Icon name="close" /> Out of Stock</span>
                     )}
                   </div>
 
                   {/* Row 5.5: Location Origin Line */}
                   <div className="marketplace-card-location" title={item.location || 'Northern Mindanao'}>
-                    <span className="marketplace-loc-pin">📍</span>
+                    <span className="marketplace-loc-pin"><Icon name="location" /></span>
                     <span className="marketplace-loc-text">{item.location || 'Northern Mindanao'}</span>
                   </div>
 
@@ -548,11 +550,11 @@ export const ProduceMarketplacePage: React.FC = () => {
                         onClick={() => navigate('/produce/manage')}
                         className="marketplace-btn-own"
                       >
-                        🌱 <span className="marketplace-btn-manage-full">Your Listing (Manage)</span><span className="marketplace-btn-manage-compact">Manage</span>
+                        <Icon name="seedling" /> <span className="marketplace-btn-manage-full">Your Listing (Manage)</span><span className="marketplace-btn-manage-compact">Manage</span>
                       </button>
                     ) : !isPurchaser ? (
                       <div className="marketplace-btn-view">
-                        🌾 <span className="marketplace-btn-view-full">View Crop Details</span><span className="marketplace-btn-view-compact">Details</span>
+                        <Icon name="crop" /> <span className="marketplace-btn-view-full">View Crop Details</span><span className="marketplace-btn-view-compact">Details</span>
                       </div>
                     ) : (
                       <div className="marketplace-action-grid">
@@ -562,7 +564,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                           className="btn btn-secondary marketplace-btn-chat"
                           title={`Chat with ${item.farmerName || item.sellerName || 'Farmer'}`}
                         >
-                          <span>💬</span>
+                          <span><Icon name="message" /></span>
                           <span className="marketplace-btn-text"> Chat</span>
                         </button>
 
@@ -578,7 +580,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                           }}
                           title="Add to cart"
                         >
-                          <span>{isRecentlyAdded ? '✓' : '🛒'}</span>
+                          <span>{isRecentlyAdded ? '✓' : <Icon name="cart" />}</span>
                           <span className="marketplace-btn-text">
                             {isRecentlyAdded ? ' Added!' : qtyInCart > 0 ? ` (${qtyInCart})` : ' Cart'}
                           </span>
@@ -593,7 +595,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                           disabled={(item.quantity || 0) <= 0}
                           className="btn btn-primary marketplace-btn-buy"
                         >
-                          <span>🛍️</span>
+                          <span><Icon name="bag" /></span>
                           <span> Buy</span>
                         </button>
                       </div>
@@ -606,7 +608,7 @@ export const ProduceMarketplacePage: React.FC = () => {
         </div>
       ) : (
         <div className="card" style={{ padding: '60px', textAlign: 'center' }}>
-          <div style={{ fontSize: '64px', marginBottom: '12px' }}>🌱</div>
+          <div style={{ fontSize: '64px', marginBottom: '12px' }}><Icon name="seedling" /></div>
           <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
             No crops found in this category
           </h2>
@@ -631,7 +633,7 @@ export const ProduceMarketplacePage: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, overflow: 'hidden' }}>
                 <div className="produce-buy-modal-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ fontSize: '20px' }}>🎉</span>
+                    <span style={{ fontSize: '20px' }}><Icon name="celebrate" /></span>
                     <span style={{ fontSize: '16px', fontWeight: 800, color: '#16A34A' }}>Order Confirmed</span>
                   </div>
                   <button
@@ -639,7 +641,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                     className="produce-buy-modal-close-btn"
                     aria-label="Close modal"
                   >
-                    ✕
+                    <Icon name="close" />
                   </button>
                 </div>
 
@@ -696,7 +698,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                       <span style={{ fontSize: '13px', color: 'var(--color-text-secondary, #64748B)', fontWeight: 600 }}>Farmer / Seller</span>
                       <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--color-text, #1A1C1A)' }}>
-                        👤 {placedOrder.farmerName || selectedListing.sellerName || 'Verified Farmer'}
+                        <Icon name="user" /> {placedOrder.farmerName || selectedListing.sellerName || 'Verified Farmer'}
                       </span>
                     </div>
 
@@ -734,7 +736,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                           color: 'var(--color-text-secondary, #525450)',
                         }}
                       >
-                        📍 <strong>Details:</strong> {placedOrder.contactMessage}
+                        <Icon name="location" /> <strong>Details:</strong> {placedOrder.contactMessage}
                       </div>
                     )}
                   </div>
@@ -785,9 +787,9 @@ export const ProduceMarketplacePage: React.FC = () => {
                       <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <span style={{ color: '#16A34A', fontWeight: 800 }}>₱{selectedListing.pricePerUnit} / {selectedListing.unit || 'kg'}</span>
                         <span>•</span>
-                        <span>👤 {selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}</span>
+                        <span><Icon name="user" /> {selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}</span>
                         <span>•</span>
-                        <span>📍 {selectedListing.location || 'Northern Mindanao'}</span>
+                        <span><Icon name="location" /> {selectedListing.location || 'Northern Mindanao'}</span>
                       </div>
                     </div>
                   </div>
@@ -797,7 +799,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                     className="produce-buy-modal-close-btn"
                     aria-label="Close modal"
                   >
-                    ✕
+                    <Icon name="close" />
                   </button>
                 </div>
 
@@ -816,7 +818,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                         textAlign: 'center',
                         lineHeight: 1.5,
                       }}>
-                        ℹ️ Purchasing fresh produce is reserved for registered Buyers and Farmers. Suppliers manage and sell supplies on AgriConnect.
+                        <Icon name="info" /> Purchasing fresh produce is reserved for registered Buyers and Farmers. Suppliers manage and sell supplies on AgriConnect.
                       </div>
                       <button
                         type="button"
@@ -837,7 +839,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                             <span>Order Quantity ({selectedListing.unit || 'kg'})</span>
                           </div>
                           <span style={{ fontSize: '11.5px', fontWeight: 700, color: (selectedListing.quantity || 0) > 0 ? '#16A34A' : '#DC2626' }}>
-                            📦 {selectedListing.quantity} {selectedListing.unit || 'kg'} available
+                            <Icon name="package" /> {selectedListing.quantity} {selectedListing.unit || 'kg'} available
                           </span>
                         </div>
 
@@ -953,7 +955,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                             onClick={() => setFulfillmentType('delivery')}
                             className={`produce-choice-card ${fulfillmentType === 'delivery' ? 'is-selected' : ''}`}
                           >
-                            <div className="produce-choice-icon-wrap">🚚</div>
+                            <div className="produce-choice-icon-wrap"><Icon name="delivery" /></div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-text, #0F172A)' }}>
                                 Delivery to Address
@@ -971,7 +973,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                             onClick={() => setFulfillmentType('pickup')}
                             className={`produce-choice-card ${fulfillmentType === 'pickup' ? 'is-selected' : ''}`}
                           >
-                            <div className="produce-choice-icon-wrap">🚜</div>
+                            <div className="produce-choice-icon-wrap"><Icon name="tractor" /></div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-text, #0F172A)' }}>
                                 Farm-Gate Pickup
@@ -988,7 +990,7 @@ export const ProduceMarketplacePage: React.FC = () => {
 
                         {fulfillmentType === 'delivery' ? (
                           <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '8px', background: 'var(--color-background, #F8FAFC)', border: '1px solid var(--color-border, #E2E8F0)', fontSize: '11.5px', color: 'var(--color-text-secondary, #475569)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span>🚚</span>
+                            <span><Icon name="delivery" /></span>
                             <span><strong>Delivery Arrangements:</strong> Vehicle and hauling arrangements will be coordinated directly with the farmer upon confirmation.</span>
                           </div>
                         ) : (
@@ -1012,7 +1014,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                           {fulfillmentType === 'delivery' && (
                             <div>
                               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-text, #334155)', marginBottom: '3px' }}>
-                                📍 Delivery Address / Barangay *
+                                <Icon name="location" /> Delivery Address / Barangay *
                               </label>
                               <input
                                 type="text"
@@ -1027,7 +1029,7 @@ export const ProduceMarketplacePage: React.FC = () => {
 
                           <div>
                             <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-text, #334155)', marginBottom: '3px' }}>
-                              📞 Contact Phone Number (for updates) *
+                              <Icon name="phone" /> Contact Phone Number (for updates) *
                             </label>
                             <input
                               type="tel"
@@ -1056,7 +1058,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                             onClick={() => setPaymentMethod('cod')}
                             className={`produce-choice-card ${paymentMethod === 'cod' ? 'is-selected' : ''}`}
                           >
-                            <div className="produce-choice-icon-wrap">💵</div>
+                            <div className="produce-choice-icon-wrap"><Icon name="cash" /></div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--color-text, #0F172A)' }}>
                                 {fulfillmentType === 'pickup' ? 'Cash on Pickup' : 'Cash on Delivery'}
@@ -1117,7 +1119,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                             onClick={() => setPaymentMethod('bank_transfer')}
                             className={`produce-choice-card ${paymentMethod === 'bank_transfer' ? 'is-selected' : ''}`}
                           >
-                            <div className="produce-choice-icon-wrap">🏦</div>
+                            <div className="produce-choice-icon-wrap"><Icon name="bank" /></div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--color-text, #0F172A)' }}>
                                 Bank Transfer
@@ -1148,7 +1150,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                               lineHeight: 1.35,
                             }}
                           >
-                            <span>ℹ️</span>
+                            <span><Icon name="info" /></span>
                             <span>
                               <strong>Direct Payment:</strong> After placing order, the farmer's verified payment details and QR code will be accessible in <strong>My Crop Orders</strong> to upload proof.
                             </span>
@@ -1206,7 +1208,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                             gap: '5px',
                           }}
                         >
-                          💬 Chat Farmer
+                          <Icon name="message" /> Chat Farmer
                         </button>
                       )}
                     </div>
@@ -1221,7 +1223,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                         className="btn btn-secondary btn-large"
                         style={{ minHeight: '42px', fontSize: '13.5px', fontWeight: 800, borderRadius: '10px' }}
                       >
-                        🛒 Add to Cart ({buyQuantity} {selectedListing.unit || 'kg'})
+                        <Icon name="cart" /> Add to Cart ({buyQuantity} {selectedListing.unit || 'kg'})
                       </button>
 
                       <button
@@ -1238,7 +1240,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                           cursor: isSubmitting ? 'not-allowed' : 'pointer',
                         }}
                       >
-                        {isSubmitting ? '⏳ Placing Order...' : `🛍️ Place Order (₱${(buyQuantity * (selectedListing.pricePerUnit || 0)).toLocaleString()})`}
+                        {isSubmitting ? <><Icon name="pending" /> Placing Order...</> : <><Icon name="bag" /> Place Order (₱{(buyQuantity * (selectedListing.pricePerUnit || 0)).toLocaleString()})</>}
                       </button>
                     </div>
 
@@ -1256,7 +1258,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                           textDecoration: 'underline',
                         }}
                       >
-                        📞 Need to talk first? Call farmer directly
+                        <Icon name="phone" /> Need to talk first? Call farmer directly
                       </button>
                     </div>
                   </div>

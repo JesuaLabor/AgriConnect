@@ -4,6 +4,7 @@ import { getImageUrl } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import type { Post, PostCategory } from '../../types/community';
+import { Icon } from '../Icon';
 
 interface ShareModalProps {
   post: Post | null;
@@ -37,17 +38,18 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case 'farmer':
-        return { label: '🌾 Farmer', bg: '#dcfce7', color: '#15803d' };
+        return { label: <><Icon name="crop" /> Farmer</>, bg: '#dcfce7', color: '#15803d' };
       case 'supplier':
-        return { label: '🏪 Supplier', bg: '#e0f2fe', color: '#0369a1' };
+        return { label: <><Icon name="store" /> Supplier</>, bg: '#e0f2fe', color: '#0369a1' };
       case 'lgu':
+      case 'tenant_admin':
       case 'lgu_staff':
       case 'lgu_officer':
-        return { label: '🏛️ LGU Staff', bg: '#fef3c7', color: '#b45309' };
+        return { label: <><Icon name="government" /> LGU Staff</>, bg: '#fef3c7', color: '#b45309' };
       case 'buyer':
-        return { label: '🛒 Buyer', bg: '#f1f5f9', color: '#475569' };
+        return { label: <><Icon name="cart" /> Buyer</>, bg: '#f1f5f9', color: '#475569' };
       default:
-        return { label: '👤 Member', bg: '#F1F5F9', color: '#64748B' };
+        return { label: <><Icon name="user" /> Member</>, bg: '#F1F5F9', color: '#64748B' };
     }
   };
 
@@ -165,7 +167,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '20px' }}>🔗</span>
+            <span style={{ fontSize: '20px' }}><Icon name="link" /></span>
             <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>
               Share Post
             </h3>
@@ -189,7 +191,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               justifyContent: 'center',
             }}
           >
-            ✕
+            <Icon name="close" />
           </button>
         </div>
 
@@ -221,7 +223,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               gap: '6px',
             }}
           >
-            <span>🔄</span> Repost to Feed
+            <span><Icon name="refresh" /></span> Repost to Feed
           </button>
           <button
             type="button"
@@ -242,7 +244,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               gap: '6px',
             }}
           >
-            <span>📲</span> External Apps & Link
+            <span><Icon name="mobile" /></span> External Apps & Link
           </button>
         </div>
 
@@ -270,7 +272,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                     position: 'relative',
                   }}
                 >
-                  <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : '👨‍🌾'}</span>
+                  <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : <Icon name="farmer" />}</span>
                   {user?.photoUrl && (
                     <img
                       src={getImageUrl(user.photoUrl)}
@@ -310,11 +312,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         outline: 'none',
                       }}
                     >
-                      <option value="general">🌾 General Discussion</option>
-                      <option value="crop_advice">🌱 Crop Advice</option>
-                      <option value="pest_control">🐛 Pest & Disease</option>
-                      <option value="market_talk">💰 Market Prices</option>
-                      <option value="equipment">🚜 Tools & Equipment</option>
+                      <option value="general">General Discussion</option>
+                      <option value="crop_advice">Crop Advice</option>
+                      <option value="pest_control">Pest & Disease</option>
+                      <option value="market_talk">Market Prices</option>
+                      <option value="equipment">Tools & Equipment</option>
                     </select>
                   </div>
                   <textarea
@@ -450,7 +452,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                       borderRadius: '8px',
                     }}
                   >
-                    {post.videoUrl ? '🎬 Contains Video' : '📷 Contains Photo'}
+                    {post.videoUrl ? <><Icon name="video" /> Contains Video</> : <><Icon name="camera" /> Contains Photo</>}
                   </div>
                 )}
               </div>
@@ -484,7 +486,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                     fontSize: '14px',
                   }}
                 >
-                  {submitting ? 'Reposting...' : '🔄 Repost to Feed'}
+                  {submitting ? 'Reposting...' : <><Icon name="refresh" /> Repost to Feed</>}
                 </button>
               </div>
             </form>
@@ -537,7 +539,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {copied ? '✓ Copied!' : '📋 Copy Link'}
+                    {copied ? '✓ Copied!' : <><Icon name="list" /> Copy Link</>}
                   </button>
                 </div>
               </div>
@@ -639,7 +641,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                       fontSize: '18px',
                     }}
                   >
-                    📞
+                    <Icon name="phone" />
                   </div>
                   <span style={{ fontSize: '13px', fontWeight: 800, color: '#1E293B' }}>Viber</span>
                 </button>
@@ -683,7 +685,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                       fontSize: '18px',
                     }}
                   >
-                    💬
+                    <Icon name="message" />
                   </div>
                   <span style={{ fontSize: '13px', fontWeight: 800, color: '#1E293B' }}>WhatsApp</span>
                 </button>
@@ -710,7 +712,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                     gap: '8px',
                   }}
                 >
-                  <span>📲</span> More Share Options (Device Share Sheet)
+                  <span><Icon name="mobile" /></span> More Share Options (Device Share Sheet)
                 </button>
               )}
             </div>

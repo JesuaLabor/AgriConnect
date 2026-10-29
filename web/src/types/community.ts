@@ -30,6 +30,7 @@ export interface Post {
   authorName: string;
   authorRole: Role;
   authorPhotoUrl?: string;
+  authorPosition?: string; // job title of a municipality's staff author, when posted
   title: string;
   body: string;
   category: PostCategory;
@@ -57,6 +58,7 @@ export interface Comment {
   authorName: string;
   authorRole: Role;
   authorPhotoUrl?: string;
+  authorPosition?: string; // job title of a municipality's staff author, when posted
   body: string;
   isFlagged: boolean;
   isRemoved: boolean;

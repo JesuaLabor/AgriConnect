@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { Icon } from '../components/Icon';
 
 const sampleFinances = {
   income: 42500,
@@ -16,10 +17,10 @@ const initialTransactions = [
 ];
 
 const sampleCalendar = [
-  { id: '1', title: 'Planting (Tomato & Corn)', date: 'September 8', icon: '🌱', status: 'Upcoming' },
-  { id: '2', title: 'Irrigation & Watering', date: 'September 10', icon: '💧', status: 'Scheduled' },
-  { id: '3', title: 'Fertilizing Application', date: 'September 14', icon: '🌾', status: 'Scheduled' },
-  { id: '4', title: 'Main Crop Harvest', date: 'September 22', icon: '🧺', status: 'Scheduled' },
+  { id: '1', title: 'Planting (Tomato & Corn)', date: 'September 8', icon: <Icon name="seedling" />, status: 'Upcoming' },
+  { id: '2', title: 'Irrigation & Watering', date: 'September 10', icon: <Icon name="water" />, status: 'Scheduled' },
+  { id: '3', title: 'Fertilizing Application', date: 'September 14', icon: <Icon name="crop" />, status: 'Scheduled' },
+  { id: '4', title: 'Main Crop Harvest', date: 'September 22', icon: <Icon name="basket" />, status: 'Scheduled' },
 ];
 
 export const FarmFinancialTrackerPage: React.FC = () => {
@@ -107,7 +108,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
         id: String(Date.now()),
         title: activityTitle,
         date: activityDate || 'September 25',
-        icon: '📅',
+        icon: <Icon name="calendar" />,
         status: 'Upcoming',
       },
     ]);
@@ -170,7 +171,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
                 boxShadow: activeTab === 'finances' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
               }}
             >
-              <span>💰</span>
+              <span><Icon name="money" /></span>
               <span>Farm Finances</span>
             </button>
 
@@ -193,7 +194,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
                 boxShadow: activeTab === 'calendar' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
               }}
             >
-              <span>📅</span>
+              <span><Icon name="calendar" /></span>
               <span>Farm Calendar</span>
             </button>
 
@@ -216,7 +217,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
                 boxShadow: activeTab === 'records' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
               }}
             >
-              <span>📋</span>
+              <span><Icon name="list" /></span>
               <span>Records Log</span>
             </button>
           </div>
@@ -233,7 +234,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
             {/* Money Earned */}
             <div className="card finance-summary-card finance-card-income" style={{ borderLeft: '5px solid #16A34A', background: '#FFFFFF', padding: '22px 24px' }}>
               <div className="finance-card-label" style={{ fontSize: '13px', fontWeight: 800, color: '#525450', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>💚</span>
+                <span><Icon name="heart" /></span>
                 <span>Total Money Earned (Sales)</span>
               </div>
               <div className="finance-card-value" style={{ fontSize: '32px', fontWeight: 800, color: '#16A34A', letterSpacing: '-0.02em', margin: '8px 0 4px 0', lineHeight: 1.2 }}>
@@ -247,7 +248,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
             {/* Money Spent */}
             <div className="card finance-summary-card finance-card-expense" style={{ borderLeft: '5px solid #DC2626', background: '#FFFFFF', padding: '22px 24px' }}>
               <div className="finance-card-label" style={{ fontSize: '13px', fontWeight: 800, color: '#525450', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>❤️</span>
+                <span><Icon name="heart" /></span>
                 <span>Total Money Spent (Inputs)</span>
               </div>
               <div className="finance-card-value" style={{ fontSize: '32px', fontWeight: 800, color: '#DC2626', letterSpacing: '-0.02em', margin: '8px 0 4px 0', lineHeight: 1.2 }}>
@@ -261,7 +262,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
             {/* Net Profit */}
             <div className="card finance-summary-card finance-card-net" style={{ borderLeft: '5px solid #0E4A27', background: '#EAF6EE', padding: '22px 24px' }}>
               <div className="finance-card-label" style={{ fontSize: '13px', fontWeight: 800, color: '#176B3A', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>💵</span>
+                <span><Icon name="cash" /></span>
                 <span>Net Farm Profit</span>
               </div>
               <div className="finance-card-value" style={{ fontSize: '32px', fontWeight: 800, color: '#0E4A27', letterSpacing: '-0.02em', margin: '8px 0 4px 0', lineHeight: 1.2 }}>
@@ -417,7 +418,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
                       {act.title}
                     </div>
                     <div className="finance-calendar-date" style={{ fontSize: '13px', color: '#176B3A', fontWeight: 700, marginTop: '2px' }}>
-                      📅 Scheduled: {act.date}
+                      <Icon name="calendar" /> Scheduled: {act.date}
                     </div>
                   </div>
                 </div>
@@ -489,7 +490,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
                             padding: '4px 10px',
                           }}
                         >
-                          {tx.type === 'income' ? '🟢 Income' : '🔴 Expense'}
+                          {tx.type === 'income' ? <><Icon name="dot" size="0.75em" color="#16A34A" fill="#16A34A" /> Income</> : <><Icon name="dot" size="0.75em" color="#DC2626" fill="#DC2626" /> Expense</>}
                         </span>
                       </td>
                       <td style={{ padding: '14px 18px', fontSize: '15px', fontWeight: 600, color: '#1A1C1A' }}>
@@ -518,7 +519,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
               <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
                 {financeType === 'income' ? '+ Add Money Earned (Sale)' : '+ Add Money Spent (Expense)'}
               </h2>
-              <button onClick={() => setShowAddFinance(false)} style={{ background: '#F8F7F3', border: 'none', fontSize: '24px', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%' }}>✕</button>
+              <button onClick={() => setShowAddFinance(false)} style={{ background: '#F8F7F3', border: 'none', fontSize: '24px', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%' }}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleAddFinance}>
@@ -569,7 +570,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
               <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
                 + Add Farm Activity
               </h2>
-              <button onClick={() => setShowAddActivity(false)} style={{ background: '#F8F7F3', border: 'none', fontSize: '24px', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%' }}>✕</button>
+              <button onClick={() => setShowAddActivity(false)} style={{ background: '#F8F7F3', border: 'none', fontSize: '24px', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%' }}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleAddActivity}>

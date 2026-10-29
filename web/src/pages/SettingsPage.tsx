@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { api } from '../api';
+import { Icon } from '../components/Icon';
 
 export const SettingsPage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -118,7 +119,7 @@ export const SettingsPage: React.FC = () => {
                 flexShrink: 0,
               }}
             >
-              🔒
+              <Icon name="lock" />
             </div>
             <div>
               <h2 className="settings-section-title" style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
@@ -181,7 +182,7 @@ export const SettingsPage: React.FC = () => {
                     }}
                     aria-label={showCurrentPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showCurrentPassword ? '🙈' : '👁️'}
+                    {showCurrentPassword ? <Icon name="hide" /> : <Icon name="view" />}
                   </button>
                 </div>
               </div>
@@ -217,7 +218,7 @@ export const SettingsPage: React.FC = () => {
                     }}
                     aria-label={showNewPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showNewPassword ? '🙈' : '👁️'}
+                    {showNewPassword ? <Icon name="hide" /> : <Icon name="view" />}
                   </button>
                 </div>
               </div>
@@ -286,7 +287,7 @@ export const SettingsPage: React.FC = () => {
                     }}
                     aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showConfirmPassword ? '🙈' : '👁️'}
+                    {showConfirmPassword ? <Icon name="hide" /> : <Icon name="view" />}
                   </button>
                 </div>
                 {confirmNewPassword && confirmNewPassword !== newPassword && (
@@ -302,7 +303,7 @@ export const SettingsPage: React.FC = () => {
                 className="btn btn-primary"
                 style={{ fontSize: '17px', width: '100%' }}
               >
-                {changingPassword ? 'Changing password…' : '🔑 Update Password'}
+                {changingPassword ? 'Changing password…' : <><Icon name="key" /> Update Password</>}
               </button>
             </form>
           </div>
@@ -357,7 +358,7 @@ export const SettingsPage: React.FC = () => {
                   flexShrink: 0,
                 }}
               >
-                💻
+                <Icon name="laptop" />
               </div>
               <div style={{ flex: 1 }}>
                 <div className="settings-session-title" style={{ fontSize: '16px', fontWeight: 700, color: '#1A1C1A' }}>
@@ -395,7 +396,7 @@ export const SettingsPage: React.FC = () => {
                 fontWeight: 700,
               }}
             >
-              🚪 Sign Out of All Sessions
+              <Icon name="logout" /> Sign Out of All Sessions
             </button>
           </div>
 
@@ -432,7 +433,7 @@ export const SettingsPage: React.FC = () => {
                 border: '1px solid rgba(23, 107, 58, 0.15)',
               }}
             >
-              <span style={{ fontSize: '18px' }}>✅</span>
+              <span style={{ fontSize: '18px' }}><Icon name="approved" /></span>
               <span className="settings-privacy-text" style={{ fontSize: '14px', fontWeight: 700, color: '#176B3A' }}>
                 Your account is secured with encrypted password storage (bcrypt)
               </span>

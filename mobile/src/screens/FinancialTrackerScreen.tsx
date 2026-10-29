@@ -4,6 +4,7 @@ import { api } from '../api';
 import { db, type CachedFinancialEntry } from '../db/db';
 import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
+import { Icon } from '../components/Icon';
 
 export const FinancialTrackerScreen: React.FC = () => {
   const navigate = useNavigate();
@@ -150,7 +151,7 @@ export const FinancialTrackerScreen: React.FC = () => {
           <Spinner />
         ) : entries.length === 0 ? (
           <div className="empty-card">
-            <div className="empty-icon">📊</div>
+            <div className="empty-icon"><Icon name="chart" /></div>
             <div className="empty-title">No financial records</div>
             <div className="empty-desc">Tap "+ Log" above to record your farm income or expenses.</div>
           </div>
@@ -165,7 +166,7 @@ export const FinancialTrackerScreen: React.FC = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span className="item-category">{item.category}</span>
                     {item.pendingSync && (
-                      <span className="pending-badge">Pending Sync ⏳</span>
+                      <span className="pending-badge">Pending Sync <Icon name="pending" /></span>
                     )}
                   </div>
                   <div className="item-desc">{item.description}</div>
@@ -185,7 +186,7 @@ export const FinancialTrackerScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Log Financial Entry</div>
-              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
+              <button className="modal-close" onClick={() => setShowModal(false)}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleAddEntry}>
@@ -242,7 +243,7 @@ export const FinancialTrackerScreen: React.FC = () => {
               </div>
 
               <button className="btn btn-primary" type="submit" disabled={saving}>
-                {saving ? <Spinner size={20} /> : !isOnline ? 'Save Offline ⚡' : 'Save Entry'}
+                {saving ? <Spinner size={20} /> : !isOnline ? <>Save Offline <Icon name="bolt" /></> : 'Save Entry'}
               </button>
             </form>
           </div>

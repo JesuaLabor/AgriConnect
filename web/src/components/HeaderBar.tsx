@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useChat } from '../contexts/ChatContext';
 import { NotificationBell } from './NotificationBell';
 import { getImageUrl } from '../api';
+import { Icon } from './Icon';
 
 //UAT
 
@@ -16,13 +17,13 @@ interface HeaderBarProps {
 }
 
 const sampleAutocompleteSuggestions = [
-  { term: 'tomato', title: 'Tomato market price today', path: '/market-prices', icon: '📈' },
-  { term: 'tomato', title: 'Tomato buyers in Cagayan de Oro', path: '/produce', icon: '👤' },
+  { term: 'tomato', title: 'Tomato market price today', path: '/market-prices', icon: <Icon name="trend" /> },
+  { term: 'tomato', title: 'Tomato buyers in Cagayan de Oro', path: '/produce', icon: <Icon name="user" /> },
   { term: 'tomato', title: 'Sell fresh tomatoes', path: '/produce/manage?action=new', icon: '🍅' },
-  { term: 'corn', title: 'Corn market price today', path: '/market-prices', icon: '📈' },
+  { term: 'corn', title: 'Corn market price today', path: '/market-prices', icon: <Icon name="trend" /> },
   { term: 'corn', title: 'Corn buyers in Bukidnon', path: '/produce', icon: '🌽' },
-  { term: 'rice', title: 'Rice market price monitoring', path: '/market-prices', icon: '📈' },
-  { term: 'rice', title: 'Rice Farmer Cash Assistance', path: '/programs', icon: '🏛' },
+  { term: 'rice', title: 'Rice market price monitoring', path: '/market-prices', icon: <Icon name="trend" /> },
+  { term: 'rice', title: 'Rice Farmer Cash Assistance', path: '/programs', icon: <Icon name="government" /> },
 ];
 
 const roleLabels: Record<string, string> = {
@@ -30,7 +31,8 @@ const roleLabels: Record<string, string> = {
   buyer: 'Buyer',
   supplier: 'Supplier',
   lgu_staff: 'LGU Staff',
-  super_admin: 'Super Admin',
+  tenant_admin: 'Municipal / City Admin',
+  super_admin: 'Platform Admin',
 };
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
@@ -349,7 +351,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   }}
                   title="Close Suggestions"
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               </div>
               {filteredSuggestions.length > 0 ? (
@@ -413,7 +415,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             }}
             aria-label={`Shopping cart with ${cartCount} items`}
           >
-            🛒
+            <Icon name="cart" />
             {cartCount > 0 && (
               <span
                 style={{
@@ -473,7 +475,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             e.currentTarget.style.borderColor = '#D8D6CE';
           }}
         >
-          💬
+          <Icon name="message" />
           {unreadCount > 0 && (
             <span
               style={{

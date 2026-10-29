@@ -9,6 +9,7 @@ import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { ManageItemSkeleton } from '../components/PageSkeletons';
 import type { SupplyCategory, SupplyProduct } from '../types/supply';
 import { SUPPLY_CATEGORIES } from '../types/supply';
+import { Icon } from '../components/Icon';
 
 export const ManageSupplyProductsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -239,7 +240,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
         >
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '20px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
-              🏪 Agri-Supply Partner Hub
+              <Icon name="store" /> Agri-Supply Partner Hub
             </div>
             <h1 style={{ fontSize: '30px', fontWeight: 800, color: '#0f172a', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
               Manage My Products
@@ -276,7 +277,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                 e.currentTarget.style.borderColor = '#cbd5e1';
               }}
             >
-              📦 View Orders Received
+              <Icon name="package" /> View Orders Received
             </button>
 
             <button
@@ -331,7 +332,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748b' }}>Listed Products</span>
-              <span style={{ fontSize: '20px' }}>📦</span>
+              <span style={{ fontSize: '20px' }}><Icon name="package" /></span>
             </div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a' }}>{totalProducts}</div>
             <div style={{ fontSize: '12px', color: '#16a34a', fontWeight: 600, marginTop: '4px' }}>Active in Store</div>
@@ -348,7 +349,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748b' }}>Total Stock Value</span>
-              <span style={{ fontSize: '20px' }}>💰</span>
+              <span style={{ fontSize: '20px' }}><Icon name="money" /></span>
             </div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a' }}>
               ₱{totalInventoryValue.toLocaleString('en-US', { maximumFractionDigits: 0 })}
@@ -367,7 +368,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748b' }}>Categories Offered</span>
-              <span style={{ fontSize: '20px' }}>🏷️</span>
+              <span style={{ fontSize: '20px' }}><Icon name="tag" /></span>
             </div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a' }}>{activeCategoriesCount}</div>
             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>Across {SUPPLY_CATEGORIES.length} available</div>
@@ -386,7 +387,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
               <span style={{ fontSize: '13px', fontWeight: 600, color: lowStockProducts > 0 ? '#854d0e' : '#64748b' }}>
                 Low Stock Alert
               </span>
-              <span style={{ fontSize: '20px' }}>⚠️</span>
+              <span style={{ fontSize: '20px' }}><Icon name="warning" /></span>
             </div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: lowStockProducts > 0 ? '#b45309' : '#0f172a' }}>
               {lowStockProducts}
@@ -413,7 +414,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
         >
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
             <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-              <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px', color: '#94a3b8' }}>🔍</span>
+              <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px', color: '#94a3b8' }}><Icon name="search" /></span>
               <input
                 type="text"
                 value={searchQuery}
@@ -445,7 +446,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                     fontSize: '14px',
                   }}
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               )}
             </div>
@@ -497,7 +498,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                 transition: 'all 0.12s ease',
               }}
             >
-              🏪 All ({products.length})
+              <Icon name="store" /> All ({products.length})
             </button>
             {SUPPLY_CATEGORIES.map((cat) => {
               const count = products.filter((p) => p.category === cat.key).length;
@@ -541,7 +542,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
           </div>
         ) : products.length === 0 ? (
           <div style={{ padding: '60px 24px', borderRadius: '20px', textAlign: 'center', backgroundColor: '#fff', border: '1.5px dashed #cbd5e1' }}>
-            <div style={{ fontSize: '48px', marginBottom: '12px' }}>🏪🌾</div>
+            <div style={{ fontSize: '48px', marginBottom: '12px' }}><Icon name="store" /><Icon name="crop" /></div>
             <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: '0 0 6px 0' }}>
               No supply products listed yet
             </h3>
@@ -567,7 +568,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
           </div>
         ) : sortedAndFilteredProducts.length === 0 ? (
           <div style={{ padding: '48px 24px', borderRadius: '20px', textAlign: 'center', backgroundColor: '#fff', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: '36px', marginBottom: '8px' }}>🔍</div>
+            <div style={{ fontSize: '36px', marginBottom: '8px' }}><Icon name="search" /></div>
             <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', margin: '0 0 6px 0' }}>No matching products</h3>
             <p style={{ color: '#64748b', fontSize: '14px', margin: '0 0 16px' }}>Try clearing your search query or choosing another category.</p>
             <button
@@ -650,7 +651,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                           flexShrink: 0,
                         }}
                       >
-                        {catConf?.icon || '📦'}
+                        {catConf?.icon || <Icon name="package" />}
                       </div>
                     )}
 
@@ -674,7 +675,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                             gap: '5px',
                           }}
                         >
-                          <span>{catConf?.icon || '📦'}</span>
+                          <span>{catConf?.icon || <Icon name="package" />}</span>
                           <span>{catConf?.label || item.category.replace(/_/g, ' ')}</span>
                         </span>
 
@@ -708,7 +709,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
 
                       {item.location && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: '#64748b' }}>
-                          <span>📍</span>
+                          <span><Icon name="location" /></span>
                           <span>{item.location}</span>
                         </div>
                       )}
@@ -747,7 +748,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                         e.currentTarget.style.borderColor = '#cbd5e1';
                       }}
                     >
-                      ✏️ Edit
+                      <Icon name="edit" /> Edit
                     </button>
 
                     <button
@@ -849,7 +850,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                       flexShrink: 0,
                     }}
                   >
-                    {currentCatConfig?.icon || '📦'}
+                    {currentCatConfig?.icon || <Icon name="package" />}
                   </div>
                   <div>
                     <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: 0, lineHeight: 1.2 }}>
@@ -889,7 +890,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                     e.currentTarget.style.color = '#64748b';
                   }}
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               </div>
 
@@ -1079,7 +1080,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                       Store / Warehouse Pickup Location
                     </label>
                     <div style={{ position: 'relative' }}>
-                      <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px' }}>📍</span>
+                      <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px' }}><Icon name="location" /></span>
                       <input
                         type="text"
                         value={location}
@@ -1131,7 +1132,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                           e.currentTarget.style.backgroundColor = '#f0fdf4';
                         }}
                       >
-                        <div style={{ fontSize: '32px', marginBottom: '6px' }}>📸</div>
+                        <div style={{ fontSize: '32px', marginBottom: '6px' }}><Icon name="camera" /></div>
                         <div style={{ fontWeight: 700, color: '#166534', fontSize: '14px' }}>Click to upload product image</div>
                         <div style={{ fontSize: '12px', color: '#15803d', marginTop: '2px' }}>Supports JPG, PNG, WEBP (Max 10MB)</div>
                       </div>

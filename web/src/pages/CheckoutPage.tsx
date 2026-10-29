@@ -10,6 +10,7 @@ import type { DeliveryMethod, PaymentMethod, SupplyProduct } from '../types/supp
 import type { PublicUserProfile } from '../types/auth';
 import gcashLogo from '../assets/gcash.png';
 import mayaLogo from '../assets/maya.webp';
+import { Icon } from '../components/Icon';
 
 interface CartItem {
   product: SupplyProduct;
@@ -39,7 +40,8 @@ interface ProduceCartItem {
 const getPaymentOptions = (isPickup: boolean): {
   id: PaymentMethod;
   label: string;
-  icon: string;
+  icon?: string; // image URL when isImage
+  glyph?: React.ReactNode;
   isImage?: boolean;
   desc: string;
   comingSoon?: boolean;
@@ -47,7 +49,7 @@ const getPaymentOptions = (isPickup: boolean): {
   {
     id: 'cod',
     label: isPickup ? 'Cash on Pickup' : 'Cash on Delivery',
-    icon: '💵',
+    glyph: <Icon name="cash" />,
     desc: isPickup ? 'Pay in cash upon in-store collection.' : 'Pay in cash when your order arrives.',
   },
   {
@@ -67,7 +69,7 @@ const getPaymentOptions = (isPickup: boolean): {
   {
     id: 'bank_transfer',
     label: 'Bank Transfer (InstaPay)',
-    icon: '🏦',
+    glyph: <Icon name="bank" />,
     desc: 'Direct transfer to seller bank account.',
   },
 ];
@@ -302,14 +304,14 @@ export const CheckoutPage: React.FC = () => {
         if (createdOrders.length > 0) {
           if (createdOrders.length === 1) {
             toastSuccess(
-              'Order Placed Successfully! 🎉',
+              'Order Placed Successfully!',
               paymentMethod === 'cod'
                 ? 'Your order has been sent to the supplier. Redirecting to My Supply Orders…'
                 : 'Order submitted with payment details! Redirecting to My Supply Orders…'
             );
           } else {
             toastSuccess(
-              `${createdOrders.length} Orders Placed Successfully! 🎉`,
+              `${createdOrders.length} Orders Placed Successfully!`,
               `Separate orders have been created for ${createdOrders.length} suppliers. Redirecting to My Supply Orders…`
             );
           }
@@ -369,11 +371,11 @@ export const CheckoutPage: React.FC = () => {
         if (successfulItemIds.length > 0) {
           if (produceItemsByFarmer.length > 1) {
             toastSuccess(
-              `${produceItemsByFarmer.length} Crop Orders Placed! 🌾`,
+              `${produceItemsByFarmer.length} Crop Orders Placed!`,
               `Separate orders have been created for ${produceItemsByFarmer.length} farmers. Redirecting to My Crop Orders…`
             );
           } else {
-            toastSuccess('Harvest Crop Order Placed! 🌾', 'Order created successfully! Redirecting to My Crop Orders…');
+            toastSuccess('Harvest Crop Order Placed!', 'Order created successfully! Redirecting to My Crop Orders…');
           }
           setTimeout(() => navigate('/produce/orders'), 1800);
         }
@@ -410,7 +412,7 @@ export const CheckoutPage: React.FC = () => {
               ← Back to Cart
             </button>
             <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              🛍️ Check Out
+              <Icon name="bag" /> Check Out
             </h1>
           </div>
 
@@ -445,7 +447,7 @@ export const CheckoutPage: React.FC = () => {
               <div style={{ padding: '20px 24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#16a34a', fontWeight: 800, fontSize: '15px' }}>
-                    📍 Delivery Address & Contact
+                    <Icon name="location" /> Delivery Address & Contact
                   </div>
                   <button
                     onClick={() => {
@@ -476,7 +478,7 @@ export const CheckoutPage: React.FC = () => {
                     {deliveryMethod === 'delivery' ? (
                       deliveryAddress ? deliveryAddress : <span style={{ color: '#dc2626', fontWeight: 600 }}>No address specified. Click Change Address to set.</span>
                     ) : (
-                      <span style={{ color: '#059669', fontWeight: 600 }}>🏬 In-Store / Farm-Gate Pickup (No delivery required)</span>
+                      <span style={{ color: '#059669', fontWeight: 600 }}><Icon name="building" /> In-Store / Farm-Gate Pickup (No delivery required)</span>
                     )}
                   </div>
                   {deliveryMethod === 'delivery' && (
@@ -504,7 +506,7 @@ export const CheckoutPage: React.FC = () => {
                   boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
                 }}
               >
-                <span style={{ fontSize: '20px' }}>{orderType === 'supplies' ? '📦' : '🌾'}</span>
+                <span style={{ fontSize: '20px' }}>{orderType === 'supplies' ? <Icon name="package" /> : <Icon name="crop" />}</span>
                 <div>
                   <strong>{orderType === 'supplies' ? 'Multi-Supplier' : 'Multi-Farmer'} Checkout ({sellerCount} {sellerEntityNamePlural}):</strong> Your items are grouped into <strong>{sellerCount} separate orders</strong>. Each {sellerEntityName.toLowerCase()} will receive and fulfill their order independently.
                 </div>
@@ -527,7 +529,7 @@ export const CheckoutPage: React.FC = () => {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '14px', borderBottom: '1px solid #f1f5f9', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: '#15803d' }}>
-                        🏪
+                        <Icon name="store" />
                       </div>
                       <div>
                         <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -540,7 +542,7 @@ export const CheckoutPage: React.FC = () => {
                         </div>
                         {!isMultiSeller && sellerProfile?.municipality && (
                           <div style={{ fontSize: '12px', color: '#64748b' }}>
-                            📍 {sellerProfile.municipality}, {sellerProfile.province}
+                            <Icon name="location" /> {sellerProfile.municipality}, {sellerProfile.province}
                           </div>
                         )}
                       </div>
@@ -600,7 +602,7 @@ export const CheckoutPage: React.FC = () => {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '14px', borderBottom: '1px solid #f1f5f9', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: '#15803d' }}>
-                        🌾
+                        <Icon name="crop" />
                       </div>
                       <div>
                         <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -613,7 +615,7 @@ export const CheckoutPage: React.FC = () => {
                         </div>
                         {!isMultiSeller && sellerProfile?.municipality && (
                           <div style={{ fontSize: '12px', color: '#64748b' }}>
-                            📍 {sellerProfile.municipality}, {sellerProfile.province}
+                            <Icon name="location" /> {sellerProfile.municipality}, {sellerProfile.province}
                           </div>
                         )}
                       </div>
@@ -685,7 +687,7 @@ export const CheckoutPage: React.FC = () => {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
                 <span style={{ fontWeight: 800, fontSize: '15px', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  🚚 Fulfillment Option
+                  <Icon name="delivery" /> Fulfillment Option
                 </span>
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <button
@@ -702,7 +704,7 @@ export const CheckoutPage: React.FC = () => {
                       cursor: 'pointer',
                     }}
                   >
-                    🚚 Local Delivery (To be quoted by seller{isMultiSeller ? 's' : ''})
+                    <Icon name="delivery" /> Local Delivery (To be quoted by seller{isMultiSeller ? 's' : ''})
                   </button>
                   <button
                     type="button"
@@ -718,7 +720,7 @@ export const CheckoutPage: React.FC = () => {
                       cursor: 'pointer',
                     }}
                   >
-                    🏬 Store / Farm Pickup (FREE - ₱0)
+                    <Icon name="building" /> Store / Farm Pickup (FREE - ₱0)
                   </button>
                 </div>
               </div>
@@ -726,12 +728,12 @@ export const CheckoutPage: React.FC = () => {
               {/* Explanatory Banner */}
               {deliveryMethod === 'delivery' ? (
                 <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: '12.5px', color: '#1e40af', display: 'flex', alignItems: 'center', gap: '10px', lineHeight: '1.4' }}>
-                  <span style={{ fontSize: '16px' }}>ℹ️</span>
+                  <span style={{ fontSize: '16px' }}><Icon name="info" /></span>
                   <span><strong>Seller Delivery Quote:</strong> The shipping/hauling fee will be quoted by each seller upon order acceptance based on delivery location and item weight. You can review and confirm each quote in My Orders.</span>
                 </div>
               ) : (
                 <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '12.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '10px', lineHeight: '1.4' }}>
-                  <span style={{ fontSize: '16px' }}>🏬</span>
+                  <span style={{ fontSize: '16px' }}><Icon name="building" /></span>
                   <span><strong>Self Pickup:</strong> ₱0 shipping fee. Collect your item(s) directly at each seller's store location after order acceptance.</span>
                 </div>
               )}
@@ -748,12 +750,12 @@ export const CheckoutPage: React.FC = () => {
               }}
             >
               <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                💳 Select Payment Method
+                <Icon name="card" /> Select Payment Method
               </h3>
 
               {isMultiSeller && (
                 <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: '12.5px', color: '#1e40af', display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-                  <span style={{ fontSize: '16px' }}>ℹ️</span>
+                  <span style={{ fontSize: '16px' }}><Icon name="info" /></span>
                   <span><strong>Applied across all {sellerCount} orders:</strong> Your selected payment method will be set for each {sellerEntityName.toLowerCase()}. For digital payments (GCash, Maya, Bank), each {sellerEntityName.toLowerCase()}'s specific QR and account details will be accessible in <strong>{orderType === 'supplies' ? 'My Supply Orders' : 'My Crop Orders'}</strong>.</span>
                 </div>
               )}
@@ -815,7 +817,7 @@ export const CheckoutPage: React.FC = () => {
                             }}
                           />
                         ) : (
-                          <span style={{ fontSize: '22px' }}>{opt.icon}</span>
+                          <span style={{ fontSize: '22px' }}>{opt.glyph}</span>
                         )}
                         <div style={{ flex: 1 }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
@@ -842,7 +844,7 @@ export const CheckoutPage: React.FC = () => {
               {/* Digital Payment Instructions Tip Banner */}
               {(paymentMethod === 'gcash' || paymentMethod === 'maya' || paymentMethod === 'bank_transfer') && (
                 <div style={{ background: '#f0fdf4', borderRadius: '12px', padding: '14px 16px', border: '1px solid #bbf7d0', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ fontSize: '22px' }}>💡</span>
+                  <span style={{ fontSize: '22px' }}><Icon name="tip" /></span>
                   <div style={{ fontSize: '13px', color: '#166534', lineHeight: 1.45 }}>
                     <strong>Direct E-Wallet / Bank Payment:</strong> After placing your order, you can view the seller's verified QR code & payment account details under <strong>"My Orders"</strong> to transfer payment and upload your transaction reference number.
                   </div>
@@ -932,7 +934,7 @@ export const CheckoutPage: React.FC = () => {
               </button>
 
               <div style={{ fontSize: '12px', color: '#64748b', textAlign: 'center', marginTop: '14px', lineHeight: '1.4' }}>
-                🔒 Safe & Verified AgriConnect Transaction
+                <Icon name="lock" /> Safe & Verified AgriConnect Transaction
               </div>
             </div>
           </div>
@@ -957,7 +959,7 @@ export const CheckoutPage: React.FC = () => {
         >
           <div style={{ background: '#ffffff', borderRadius: '20px', maxWidth: '480px', width: '100%', padding: '24px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', margin: '0 0 16px 0' }}>
-              📍 Edit Delivery Address & Contact
+              <Icon name="location" /> Edit Delivery Address & Contact
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>

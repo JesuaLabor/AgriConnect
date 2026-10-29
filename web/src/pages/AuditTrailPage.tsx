@@ -6,12 +6,24 @@ import { useToast } from '../contexts/ToastContext';
 import { Skeleton } from '../components/Skeleton';
 import { UserAvatar } from '../components/UserAvatar';
 import type { AuditEntry, AuditOutcome } from '../types/audit';
+import { hasPermission, isLguRole, PERM } from '../utils/roles';
+import { platformApi } from '../api/tenant';
+import type { TenantSummary } from '../types/tenant';
+import { Icon } from '../components/Icon';
 
 const ACTION_LABELS: Record<string, string> = {
   'user.approve': 'Approved account',
   'user.reject': 'Rejected account',
   'user.suspend': 'Suspended account',
   'user.unsuspend': 'Reinstated account',
+  'user.create': 'Created staff account',
+  'user.update': 'Updated staff details',
+  'user.invite': 'Invited a person',
+  'invite.accept': 'Accepted an invitation',
+  'role.assign': 'Changed staff permissions',
+  'tenant.create': 'Added a municipality',
+  'tenant.update': 'Updated a municipality',
+  'tenant.status': 'Changed subscription status',
   'program.create': 'Created program',
   'program.status': 'Changed program status',
   'program.list_upload': 'Posted beneficiary list',
@@ -19,6 +31,16 @@ const ACTION_LABELS: Record<string, string> = {
   'program.list_remove': 'Removed beneficiary list',
   'application.review': 'Reviewed application',
   'price.record': 'Recorded market price',
+  'price.update': 'Edited a market price',
+  'price.delete': 'Deleted a market price',
+  'crop.create': 'Added a crop',
+  'crop.update': 'Edited a crop',
+  'crop.retire': 'Retired a crop',
+  'crop.reactivate': 'Brought back a crop',
+  'crop.assign': 'Linked old prices to a crop',
+  'crop.request': 'Requested a crop',
+  'crop.request_approve': 'Approved a crop request',
+  'crop.request_reject': 'Declined a crop request',
   'auth.login': 'Signed in',
   'auth.login_failed': 'Failed sign-in',
   'auth.password_reset': 'Reset password',
@@ -32,18 +54,22 @@ const ACTION_GROUPS: { value: string; label: string }[] = [
   { value: 'program.*', label: 'Programs' },
   { value: 'application.*', label: 'Applications' },
   { value: 'price.*', label: 'Market prices' },
+  { value: 'crop.*', label: 'Crop catalog' },
   { value: 'auth.*', label: 'Sign-ins & passwords' },
+  { value: 'role.*', label: 'Staff permissions' },
+  { value: 'tenant.*', label: 'Municipalities' },
 ];
 
-const OUTCOME_STYLE: Record<AuditOutcome, { label: string; bg: string; color: string; border: string }> = {
+const OUTCOME_STYLE: Record<AuditOutcome, { label: React.ReactNode; bg: string; color: string; border: string }> = {
   success: { label: '✓ Success', bg: '#F0FDF4', color: '#166534', border: '#BBF7D0' },
   denied: { label: '⊘ Denied', bg: '#FFFBEB', color: '#92400E', border: '#FDE68A' },
-  failed: { label: '✕ Failed', bg: '#FEF2F2', color: '#991B1B', border: '#FECACA' },
+  failed: { label: <><Icon name="close" /> Failed</>, bg: '#FEF2F2', color: '#991B1B', border: '#FECACA' },
 };
 
 const ROLE_LABELS: Record<string, string> = {
-  super_admin: 'Super Admin',
+  super_admin: 'Platform Admin',
   lgu_staff: 'LGU Staff',
+  tenant_admin: 'Municipal / City Admin',
   system: 'System',
 };
 
@@ -172,13 +198,13 @@ const DetailDrawer: React.FC<{ entry: AuditEntry; onClose: () => void }> = ({ en
             aria-label="Close details"
             style={{ border: 'none', background: 'var(--color-border, #F1F5F9)', color: 'inherit', borderRadius: '10px', width: '36px', height: '36px', fontSize: '18px', cursor: 'pointer' }}
           >
-            ✕
+            <Icon name="close" />
           </button>
         </div>
 
         <DetailRow label="When">{formatTime(entry.timestamp)}</DetailRow>
         <DetailRow label="Performed by">
-          {entry.actorName} <span style={{ color: '#64748B' }}>({ROLE_LABELS[entry.actorRole] || entry.actorRole})</span>
+          {entry.actorName} <span style={{ color: '#64748B' }}>({[ROLE_LABELS[entry.actorRole] || entry.actorRole, entry.actorPosition].filter(Boolean).join(' · ')})</span>
         </DetailRow>
         {entry.targetLabel && <DetailRow label="Target">{entry.targetLabel}</DetailRow>}
         {place && <DetailRow label="Jurisdiction">{place}</DetailRow>}
@@ -205,7 +231,8 @@ export const AuditTrailPage: React.FC = () => {
   const { error: toastError } = useToast();
 
   const isSuperAdmin = user?.role === 'super_admin';
-  const allowed = isSuperAdmin || user?.role === 'lgu_staff';
+  // A municipality's team needs the audit.view permission; the server enforces it and shows only its own tenant.
+  const allowed = isSuperAdmin || (isLguRole(user?.role) && hasPermission(user, PERM.auditView));
 
   const [group, setGroup] = useState('all');
   const [outcome, setOutcome] = useState('all');
@@ -214,6 +241,8 @@ export const AuditTrailPage: React.FC = () => {
   const [role, setRole] = useState('all');
   const [qInput, setQInput] = useState('');
   const [muniInput, setMuniInput] = useState('');
+  const [tenantId, setTenantId] = useState('all');
+  const [tenants, setTenants] = useState<TenantSummary[]>([]);
   const q = useDebounced(qInput.trim(), 350);
   const municipality = useDebounced(muniInput.trim(), 350);
 
@@ -232,14 +261,21 @@ export const AuditTrailPage: React.FC = () => {
       outcome: outcome === 'all' ? undefined : outcome,
       role: isSuperAdmin && role !== 'all' ? role : undefined,
       municipality: isSuperAdmin && municipality ? municipality : undefined,
+      tenantId: isSuperAdmin && tenantId !== 'all' ? tenantId : undefined,
       from: from || undefined,
       to: to || undefined,
       q: q || undefined,
       limit: PAGE_SIZE,
       cursor,
     }),
-    [group, outcome, role, municipality, from, to, q, isSuperAdmin],
+    [group, outcome, role, municipality, tenantId, from, to, q, isSuperAdmin],
   );
+
+  // The Platform Admin's municipality filter lists every tenant.
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    platformApi.listTenants().then(setTenants).catch(() => setTenants([]));
+  }, [isSuperAdmin]);
 
   // First page: reruns whenever a filter changes; a counter drops responses from superseded requests.
   useEffect(() => {
@@ -290,7 +326,7 @@ export const AuditTrailPage: React.FC = () => {
   const scope = isSuperAdmin
     ? 'All jurisdictions'
     : `${user.municipality || 'Your municipality'}${user.province ? `, ${user.province}` : ''}`;
-  const hasFilters = group !== 'all' || outcome !== 'all' || role !== 'all' || from || to || qInput || muniInput;
+  const hasFilters = group !== 'all' || outcome !== 'all' || role !== 'all' || from || to || qInput || muniInput || tenantId !== 'all';
 
   return (
     <div className="app-container" style={{ paddingBottom: '40px' }}>
@@ -328,7 +364,7 @@ export const AuditTrailPage: React.FC = () => {
               border: '1px solid #BBF7D0',
             }}
           >
-            🛡️ Accountability Record
+            <Icon name="shield" /> Accountability Record
           </span>
           <span style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>{scope}</span>
         </div>
@@ -368,8 +404,18 @@ export const AuditTrailPage: React.FC = () => {
           <>
             <select aria-label="Performed by role" value={role} onChange={(e) => setRole(e.target.value)} style={controlStyle}>
               <option value="all">All roles</option>
+              <option value="tenant_admin">Municipal / City Admin</option>
               <option value="lgu_staff">LGU Staff</option>
-              <option value="super_admin">Super Admin</option>
+              <option value="super_admin">Platform Admin</option>
+            </select>
+            <select aria-label="Municipality or city" value={tenantId} onChange={(e) => setTenantId(e.target.value)} style={controlStyle}>
+              <option value="all">All municipalities</option>
+              <option value="none">Platform-level</option>
+              {tenants.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
             </select>
             <input
               type="text"
@@ -408,6 +454,7 @@ export const AuditTrailPage: React.FC = () => {
               setTo('');
               setQInput('');
               setMuniInput('');
+              setTenantId('all');
             }}
             style={{ ...controlStyle, cursor: 'pointer', color: '#176B3A' }}
           >
@@ -432,7 +479,7 @@ export const AuditTrailPage: React.FC = () => {
           </div>
         ) : items.length === 0 ? (
           <div style={{ padding: '48px 20px', textAlign: 'center', color: '#64748B' }}>
-            <div style={{ fontSize: '32px', marginBottom: '8px' }}>📋</div>
+            <div style={{ fontSize: '32px', marginBottom: '8px' }}><Icon name="list" /></div>
             <div style={{ fontWeight: 700 }}>No activity matches these filters</div>
             <div style={{ fontSize: '13px', marginTop: '4px' }}>
               Actions such as approvals, suspensions and program changes will appear here as they happen.
@@ -472,7 +519,7 @@ export const AuditTrailPage: React.FC = () => {
                       <UserAvatar name={it.actorName} initials={initialsOf(it.actorName)} size={32} fontSize="12px" />
                       <div>
                         <div style={{ fontWeight: 700 }}>{it.actorName}</div>
-                        <div style={{ fontSize: '11px', color: '#64748B' }}>{ROLE_LABELS[it.actorRole] || it.actorRole}</div>
+                        <div style={{ fontSize: '11px', color: '#64748B' }}>{[ROLE_LABELS[it.actorRole] || it.actorRole, it.actorPosition].filter(Boolean).join(' · ')}</div>
                       </div>
                     </div>
                   </td>

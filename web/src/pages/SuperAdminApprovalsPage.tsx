@@ -5,6 +5,8 @@ import { AccountDetailsModal } from '../components/AccountDetailsModal';
 import { UserAvatar } from '../components/UserAvatar';
 import type { User } from '../types/auth';
 import { getRegions, getProvinces, getMunicipalities } from '../data/philippineLocations';
+import { isLguRole } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 const ROLE_FILTER_DEFAULT = 'all';
 const STATUS_FILTER_DEFAULT = 'all';
@@ -164,7 +166,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
                 border: '1px solid #BBF7D0',
               }}
             >
-              🛡️ System Administration
+              <Icon name="shield" /> System Administration
             </span>
           </div>
           <h1
@@ -180,7 +182,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
               flexWrap: 'wrap',
             }}
           >
-            Super Admin — LGU Staff Account Approvals
+            Platform Admin — LGU Staff Account Approvals
             {pendingCount > 0 && !loading && (
               <span
                 style={{
@@ -198,7 +200,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
                   verticalAlign: 'middle',
                 }}
               >
-                ⏳ {pendingCount} pending
+                <Icon name="pending" /> {pendingCount} pending
               </span>
             )}
           </h1>
@@ -221,13 +223,14 @@ export const SuperAdminApprovalsPage: React.FC = () => {
           {/* Target Role */}
           <div style={{ flex: '1', minWidth: '160px' }}>
             <label style={labelStyle}>
-              <span>👤</span> Target Role
+              <span><Icon name="user" /></span> Target Role
             </label>
             <select style={selectStyle} value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
               <option value="all">All Roles (System)</option>
               <option value="farmer">Farmer</option>
               <option value="buyer">Buyer</option>
               <option value="supplier">Supplier</option>
+              <option value="tenant_admin">Municipal / City Admin</option>
               <option value="lgu_staff">LGU Staff</option>
             </select>
           </div>
@@ -235,7 +238,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
           {/* Approval Status */}
           <div style={{ flex: '1', minWidth: '160px' }}>
             <label style={labelStyle}>
-              <span>🔖</span> Approval Status
+              <span><Icon name="bookmark" /></span> Approval Status
             </label>
             <select style={selectStyle} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="all">All Statuses</option>
@@ -249,7 +252,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
           {/* Region */}
           <div style={{ flex: '1', minWidth: '160px' }}>
             <label style={labelStyle}>
-              <span>📍</span> Region
+              <span><Icon name="location" /></span> Region
             </label>
             <select
               style={selectStyle}
@@ -267,7 +270,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
           {/* Province */}
           <div style={{ flex: '1', minWidth: '160px' }}>
             <label style={labelStyle}>
-              <span>🏴</span> Province
+              <span><Icon name="flag" /></span> Province
             </label>
             <select
               style={{ ...selectStyle, opacity: regionFilter === REGION_DEFAULT ? 0.5 : 1, cursor: regionFilter === REGION_DEFAULT ? 'not-allowed' : 'pointer' }}
@@ -282,7 +285,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
           {/* Municipality */}
           <div style={{ flex: '1', minWidth: '160px' }}>
             <label style={labelStyle}>
-              <span>🏙️</span> Municipality / City
+              <span><Icon name="building" /></span> Municipality / City
             </label>
             <select
               style={{ ...selectStyle, opacity: provinceFilter === PROVINCE_DEFAULT ? 0.5 : 1, cursor: provinceFilter === PROVINCE_DEFAULT ? 'not-allowed' : 'pointer' }}
@@ -330,12 +333,12 @@ export const SuperAdminApprovalsPage: React.FC = () => {
         {/* ── Content ── */}
         {loading ? (
           <div style={{ textAlign: 'center', padding: '80px', color: '#6F716C' }}>
-            <div style={{ fontSize: '32px', marginBottom: '12px' }}>⏳</div>
+            <div style={{ fontSize: '32px', marginBottom: '12px' }}><Icon name="pending" /></div>
             <div style={{ fontSize: '16px', fontWeight: 600 }}>Fetching account requests…</div>
           </div>
         ) : users.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state__icon">📋</div>
+            <div className="empty-state__icon"><Icon name="list" /></div>
             <h3 className="empty-state__title">No user account requests found</h3>
             <p style={{ fontSize: '14px', color: 'var(--color-text-muted)' }}>
               There are no accounts matching the selected role, status, or region filters.
@@ -352,18 +355,19 @@ export const SuperAdminApprovalsPage: React.FC = () => {
               const statusColor = isApproved ? '#1E7E45' : isRejected ? '#BA3C3C' : isSuspended ? '#7C3AED' : '#B87A00';
               const statusBg = isApproved ? '#EAF6EE' : isRejected ? '#FDF2F2' : isSuspended ? '#F5F3FF' : '#FEF3D6';
               const statusBorder = isApproved ? 'rgba(30,126,69,0.25)' : isRejected ? 'rgba(186,60,60,0.25)' : isSuspended ? 'rgba(124,58,237,0.25)' : 'rgba(184,122,0,0.25)';
-              const statusLabel = isApproved ? '✓ Approved' : isRejected ? '✕ Rejected' : isSuspended ? '⏸ Suspended' : '⏳ Pending Review';
+              const statusLabel = isApproved ? '✓ Approved' : isRejected ? <><Icon name="close" /> Rejected</> : isSuspended ? <><Icon name="pause" /> Suspended</> : <><Icon name="pending" /> Pending Review</>;
 
               const roleColors: Record<string, { bg: string; text: string }> = {
                 farmer: { bg: '#E8F5E9', text: '#1B5E20' },
                 buyer: { bg: '#E3F2FD', text: '#1565C0' },
                 supplier: { bg: '#FFF3E0', text: '#E65100' },
                 lgu_staff: { bg: '#E0F2F1', text: '#00695C' },
+                tenant_admin: { bg: '#E0F2F1', text: '#00695C' },
                 super_admin: { bg: '#FCE4EC', text: '#880E4F' },
               };
               const roleColor = roleColors[u.role] || { bg: '#F5F5F5', text: '#333' };
-              const roleEmoji = u.role === 'farmer' ? '🧑‍🌾' : u.role === 'buyer' ? '🛒' : u.role === 'supplier' ? '📦' : u.role === 'lgu_staff' ? '🏛️' : '🔐';
-              const roleLabel = u.role === 'lgu_staff' ? 'LGU Staff' : u.role === 'super_admin' ? 'Super Admin' : u.role.charAt(0).toUpperCase() + u.role.slice(1);
+              const roleEmoji = u.role === 'farmer' ? <Icon name="farmer" /> : u.role === 'buyer' ? <Icon name="cart" /> : u.role === 'supplier' ? <Icon name="package" /> : isLguRole(u.role) ? <Icon name="government" /> : <Icon name="secure" />;
+              const roleLabel = isLguRole(u.role) ? 'LGU Staff' : u.role === 'super_admin' ? 'Platform Admin' : u.role.charAt(0).toUpperCase() + u.role.slice(1);
               const initials = `${u.firstName?.[0] ?? ''}${u.lastName?.[0] ?? ''}`.toUpperCase();
               const locationParts = [u.municipality, u.province, u.region].filter(Boolean);
 
@@ -449,7 +453,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
                     {/* Location */}
                     {locationParts.length > 0 && (
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '12px', color: '#525450', marginBottom: '6px' }}>
-                        <span style={{ color: '#176B3A', fontSize: '13px', flexShrink: 0, marginTop: '1px' }}>📍</span>
+                        <span style={{ color: '#176B3A', fontSize: '13px', flexShrink: 0, marginTop: '1px' }}><Icon name="location" /></span>
                         <span style={{ fontWeight: 600, lineHeight: 1.4 }}>{locationParts.join(' · ')}</span>
                       </div>
                     )}
@@ -457,7 +461,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
                     {/* Submitted date */}
                     {submittedDate && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#6F716C', marginBottom: '14px' }}>
-                        <span style={{ fontSize: '13px' }}>📅</span>
+                        <span style={{ fontSize: '13px' }}><Icon name="calendar" /></span>
                         <span>Submitted {submittedDate}</span>
                       </div>
                     )}

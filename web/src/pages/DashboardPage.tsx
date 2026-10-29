@@ -6,6 +6,8 @@ import { produceApi } from '../api/produce';
 import { priceApi } from '../api/price';
 import type { MarketPrice } from '../types/price';
 import { DashboardPriceListSkeleton } from '../components/PageSkeletons';
+import { hasPermission, isLguRole, PERM } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -18,7 +20,8 @@ export const DashboardPage: React.FC = () => {
     buyer: 'Wholesale Buyer',
     supplier: 'Supplier Partner',
     lgu_staff: 'LGU Officer',
-    super_admin: 'Super Admin',
+    tenant_admin: 'Municipal / City Admin',
+    super_admin: 'Platform Admin',
   };
 
   const rawName = user
@@ -31,6 +34,7 @@ export const DashboardPage: React.FC = () => {
     buyer: 'Source fresh wholesale produce directly from local verified farmers.',
     supplier: 'Manage your agricultural supply inventory and customer orders.',
     lgu_staff: 'Local Agriculture Office • Regional Monitoring & Governance',
+    tenant_admin: 'Local Agriculture Office • Regional Monitoring & Governance',
     super_admin: 'Platform governance, staff approvals, and regional agricultural monitoring.',
   };
 
@@ -61,7 +65,7 @@ export const DashboardPage: React.FC = () => {
 
   useEffect(() => {
     // 1. Fetch real LGU overview data
-    if (role === 'lgu_staff') {
+    if (isLguRole(role)) {
       const fetchLguData = async () => {
         try {
           const [usersRes, listingsRes] = await Promise.allSettled([
@@ -208,69 +212,71 @@ export const DashboardPage: React.FC = () => {
           {
             title: 'Staff & Account Approvals',
             subtitle: 'Review pending LGU staff, supplier, and expert accounts',
-            icon: '🛡️',
+            icon: <Icon name="shield" />,
             bg: '#176B3A',
             path: '/admin/approvals',
           },
           {
             title: 'LGU Regional Monitoring',
             subtitle: 'Inspect province & municipal agricultural activity',
-            icon: '🏛️',
+            icon: <Icon name="government" />,
             bg: '#0E4A27',
             path: '/lgu/dashboard',
           },
           {
             title: 'Manage Government Programs',
             subtitle: 'Publish subsidies and agricultural assistance programs',
-            icon: '📜',
+            icon: <Icon name="scroll" />,
             bg: '#2B72B3',
             path: '/programs/manage',
           },
         ];
+      case 'tenant_admin':
       case 'lgu_staff':
+        // A municipality's team only sees the tools its permissions allow.
         return [
-          {
+          hasPermission(user, PERM.usersApprove) && {
             title: 'Account Approvals',
             subtitle: 'Verify local farmers, buyers, and suppliers',
-            icon: '📋',
+            icon: <Icon name="list" />,
             bg: '#176B3A',
             path: '/lgu/approvals',
           },
           {
             title: 'Regional Dashboard',
             subtitle: 'Track crop harvests, yields, and food security',
-            icon: '🏛️',
+            icon: <Icon name="government" />,
             bg: '#0E4A27',
             path: '/lgu/dashboard',
           },
-          {
+          (hasPermission(user, PERM.programsManage) || hasPermission(user, PERM.applicationsReview)) && {
             title: 'Manage Programs',
             subtitle: 'Publish agricultural assistance & subsidies',
-            icon: '📜',
+            icon: <Icon name="scroll" />,
             bg: '#2B72B3',
             path: '/programs/manage',
           },
-        ];
+        ].filter((a): a is Exclude<typeof a, false> => a !== false);
       case 'supplier':
         return [
           {
             title: 'Manage Supply Products',
             subtitle: 'Add and update seeds, fertilizers, and machinery items',
-            icon: '🚜',
+            icon: <Icon name="tractor" />,
             bg: '#176B3A',
             path: '/supply/manage',
           },
           {
             title: 'Customer Supply Orders',
             subtitle: 'View and fulfill pending supply purchases from farmers',
-            icon: '📦',
+            icon: <Icon name="package" />,
             bg: '#0E4A27',
             path: '/supply/orders',
           },
           {
             title: 'Check Produce Marketplace',
             subtitle: 'Explore local farms and prevailing commodity rates',
-            icon: '📈',
+            icon: <Icon name="trend" />,
             bg: '#2B72B3',
             path: '/produce',
           },
@@ -280,21 +286,21 @@ export const DashboardPage: React.FC = () => {
           {
             title: 'Browse Produce Marketplace',
             subtitle: 'Order fresh vegetables, grains, and fruits from farms',
-            icon: '🥦',
+            icon: <Icon name="leaf" />,
             bg: '#176B3A',
             path: '/produce',
           },
           {
             title: 'Track Purchase Orders',
             subtitle: 'Monitor delivery progress and order confirmations',
-            icon: '📦',
+            icon: <Icon name="package" />,
             bg: '#0E4A27',
             path: '/produce/orders',
           },
           {
             title: 'Check Daily Market Prices',
             subtitle: 'Review prevailing price benchmarks and trends',
-            icon: '📈',
+            icon: <Icon name="trend" />,
             bg: '#2B72B3',
             path: '/market-prices',
           },
@@ -304,21 +310,21 @@ export const DashboardPage: React.FC = () => {
           {
             title: 'Sell My Crops',
             subtitle: 'Add a crop listing to sell to buyers',
-            icon: '🥦',
+            icon: <Icon name="leaf" />,
             bg: '#176B3A',
             path: '/produce/manage?action=new',
           },
           {
             title: 'Check Market Prices',
             subtitle: "See today's crop prices in Northern Mindanao",
-            icon: '📈',
+            icon: <Icon name="trend" />,
             bg: '#0E4A27',
             path: '/market-prices',
           },
           {
             title: 'View My Orders',
             subtitle: 'See buyers who want to buy your crops',
-            icon: '📦',
+            icon: <Icon name="package" />,
             bg: '#2B72B3',
             path: '/produce/orders',
           },
@@ -352,6 +358,7 @@ export const DashboardPage: React.FC = () => {
             },
           ],
         };
+      case 'tenant_admin':
       case 'lgu_staff':
         return {
           title: 'Local Jurisdiction Overview',
@@ -424,12 +431,12 @@ export const DashboardPage: React.FC = () => {
   const getCropIcon = (cropName: string) => {
     const c = cropName.toLowerCase();
     if (c.includes('corn') || c.includes('mais')) return '🌽';
-    if (c.includes('rice') || c.includes('palay')) return '🌾';
+    if (c.includes('rice') || c.includes('palay')) return '🌾'; // emoji-ok: crop
     if (c.includes('tomato') || c.includes('kamatis')) return '🍅';
     if (c.includes('eggplant') || c.includes('talong')) return '🍆';
     if (c.includes('banana') || c.includes('saging')) return '🍌';
     if (c.includes('mango') || c.includes('mangga')) return '🥭';
-    return '🌱';
+    return '🌱'; // emoji-ok: crop
   };
 
   return (
@@ -453,7 +460,7 @@ export const DashboardPage: React.FC = () => {
       >
         <div>
           <h1 className="dashboard-welcome-title" style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27', margin: 0, lineHeight: 1.2 }}>
-            Hello, {userName}! 👋
+            Hello, {userName}!
           </h1>
           <p className="dashboard-welcome-sub" style={{ fontSize: '13px', color: '#64748B', marginTop: '4px', margin: '4px 0 0 0', fontWeight: 500 }}>
             {subtitleMap[role] || subtitleMap.farmer}
@@ -475,7 +482,7 @@ export const DashboardPage: React.FC = () => {
             border: '1px solid #BBF7D0',
           }}
         >
-          <span>📍</span>
+          <span><Icon name="location" /></span>
           <span>
             {user?.municipality
               ? user.municipality
@@ -611,7 +618,7 @@ export const DashboardPage: React.FC = () => {
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>{item.cropName}</div>
                       <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
-                        📍 {item.marketLocation || item.region}
+                        <Icon name="location" /> {item.marketLocation || item.region}
                       </div>
                     </div>
                   </div>
@@ -643,7 +650,7 @@ export const DashboardPage: React.FC = () => {
         >
           <div>
             <div style={{ fontSize: '16px', fontWeight: 800, color: '#14532D' }}>
-              📞 Need Help Over the Phone?
+              <Icon name="phone" /> Need Help Over the Phone?
             </div>
             <div style={{ fontSize: '13px', color: '#166534', marginTop: '2px', fontWeight: 500 }}>
               Speak directly to our friendly support team. We assist in Tagalog, Bisaya & English.

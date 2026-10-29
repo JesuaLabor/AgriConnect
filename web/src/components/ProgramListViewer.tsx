@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { programApi, requestErrorMessage } from '../api/program';
 import { formatBytes } from '../utils/formatBytes';
+import { Icon } from './Icon';
 
 interface ProgramListViewerProps {
   programId: string;
@@ -64,7 +65,7 @@ export const ProgramListViewer: React.FC<ProgramListViewerProps> = ({ programId,
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
         <div style={{ flex: 1, minWidth: '180px' }}>
-          <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-text, #0F172A)', wordBreak: 'break-word' }}>📄 {fileName}</div>
+          <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-text, #0F172A)', wordBreak: 'break-word' }}><Icon name="file" /> {fileName}</div>
           <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)' }}>
             {formatBytes(size)}
             {updatedAt ? ` · updated ${new Date(updatedAt).toLocaleDateString('en-PH', { dateStyle: 'medium' })}` : ''}

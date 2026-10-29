@@ -15,6 +15,8 @@ export interface ConversationParticipant {
   name: string;
   role: string;
   photoUrl?: string;
+  /** Job title of a municipality's staff member (current at the time the conversation was loaded). */
+  position?: string;
 }
 
 export interface LastMessageSummary {

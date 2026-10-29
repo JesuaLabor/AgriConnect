@@ -10,41 +10,44 @@ import { LocationSelector } from '../components/LocationSelector';
 import { OrderCardSkeleton } from '../components/PageSkeletons';
 import gcashLogo from '../assets/gcash.png';
 import mayaLogo from '../assets/maya.webp';
+import { isLguRole, MAX_POSITION_LENGTH, STAFF_POSITIONS } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 const roleLabelMap: Record<string, string> = {
   farmer: 'Farmer Producer',
   buyer: 'Wholesale Buyer',
   supplier: 'Agri Supplier',
   lgu_staff: 'LGU Officer',
-  super_admin: 'Super Administrator',
+  tenant_admin: 'Municipal / City Admin',
+  super_admin: 'Platform Admin',
 };
 
 type PurchaseTab = 'quoted' | 'to_pay' | 'to_ship' | 'to_receive' | 'completed' | 'cancelled' | 'refunded';
 
-const purchaseTabs: { key: PurchaseTab; label: string; icon: string }[] = [
-  { key: 'quoted', label: 'Quoted', icon: '💬' },
-  { key: 'to_pay', label: 'To Pay', icon: '💳' },
-  { key: 'to_ship', label: 'To Ship', icon: '📦' },
-  { key: 'to_receive', label: 'To Receive', icon: '🚚' },
-  { key: 'completed', label: 'Completed', icon: '✅' },
-  { key: 'cancelled', label: 'Cancelled', icon: '❌' },
-  { key: 'refunded', label: 'Return / Refund', icon: '↩️' },
+const purchaseTabs: { key: PurchaseTab; label: string; icon: React.ReactNode }[] = [
+  { key: 'quoted', label: 'Quoted', icon: <Icon name="message" /> },
+  { key: 'to_pay', label: 'To Pay', icon: <Icon name="card" /> },
+  { key: 'to_ship', label: 'To Ship', icon: <Icon name="package" /> },
+  { key: 'to_receive', label: 'To Receive', icon: <Icon name="delivery" /> },
+  { key: 'completed', label: 'Completed', icon: <Icon name="approved" /> },
+  { key: 'cancelled', label: 'Cancelled', icon: <Icon name="rejected" /> },
+  { key: 'refunded', label: 'Return / Refund', icon: <Icon name="undo" /> },
 ];
 
-const paymentMethodLabels: Record<PaymentMethod, { label: string; icon: string }> = {
-  cod: { label: 'Cash on Delivery', icon: '💵' },
-  gcash: { label: 'GCash', icon: '📱' },
-  maya: { label: 'Maya', icon: '💜' },
-  bank_transfer: { label: 'Bank Transfer', icon: '🏦' },
-  card: { label: 'Card Payment', icon: '💳' },
+const paymentMethodLabels: Record<PaymentMethod, { label: string; icon: React.ReactNode }> = {
+  cod: { label: 'Cash on Delivery', icon: <Icon name="cash" /> },
+  gcash: { label: 'GCash', icon: <Icon name="mobile" /> },
+  maya: { label: 'Maya', icon: <Icon name="heart" /> },
+  bank_transfer: { label: 'Bank Transfer', icon: <Icon name="bank" /> },
+  card: { label: 'Card Payment', icon: <Icon name="card" /> },
 };
 
-const paymentStatusBadges: Record<PaymentStatus, { label: string; badgeClass: string; icon: string }> = {
-  pending_payment: { label: '⏳ Awaiting Payment', badgeClass: 'badge-warning', icon: '⏳' },
-  payment_pending_verification: { label: '🔍 Pending Verification', badgeClass: 'badge-info', icon: '🔍' },
-  paid: { label: '✅ Payment Completed', badgeClass: 'badge-success', icon: '✅' },
-  failed: { label: '❌ Payment Failed', badgeClass: 'badge-danger', icon: '❌' },
-  refunded: { label: '↩️ Payment Refunded', badgeClass: 'badge-info', icon: '↩️' },
+const paymentStatusBadges: Record<PaymentStatus, { label: React.ReactNode; badgeClass: string; icon: React.ReactNode }> = {
+  pending_payment: { label: <><Icon name="pending" /> Awaiting Payment</>, badgeClass: 'badge-warning', icon: <Icon name="pending" /> },
+  payment_pending_verification: { label: <><Icon name="search" /> Pending Verification</>, badgeClass: 'badge-info', icon: <Icon name="search" /> },
+  paid: { label: <><Icon name="approved" /> Payment Completed</>, badgeClass: 'badge-success', icon: <Icon name="approved" /> },
+  failed: { label: <><Icon name="rejected" /> Payment Failed</>, badgeClass: 'badge-danger', icon: <Icon name="rejected" /> },
+  refunded: { label: <><Icon name="undo" /> Payment Refunded</>, badgeClass: 'badge-info', icon: <Icon name="undo" /> },
 };
 
 export const ProfilePage: React.FC = () => {
@@ -54,6 +57,7 @@ export const ProfilePage: React.FC = () => {
   const [firstName, setFirstName] = useState(user?.firstName || '');
   const [lastName, setLastName] = useState(user?.lastName || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [position, setPosition] = useState(user?.position || '');
   const [region, setRegion] = useState(user?.region || '');
   const [province, setProvince] = useState(user?.province || '');
   const [municipality, setMunicipality] = useState(user?.municipality || '');
@@ -78,6 +82,7 @@ export const ProfilePage: React.FC = () => {
       setFirstName(user.firstName || '');
       setLastName(user.lastName || '');
       setPhone(user.phone || '');
+      setPosition(user.position || '');
       setRegion(user.region || '');
       setProvince(user.province || '');
       setMunicipality(user.municipality || '');
@@ -193,6 +198,8 @@ export const ProfilePage: React.FC = () => {
         firstName,
         lastName,
         phone,
+        // A Municipal/City Admin keeps their own job title; for everyone else the server ignores it.
+        ...(user.role === 'tenant_admin' ? { position: position.trim() } : {}),
         region,
         province,
         municipality,
@@ -333,7 +340,7 @@ export const ProfilePage: React.FC = () => {
               }}
               title="Upload photo"
             >
-              📷
+              <Icon name="camera" />
               <input type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: 'none' }} disabled={uploading} />
             </label>
           </div>
@@ -353,28 +360,28 @@ export const ProfilePage: React.FC = () => {
                 style={{ fontSize: '16px' }}
               >
                 {user.role === 'super_admin'
-                  ? '🛡️ Verified Administrator'
+                  ? <><Icon name="shield" /> Verified Administrator</>
                   : user.status === 'rejected'
-                    ? '❌ Rejected Account'
+                    ? <><Icon name="rejected" /> Rejected Account</>
                     : user.status === 'pending'
-                      ? '⏳ Pending Verification'
-                      : user.role === 'lgu_staff'
-                        ? '🏛️ Verified LGU Officer'
+                      ? <><Icon name="pending" /> Pending Verification</>
+                      : isLguRole(user.role)
+                        ? <><Icon name="government" /> Verified LGU Officer</>
                         : user.role === 'supplier'
-                          ? '🚜 Verified Agri-Supplier'
+                          ? <><Icon name="tractor" /> Verified Agri-Supplier</>
                           : user.role === 'buyer'
-                            ? '📦 Verified Wholesale Buyer'
-                            : '🧑‍🌾 Verified Farmer'}
+                            ? <><Icon name="package" /> Verified Wholesale Buyer</>
+                            : <><Icon name="farmer" /> Verified Farmer</>}
               </span>
             </div>
 
             <p className="profile-user-contact" style={{ color: '#525450', fontSize: '18px', margin: '6px 0 8px 0', fontWeight: 600 }}>
-              📧 {user.email} {user.phone ? `• 📞 ${user.phone}` : ''}
+              <Icon name="mail" /> {user.email} {user.phone ? <>• <Icon name="phone" /> {user.phone}</> : ''}
             </p>
 
             {(user.barangay || user.municipality || user.province || user.region) && (
               <p className="profile-user-location" style={{ color: '#0E4A27', fontSize: '15px', margin: '0 0 12px 0', fontWeight: 700 }}>
-                📍 {user.role === 'lgu_staff'
+                <Icon name="location" /> {isLguRole(user.role)
                   ? [user.municipality ? `${user.municipality} (All Barangays)` : '', user.province, user.region].filter(Boolean).join(', ')
                   : [user.barangay ? `Brgy. ${user.barangay}` : '', user.municipality, user.province, user.region].filter(Boolean).join(', ')}
               </p>
@@ -382,8 +389,13 @@ export const ProfilePage: React.FC = () => {
 
             <div className="profile-user-roles-bar" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span className="badge badge-info profile-role-badge" style={{ fontSize: '16px' }}>
-                🌾 {roleLabelMap[user.role] ?? user.role}
+                <Icon name="crop" /> {roleLabelMap[user.role] ?? user.role}
               </span>
+              {user.position && (
+                <span className="badge profile-role-badge" style={{ fontSize: '16px', background: 'rgba(23,107,58,0.12)', color: 'var(--color-dark-green, #166534)', overflowWrap: 'anywhere' }}>
+                  {user.position}
+                </span>
+              )}
 
               {uploading && (
                 <span className="profile-uploading-text" style={{ fontSize: '16px', color: '#176B3A', marginLeft: '12px', fontWeight: 800 }}>
@@ -399,7 +411,7 @@ export const ProfilePage: React.FC = () => {
           <div className="card profile-purchases-card" style={{ padding: '28px' }}>
             <div className="profile-purchases-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
               <h2 className="profile-section-title" style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
-                🛍️ My Purchases
+                <Icon name="bag" /> My Purchases
               </h2>
               <button
                 onClick={() => navigate('/supply/orders')}
@@ -466,7 +478,7 @@ export const ProfilePage: React.FC = () => {
                 </div>
               ) : currentTabOrders.length === 0 ? (
                 <div style={{ padding: '40px 16px', textAlign: 'center', color: '#525450' }}>
-                  <div style={{ fontSize: '56px', marginBottom: '12px' }}>🛒</div>
+                  <div style={{ fontSize: '56px', marginBottom: '12px' }}><Icon name="cart" /></div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27' }}>
                     No supply orders in "{purchaseTabs.find((t) => t.key === activeTab)?.label}"
                   </div>
@@ -474,7 +486,7 @@ export const ProfilePage: React.FC = () => {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   {currentTabOrders.map((order) => {
-                    const payMethod = paymentMethodLabels[order.paymentMethod] ?? { label: order.paymentMethod, icon: '💳' };
+                    const payMethod = paymentMethodLabels[order.paymentMethod] ?? { label: order.paymentMethod, icon: <Icon name="card" /> };
                     const payBadge = paymentStatusBadges[order.paymentStatus] ?? paymentStatusBadges['pending_payment'];
 
                     return (
@@ -527,7 +539,7 @@ export const ProfilePage: React.FC = () => {
                             )}
                             <span>{payMethod.label}</span>
                             <span>•</span>
-                            <span>{order.deliveryMethod === 'pickup' ? '🏪 Pickup' : '🚚 Delivery'}</span>
+                            <span>{order.deliveryMethod === 'pickup' ? <><Icon name="store" /> Pickup</> : <><Icon name="delivery" /> Delivery</>}</span>
                           </span>
 
                           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
@@ -548,7 +560,7 @@ export const ProfilePage: React.FC = () => {
                                 cursor: 'pointer',
                               }}
                             >
-                              {activeTab === 'to_pay' ? '💳 Pay Now →' : activeTab === 'quoted' ? '💬 Review Quote →' : 'View Order →'}
+                              {activeTab === 'to_pay' ? <><Icon name="card" /> Pay Now →</> : activeTab === 'quoted' ? <><Icon name="message" /> Review Quote →</> : 'View Order →'}
                             </button>
                           </div>
                         </div>
@@ -566,7 +578,7 @@ export const ProfilePage: React.FC = () => {
           <h2 className="profile-section-title" style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', marginBottom: '24px' }}>
             {user.role === 'super_admin'
               ? 'Personal Information & Office Jurisdiction'
-              : user.role === 'lgu_staff'
+              : isLguRole(user.role)
                 ? 'Personal Information & LGU Jurisdiction'
                 : user.role === 'buyer'
                   ? 'Personal Information & Business Location'
@@ -616,6 +628,30 @@ export const ProfilePage: React.FC = () => {
               </div>
             </div>
 
+            {user.role === 'tenant_admin' && (
+              <div style={{ marginBottom: '20px' }}>
+                <div className="form-group" style={{ maxWidth: '420px' }}>
+                  <label className="form-label" htmlFor="profile-position">Position in the LGU</label>
+                  <input
+                    id="profile-position"
+                    className="form-input profile-form-input"
+                    list="profile-position-options"
+                    value={position}
+                    maxLength={MAX_POSITION_LENGTH}
+                    onChange={(e) => setPosition(e.target.value)}
+                    placeholder="e.g. Municipal Agriculturist"
+                    autoComplete="off"
+                    style={{ fontSize: '18px' }}
+                  />
+                  <datalist id="profile-position-options">
+                    {STAFF_POSITIONS.map((p) => (
+                      <option key={p.label} value={p.label} />
+                    ))}
+                  </datalist>
+                </div>
+              </div>
+            )}
+
             {/* Cascading Philippine Location Dropdowns */}
             <div
               className="profile-location-box"
@@ -638,8 +674,8 @@ export const ProfilePage: React.FC = () => {
                   gap: '8px',
                 }}
               >
-                <span>📍</span>{' '}
-                {user.role === 'super_admin' || user.role === 'lgu_staff'
+                <span><Icon name="location" /></span>{' '}
+                {user.role === 'super_admin' || isLguRole(user.role)
                   ? 'Office & Jurisdiction Location'
                   : user.role === 'buyer' || user.role === 'supplier'
                     ? 'Business & Jurisdiction Location'
@@ -649,7 +685,7 @@ export const ProfilePage: React.FC = () => {
                 Select your official Region, Province, Municipality, and Barangay jurisdiction.
               </p>
 
-              {user.role === 'lgu_staff' ? (
+              {isLguRole(user.role) ? (
                 /* ─── LGU Officer Official Jurisdiction Lock (Immutable to prevent data leaks) ─── */
                 <div
                   className="profile-location-locked-card"
@@ -664,7 +700,7 @@ export const ProfilePage: React.FC = () => {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
                       <div style={{ fontSize: '12px', fontWeight: 800, color: '#166534', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        🔒 Official Municipal Jurisdiction (Locked)
+                        <Icon name="lock" /> Official Municipal Jurisdiction (Locked)
                       </div>
                       <div style={{ fontSize: '18px', fontWeight: 800, color: '#0E4A27', marginTop: '4px' }}>
                         {user.municipality || 'Assigned Municipality'}, {user.province || 'Province'}
@@ -687,7 +723,7 @@ export const ProfilePage: React.FC = () => {
                         border: '1px solid #86EFAC',
                       }}
                     >
-                      🏛️ LGU Agriculture Office
+                      <Icon name="government" /> LGU Agriculture Office
                     </span>
                   </div>
 
@@ -703,7 +739,7 @@ export const ProfilePage: React.FC = () => {
                       borderLeft: '3px solid #16A34A',
                     }}
                   >
-                    <strong>Data Privacy & Security:</strong> To prevent unauthorized cross-municipality data leakage, jurisdiction cannot be self-edited. Barangay is excluded because your office oversees the entire municipality. To request an official jurisdictional transfer, contact the Super Administrator.
+                    <strong>Data Privacy & Security:</strong> To prevent unauthorized cross-municipality data leakage, jurisdiction cannot be self-edited. Barangay is excluded because your office oversees the entire municipality. To request an official jurisdictional transfer, contact the Platform Admin.
                   </div>
                 </div>
               ) : isLocationLocked ? (
@@ -721,7 +757,7 @@ export const ProfilePage: React.FC = () => {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
                       <div style={{ fontSize: '12px', fontWeight: 800, color: '#166534', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span>🔒</span>
+                        <span><Icon name="lock" /></span>
                         <span>Verified Jurisdiction (Approved & Locked)</span>
                       </div>
                       <div style={{ fontSize: '18px', fontWeight: 800, color: '#0E4A27', marginTop: '4px' }}>
@@ -761,7 +797,7 @@ export const ProfilePage: React.FC = () => {
                       borderLeft: '3px solid #16A34A',
                     }}
                   >
-                    <strong>Official Jurisdiction Policy:</strong> Your {user.role === 'farmer' ? 'farm' : 'registered'} jurisdiction is locked because your account has been officially verified and approved by the LGU. To preserve municipal aid records, localized market price tracking, and delivery logistics, jurisdiction cannot be self-edited. If your {user.role === 'farmer' ? 'farm' : 'business'} has relocated, please contact your Municipal Agriculture Office or Super Administrator to request an official jurisdiction transfer.
+                    <strong>Official Jurisdiction Policy:</strong> Your {user.role === 'farmer' ? 'farm' : 'registered'} jurisdiction is locked because your account has been officially verified and approved by the LGU. To preserve municipal aid records, localized market price tracking, and delivery logistics, jurisdiction cannot be self-edited. If your {user.role === 'farmer' ? 'farm' : 'business'} has relocated, please contact your Municipal Agriculture Office or Platform Admin to request an official jurisdiction transfer.
                   </div>
                 </div>
               ) : (
@@ -769,7 +805,7 @@ export const ProfilePage: React.FC = () => {
                 <div>
                   {user.role === 'super_admin' && (
                     <div style={{ marginBottom: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#166534', background: '#DCFCE7', padding: '4px 10px', borderRadius: '12px' }}>
-                      🛡️ Super Admin — Unrestricted Jurisdiction Authority
+                      <Icon name="shield" /> Platform Admin — Unrestricted Jurisdiction Authority
                     </div>
                   )}
                   <LocationSelector
@@ -819,7 +855,7 @@ export const ProfilePage: React.FC = () => {
                 }}
               >
                 <div style={{ fontSize: '19px', fontWeight: 800, color: '#0369A1', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>💳</span> Payment Receiving Accounts (GCash / Maya / Bank)
+                  <span><Icon name="card" /></span> Payment Receiving Accounts (GCash / Maya / Bank)
                 </div>
                 <p style={{ color: '#0369A1', fontSize: '14px', margin: '0 0 16px 0', lineHeight: 1.45 }}>
                   Configure your e-wallet & bank details. When buyers pay for your produce or supplies via GCash or Maya, your QR code and account details will be shown directly at checkout!
@@ -882,7 +918,7 @@ export const ProfilePage: React.FC = () => {
                           </div>
                         ) : (
                           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '8px', background: '#EFF6FF', border: '1px dashed #3B82F6', color: '#1D4ED8', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                            📸 {uploadingQr ? 'Uploading QR...' : 'Upload GCash QR Code Image'}
+                            <Icon name="camera" /> {uploadingQr ? 'Uploading QR...' : 'Upload GCash QR Code Image'}
                             <input type="file" accept="image/*" onChange={handleQrUpload} style={{ display: 'none' }} disabled={uploadingQr} />
                           </label>
                         )}
@@ -946,7 +982,7 @@ export const ProfilePage: React.FC = () => {
                           </div>
                         ) : (
                           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '8px', background: '#F5F3FF', border: '1px dashed #A78BFA', color: '#6D28D9', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                            📸 {uploadingMayaQr ? 'Uploading QR...' : 'Upload Maya QR Code Image'}
+                            <Icon name="camera" /> {uploadingMayaQr ? 'Uploading QR...' : 'Upload Maya QR Code Image'}
                             <input type="file" accept="image/*" onChange={handleMayaQrUpload} style={{ display: 'none' }} disabled={uploadingMayaQr} />
                           </label>
                         )}
@@ -957,7 +993,7 @@ export const ProfilePage: React.FC = () => {
                   {/* Bank Details */}
                   <div style={{ background: '#FFFFFF', padding: '16px', borderRadius: '12px', border: '1px solid #CBD5E1' }}>
                     <div style={{ fontWeight: 800, color: '#0F172A', fontSize: '15px', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      🏦 Bank Account (InstaPay / PESONet)
+                      <Icon name="bank" /> Bank Account (InstaPay / PESONet)
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       <div>
@@ -1010,7 +1046,7 @@ export const ProfilePage: React.FC = () => {
                           </div>
                         ) : (
                           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '8px', background: '#F8FAFC', border: '1px dashed #94A3B8', color: '#334155', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                            📸 {uploadingBankQr ? 'Uploading QR...' : 'Upload Bank QR Code Image'}
+                            <Icon name="camera" /> {uploadingBankQr ? 'Uploading QR...' : 'Upload Bank QR Code Image'}
                             <input type="file" accept="image/*" onChange={handleBankQrUpload} style={{ display: 'none' }} disabled={uploadingBankQr} />
                           </label>
                         )}
@@ -1037,7 +1073,7 @@ export const ProfilePage: React.FC = () => {
                 className="profile-bottom-logout-btn"
                 onClick={() => setShowLogoutModal(true)}
               >
-                <span>🚪</span>
+                <span><Icon name="logout" /></span>
                 <span>Log Out of AgriConnect</span>
               </button>
             </div>
@@ -1076,7 +1112,7 @@ export const ProfilePage: React.FC = () => {
               boxSizing: 'border-box',
             }}
           >
-            <div style={{ fontSize: '44px', marginBottom: '12px' }}>🚪</div>
+            <div style={{ fontSize: '44px', marginBottom: '12px' }}><Icon name="logout" /></div>
             <h3 style={{ fontSize: '22px', fontWeight: 800, color: '#0F172A', margin: '0 0 8px 0' }}>
               Log Out of AgriConnect?
             </h3>

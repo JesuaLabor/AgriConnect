@@ -1,4 +1,5 @@
 import React from 'react';
+import { Icon } from './Icon';
 
 interface State {
   hasError: boolean;
@@ -33,7 +34,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
           fontFamily: 'system-ui, sans-serif',
           textAlign: 'center',
         }}>
-          <div style={{ fontSize: '3rem', marginBottom: '16px' }}>⚠️</div>
+          <div style={{ fontSize: '3rem', marginBottom: '16px' }}><Icon name="warning" /></div>
           <h2 style={{ color: '#b91c1c', marginBottom: '12px', fontSize: '1.2rem' }}>
             App crashed — error details:
           </h2>

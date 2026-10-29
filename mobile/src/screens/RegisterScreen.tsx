@@ -9,12 +9,12 @@ import {
   getMunicipalities,
   getBarangays,
 } from '../data/philippineLocations';
+import { Icon } from '../components/Icon';
 
-const roles: { role: Role; label: string; icon: string; desc: string }[] = [
-  { role: 'farmer', label: 'Farmer', icon: '🧑‍🌾', desc: 'Sell produce & access market rates' },
-  { role: 'buyer', label: 'Buyer', icon: '📦', desc: 'Source fresh crops from local farms' },
-  { role: 'supplier', label: 'Supplier', icon: '🏪', desc: 'Sell seeds, fertilizers & machinery' },
-  { role: 'lgu_staff', label: 'LGU Staff', icon: '🏛️', desc: 'Coordinate regional farm programs' },
+const roles: { role: Role; label: string; icon: React.ReactNode; desc: string }[] = [
+  { role: 'farmer', label: 'Farmer', icon: <Icon name="farmer" />, desc: 'Sell produce & access market rates' },
+  { role: 'buyer', label: 'Buyer', icon: <Icon name="package" />, desc: 'Source fresh crops from local farms' },
+  { role: 'supplier', label: 'Supplier', icon: <Icon name="store" />, desc: 'Sell seeds, fertilizers & machinery' },
 ];
 
 const ALL_REGIONS = getRegions();
@@ -105,12 +105,13 @@ export const RegisterScreen: React.FC = () => {
   };
 
   if (submittedPending) {
-    const approverText = role === 'lgu_staff' ? 'Super Admin' : `LGU Staff of ${municipality || region}`;
+    // Staff accounts are created by a municipality's administrator, so everyone here is approved by LGU staff.
+    const approverText = `LGU Staff of ${municipality || region}`;
 
     return (
       <div className="auth-root">
         <div className="auth-header">
-          <div className="auth-logo-mark">⏳</div>
+          <div className="auth-logo-mark"><Icon name="pending" /></div>
           <div className="auth-app-name">Application Submitted</div>
           <div className="auth-tagline">Pending Approval</div>
         </div>
@@ -134,7 +135,7 @@ export const RegisterScreen: React.FC = () => {
   return (
     <div className="auth-root">
       <div className="auth-header">
-        <div className="auth-logo-mark">🌾</div>
+        <div className="auth-logo-mark"><Icon name="crop" /></div>
         <div className="auth-app-name">AgriConnect</div>
         <div className="auth-tagline">Join the Philippine agricultural community</div>
       </div>
@@ -193,7 +194,7 @@ export const RegisterScreen: React.FC = () => {
         {/* Cascading Location */}
         <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: 'var(--color-surface, #f8fafc)', border: '1px solid var(--color-border, #e2e8f0)', marginBottom: '6px' }}>
           <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-text)', marginBottom: '10px' }}>
-            📍 Your LGU Jurisdiction
+            <Icon name="location" /> Your LGU Jurisdiction
           </div>
 
           {/* 1. Region */}

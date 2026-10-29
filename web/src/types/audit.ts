@@ -6,6 +6,7 @@ export interface AuditEntry {
   actorId?: string;
   actorName: string;
   actorRole: string;
+  actorPosition?: string; // job title when the event happened
   action: string;
   targetType?: string;
   targetId?: string;
@@ -35,6 +36,7 @@ export interface AuditQuery {
   to?: string;
   q?: string;
   municipality?: string;
+  tenantId?: string; // Platform Admin only: a tenant ID, or "none" for platform-level entries
   limit?: number;
   cursor?: string;
 }

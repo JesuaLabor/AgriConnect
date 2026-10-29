@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api';
+import { Icon } from './Icon';
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -113,7 +114,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
             onMouseEnter={(e) => ((e.target as HTMLElement).style.background = 'rgba(255,255,255,0.3)')}
             onMouseLeave={(e) => ((e.target as HTMLElement).style.background = 'rgba(255,255,255,0.15)')}
           >
-            ✕
+            <Icon name="close" />
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
             <div
@@ -128,7 +129,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
                 fontSize: '20px',
               }}
             >
-              🔑
+              <Icon name="key" />
             </div>
             <div>
               <h3 id="forgot-password-title" style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#FFFFFF' }}>
@@ -174,7 +175,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
                       pointerEvents: 'none',
                     }}
                   >
-                    ✉️
+                    <Icon name="mail" />
                   </span>
                   <input
                     id="recovery-email"
@@ -216,7 +217,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
                   gap: '10px',
                 }}
               >
-                <span style={{ fontSize: '16px' }}>🌾</span>
+                <span style={{ fontSize: '16px' }}><Icon name="crop" /></span>
                 <p style={{ margin: 0, fontSize: '12px', color: '#166534', lineHeight: 1.5 }}>
                   <strong>Farmers & Cooperatives:</strong> You may also verify your identity in person at your Municipal Agriculture Office using your official RSBSA stub.
                 </p>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Icon } from './Icon';
 
 interface ContactLguModalProps {
   isOpen: boolean;
@@ -74,7 +75,7 @@ export const ContactLguModal: React.FC<ContactLguModalProps> = ({ isOpen, onClos
             onMouseEnter={(e) => ((e.target as HTMLElement).style.background = 'rgba(255,255,255,0.3)')}
             onMouseLeave={(e) => ((e.target as HTMLElement).style.background = 'rgba(255,255,255,0.15)')}
           >
-            ✕
+            <Icon name="close" />
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <div
@@ -89,7 +90,7 @@ export const ContactLguModal: React.FC<ContactLguModalProps> = ({ isOpen, onClos
                 fontSize: '22px',
               }}
             >
-              🏛️
+              <Icon name="government" />
             </div>
             <div>
               <div style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#BBF7D0', fontWeight: 700 }}>
@@ -121,7 +122,7 @@ export const ContactLguModal: React.FC<ContactLguModalProps> = ({ isOpen, onClos
                 gap: '12px',
               }}
             >
-              <span style={{ fontSize: '20px' }}>📍</span>
+              <span style={{ fontSize: '20px' }}><Icon name="location" /></span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
                   Municipal Agriculture Office (MAO)
@@ -147,7 +148,7 @@ export const ContactLguModal: React.FC<ContactLguModalProps> = ({ isOpen, onClos
                 gap: '12px',
               }}
             >
-              <span style={{ fontSize: '20px' }}>📞</span>
+              <span style={{ fontSize: '20px' }}><Icon name="phone" /></span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
                   DA Regional Hotline & SMS Desk
@@ -173,7 +174,7 @@ export const ContactLguModal: React.FC<ContactLguModalProps> = ({ isOpen, onClos
                 gap: '12px',
               }}
             >
-              <span style={{ fontSize: '20px' }}>✉️</span>
+              <span style={{ fontSize: '20px' }}><Icon name="mail" /></span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
                   Official Email Desk

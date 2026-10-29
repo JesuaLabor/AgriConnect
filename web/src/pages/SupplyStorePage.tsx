@@ -8,20 +8,22 @@ import { api, getImageUrl } from '../api';
 import type { SupplyProduct, DeliveryMethod, PaymentMethod, SupplyOrder } from '../types/supply';
 import { SUPPLY_CATEGORIES } from '../types/supply';
 import { MarketplaceGridSkeleton } from '../components/PageSkeletons';
+import { isLguRole } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
-const categories: { key: string; label: string; icon: string }[] = [
-  { key: 'all', label: 'All Inputs', icon: '🏪' },
-  { key: 'fertilizer', label: 'Fertilizers', icon: '🌱' },
-  { key: 'pesticide_herbicide_fungicide', label: 'Crop Protection', icon: '🧪' },
-  { key: 'seeds_seedlings', label: 'Seeds & Planting', icon: '🌽' },
-  { key: 'animal_feeds', label: 'Animal Feeds', icon: '🌾' },
-  { key: 'vet_medicines', label: 'Veterinary Biologics', icon: '💉' },
-  { key: 'irrigation', label: 'Irrigation & Water', icon: '💧' },
-  { key: 'machinery_equipment', label: 'Machinery & Equipment', icon: '⚙️' },
-  { key: 'nursery_greenhouse', label: 'Greenhouse & Mulch', icon: '🏡' },
-  { key: 'packaging_storage', label: 'Packaging & Sacks', icon: '📦' },
-  { key: 'tools', label: 'Hand Tools', icon: '🔧' },
-  { key: 'ppe', label: 'Safety Gear & PPE', icon: '🥽' },
+const categories: { key: string; label: string; icon: React.ReactNode }[] = [
+  { key: 'all', label: 'All Inputs', icon: <Icon name="store" /> },
+  { key: 'fertilizer', label: 'Fertilizers', icon: <Icon name="seedling" /> },
+  { key: 'pesticide_herbicide_fungicide', label: 'Crop Protection', icon: <Icon name="flask" /> },
+  { key: 'seeds_seedlings', label: 'Seeds & Planting', icon: <Icon name="leaf" /> },
+  { key: 'animal_feeds', label: 'Animal Feeds', icon: <Icon name="crop" /> },
+  { key: 'vet_medicines', label: 'Veterinary Biologics', icon: <Icon name="syringe" /> },
+  { key: 'irrigation', label: 'Irrigation & Water', icon: <Icon name="water" /> },
+  { key: 'machinery_equipment', label: 'Machinery & Equipment', icon: <Icon name="tractor" /> },
+  { key: 'nursery_greenhouse', label: 'Greenhouse & Mulch', icon: <Icon name="home" /> },
+  { key: 'packaging_storage', label: 'Packaging & Sacks', icon: <Icon name="package" /> },
+  { key: 'tools', label: 'Hand Tools', icon: <Icon name="wrench" /> },
+  { key: 'ppe', label: 'Safety Gear & PPE', icon: <Icon name="shield" /> },
 ];
 
 const categoryImages: Record<string, string> = {
@@ -318,7 +320,7 @@ export const SupplyStorePage: React.FC = () => {
 
     // Non-intrusive top-right toast notification
     toastSuccess(
-      'Added to Cart! 🛒',
+      'Added to Cart!',
       `${qty} ${item.unit} of "${item.name}" added to your cart (${newQty} total in cart).`
     );
   };
@@ -391,7 +393,7 @@ export const SupplyStorePage: React.FC = () => {
           className="marketplace-channel-btn"
           aria-label="Farm Produce and Crops marketplace"
         >
-          <span className="channel-icon">🌾</span>
+          <span className="channel-icon"><Icon name="crop" /></span>
           <span className="channel-label">Farm Produce</span>
         </button>
 
@@ -401,7 +403,7 @@ export const SupplyStorePage: React.FC = () => {
           className="marketplace-channel-btn active supply-active"
           aria-label="Agri Supplies and Inputs store"
         >
-          <span className="channel-icon">🏪</span>
+          <span className="channel-icon"><Icon name="store" /></span>
           <span className="channel-label">Agri Supplies</span>
         </button>
       </div>
@@ -416,7 +418,7 @@ export const SupplyStorePage: React.FC = () => {
             <p className="marketplace-header-subtitle">
               {user?.role === 'supplier'
                 ? 'Manage your agricultural inputs, track buyer orders, and expand your catalog.'
-                : user?.role === 'lgu_staff'
+                : isLguRole(user?.role)
                   ? 'Inspect available certified fertilizers, hybrid seeds, and machinery for agricultural programs.'
                   : 'Order certified fertilizers, hybrid seeds, crop protection, and machinery directly from verified suppliers.'}
             </p>
@@ -437,7 +439,7 @@ export const SupplyStorePage: React.FC = () => {
       <div className="marketplace-search-card">
         {/* Search Field */}
         <div className="marketplace-search-wrapper">
-          <span className="marketplace-search-icon">🔍</span>
+          <span className="marketplace-search-icon"><Icon name="search" /></span>
           <input
             type="text"
             value={search}
@@ -453,7 +455,7 @@ export const SupplyStorePage: React.FC = () => {
               className="marketplace-search-clear"
               aria-label="Clear search text"
             >
-              ✕
+              <Icon name="close" />
             </button>
           )}
         </div>
@@ -481,7 +483,7 @@ export const SupplyStorePage: React.FC = () => {
         <MarketplaceGridSkeleton count={8} />
       ) : products.length === 0 ? (
         <div className="card" style={{ padding: '60px', textAlign: 'center' }}>
-          <div style={{ fontSize: '64px', marginBottom: '12px' }}>🚜</div>
+          <div style={{ fontSize: '64px', marginBottom: '12px' }}><Icon name="tractor" /></div>
           <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
             No products found in this category
           </h2>
@@ -523,7 +525,7 @@ export const SupplyStorePage: React.FC = () => {
                   />
                   {qtyInCart > 0 && (
                     <div className="marketplace-cart-badge">
-                      🛒 {qtyInCart} <span className="marketplace-cart-badge-text">{item.unit || 'units'} in cart</span>
+                      <Icon name="cart" /> {qtyInCart} <span className="marketplace-cart-badge-text">{item.unit || 'units'} in cart</span>
                     </div>
                   )}
                 </div>
@@ -532,10 +534,10 @@ export const SupplyStorePage: React.FC = () => {
                   {/* Row 1: Overline Seller Identity & Location */}
                   <div
                     className="marketplace-card-seller"
-                    title={`Supplier: ${item.supplierName || 'Verified Supplier'} • 📍 ${item.location || 'Northern Mindanao'}`}
+                    title={`Supplier: ${item.supplierName || 'Verified Supplier'} • ${item.location || 'Northern Mindanao'}`}
                   >
-                    <span className="marketplace-seller-name-full">Supplier: {item.supplierName || 'Verified Supplier'} • 📍 {item.location || 'Northern Mindanao'}</span>
-                    <span className="marketplace-seller-name-compact">🏪 {item.supplierName || 'Verified Supplier'}</span>
+                    <span className="marketplace-seller-name-full">Supplier: {item.supplierName || 'Verified Supplier'} • <Icon name="location" /> {item.location || 'Northern Mindanao'}</span>
+                    <span className="marketplace-seller-name-compact"><Icon name="store" /> {item.supplierName || 'Verified Supplier'}</span>
                   </div>
 
                   {/* Row 2: Product Name */}
@@ -566,13 +568,13 @@ export const SupplyStorePage: React.FC = () => {
                         <span className="marketplace-stock-compact">{item.stockQuantity} {item.unit}</span>
                       </span>
                     ) : (
-                      <span style={{ color: '#DC2626' }}>✕ Out of Stock</span>
+                      <span style={{ color: '#DC2626' }}><Icon name="close" /> Out of Stock</span>
                     )}
                   </div>
 
                   {/* Row 5.5: Location Origin Line */}
                   <div className="marketplace-card-location" title={item.location || 'Northern Mindanao'}>
-                    <span className="marketplace-loc-pin">📍</span>
+                    <span className="marketplace-loc-pin"><Icon name="location" /></span>
                     <span className="marketplace-loc-text">{item.location || 'Northern Mindanao'}</span>
                   </div>
 
@@ -587,11 +589,11 @@ export const SupplyStorePage: React.FC = () => {
                         }}
                         className="marketplace-btn-own"
                       >
-                        🏪 <span className="marketplace-btn-manage-full">Your Product (View)</span><span className="marketplace-btn-manage-compact">View</span>
+                        <Icon name="store" /> <span className="marketplace-btn-manage-full">Your Product (View)</span><span className="marketplace-btn-manage-compact">View</span>
                       </button>
                     ) : !isPurchaser ? (
                       <div className="marketplace-btn-view">
-                        🏪 <span className="marketplace-btn-view-full">Catalog View</span><span className="marketplace-btn-view-compact">Catalog</span>
+                        <Icon name="store" /> <span className="marketplace-btn-view-full">Catalog View</span><span className="marketplace-btn-view-compact">Catalog</span>
                       </div>
                     ) : (
                       <div className="marketplace-action-grid">
@@ -602,7 +604,7 @@ export const SupplyStorePage: React.FC = () => {
                           className="btn btn-secondary marketplace-btn-chat"
                           title={`Chat with ${item.supplierName || 'Supplier'}`}
                         >
-                          <span>💬</span>
+                          <span><Icon name="message" /></span>
                           <span className="marketplace-btn-text"> Chat</span>
                         </button>
 
@@ -619,7 +621,7 @@ export const SupplyStorePage: React.FC = () => {
                           }}
                           title={isMaxInCart ? 'Max in cart' : 'Add to cart'}
                         >
-                          <span>{isRecentlyAdded ? '✓' : '🛒'}</span>
+                          <span>{isRecentlyAdded ? '✓' : <Icon name="cart" />}</span>
                           <span className="marketplace-btn-text">
                             {isRecentlyAdded ? ' Added!' : isMaxInCart ? ' Max' : qtyInCart > 0 ? ` (+1)` : ' Cart'}
                           </span>
@@ -635,7 +637,7 @@ export const SupplyStorePage: React.FC = () => {
                           disabled={isOutOfStock}
                           className="btn btn-primary marketplace-btn-buy"
                         >
-                          <span>🛍️</span>
+                          <span><Icon name="bag" /></span>
                           <span> Buy</span>
                         </button>
                       </div>
@@ -711,7 +713,7 @@ export const SupplyStorePage: React.FC = () => {
                     flexShrink: 0,
                   }}
                 >
-                  {currentProdCatConfig?.icon || '📦'}
+                  {currentProdCatConfig?.icon || <Icon name="package" />}
                 </div>
                 <div>
                   <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: 0, lineHeight: 1.2 }}>
@@ -749,7 +751,7 @@ export const SupplyStorePage: React.FC = () => {
                   e.currentTarget.style.color = '#64748b';
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -938,7 +940,7 @@ export const SupplyStorePage: React.FC = () => {
                     Store / Warehouse Pickup Location
                   </label>
                   <div style={{ position: 'relative' }}>
-                    <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px' }}>📍</span>
+                    <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px' }}><Icon name="location" /></span>
                     <input
                       type="text"
                       value={prodLocation}
@@ -996,7 +998,7 @@ export const SupplyStorePage: React.FC = () => {
                         e.currentTarget.style.backgroundColor = '#f0fdf4';
                       }}
                     >
-                      <div style={{ fontSize: '32px', marginBottom: '6px' }}>📸</div>
+                      <div style={{ fontSize: '32px', marginBottom: '6px' }}><Icon name="camera" /></div>
                       <div style={{ fontWeight: 700, color: '#166534', fontSize: '14px' }}>Click to upload product image</div>
                       <div style={{ fontSize: '12px', color: '#15803d', marginTop: '2px' }}>Supports JPG, PNG, WEBP (Max 10MB)</div>
                     </div>
@@ -1164,7 +1166,7 @@ export const SupplyStorePage: React.FC = () => {
                 </h2>
                 <div style={{ fontSize: '15px', color: '#525450', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span>Supplied by <strong>{viewProduct.supplierName}</strong></span>
-                  <span style={{ color: '#166534', fontWeight: 600 }}>• 📍 {viewProduct.location || 'Northern Mindanao'}</span>
+                  <span style={{ color: '#166534', fontWeight: 600 }}>• <Icon name="location" /> {viewProduct.location || 'Northern Mindanao'}</span>
                 </div>
               </div>
               <button
@@ -1183,7 +1185,7 @@ export const SupplyStorePage: React.FC = () => {
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -1201,7 +1203,7 @@ export const SupplyStorePage: React.FC = () => {
                   ₱{viewProduct.price.toLocaleString()} <span style={{ fontSize: '17px', color: '#525450', fontWeight: 600 }}>/ {viewProduct.unit}</span>
                 </div>
                 <div style={{ fontSize: '15px', color: viewProduct.stockQuantity > 0 ? '#1E7E45' : '#BA3C3C', fontWeight: 700, marginTop: '2px' }}>
-                  {viewProduct.stockQuantity > 0 ? `✓ ${viewProduct.stockQuantity} available in stock` : '✕ Currently Out of Stock'}
+                  {viewProduct.stockQuantity > 0 ? `✓ ${viewProduct.stockQuantity} available in stock` : <><Icon name="close" /> Currently Out of Stock</>}
                 </div>
               </div>
               <span className="badge badge-verified" style={{ fontSize: '14px' }}>
@@ -1232,7 +1234,7 @@ export const SupplyStorePage: React.FC = () => {
                   textAlign: 'center',
                   lineHeight: 1.5,
                 }}>
-                  ℹ️ Ordering supplies and shopping cart are available for registered Farmers and Buyers.
+                  <Icon name="info" /> Ordering supplies and shopping cart are available for registered Farmers and Buyers.
                 </div>
                 <button
                   type="button"
@@ -1327,7 +1329,7 @@ export const SupplyStorePage: React.FC = () => {
                     }}
                     title={`Chat with ${viewProduct.supplierName || 'Supplier'}`}
                   >
-                    💬 Chat Supplier
+                    <Icon name="message" /> Chat Supplier
                   </button>
 
                   <button
@@ -1340,7 +1342,7 @@ export const SupplyStorePage: React.FC = () => {
                     className="btn btn-secondary btn-large"
                     style={{ minHeight: '52px', fontSize: '15px', fontWeight: 800 }}
                   >
-                    🛒 Add to Cart
+                    <Icon name="cart" /> Add to Cart
                   </button>
 
                   <button
@@ -1350,7 +1352,7 @@ export const SupplyStorePage: React.FC = () => {
                     className="btn btn-primary btn-large"
                     style={{ minHeight: '52px', fontSize: '15px', fontWeight: 800 }}
                   >
-                    🛍️ Buy Now
+                    <Icon name="bag" /> Buy Now
                   </button>
                 </div>
               </>
@@ -1459,7 +1461,7 @@ export const SupplyStorePage: React.FC = () => {
                       color: '#525450',
                     }}
                   >
-                    📍 <strong>Fulfillment:</strong> {buyNowDeliveryMethod === 'delivery' ? `Delivery to ${buyNowAddress}` : 'In-Store Pickup'} • Phone: {buyNowPhone} • {buyNowPaymentMethod === 'cod' ? 'Cash on Delivery/Pickup' : 'GCash'}
+                    <Icon name="location" /> <strong>Fulfillment:</strong> {buyNowDeliveryMethod === 'delivery' ? `Delivery to ${buyNowAddress}` : 'In-Store Pickup'} • Phone: {buyNowPhone} • {buyNowPaymentMethod === 'cod' ? 'Cash on Delivery/Pickup' : 'GCash'}
                   </div>
                 </div>
 
@@ -1490,7 +1492,7 @@ export const SupplyStorePage: React.FC = () => {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span className="badge badge-warning" style={{ fontSize: '12px' }}>
-                        🛍️ Express Buy Now
+                        <Icon name="bag" /> Express Buy Now
                       </span>
                       <span style={{ fontSize: '13px', color: '#525450' }}>Cart items untouched</span>
                     </div>
@@ -1517,7 +1519,7 @@ export const SupplyStorePage: React.FC = () => {
                       justifyContent: 'center',
                     }}
                   >
-                    ✕
+                    <Icon name="close" />
                   </button>
                 </div>
 
@@ -1604,7 +1606,7 @@ export const SupplyStorePage: React.FC = () => {
                         textAlign: 'center',
                       }}
                     >
-                      🚚 Delivery to Address
+                      <Icon name="delivery" /> Delivery to Address
                     </button>
                     <button
                       type="button"
@@ -1621,12 +1623,12 @@ export const SupplyStorePage: React.FC = () => {
                         textAlign: 'center',
                       }}
                     >
-                      🏬 In-Store Pickup
+                      <Icon name="building" /> In-Store Pickup
                     </button>
                   </div>
                   {buyNowDeliveryMethod === 'delivery' ? (
                     <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '13px', color: '#475569', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span>🚚</span>
+                      <span><Icon name="delivery" /></span>
                       <span><strong>Delivery Fee:</strong> To be confirmed by the supplier upon order acceptance based on cargo size and transport vehicle.</span>
                     </div>
                   ) : (
@@ -1691,7 +1693,7 @@ export const SupplyStorePage: React.FC = () => {
                         textAlign: 'center',
                       }}
                     >
-                      💵 {buyNowDeliveryMethod === 'pickup' ? 'Cash on Pickup' : 'Cash on Delivery (COD)'}
+                      <Icon name="cash" /> {buyNowDeliveryMethod === 'pickup' ? 'Cash on Pickup' : 'Cash on Delivery (COD)'}
                     </button>
                     <button
                       type="button"
@@ -1708,7 +1710,7 @@ export const SupplyStorePage: React.FC = () => {
                         textAlign: 'center',
                       }}
                     >
-                      📱 GCash / E-Wallet
+                      <Icon name="mobile" /> GCash / E-Wallet
                     </button>
                   </div>
                 </div>
@@ -1737,7 +1739,7 @@ export const SupplyStorePage: React.FC = () => {
                       cursor: isSubmittingBuyNow ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    {isSubmittingBuyNow ? 'Placing Order...' : `🛒 Place Order (₱${(buyNowQuantity * buyNowProduct.price).toLocaleString()})`}
+                    {isSubmittingBuyNow ? 'Placing Order...' : <><Icon name="cart" /> Place Order (₱{(buyNowQuantity * buyNowProduct.price).toLocaleString()})</>}
                   </button>
                 </div>
               </div>

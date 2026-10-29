@@ -34,6 +34,10 @@ export const api = {
     const res = await apiClient.post<AuthResponse>('/api/auth/login', payload);
     return res.data;
   },
+  acceptInvite: async (token: string, password: string): Promise<AuthResponse> => {
+    const res = await apiClient.post<AuthResponse>('/api/auth/accept-invite', { token, password });
+    return res.data;
+  },
   forgotPassword: async (email: string): Promise<{ message: string }> => {
     const res = await apiClient.post<{ message: string }>('/api/auth/forgot-password', { email });
     return res.data;

@@ -5,6 +5,7 @@ import { useToast } from '../contexts/ToastContext';
 import agriConnectPng from '../assets/AgriConnect.png';
 import { ForgotPasswordModal } from '../components/ForgotPasswordModal';
 import { ContactLguModal } from '../components/ContactLguModal';
+import { Icon } from '../components/Icon';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -587,7 +588,7 @@ export const LoginPage: React.FC = () => {
             >
               {loading ? (
                 <>
-                  <span>🔄</span> Signing in…
+                  <span><Icon name="refresh" /></span> Signing in…
                 </>
               ) : (
                 'Sign in securely →'

@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import type { NotificationItem, NotificationType } from '../types/app';
 import { Spinner } from './Spinner';
+import { Icon } from './Icon';
+import { stripLeadingEmoji } from '../utils/stripEmoji';
 
-const notifIcons: Record<NotificationType, string> = {
-  order_status: '🚚',
-  payment_status: '💵',
-  produce_inquiry: '🌾',
-  community_reply: '💬',
-  system: '📢',
+const notifIcons: Record<NotificationType, React.ReactNode> = {
+  order_status: <Icon name="delivery" />,
+  payment_status: <Icon name="cash" />,
+  produce_inquiry: <Icon name="crop" />,
+  community_reply: <Icon name="message" />,
+  system: <Icon name="megaphone" />,
 };
 
 export const NotificationBell: React.FC = () => {
@@ -203,7 +205,7 @@ export const NotificationBell: React.FC = () => {
                     Mark all read
                   </button>
                 )}
-                <button className="modal-close" onClick={() => setShowSheet(false)}>✕</button>
+                <button className="modal-close" onClick={() => setShowSheet(false)}><Icon name="close" /></button>
               </div>
             </div>
 
@@ -215,7 +217,7 @@ export const NotificationBell: React.FC = () => {
                 </div>
               ) : notifications.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '32px 0', color: '#94a3b8' }}>
-                  <div style={{ fontSize: 28, marginBottom: 4 }}>🔔</div>
+                  <div style={{ fontSize: 28, marginBottom: 4 }}><Icon name="bell" /></div>
                   <div style={{ fontSize: 14, fontWeight: 600 }}>No Notifications</div>
                   <div style={{ fontSize: 12, marginTop: 2 }}>You are up to date!</div>
                 </div>
@@ -248,13 +250,13 @@ export const NotificationBell: React.FC = () => {
                           flexShrink: 0,
                         }}
                       >
-                        {notifIcons[notif.type] ?? '🔔'}
+                        {notifIcons[notif.type] ?? (String(notif.type) === 'chat_message' ? <Icon name="message" /> : <Icon name="bell" />)}
                       </div>
 
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ fontSize: 13, fontWeight: notif.isRead ? 600 : 800, color: '#0f172a' }}>
-                            {notif.title}
+                            {stripLeadingEmoji(notif.title)}
                           </span>
                           <span style={{ fontSize: 10, color: '#94a3b8' }}>
                             {formatTime(notif.createdAt)}

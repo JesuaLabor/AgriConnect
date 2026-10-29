@@ -32,6 +32,12 @@ import { LGUDashboardPage } from './pages/LGUDashboardPage';
 import { SuperAdminApprovalsPage } from './pages/SuperAdminApprovalsPage';
 import { LGUAccountApprovalsPage } from './pages/LGUAccountApprovalsPage';
 import { AuditTrailPage } from './pages/AuditTrailPage';
+import { PlatformTenantsPage } from './pages/PlatformTenantsPage';
+import { CropCatalogPage } from './pages/CropCatalogPage';
+import { TeamPage } from './pages/TeamPage';
+import { RequirePermission } from './components/RequirePermission';
+import { PERM } from './utils/roles';
+import { AcceptInvitePage } from './pages/AcceptInvitePage';
 
 export const App: React.FC = () => {
   return (
@@ -44,6 +50,7 @@ export const App: React.FC = () => {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/accept-invite" element={<AcceptInvitePage />} />
               <Route
                 path="/dashboard"
                 element={
@@ -205,7 +212,9 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <AppLayout>
-                    <ManageMarketPricesPage />
+                    <RequirePermission anyOf={[PERM.pricesRecord]}>
+                      <ManageMarketPricesPage />
+                    </RequirePermission>
                   </AppLayout>
                 </ProtectedRoute>
               }
@@ -239,7 +248,9 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <AppLayout>
-                    <ManageGovernmentProgramsPage />
+                    <RequirePermission anyOf={[PERM.programsManage, PERM.applicationsReview]}>
+                      <ManageGovernmentProgramsPage />
+                    </RequirePermission>
                   </AppLayout>
                 </ProtectedRoute>
               }
@@ -293,7 +304,9 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <AppLayout>
-                    <LGUDashboardPage />
+                    <RequirePermission>
+                      <LGUDashboardPage />
+                    </RequirePermission>
                   </AppLayout>
                 </ProtectedRoute>
               }
@@ -315,7 +328,9 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <AppLayout>
-                    <LGUAccountApprovalsPage />
+                    <RequirePermission anyOf={[PERM.usersApprove]}>
+                      <LGUAccountApprovalsPage />
+                    </RequirePermission>
                   </AppLayout>
                 </ProtectedRoute>
               }
@@ -338,6 +353,42 @@ export const App: React.FC = () => {
                 <ProtectedRoute>
                   <AppLayout>
                     <AuditTrailPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Platform Admin: subscribing municipalities and cities */}
+            <Route
+              path="/platform/tenants"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <PlatformTenantsPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Platform Admin: the crop catalog, crop requests and unmatched price names */}
+            <Route
+              path="/platform/crops"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <CropCatalogPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* A municipality's team: staff and invitations */}
+            <Route
+              path="/team"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <TeamPage />
                   </AppLayout>
                 </ProtectedRoute>
               }

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import type { User, LoginPayload, RegisterPayload } from '../types/auth';
+import type { User, LoginPayload, RegisterPayload, AuthResponse } from '../types/auth';
 import { api } from '../api';
 
 interface AuthContextType {
@@ -8,6 +8,8 @@ interface AuthContextType {
   loading: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<{ token: string; user: User }>;
+  /** Signs in with a response that already carries a token (for example after accepting an invitation). */
+  startSession: (res: AuthResponse) => void;
   logout: () => void;
   refreshProfile: () => Promise<void>;
 }
@@ -59,6 +61,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return res;
   };
 
+  const handleStartSession = (res: AuthResponse) => {
+    localStorage.setItem('agriconnect_token', res.token);
+    setToken(res.token);
+    setUser(res.user);
+  };
+
   const handleLogout = () => {
     localStorage.removeItem('agriconnect_token');
     setToken(null);
@@ -73,6 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         login: handleLogin,
         register: handleRegister,
+        startSession: handleStartSession,
         logout: handleLogout,
         refreshProfile: fetchProfile,
       }}

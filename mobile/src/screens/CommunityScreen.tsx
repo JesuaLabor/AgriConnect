@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import type { CommunityPost } from '../types/app';
 import { Spinner } from '../components/Spinner';
+import { Icon } from '../components/Icon';
 
 const topics = [
   { key: 'all', label: 'All Discussions' },
@@ -117,7 +118,7 @@ export const CommunityScreen: React.FC = () => {
           <Spinner />
         ) : posts.length === 0 ? (
           <div className="empty-card">
-            <div className="empty-icon">💬</div>
+            <div className="empty-icon"><Icon name="message" /></div>
             <div className="empty-title">No discussions yet</div>
             <div className="empty-desc">Be the first to start a topic for this category.</div>
           </div>
@@ -132,7 +133,7 @@ export const CommunityScreen: React.FC = () => {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span className="author-name">{post.authorName}</span>
-                      {post.isExpert && <span className="expert-badge">🎓 Expert</span>}
+                      {post.isExpert && <span className="expert-badge"><Icon name="graduation" /> Expert</span>}
                     </div>
                     <div className="author-role">{post.authorRole}</div>
                   </div>
@@ -150,7 +151,7 @@ export const CommunityScreen: React.FC = () => {
                 >
                   ▲ {post.upvotes} Upvotes
                 </button>
-                <span className="comments-count">💬 {post.commentsCount} Comments</span>
+                <span className="comments-count"><Icon name="message" /> {post.commentsCount} Comments</span>
               </div>
             </div>
           ))
@@ -163,7 +164,7 @@ export const CommunityScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Start a Discussion</div>
-              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
+              <button className="modal-close" onClick={() => setShowModal(false)}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleCreate}>

@@ -1,12 +1,13 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { Icon } from './Icon';
 
 const tabs = [
-  { key: '/dashboard', label: 'Home', icon: '🏠' },
-  { key: '/marketplace', label: 'Market', icon: '🏪' },
-  { key: '/community', label: 'Community', icon: '💬' },
-  { key: '/supply', label: 'Supplies', icon: '🚜' },
-  { key: '/profile', label: 'Profile', icon: '👤' },
+  { key: '/dashboard', label: 'Home', icon: <Icon name="home" /> },
+  { key: '/marketplace', label: 'Market', icon: <Icon name="store" /> },
+  { key: '/community', label: 'Community', icon: <Icon name="message" /> },
+  { key: '/supply', label: 'Supplies', icon: <Icon name="tractor" /> },
+  { key: '/profile', label: 'Profile', icon: <Icon name="user" /> },
 ] as const;
 
 export const BottomTabBar: React.FC = () => {

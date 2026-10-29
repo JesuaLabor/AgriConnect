@@ -4,28 +4,29 @@ import { api, getImageUrl } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import type { PaymentMethod, SupplyProduct } from '../types/app';
 import { Spinner } from '../components/Spinner';
+import { Icon } from '../components/Icon';
 
 // ── Category config ──────────────────────────────────────────────────────────
 const CATEGORIES = [
-  { key: 'All', label: 'All', icon: '🏪' },
-  { key: 'fertilizer', label: 'Fertilizers', icon: '🌱' },
-  { key: 'pesticide_herbicide_fungicide', label: 'Crop Protection', icon: '🧪' },
-  { key: 'seeds_seedlings', label: 'Seeds', icon: '🌽' },
-  { key: 'animal_feeds', label: 'Feeds', icon: '🌾' },
-  { key: 'vet_medicines', label: 'Vet Meds', icon: '💉' },
-  { key: 'irrigation', label: 'Irrigation', icon: '💧' },
-  { key: 'machinery_equipment', label: 'Machinery', icon: '⚙️' },
-  { key: 'nursery_greenhouse', label: 'Nursery', icon: '🏡' },
-  { key: 'packaging_storage', label: 'Packaging', icon: '📦' },
-  { key: 'tools', label: 'Tools', icon: '🔧' },
-  { key: 'ppe', label: 'PPE', icon: '🥽' },
+  { key: 'All', label: 'All', icon: <Icon name="store" /> },
+  { key: 'fertilizer', label: 'Fertilizers', icon: <Icon name="seedling" /> },
+  { key: 'pesticide_herbicide_fungicide', label: 'Crop Protection', icon: <Icon name="flask" /> },
+  { key: 'seeds_seedlings', label: 'Seeds', icon: <Icon name="leaf" /> },
+  { key: 'animal_feeds', label: 'Feeds', icon: <Icon name="crop" /> },
+  { key: 'vet_medicines', label: 'Vet Meds', icon: <Icon name="syringe" /> },
+  { key: 'irrigation', label: 'Irrigation', icon: <Icon name="water" /> },
+  { key: 'machinery_equipment', label: 'Machinery', icon: <Icon name="tractor" /> },
+  { key: 'nursery_greenhouse', label: 'Nursery', icon: <Icon name="home" /> },
+  { key: 'packaging_storage', label: 'Packaging', icon: <Icon name="package" /> },
+  { key: 'tools', label: 'Tools', icon: <Icon name="wrench" /> },
+  { key: 'ppe', label: 'PPE', icon: <Icon name="shield" /> },
 ];
 
 // ── Payment options ──────────────────────────────────────────────────────────
 interface PaymentOption {
   id: PaymentMethod;
   label: string;
-  icon: string;
+  icon: React.ReactNode;
   desc: string;
   comingSoon?: boolean;
 }
@@ -34,13 +35,13 @@ const getPaymentOptions = (isPickup: boolean): PaymentOption[] => [
   {
     id: 'cod',
     label: isPickup ? 'Cash on Pickup' : 'Cash on Delivery',
-    icon: '💵',
+    icon: <Icon name="cash" />,
     desc: isPickup ? 'Pay in cash upon in-store collection.' : 'Pay in cash upon delivery.',
   },
-  { id: 'gcash', label: 'GCash', icon: '📱', desc: 'GCash e-wallet payment.', comingSoon: true },
-  { id: 'maya', label: 'Maya', icon: '💜', desc: 'Maya (formerly PayMaya).', comingSoon: true },
-  { id: 'bank_transfer', label: 'Bank Transfer', icon: '🏦', desc: 'InstaPay / PESONet.', comingSoon: true },
-  { id: 'card', label: 'Card', icon: '💳', desc: 'Visa / Mastercard (secure).', comingSoon: true },
+  { id: 'gcash', label: 'GCash', icon: <Icon name="mobile" />, desc: 'GCash e-wallet payment.', comingSoon: true },
+  { id: 'maya', label: 'Maya', icon: <Icon name="heart" />, desc: 'Maya (formerly PayMaya).', comingSoon: true },
+  { id: 'bank_transfer', label: 'Bank Transfer', icon: <Icon name="bank" />, desc: 'InstaPay / PESONet.', comingSoon: true },
+  { id: 'card', label: 'Card', icon: <Icon name="card" />, desc: 'Visa / Mastercard (secure).', comingSoon: true },
 ];
 
 // ── Cart types ───────────────────────────────────────────────────────────────
@@ -98,7 +99,7 @@ export const SupplyStoreScreen: React.FC = () => {
   const [deliveryAddress, setDeliveryAddress] = useState(user?.address || '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [placingOrder, setPlacingOrder] = useState(false);
-  const [orderMsg, setOrderMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [orderMsg, setOrderMsg] = useState<{ ok: boolean; text: React.ReactNode } | null>(null);
 
   // Supplier: add product modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -188,8 +189,8 @@ export const SupplyStoreScreen: React.FC = () => {
       setOrderMsg({
         ok: true,
         text: paymentMethod === 'cod'
-          ? (deliveryMethod === 'pickup' ? '✅ Order placed! Pay in cash upon picking up your order.' : '✅ Order placed! Pay in cash when your order arrives.')
-          : '✅ Order placed! Check your orders for payment instructions.',
+          ? (deliveryMethod === 'pickup' ? <><Icon name="approved" /> Order placed! Pay in cash upon picking up your order.</> : <><Icon name="approved" /> Order placed! Pay in cash when your order arrives.</>)
+          : <><Icon name="approved" /> Order placed! Check your orders for payment instructions.</>,
       });
     } catch (err: any) {
       setOrderMsg({ ok: false, text: err.response?.data?.error || 'Failed to place order.' });
@@ -262,7 +263,7 @@ export const SupplyStoreScreen: React.FC = () => {
               style={{ position: 'relative', paddingRight: cartCount > 0 ? 24 : undefined }}
               disabled={cart.length === 0}
             >
-              🛒
+              <Icon name="cart" />
               {cartCount > 0 && (
                 <span style={{
                   position: 'absolute', top: -6, right: -6,
@@ -316,7 +317,7 @@ export const SupplyStoreScreen: React.FC = () => {
           <Spinner />
         ) : products.length === 0 ? (
           <div className="empty-card">
-            <div className="empty-icon">🚜</div>
+            <div className="empty-icon"><Icon name="tractor" /></div>
             <div className="empty-title">No products found</div>
             <div className="empty-desc">Try selecting a different category.</div>
           </div>
@@ -364,7 +365,7 @@ export const SupplyStoreScreen: React.FC = () => {
                     color: '#64748b',
                     border: '1px solid #e2e8f0',
                   }}>
-                    🏪 Supplier Catalog View
+                    <Icon name="store" /> Supplier Catalog View
                   </div>
                 ) : inCart ? (
                   /* Inline qty stepper if already in cart */
@@ -381,7 +382,7 @@ export const SupplyStoreScreen: React.FC = () => {
                     <button
                       onClick={() => removeFromCart(item.id)}
                       style={{ padding: '6px 10px', border: 'none', background: 'none', color: '#ef4444', fontWeight: 700, cursor: 'pointer' }}
-                    >✕</button>
+                    ><Icon name="close" /></button>
                   </div>
                 ) : (
                   <button
@@ -405,7 +406,7 @@ export const SupplyStoreScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Add to Cart</div>
-              <button className="modal-close" onClick={() => setAddingItem(null)}>✕</button>
+              <button className="modal-close" onClick={() => setAddingItem(null)}><Icon name="close" /></button>
             </div>
 
             <div style={{ padding: '0 16px 16px' }}>
@@ -440,7 +441,7 @@ export const SupplyStoreScreen: React.FC = () => {
           <div className="modal-sheet" style={{ maxHeight: '92vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header" style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
               <div className="modal-title">Checkout</div>
-              <button className="modal-close" onClick={() => !placingOrder && setShowCheckout(false)}>✕</button>
+              <button className="modal-close" onClick={() => !placingOrder && setShowCheckout(false)}><Icon name="close" /></button>
             </div>
 
             <div style={{ padding: '0 16px 24px' }}>
@@ -458,7 +459,7 @@ export const SupplyStoreScreen: React.FC = () => {
                     marginBottom: 12,
                     lineHeight: 1.4,
                   }}>
-                    ⚠️ <strong>Multiple Suppliers in Cart:</strong> Items are from {uniqueSupplierNames.join(', ')}. Please keep items from only 1 supplier before checking out.
+                    <Icon name="warning" /> <strong>Multiple Suppliers in Cart:</strong> Items are from {uniqueSupplierNames.join(', ')}. Please keep items from only 1 supplier before checking out.
                   </div>
                 )}
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
@@ -496,7 +497,7 @@ export const SupplyStoreScreen: React.FC = () => {
                         fontSize: 13,
                       }}
                     >
-                      {m === 'delivery' ? '🚚 Delivery' : '🏪 Pickup'}
+                      {m === 'delivery' ? <><Icon name="delivery" /> Delivery</> : <><Icon name="store" /> Pickup</>}
                     </button>
                   ))}
                 </div>
@@ -567,7 +568,7 @@ export const SupplyStoreScreen: React.FC = () => {
 
                 {paymentMethod === 'cod' && (
                   <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 8, backgroundColor: '#fffbeb', border: '1px solid #fde68a', fontSize: 12, color: '#92400e' }}>
-                    💡 {deliveryMethod === 'pickup'
+                    <Icon name="tip" /> {deliveryMethod === 'pickup'
                       ? 'Have exact cash ready upon collecting your items at the store.'
                       : 'Have exact amount ready when the rider arrives. A handling fee may apply.'}
                   </div>
@@ -590,7 +591,7 @@ export const SupplyStoreScreen: React.FC = () => {
               >
                 {placingOrder
                   ? <Spinner size={20} />
-                  : `Place Order · ${visiblePaymentOptions.find(p => p.id === paymentMethod)?.icon || '💵'} ${paymentMethod === 'cod' ? (deliveryMethod === 'pickup' ? 'Pay on Pickup' : 'Pay on Delivery') : 'Pay Now'}`
+                  : <>Place Order · {visiblePaymentOptions.find(p => p.id === paymentMethod)?.icon || <Icon name="cash" />} {paymentMethod === 'cod' ? (deliveryMethod === 'pickup' ? 'Pay on Pickup' : 'Pay on Delivery') : 'Pay Now'}</>
                 }
               </button>
             </div>
@@ -604,7 +605,7 @@ export const SupplyStoreScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Add Supply Product</div>
-              <button className="modal-close" onClick={() => setShowAddModal(false)}>✕</button>
+              <button className="modal-close" onClick={() => setShowAddModal(false)}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleCreateProduct} style={{ padding: '0 16px 16px' }}>
@@ -663,7 +664,7 @@ export const SupplyStoreScreen: React.FC = () => {
                     style={{ width: '100%', padding: '12px', borderStyle: 'dashed', borderColor: 'var(--color-primary, #15803d)', color: 'var(--color-primary, #15803d)' }}
                     onClick={() => prodFileInputRef.current?.click()}
                   >
-                    📦📸 Attach Product Photo
+                    <Icon name="package" /><Icon name="camera" /> Attach Product Photo
                   </button>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 8, borderRadius: 8, backgroundColor: '#fefce8', border: '1px solid #fef08a' }}>
@@ -684,7 +685,7 @@ export const SupplyStoreScreen: React.FC = () => {
                       }}
                       style={{ border: 'none', background: 'none', color: '#ef4444', fontWeight: 700, padding: '4px 8px', cursor: 'pointer' }}
                     >
-                      ✕
+                      <Icon name="close" />
                     </button>
                   </div>
                 )}

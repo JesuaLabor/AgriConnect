@@ -5,6 +5,7 @@ import {
   getMunicipalities,
   getBarangays,
 } from '../data/philippineLocations';
+import { Icon } from './Icon';
 
 interface LocationSelectorProps {
   region: string;
@@ -384,7 +385,7 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
           <div className="location-summary-content">
             {/* Primary Location: City/Municipality, Province */}
             <div className="location-summary-primary">
-              <span className="location-summary-icon">📍</span>
+              <span className="location-summary-icon"><Icon name="location" /></span>
               <div className="location-summary-city-prov">
                 <span>{currentMunicipality}</span>
                 <span style={{ color: 'var(--color-text-secondary, #64748B)', fontWeight: 600 }}>, {currentProvince}</span>
@@ -426,7 +427,7 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
           disabled={disabled}
         >
           <div className="hierarchical-icon-badge">
-            📍
+            <Icon name="location" />
           </div>
 
           <div className="hierarchical-val-container">
@@ -516,12 +517,12 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
               className="hierarchical-search-input"
               placeholder={
                 step === 'region'
-                  ? '🔍 Search region...'
+                  ? 'Search region...'
                   : step === 'province'
-                  ? `🔍 Search province in ${draftRegion}...`
+                  ? `Search province in ${draftRegion}...`
                   : step === 'municipality'
-                  ? `🔍 Search municipality/city in ${draftProvince}...`
-                  : `🔍 Search barangay in ${draftMunicipality}...`
+                  ? `Search municipality/city in ${draftProvince}...`
+                  : `Search barangay in ${draftMunicipality}...`
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

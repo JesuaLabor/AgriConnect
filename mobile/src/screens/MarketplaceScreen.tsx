@@ -5,6 +5,7 @@ import { db, type CachedProduceListing } from '../db/db';
 import { useAuth } from '../contexts/AuthContext';
 import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
+import { Icon } from '../components/Icon';
 
 const categories = ['All', 'Grains & Cereals', 'Vegetables', 'Fruits', 'Root Crops', 'Livestock & Poultry'];
 
@@ -196,7 +197,7 @@ export const MarketplaceScreen: React.FC = () => {
             style={{ fontSize: 12, padding: '6px 10px' }}
             onClick={() => navigate('/produce/orders')}
           >
-            📦 Orders
+            <Icon name="package" /> Orders
           </button>
           {user?.role === 'farmer' && (
             <button className="btn-action" onClick={() => setShowSellModal(true)}>
@@ -237,7 +238,7 @@ export const MarketplaceScreen: React.FC = () => {
           <Spinner />
         ) : listings.length === 0 ? (
           <div className="empty-card">
-            <div className="empty-icon">🌾</div>
+            <div className="empty-icon"><Icon name="crop" /></div>
             <div className="empty-title">No produce listings found</div>
             <div className="empty-desc">Try searching for a different crop or category.</div>
           </div>
@@ -254,14 +255,14 @@ export const MarketplaceScreen: React.FC = () => {
                 <div className="listing-card-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span className="category-badge">{item.category}</span>
-                    {item.pendingSync && <span className="pending-badge">Pending Sync ⏳</span>}
+                    {item.pendingSync && <span className="pending-badge">Pending Sync <Icon name="pending" /></span>}
                     {isOwnListing && (
                       <span className="badge" style={{ backgroundColor: '#e2e8f0', color: '#475569', fontSize: 11 }}>
                         Your Crop
                       </span>
                     )}
                   </div>
-                  <span className="empty-desc">📍 {item.location}</span>
+                  <span className="empty-desc"><Icon name="location" /> {item.location}</span>
                 </div>
 
                 {item.photos && item.photos.length > 0 && (
@@ -295,7 +296,7 @@ export const MarketplaceScreen: React.FC = () => {
                     color: '#64748b',
                     textAlign: 'center',
                   }}>
-                    🌱 Your Listing
+                    <Icon name="seedling" /> Your Listing
                   </div>
                 ) : (
                   <button
@@ -323,7 +324,7 @@ export const MarketplaceScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">List Produce for Sale</div>
-              <button className="modal-close" onClick={() => setShowSellModal(false)}>✕</button>
+              <button className="modal-close" onClick={() => setShowSellModal(false)}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleCreateListing}>
@@ -422,7 +423,7 @@ export const MarketplaceScreen: React.FC = () => {
                     style={{ width: '100%', padding: '12px', borderStyle: 'dashed', borderColor: 'var(--color-primary, #15803d)', color: 'var(--color-primary, #15803d)' }}
                     onClick={() => sellFileInputRef.current?.click()}
                   >
-                    📷 Attach Crop Photo
+                    <Icon name="camera" /> Attach Crop Photo
                   </button>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 8, borderRadius: 8, backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0' }}>
@@ -443,7 +444,7 @@ export const MarketplaceScreen: React.FC = () => {
                       }}
                       style={{ border: 'none', background: 'none', color: '#ef4444', fontWeight: 700, padding: '4px 8px', cursor: 'pointer' }}
                     >
-                      ✕
+                      <Icon name="close" />
                     </button>
                   </div>
                 )}
@@ -461,7 +462,7 @@ export const MarketplaceScreen: React.FC = () => {
               </div>
 
               <button className="btn btn-primary" type="submit" disabled={submittingSell}>
-                {submittingSell ? <Spinner size={20} /> : !isOnline ? 'Publish Produce Offline ⚡' : 'Publish Produce Listing'}
+                {submittingSell ? <Spinner size={20} /> : !isOnline ? <>Publish Produce Offline <Icon name="bolt" /></> : 'Publish Produce Listing'}
               </button>
             </form>
           </div>
@@ -474,7 +475,7 @@ export const MarketplaceScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Order Request</div>
-              <button className="modal-close" onClick={() => setSelectedItem(null)}>✕</button>
+              <button className="modal-close" onClick={() => setSelectedItem(null)}><Icon name="close" /></button>
             </div>
 
             <div className="section-title" style={{ color: 'var(--color-accent)' }}>{selectedItem.cropName}</div>

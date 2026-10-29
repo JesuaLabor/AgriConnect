@@ -6,6 +6,8 @@ import { useToast } from '../contexts/ToastContext';
 import { chatApi } from '../api/chat';
 import { api, getImageUrl } from '../api';
 import type { ChatMessage, ProductCard } from '../types/chat';
+import { isLguRole, roleLabel } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 export const MessagesPage: React.FC = () => {
   const { user } = useAuth();
@@ -178,7 +180,7 @@ export const MessagesPage: React.FC = () => {
       const res = await api.uploadImage(file);
       const imageUrl = getImageUrl(res.url);
 
-      await handleSendMessage('📷 Photo attached:', {
+      await handleSendMessage('Photo attached:', {
         type: 'general',
         id: res.filename,
         title: 'Shared Photo',
@@ -198,18 +200,18 @@ export const MessagesPage: React.FC = () => {
   const otherParticipant = activeConversation?.participants.find((p) => p.userId !== user.id);
 
   const isSupportChat =
-    otherParticipant?.role === 'lgu_staff' ||
+    isLguRole(otherParticipant?.role) ||
     otherParticipant?.role === 'super_admin' ||
     Boolean(activeConversation?.id.startsWith('support_')) ||
     activeConversation?.context?.type === 'general';
 
   const getParticipantDisplayName = (participant?: { name: string; role: string }) => {
     if (!participant) return 'AgriConnect User';
-    if (participant.role === 'lgu_staff') {
+    if (isLguRole(participant.role)) {
       return `${user?.municipality || 'Municipal'} LGU Agri Support`;
     }
     if (participant.role === 'super_admin') {
-      return 'Super Admin Support';
+      return 'Platform Admin Support';
     }
     return participant.name;
   };
@@ -335,8 +337,8 @@ export const MessagesPage: React.FC = () => {
       ];
     }
 
-    if (otherParticipant?.role === 'lgu_staff') {
-      if (user?.role === 'lgu_staff') {
+    if (isLguRole(otherParticipant?.role)) {
+      if (isLguRole(user?.role)) {
         return [
           'Hello! How can the Municipal Agriculture Office assist your farm today?',
           'Please provide your RSBSA registration number or Barangay name.',
@@ -416,7 +418,7 @@ export const MessagesPage: React.FC = () => {
       >
         <div className="msg-header-left">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '26px' }}>💬</span>
+            <span style={{ fontSize: '26px' }}><Icon name="message" /></span>
             <h1
               className="msg-header-title"
               style={{
@@ -488,7 +490,7 @@ export const MessagesPage: React.FC = () => {
               boxShadow: '0 2px 6px rgba(14, 74, 39, 0.25)',
             }}
           >
-            🌾 Browse Marketplace
+            <Icon name="crop" /> Browse Marketplace
           </button>
         </div>
       </div>
@@ -532,7 +534,7 @@ export const MessagesPage: React.FC = () => {
                   fontSize: '14px',
                 }}
               >
-                🔍
+                <Icon name="search" />
               </span>
               <input
                 type="text"
@@ -566,7 +568,7 @@ export const MessagesPage: React.FC = () => {
                     fontSize: '12px',
                   }}
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               )}
             </div>
@@ -584,9 +586,9 @@ export const MessagesPage: React.FC = () => {
             >
               {[
                 { key: 'all', label: 'All' },
-                { key: 'produce', label: '🌾 Crops' },
-                { key: 'supply', label: '🏪 Supplies' },
-                { key: 'orders', label: '🧾 Orders' },
+                { key: 'produce', label: <><Icon name="crop" /> Crops</> },
+                { key: 'supply', label: <><Icon name="store" /> Supplies</> },
+                { key: 'orders', label: <><Icon name="receipt" /> Orders</> },
               ].map((tab) => {
                 const isActive = filterType === tab.key;
                 return (
@@ -619,7 +621,7 @@ export const MessagesPage: React.FC = () => {
           <div style={{ flex: 1, overflowY: 'auto' }}>
             {filteredConversations.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '50px 20px', color: '#94A3B8' }}>
-                <span style={{ fontSize: '38px', display: 'block', marginBottom: '10px' }}>🌱</span>
+                <span style={{ fontSize: '38px', display: 'block', marginBottom: '10px' }}><Icon name="seedling" /></span>
                 <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#475569', margin: '0 0 4px 0' }}>
                   No discussions found
                 </h4>
@@ -738,7 +740,7 @@ export const MessagesPage: React.FC = () => {
                             textTransform: 'capitalize',
                           }}
                         >
-                          {other?.role === 'farmer' ? '👨‍🌾 Farmer' : other?.role === 'supplier' ? '🏢 Supplier' : '🛒 Buyer'}
+                          {other?.role === 'farmer' ? <><Icon name="farmer" /> Farmer</> : other?.role === 'supplier' ? <><Icon name="building" /> Supplier</> : <><Icon name="cart" /> Buyer</>}
                         </span>
 
                         {c.context?.title && (
@@ -875,12 +877,12 @@ export const MessagesPage: React.FC = () => {
                           textTransform: 'capitalize',
                         }}
                       >
-                        {otherParticipant?.role || 'user'}
+                        {otherParticipant?.role ? roleLabel(otherParticipant.role) : 'User'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
                       <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#22C55E' }}></span>
-                      <span className="msg-header-status" style={{ fontSize: '12px', color: '#64748B' }}>Verified AgriConnect Member · Online</span>
+                      <span className="msg-header-status" style={{ fontSize: '12px', color: '#64748B' }}>{otherParticipant?.position ? `${otherParticipant.name} · ${otherParticipant.position}` : 'Verified AgriConnect Member'} · Online</span>
                     </div>
                   </div>
                 </div>
@@ -903,7 +905,7 @@ export const MessagesPage: React.FC = () => {
                     }}
                     title="Toggle Item & Seller Information Panel"
                   >
-                    <span>ℹ️</span>
+                    <span><Icon name="info" /></span>
                     <span className="msg-details-btn-text">{showInspector ? 'Hide Details' : 'View Item Info'}</span>
                   </button>
                 </div>
@@ -944,7 +946,7 @@ export const MessagesPage: React.FC = () => {
                           flexShrink: 0,
                         }}
                       >
-                        {otherParticipant?.role === 'super_admin' ? '🛡️' : '🏛️'}
+                        {otherParticipant?.role === 'super_admin' ? <Icon name="shield" /> : <Icon name="government" />}
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
@@ -970,7 +972,7 @@ export const MessagesPage: React.FC = () => {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                      {otherParticipant?.role === 'lgu_staff' && (
+                      {isLguRole(otherParticipant?.role) && (
                         <button
                           onClick={() => navigate('/programs')}
                           style={{
@@ -985,7 +987,7 @@ export const MessagesPage: React.FC = () => {
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          📋 View LGU Programs
+                          <Icon name="list" /> View LGU Programs
                         </button>
                       )}
                     </div>
@@ -1035,7 +1037,7 @@ export const MessagesPage: React.FC = () => {
                             flexShrink: 0,
                           }}
                         >
-                          📦
+                          <Icon name="package" />
                         </div>
                       )}
                       <div style={{ minWidth: 0, flex: 1 }}>
@@ -1100,7 +1102,7 @@ export const MessagesPage: React.FC = () => {
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        <span>📎</span> <span className="msg-share-btn-text">Share Item</span>
+                        <span><Icon name="attach" /></span> <span className="msg-share-btn-text">Share Item</span>
                       </button>
                       {activeConversation.context.type === 'produce' && (
                         <button
@@ -1117,7 +1119,7 @@ export const MessagesPage: React.FC = () => {
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          ⚡ View Listing
+                          <Icon name="bolt" /> View Listing
                         </button>
                       )}
                       {activeConversation.context.type === 'supply' && (
@@ -1135,7 +1137,7 @@ export const MessagesPage: React.FC = () => {
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          ⚡ View Supply
+                          <Icon name="bolt" /> View Supply
                         </button>
                       )}
                     </div>
@@ -1413,7 +1415,7 @@ export const MessagesPage: React.FC = () => {
                   }}
                   title="Upload / Send Photo"
                 >
-                  {isUploading ? '⏳' : '📷'}
+                  {isUploading ? <Icon name="pending" /> : <Icon name="camera" />}
                 </button>
 
                 {/* Input Field */}
@@ -1508,7 +1510,7 @@ export const MessagesPage: React.FC = () => {
                   border: '2px dashed #86EFAC',
                 }}
               >
-                💬
+                <Icon name="message" />
               </div>
               <h2 style={{ fontSize: '22px', fontWeight: 900, color: '#0E4A27', margin: '0 0 8px 0' }}>
                 Your Direct Trade Discussions
@@ -1523,14 +1525,14 @@ export const MessagesPage: React.FC = () => {
                   className="btn btn-primary"
                   style={{ padding: '10px 20px', fontWeight: 800, fontSize: '14px' }}
                 >
-                  🌾 Explore Fresh Crops
+                  <Icon name="crop" /> Explore Fresh Crops
                 </button>
                 <button
                   onClick={() => navigate('/supply')}
                   className="btn btn-secondary"
                   style={{ padding: '10px 20px', fontWeight: 800, fontSize: '14px' }}
                 >
-                  🏪 Agri-Supply Store
+                  <Icon name="store" /> Agri-Supply Store
                 </button>
               </div>
             </div>
@@ -1575,7 +1577,7 @@ export const MessagesPage: React.FC = () => {
                 }}
                 title="Close Inspector"
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -1640,8 +1642,8 @@ export const MessagesPage: React.FC = () => {
                 <span>Verified {otherParticipant?.role || 'User'}</span>
               </div>
               <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span>📍 Northern Mindanao, Philippines</span>
-                <span>🛡️ AgriConnect Trust Verified</span>
+                <span><Icon name="location" /> Northern Mindanao, Philippines</span>
+                <span><Icon name="shield" /> AgriConnect Trust Verified</span>
               </div>
             </div>
 
@@ -1672,13 +1674,13 @@ export const MessagesPage: React.FC = () => {
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {otherParticipant?.role === 'lgu_staff' && (
+                    {isLguRole(otherParticipant?.role) && (
                       <button
                         onClick={() => navigate('/programs')}
                         className="btn btn-primary"
                         style={{ width: '100%', padding: '9px 0', fontSize: '13px', fontWeight: 800 }}
                       >
-                        📋 Municipal Agri Programs
+                        <Icon name="list" /> Municipal Agri Programs
                       </button>
                     )}
                   </div>
@@ -1727,7 +1729,7 @@ export const MessagesPage: React.FC = () => {
                         className="btn btn-primary"
                         style={{ width: '100%', padding: '9px 0', fontSize: '13px', fontWeight: 800 }}
                       >
-                        🛍️ Buy This Crop
+                        <Icon name="bag" /> Buy This Crop
                       </button>
                     )}
                     {activeConversation.context.type === 'supply' && (
@@ -1736,7 +1738,7 @@ export const MessagesPage: React.FC = () => {
                         className="btn btn-primary"
                         style={{ width: '100%', padding: '9px 0', fontSize: '13px', fontWeight: 800 }}
                       >
-                        🛍️ Order Supply Input
+                        <Icon name="bag" /> Order Supply Input
                       </button>
                     )}
                     {activeConversation.context.type === 'produce_order' && (
@@ -1745,7 +1747,7 @@ export const MessagesPage: React.FC = () => {
                         className="btn btn-secondary"
                         style={{ width: '100%', padding: '9px 0', fontSize: '13px', fontWeight: 800 }}
                       >
-                        🧾 View Order History
+                        <Icon name="receipt" /> View Order History
                       </button>
                     )}
                     {activeConversation.context.type === 'supply_order' && (
@@ -1754,7 +1756,7 @@ export const MessagesPage: React.FC = () => {
                         className="btn btn-secondary"
                         style={{ width: '100%', padding: '9px 0', fontSize: '13px', fontWeight: 800 }}
                       >
-                        🧾 View Supply Order
+                        <Icon name="receipt" /> View Supply Order
                       </button>
                     )}
                   </div>
@@ -1776,7 +1778,7 @@ export const MessagesPage: React.FC = () => {
                 }}
               >
                 <div style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                  <span>🛡️</span>
+                  <span><Icon name="shield" /></span>
                   <span>Official Security Notice</span>
                 </div>
                 This is an official AgriConnect support channel. Government staff and system admins will <strong>NEVER</strong> ask for your password or payment PIN.
@@ -1794,7 +1796,7 @@ export const MessagesPage: React.FC = () => {
                 }}
               >
                 <div style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                  <span>💡</span>
+                  <span><Icon name="tip" /></span>
                   <span>Safe Trading Tip</span>
                 </div>
                 For produce batches, verify unit quantities (kg/sacks) and agree on COD or pickup terms prior to

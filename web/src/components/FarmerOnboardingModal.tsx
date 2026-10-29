@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from './Icon';
 
 interface FarmerOnboardingModalProps {
   isOpen: boolean;
@@ -67,7 +68,7 @@ export const FarmerOnboardingModal: React.FC<FarmerOnboardingModalProps> = ({ is
         {/* Step 1: Welcome */}
         {step === 1 && (
           <div style={{ textAlign: 'center', padding: '12px 0' }}>
-            <div style={{ fontSize: '56px', marginBottom: '12px' }}>🌾</div>
+            <div style={{ fontSize: '56px', marginBottom: '12px' }}><Icon name="crop" /></div>
             <h2 style={{ fontSize: '28px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
               Welcome to AgriConnect!
             </h2>
@@ -160,7 +161,7 @@ export const FarmerOnboardingModal: React.FC<FarmerOnboardingModalProps> = ({ is
                     justifyContent: 'space-between',
                   }}
                 >
-                  <span>📍 {loc}</span>
+                  <span><Icon name="location" /> {loc}</span>
                   {selectedLocation === loc && <span>✓</span>}
                 </button>
               ))}
@@ -227,7 +228,7 @@ export const FarmerOnboardingModal: React.FC<FarmerOnboardingModalProps> = ({ is
         {/* Step 5: All set! */}
         {step === 5 && (
           <div style={{ textAlign: 'center', padding: '16px 0' }}>
-            <div style={{ fontSize: '64px', marginBottom: '12px' }}>🎉</div>
+            <div style={{ fontSize: '64px', marginBottom: '12px' }}><Icon name="celebrate" /></div>
             <h2 style={{ fontSize: '28px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
               You're all set!
             </h2>
@@ -248,7 +249,7 @@ export const FarmerOnboardingModal: React.FC<FarmerOnboardingModalProps> = ({ is
                 Summary:
               </div>
               <div style={{ fontSize: '15px', color: '#222522' }}>
-                📍 <strong>Location:</strong> {selectedLocation}<br />
+                <Icon name="location" /> <strong>Location:</strong> {selectedLocation}<br />
                 🌽 <strong>Crops:</strong> {selectedCrops.join(', ')}
               </div>
             </div>

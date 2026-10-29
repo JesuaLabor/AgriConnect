@@ -10,6 +10,7 @@ import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { OrderCardSkeleton } from '../components/PageSkeletons';
 import type { PaymentMethod, PaymentStatus, SupplyOrder, SupplyOrderStatus } from '../types/supply';
 import type { PublicUserProfile } from '../types/auth';
+import { Icon } from '../components/Icon';
 
 const getSupplyFallback = (name: string = ''): string => {
   const n = name.toLowerCase();
@@ -29,31 +30,31 @@ const getSupplyFallback = (name: string = ''): string => {
 };
 
 // ── Fulfillment status badge config ─────────────────────────────────────────
-const statusBadges: Record<SupplyOrderStatus, { label: string; bg: string; color: string; icon: string }> = {
-  pending: { label: 'Order Placed · Pending Confirmation', bg: '#fef9c3', color: '#854d0e', icon: '📝' },
-  quoted: { label: 'Delivery Fee Quoted · Action Required', bg: '#fef3c7', color: '#92400e', icon: '⚡' },
-  processing: { label: 'Processing in Warehouse', bg: '#dbeafe', color: '#1e40af', icon: '📦' },
-  shipped_ready: { label: 'Shipped / Ready for Pickup', bg: '#e0e7ff', color: '#3730a3', icon: '🚚' },
+const statusBadges: Record<SupplyOrderStatus, { label: string; bg: string; color: string; icon: React.ReactNode }> = {
+  pending: { label: 'Order Placed · Pending Confirmation', bg: '#fef9c3', color: '#854d0e', icon: <Icon name="note" /> },
+  quoted: { label: 'Delivery Fee Quoted · Action Required', bg: '#fef3c7', color: '#92400e', icon: <Icon name="bolt" /> },
+  processing: { label: 'Processing in Warehouse', bg: '#dbeafe', color: '#1e40af', icon: <Icon name="package" /> },
+  shipped_ready: { label: 'Shipped / Ready for Pickup', bg: '#e0e7ff', color: '#3730a3', icon: <Icon name="delivery" /> },
   completed: { label: 'Order Completed & Delivered', bg: '#dcfce7', color: '#166534', icon: '✓' },
-  cancelled: { label: 'Order Cancelled', bg: '#fee2e2', color: '#991b1b', icon: '✕' },
+  cancelled: { label: 'Order Cancelled', bg: '#fee2e2', color: '#991b1b', icon: <Icon name="close" /> },
 };
 
 // ── Payment status badge config ──────────────────────────────────────────────
-const paymentStatusBadges: Record<PaymentStatus, { label: string; bg: string; color: string; icon: string }> = {
-  pending_payment: { label: 'Awaiting Payment', bg: '#fef9c3', color: '#92400e', icon: '⏳' },
-  payment_pending_verification: { label: 'Payment Pending Verification', bg: '#e0f2fe', color: '#0369a1', icon: '🔍' },
-  paid: { label: 'Paid', bg: '#dcfce7', color: '#166534', icon: '✅' },
-  failed: { label: 'Payment Failed', bg: '#fee2e2', color: '#991b1b', icon: '❌' },
-  refunded: { label: 'Refunded', bg: '#f1f5f9', color: '#475569', icon: '↩️' },
+const paymentStatusBadges: Record<PaymentStatus, { label: string; bg: string; color: string; icon: React.ReactNode }> = {
+  pending_payment: { label: 'Awaiting Payment', bg: '#fef9c3', color: '#92400e', icon: <Icon name="pending" /> },
+  payment_pending_verification: { label: 'Payment Pending Verification', bg: '#e0f2fe', color: '#0369a1', icon: <Icon name="search" /> },
+  paid: { label: 'Paid', bg: '#dcfce7', color: '#166534', icon: <Icon name="approved" /> },
+  failed: { label: 'Payment Failed', bg: '#fee2e2', color: '#991b1b', icon: <Icon name="rejected" /> },
+  refunded: { label: 'Refunded', bg: '#f1f5f9', color: '#475569', icon: <Icon name="undo" /> },
 };
 
 // ── Payment method display config ────────────────────────────────────────────
-const paymentMethodLabels: Record<PaymentMethod, { label: string; icon: string }> = {
-  cod: { label: 'Cash on Delivery (COD)', icon: '💵' },
-  gcash: { label: 'GCash', icon: '📱' },
-  maya: { label: 'Maya', icon: '💜' },
-  bank_transfer: { label: 'Bank Transfer', icon: '🏦' },
-  card: { label: 'Credit / Debit Card', icon: '💳' },
+const paymentMethodLabels: Record<PaymentMethod, { label: string; icon: React.ReactNode }> = {
+  cod: { label: 'Cash on Delivery (COD)', icon: <Icon name="cash" /> },
+  gcash: { label: 'GCash', icon: <Icon name="mobile" /> },
+  maya: { label: 'Maya', icon: <Icon name="heart" /> },
+  bank_transfer: { label: 'Bank Transfer', icon: <Icon name="bank" /> },
+  card: { label: 'Credit / Debit Card', icon: <Icon name="card" /> },
 };
 
 const STEP_ORDER: SupplyOrderStatus[] = ['pending', 'processing', 'shipped_ready', 'completed'];
@@ -109,7 +110,7 @@ export const SupplyOrdersPage: React.FC = () => {
         paymentStatus: 'paid',
         paymentNote: `Payment verified & confirmed by supplier on ${new Date().toLocaleDateString('en-PH', { dateStyle: 'medium' })}`,
       });
-      toastSuccess('Payment Verified! 🎉', 'You confirmed receipt of the digital transfer for this order.');
+      toastSuccess('Payment Verified!', 'You confirmed receipt of the digital transfer for this order.');
       await fetchOrders();
     } catch (err: any) {
       // Rollback on failure
@@ -199,7 +200,7 @@ export const SupplyOrdersPage: React.FC = () => {
         refNo,
         proofUrl
       );
-      toastSuccess('Reference Number & Proof Submitted! 🎉', 'Your payment reference and receipt proof have been sent to the seller for verification.');
+      toastSuccess('Reference Number & Proof Submitted!', 'Your payment reference and receipt proof have been sent to the seller for verification.');
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
     } catch (err: any) {
       // Rollback on failure
@@ -520,7 +521,7 @@ export const SupplyOrdersPage: React.FC = () => {
                 e.currentTarget.style.color = '#64748b';
               }}
             >
-              <span>{isFarmer ? '🌾 Crop Sales Orders' : '🌱 Farm Purchases'}</span>
+              <span>{isFarmer ? <><Icon name="crop" /> Crop Sales Orders</> : <><Icon name="seedling" /> Farm Purchases</>}</span>
               {(isFarmer ? produceSalesCount : producePurchasesCount) !== null && (
                 <span style={{
                   backgroundColor: '#cbd5e1',
@@ -563,7 +564,7 @@ export const SupplyOrdersPage: React.FC = () => {
                   e.currentTarget.style.color = '#64748b';
                 }}
               >
-                <span>🛒 My Crop Purchases</span>
+                <span><Icon name="cart" /> My Crop Purchases</span>
                 {producePurchasesCount !== null && (
                   <span style={{
                     backgroundColor: '#cbd5e1',
@@ -600,7 +601,7 @@ export const SupplyOrdersPage: React.FC = () => {
             boxShadow: '0 2px 8px rgba(202, 138, 4, 0.15)',
           }}
         >
-          <span>{isSupplier ? '📦 Customer Supply Orders' : '🏪 Agri Supply Purchases'}</span>
+          <span>{isSupplier ? <><Icon name="package" /> Customer Supply Orders</> : <><Icon name="store" /> Agri Supply Purchases</>}</span>
           <span style={{
             backgroundColor: '#ca8a04',
             color: '#ffffff',
@@ -618,7 +619,7 @@ export const SupplyOrdersPage: React.FC = () => {
       <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
-            <span style={{ fontSize: '32px' }}>{isSupplier ? '📦' : '🏪'}</span>
+            <span style={{ fontSize: '32px' }}>{isSupplier ? <Icon name="package" /> : <Icon name="store" />}</span>
             <h1 style={{ fontSize: '32px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
               {isSupplier ? 'Customer Supply Orders' : 'Agri Supply Purchases'}
             </h1>
@@ -663,7 +664,7 @@ export const SupplyOrdersPage: React.FC = () => {
           }}
         >
           <div className="orders-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#F0FDF4', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
-            📋
+            <Icon name="list" />
           </div>
           <div className="orders-kpi-info" style={{ minWidth: 0, flex: 1 }}>
             <div className="orders-kpi-label" style={{ fontSize: '13px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Orders</div>
@@ -685,7 +686,7 @@ export const SupplyOrdersPage: React.FC = () => {
           }}
         >
           <div className="orders-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#FEF9C3', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
-            ⏳
+            <Icon name="pending" />
           </div>
           <div className="orders-kpi-info" style={{ minWidth: 0, flex: 1 }}>
             <div className="orders-kpi-label" style={{ fontSize: '13px', fontWeight: 700, color: activePendingCount > 0 ? '#A16207' : '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -711,7 +712,7 @@ export const SupplyOrdersPage: React.FC = () => {
           }}
         >
           <div className="orders-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
-            🚚
+            <Icon name="delivery" />
           </div>
           <div className="orders-kpi-info" style={{ minWidth: 0, flex: 1 }}>
             <div className="orders-kpi-label" style={{ fontSize: '13px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Deliveries</div>
@@ -733,7 +734,7 @@ export const SupplyOrdersPage: React.FC = () => {
           }}
         >
           <div className="orders-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#ECFDF5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
-            💰
+            <Icon name="money" />
           </div>
           <div className="orders-kpi-info" style={{ minWidth: 0, flex: 1 }}>
             <div className="orders-kpi-label" style={{ fontSize: '13px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -766,7 +767,7 @@ export const SupplyOrdersPage: React.FC = () => {
             { id: 'all', label: 'All Orders', count: orders.length },
             { id: 'pending', label: 'Pending', count: pendingCount },
             { id: 'quoted', label: 'Quoted', count: quotedCount },
-            ...(!isSupplier ? [{ id: 'to_pay', label: '💳 To Pay', count: toPayCount }] : []),
+            ...(!isSupplier ? [{ id: 'to_pay', label: <><Icon name="card" /> To Pay</>, count: toPayCount }] : []),
             { id: 'processing', label: 'Processing / Shipped', count: processingCount },
             { id: 'completed', label: 'Completed', count: completedCount },
             { id: 'cancelled', label: 'Cancelled', count: cancelledCount },
@@ -813,7 +814,7 @@ export const SupplyOrdersPage: React.FC = () => {
         {/* Search Bar */}
         <div style={{ position: 'relative', width: '100%', maxWidth: '300px' }}>
           <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px', color: '#94A3B8' }}>
-            🔍
+            <Icon name="search" />
           </span>
           <input
             type="text"
@@ -844,7 +845,7 @@ export const SupplyOrdersPage: React.FC = () => {
         </div>
       ) : filteredOrders.length === 0 ? (
         <div className="card" style={{ padding: '60px 20px', textAlign: 'center', borderRadius: '20px' }}>
-          <span style={{ fontSize: '56px' }}>📦</span>
+          <span style={{ fontSize: '56px' }}><Icon name="package" /></span>
           <h3 style={{ marginTop: '16px', fontSize: '22px', fontWeight: 800, color: '#0f172a' }}>
             No {filterTab !== 'all' ? filterTab : ''} supply orders found
           </h3>
@@ -864,7 +865,7 @@ export const SupplyOrdersPage: React.FC = () => {
           {filteredOrders.map((order) => {
             const fulfillBadge = statusBadges[order.status] || statusBadges.pending;
             const payBadge = paymentStatusBadges[order.paymentStatus] ?? paymentStatusBadges['pending_payment'];
-            const payMethod = paymentMethodLabels[order.paymentMethod] ?? { label: order.paymentMethod, icon: '💳' };
+            const payMethod = paymentMethodLabels[order.paymentMethod] ?? { label: order.paymentMethod, icon: <Icon name="card" /> };
             const isSupplier = user?.id === order.supplierId;
             const isBuyer = user?.id === order.buyerId;
 
@@ -934,7 +935,7 @@ export const SupplyOrdersPage: React.FC = () => {
                       ₱{order.totalAmount.toLocaleString()}
                     </div>
                     <div style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>
-                      🚚 {order.deliveryMethod === 'delivery' ? 'Home / Farm Delivery' : 'Store Pickup'}
+                      <Icon name="delivery" /> {order.deliveryMethod === 'delivery' ? 'Home / Farm Delivery' : 'Store Pickup'}
                     </div>
                   </div>
                 </div>
@@ -948,7 +949,7 @@ export const SupplyOrdersPage: React.FC = () => {
                       </span>
                       {isQuoted && (
                         <span style={{ fontSize: '12px', fontWeight: 700, color: '#d97706' }}>
-                          ⚡ Delivery Fee Quoted · Awaiting Buyer Approval
+                          <Icon name="bolt" /> Delivery Fee Quoted · Awaiting Buyer Approval
                         </span>
                       )}
                     </div>
@@ -1087,7 +1088,7 @@ export const SupplyOrdersPage: React.FC = () => {
                                 const target = e.currentTarget;
                                 target.style.display = 'none';
                                 if (target.parentElement) {
-                                  target.parentElement.innerHTML = '<span style="font-size: 20px;">📦</span>';
+                                  target.parentElement.innerHTML = '<span style="font-size: 20px;">📦</span>'; // emoji-ok: image-error fallback via DOM
                                 }
                               }}
                             />
@@ -1150,7 +1151,7 @@ export const SupplyOrdersPage: React.FC = () => {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <span style={{ fontSize: '24px' }}>⚡</span>
+                      <span style={{ fontSize: '24px' }}><Icon name="bolt" /></span>
                       <div>
                         <div style={{ fontSize: '14px', fontWeight: 800, color: '#854D0E' }}>
                           Supplier Quoted Delivery Hauling Fee: ₱{(order.shippingFee || 0).toLocaleString()}
@@ -1205,7 +1206,7 @@ export const SupplyOrdersPage: React.FC = () => {
                             gap: '4px',
                           }}
                         >
-                          <span>🏪</span>
+                          <span><Icon name="store" /></span>
                           <span>Switch to Pickup (₱0)</span>
                         </button>
                         <button
@@ -1223,7 +1224,7 @@ export const SupplyOrdersPage: React.FC = () => {
                             cursor: 'pointer',
                           }}
                         >
-                          <span>✕</span>
+                          <span><Icon name="close" /></span>
                           <span>Decline</span>
                         </button>
                       </div>
@@ -1322,7 +1323,7 @@ export const SupplyOrdersPage: React.FC = () => {
                                   onClick={() => copyModalText(eWalletNum, `${order.paymentMethod.toUpperCase()} Number`)}
                                   style={{ padding: '2px 6px', fontSize: '10px', fontWeight: 700, borderRadius: '4px', background: '#E0F2FE', color: '#0369A1', border: 'none', cursor: 'pointer' }}
                                 >
-                                  📋 Copy
+                                  <Icon name="list" /> Copy
                                 </button>
                               )}
                             </div>
@@ -1332,7 +1333,7 @@ export const SupplyOrdersPage: React.FC = () => {
                     })()}
                     {order.paymentRefNo && (
                       <div style={{ fontSize: '12px', color: '#0369A1', fontWeight: 800, marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span>🧾 Ref No:</span>
+                        <span><Icon name="receipt" /> Ref No:</span>
                         <span style={{ fontFamily: 'monospace', background: '#E0F2FE', padding: '1px 6px', borderRadius: '4px' }}>#{order.paymentRefNo}</span>
                       </div>
                     )}
@@ -1356,7 +1357,7 @@ export const SupplyOrdersPage: React.FC = () => {
                             textDecoration: 'none',
                           }}
                         >
-                          📸 View Payment Receipt Proof
+                          <Icon name="camera" /> View Payment Receipt Proof
                         </a>
                       </div>
                     )}
@@ -1389,12 +1390,12 @@ export const SupplyOrdersPage: React.FC = () => {
                             gap: '5px',
                           }}
                         >
-                          <span>📱</span>
+                          <span><Icon name="mobile" /></span>
                           <span>{order.paymentRefNo || order.paymentProofUrl ? 'Update Payment Ref / Proof' : 'Submit Payment Ref / Proof'}</span>
                         </button>
                       ) : (
                         <div style={{ fontSize: '11.5px', color: '#D97706', fontWeight: 600, marginTop: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <span>⏳</span>
+                          <span><Icon name="pending" /></span>
                           <span>Awaiting seller to quote delivery fee before payment</span>
                         </div>
                       )
@@ -1427,7 +1428,7 @@ export const SupplyOrdersPage: React.FC = () => {
                         }}
                         title={isSupplier ? `Chat with Customer (${order.buyerName})` : `Chat with Supplier (${order.supplierName})`}
                       >
-                        <span>💬</span>
+                        <span><Icon name="message" /></span>
                         <span>{isSupplier ? 'Chat Customer' : 'Chat Supplier'}</span>
                       </button>
                     )}
@@ -1453,7 +1454,7 @@ export const SupplyOrdersPage: React.FC = () => {
                           gap: '6px',
                         }}
                       >
-                        ✕ Cancel Order
+                        <Icon name="close" /> Cancel Order
                       </button>
                     )}
                   </div>
@@ -1484,7 +1485,7 @@ export const SupplyOrdersPage: React.FC = () => {
                             gap: '6px',
                           }}
                         >
-                          <span>⏳</span>
+                          <span><Icon name="pending" /></span>
                           <span>Waiting for Buyer Quote Approval</span>
                         </span>
                       )}
@@ -1505,7 +1506,7 @@ export const SupplyOrdersPage: React.FC = () => {
                             gap: '6px',
                           }}
                         >
-                          <span>⏳</span>
+                          <span><Icon name="pending" /></span>
                           <span>Waiting for Supplier Confirmation</span>
                         </span>
                       )}
@@ -1576,7 +1577,7 @@ export const SupplyOrdersPage: React.FC = () => {
                             fontSize: '13px',
                           }}
                         >
-                          🚚 Mark Shipped / Ready
+                          <Icon name="delivery" /> Mark Shipped / Ready
                         </button>
                       )}
 
@@ -1620,7 +1621,7 @@ export const SupplyOrdersPage: React.FC = () => {
                             gap: '6px',
                           }}
                         >
-                          💵 {markingPaid === order.id ? 'Confirming…' : 'Confirm COD Payment Received'}
+                          <Icon name="cash" /> {markingPaid === order.id ? 'Confirming…' : 'Confirm COD Payment Received'}
                         </button>
                       )}
 
@@ -1651,7 +1652,7 @@ export const SupplyOrdersPage: React.FC = () => {
                               boxShadow: markingPaid === order.id ? 'none' : '0 2px 8px rgba(22, 163, 74, 0.3)',
                             }}
                           >
-                            <span>✅</span>
+                            <span><Icon name="approved" /></span>
                             <span>{markingPaid === order.id ? 'Verifying…' : 'Verify & Confirm Payment Received'}</span>
                           </button>
                         )}
@@ -1717,7 +1718,7 @@ export const SupplyOrdersPage: React.FC = () => {
                     boxShadow: '0 2px 8px rgba(217, 119, 6, 0.15)',
                   }}
                 >
-                  🚚
+                  <Icon name="delivery" />
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '19px', fontWeight: 800, color: '#0F172A' }}>
@@ -1745,7 +1746,7 @@ export const SupplyOrdersPage: React.FC = () => {
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -1760,7 +1761,7 @@ export const SupplyOrdersPage: React.FC = () => {
               }}
             >
               <div style={{ color: '#92400E', fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>📍 Delivery Address:</span>
+                <span><Icon name="location" /> Delivery Address:</span>
                 <span style={{ color: '#78350F' }}>{orderToSetShipping.deliveryAddress || 'Address on file'}</span>
               </div>
               <div style={{ color: '#B45309', fontSize: '12px', lineHeight: '1.45' }}>
@@ -1775,12 +1776,12 @@ export const SupplyOrdersPage: React.FC = () => {
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                 {[
-                  { label: 'Free Delivery', fee: 0, icon: '🎁' },
-                  { label: 'Courier / Trike', fee: 150, icon: '🛵' },
-                  { label: 'Multicab / Van', fee: 500, icon: '🛻' },
-                  { label: 'Light Truck', fee: 1500, icon: '🚚' },
-                  { label: 'Elf 6-Wheeler', fee: 3500, icon: '🚛' },
-                  { label: 'Heavy Forwarder', fee: 6500, icon: '🏗️' },
+                  { label: 'Free Delivery', fee: 0, icon: <Icon name="gift" /> },
+                  { label: 'Courier / Trike', fee: 150, icon: <Icon name="delivery" /> },
+                  { label: 'Multicab / Van', fee: 500, icon: <Icon name="delivery" /> },
+                  { label: 'Light Truck', fee: 1500, icon: <Icon name="delivery" /> },
+                  { label: 'Elf 6-Wheeler', fee: 3500, icon: <Icon name="delivery" /> },
+                  { label: 'Heavy Forwarder', fee: 6500, icon: <Icon name="building" /> },
                 ].map((preset) => {
                   const isSelected = shippingFeeInput === preset.fee;
                   return (
@@ -2009,7 +2010,7 @@ export const SupplyOrdersPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>📱</span> Payment Verification
+                  <span><Icon name="mobile" /></span> Payment Verification
                 </h3>
                 <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#64748B' }}>
                   Submit your payment reference & attach receipt photo for faster seller verification.
@@ -2032,7 +2033,7 @@ export const SupplyOrdersPage: React.FC = () => {
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -2080,7 +2081,7 @@ export const SupplyOrdersPage: React.FC = () => {
                       {!modalSupplierProfile?.gcashNumber && !modalSupplierProfile?.gcashQrUrl && (
                         <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '10px', padding: '10px 12px', marginBottom: '4px' }}>
                           <div style={{ fontWeight: 800, color: '#92400E', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                            ⚠️ Seller Has Not Configured GCash
+                            <Icon name="warning" /> Seller Has Not Configured GCash
                           </div>
                           <div style={{ fontSize: '11.5px', color: '#78350F', lineHeight: 1.4, marginBottom: '6px' }}>
                             This seller hasn't set up GCash yet. You can transfer using their alternate accounts below, or chat with them directly:
@@ -2088,28 +2089,28 @@ export const SupplyOrdersPage: React.FC = () => {
                           {(modalSupplierProfile?.mayaNumber || modalSupplierProfile?.phone) && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>
                               <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                                💜 Maya: {modalSupplierProfile.mayaNumber || modalSupplierProfile.phone}
+                                <Icon name="heart" /> Maya: {modalSupplierProfile.mayaNumber || modalSupplierProfile.phone}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyModalText(modalSupplierProfile.mayaNumber || modalSupplierProfile.phone || '', 'Maya Number')}
                                 style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#F3E8FF', color: '#6D28D9', border: 'none', cursor: 'pointer' }}
                               >
-                                📋 {copiedModalText === 'Maya Number' ? 'Copied!' : 'Copy'}
+                                <Icon name="list" /> {copiedModalText === 'Maya Number' ? 'Copied!' : 'Copy'}
                               </button>
                             </div>
                           )}
                           {modalSupplierProfile?.bankAccountNo && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>
                               <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                                🏦 {modalSupplierProfile.bankName || 'Bank'}: {modalSupplierProfile.bankAccountNo}
+                                <Icon name="bank" /> {modalSupplierProfile.bankName || 'Bank'}: {modalSupplierProfile.bankAccountNo}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyModalText(modalSupplierProfile.bankAccountNo || '', 'Bank Account')}
                                 style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#E2E8F0', color: '#334155', border: 'none', cursor: 'pointer' }}
                               >
-                                📋 {copiedModalText === 'Bank Account' ? 'Copied!' : 'Copy'}
+                                <Icon name="list" /> {copiedModalText === 'Bank Account' ? 'Copied!' : 'Copy'}
                               </button>
                             </div>
                           )}
@@ -2133,7 +2134,7 @@ export const SupplyOrdersPage: React.FC = () => {
                               onClick={() => copyModalText(modalSupplierProfile?.gcashNumber || modalSupplierProfile?.phone || '', 'GCash Number')}
                               style={{ padding: '3px 9px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', background: '#E0F2FE', color: '#0284C7', border: 'none', cursor: 'pointer' }}
                             >
-                              📋 {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
+                              <Icon name="list" /> {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
                             </button>
                           ) : (
                             <button
@@ -2145,7 +2146,7 @@ export const SupplyOrdersPage: React.FC = () => {
                               }}
                               style={{ padding: '3px 10px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', background: '#EFFDF5', color: '#16A34A', border: '1px solid #86EFAC', cursor: 'pointer' }}
                             >
-                              💬 Chat Seller for Details
+                              <Icon name="message" /> Chat Seller for Details
                             </button>
                           )}
                         </div>
@@ -2164,7 +2165,7 @@ export const SupplyOrdersPage: React.FC = () => {
                       {!modalSupplierProfile?.mayaNumber && !modalSupplierProfile?.mayaQrUrl && (
                         <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '10px', padding: '10px 12px', marginBottom: '4px' }}>
                           <div style={{ fontWeight: 800, color: '#92400E', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                            ⚠️ Seller Has Not Configured Maya
+                            <Icon name="warning" /> Seller Has Not Configured Maya
                           </div>
                           <div style={{ fontSize: '11.5px', color: '#78350F', lineHeight: 1.4, marginBottom: '6px' }}>
                             This seller hasn't set up Maya yet. You can transfer using their alternate accounts below, scan their QRPh code, or chat with them directly:
@@ -2172,28 +2173,28 @@ export const SupplyOrdersPage: React.FC = () => {
                           {(modalSupplierProfile?.gcashNumber || modalSupplierProfile?.phone) && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>
                               <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                                📱 GCash: {modalSupplierProfile.gcashNumber || modalSupplierProfile.phone}
+                                <Icon name="mobile" /> GCash: {modalSupplierProfile.gcashNumber || modalSupplierProfile.phone}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyModalText(modalSupplierProfile.gcashNumber || modalSupplierProfile.phone || '', 'GCash Number')}
                                 style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#E0F2FE', color: '#0284C7', border: 'none', cursor: 'pointer' }}
                               >
-                                📋 {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
+                                <Icon name="list" /> {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
                               </button>
                             </div>
                           )}
                           {modalSupplierProfile?.bankAccountNo && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>
                               <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                                🏦 {modalSupplierProfile.bankName || 'Bank'}: {modalSupplierProfile.bankAccountNo}
+                                <Icon name="bank" /> {modalSupplierProfile.bankName || 'Bank'}: {modalSupplierProfile.bankAccountNo}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyModalText(modalSupplierProfile.bankAccountNo || '', 'Bank Account')}
                                 style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#E2E8F0', color: '#334155', border: 'none', cursor: 'pointer' }}
                               >
-                                📋 {copiedModalText === 'Bank Account' ? 'Copied!' : 'Copy'}
+                                <Icon name="list" /> {copiedModalText === 'Bank Account' ? 'Copied!' : 'Copy'}
                               </button>
                             </div>
                           )}
@@ -2207,7 +2208,7 @@ export const SupplyOrdersPage: React.FC = () => {
                               }}
                               style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', background: '#16A34A', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}
                             >
-                              💬 Chat Seller for Details
+                              <Icon name="message" /> Chat Seller for Details
                             </button>
                           </div>
                         </div>
@@ -2230,7 +2231,7 @@ export const SupplyOrdersPage: React.FC = () => {
                               onClick={() => copyModalText(modalSupplierProfile?.mayaNumber || modalSupplierProfile?.phone || '', 'Maya Number')}
                               style={{ padding: '3px 9px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', background: '#F3E8FF', color: '#6D28D9', border: 'none', cursor: 'pointer' }}
                             >
-                              📋 {copiedModalText === 'Maya Number' ? 'Copied!' : 'Copy'}
+                              <Icon name="list" /> {copiedModalText === 'Maya Number' ? 'Copied!' : 'Copy'}
                             </button>
                           ) : (
                             <button
@@ -2242,7 +2243,7 @@ export const SupplyOrdersPage: React.FC = () => {
                               }}
                               style={{ padding: '3px 10px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', background: '#EFFDF5', color: '#16A34A', border: '1px solid #86EFAC', cursor: 'pointer' }}
                             >
-                              💬 Chat Seller for Details
+                              <Icon name="message" /> Chat Seller for Details
                             </button>
                           )}
                         </div>
@@ -2263,7 +2264,7 @@ export const SupplyOrdersPage: React.FC = () => {
                       {!modalSupplierProfile?.bankAccountNo && !modalSupplierProfile?.bankQrUrl && (
                         <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '10px', padding: '10px 12px', marginBottom: '4px' }}>
                           <div style={{ fontWeight: 800, color: '#92400E', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                            ⚠️ Seller Has Not Configured Bank Account
+                            <Icon name="warning" /> Seller Has Not Configured Bank Account
                           </div>
                           <div style={{ fontSize: '11.5px', color: '#78350F', lineHeight: 1.4, marginBottom: '6px' }}>
                             This seller hasn't set up bank details yet. You can transfer using their alternate accounts below, scan their QRPh code, or chat with them directly:
@@ -2271,28 +2272,28 @@ export const SupplyOrdersPage: React.FC = () => {
                           {(modalSupplierProfile?.gcashNumber || modalSupplierProfile?.phone) && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>
                               <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                                📱 GCash: {modalSupplierProfile.gcashNumber || modalSupplierProfile.phone}
+                                <Icon name="mobile" /> GCash: {modalSupplierProfile.gcashNumber || modalSupplierProfile.phone}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyModalText(modalSupplierProfile.gcashNumber || modalSupplierProfile.phone || '', 'GCash Number')}
                                 style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#E0F2FE', color: '#0284C7', border: 'none', cursor: 'pointer' }}
                               >
-                                📋 {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
+                                <Icon name="list" /> {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
                               </button>
                             </div>
                           )}
                           {(modalSupplierProfile?.mayaNumber || modalSupplierProfile?.phone) && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>
                               <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                                💜 Maya: {modalSupplierProfile.mayaNumber || modalSupplierProfile.phone}
+                                <Icon name="heart" /> Maya: {modalSupplierProfile.mayaNumber || modalSupplierProfile.phone}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyModalText(modalSupplierProfile.mayaNumber || modalSupplierProfile.phone || '', 'Maya Number')}
                                 style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#F3E8FF', color: '#6D28D9', border: 'none', cursor: 'pointer' }}
                               >
-                                📋 {copiedModalText === 'Maya Number' ? 'Copied!' : 'Copy'}
+                                <Icon name="list" /> {copiedModalText === 'Maya Number' ? 'Copied!' : 'Copy'}
                               </button>
                             </div>
                           )}
@@ -2306,7 +2307,7 @@ export const SupplyOrdersPage: React.FC = () => {
                               }}
                               style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', background: '#16A34A', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}
                             >
-                              💬 Chat Seller for Details
+                              <Icon name="message" /> Chat Seller for Details
                             </button>
                           </div>
                         </div>
@@ -2333,7 +2334,7 @@ export const SupplyOrdersPage: React.FC = () => {
                               onClick={() => copyModalText(modalSupplierProfile?.bankAccountNo || '', 'Account Number')}
                               style={{ padding: '3px 9px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', background: '#E2E8F0', color: '#334155', border: 'none', cursor: 'pointer' }}
                             >
-                              📋 {copiedModalText === 'Account Number' ? 'Copied!' : 'Copy'}
+                              <Icon name="list" /> {copiedModalText === 'Account Number' ? 'Copied!' : 'Copy'}
                             </button>
                           )}
                         </div>
@@ -2420,7 +2421,7 @@ export const SupplyOrdersPage: React.FC = () => {
                         cursor: 'pointer',
                       }}
                     >
-                      🗑️ Remove
+                      <Icon name="trash" /> Remove
                     </button>
                   </div>
                 ) : (
@@ -2447,7 +2448,7 @@ export const SupplyOrdersPage: React.FC = () => {
                       }}
                       style={{ display: 'none' }}
                     />
-                    <span style={{ fontSize: '24px', marginBottom: '2px' }}>📸</span>
+                    <span style={{ fontSize: '24px', marginBottom: '2px' }}><Icon name="camera" /></span>
                     <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#334155' }}>
                       {uploadingProof ? 'Uploading Receipt Screenshot…' : 'Click to Upload Payment Receipt / Proof'}
                     </span>

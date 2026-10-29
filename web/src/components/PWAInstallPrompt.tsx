@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Icon } from './Icon';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -129,7 +130,7 @@ export const PWAInstallPrompt: React.FC = () => {
             justifyContent: 'center',
           }}
         >
-          ✕
+          <Icon name="close" />
         </button>
       </div>
     </div>

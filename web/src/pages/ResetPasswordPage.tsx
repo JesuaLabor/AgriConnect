@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api';
 import agriConnectPng from '../assets/AgriConnect.png';
+import { Icon } from '../components/Icon';
 
 export const ResetPasswordPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -169,7 +170,7 @@ export const ResetPasswordPage: React.FC = () => {
                     alignItems: 'flex-start',
                   }}
                 >
-                  <span style={{ fontSize: '16px' }}>⚠️</span>
+                  <span style={{ fontSize: '16px' }}><Icon name="warning" /></span>
                   <p style={{ margin: 0, fontSize: '13px', color: '#991B1B', lineHeight: 1.5 }}>
                     <strong>Invalid Link:</strong> This reset link appears to be missing or broken. Please{' '}
                     <Link to="/login" style={{ color: '#166534', fontWeight: 600 }}>
@@ -204,7 +205,7 @@ export const ResetPasswordPage: React.FC = () => {
                       pointerEvents: 'none',
                     }}
                   >
-                    🔒
+                    <Icon name="lock" />
                   </span>
                   <input
                     id="new-password"
@@ -243,7 +244,7 @@ export const ResetPasswordPage: React.FC = () => {
                     }}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? '🙈' : '👁️'}
+                    {showPassword ? <Icon name="hide" /> : <Icon name="view" />}
                   </button>
                 </div>
               </div>
@@ -268,7 +269,7 @@ export const ResetPasswordPage: React.FC = () => {
                       pointerEvents: 'none',
                     }}
                   >
-                    🔒
+                    <Icon name="lock" />
                   </span>
                   <input
                     id="confirm-password"

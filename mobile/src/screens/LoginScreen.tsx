@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Spinner } from '../components/Spinner';
+import { Icon } from '../components/Icon';
 
 export const LoginScreen: React.FC = () => {
   const { login } = useAuth();
@@ -33,7 +34,7 @@ export const LoginScreen: React.FC = () => {
   return (
     <div className="auth-root">
       <div className="auth-header">
-        <div className="auth-logo-mark">🌾</div>
+        <div className="auth-logo-mark"><Icon name="crop" /></div>
         <div className="auth-app-name">AgriConnect</div>
         <div className="auth-tagline">
           Connecting farmers, buyers, and suppliers across the Philippines

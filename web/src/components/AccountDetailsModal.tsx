@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { UserAvatar } from './UserAvatar';
 import type { User } from '../types/auth';
+import { isLguRole } from '../utils/roles';
+import { Icon } from './Icon';
 
 interface AccountDetailsModalProps {
   user: User | null;
@@ -52,18 +54,19 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
   const statusColor = isApproved ? '#1E7E45' : isRejected ? '#BA3C3C' : isSuspended ? '#7C3AED' : '#B87A00';
   const statusBg = isApproved ? '#EAF6EE' : isRejected ? '#FDF2F2' : isSuspended ? '#F5F3FF' : '#FEF3D6';
   const statusBorder = isApproved ? 'rgba(30,126,69,0.3)' : isRejected ? 'rgba(186,60,60,0.3)' : isSuspended ? 'rgba(124,58,237,0.3)' : 'rgba(184,122,0,0.3)';
-  const statusLabel = isApproved ? '✓ Approved' : isRejected ? '✕ Rejected' : isSuspended ? '⏸ Suspended' : '⏳ Pending Review';
+  const statusLabel = isApproved ? '✓ Approved' : isRejected ? <><Icon name="close" /> Rejected</> : isSuspended ? <><Icon name="pause" /> Suspended</> : <><Icon name="pending" /> Pending Review</>;
 
   const roleColors: Record<string, { bg: string; text: string }> = {
     farmer: { bg: '#E8F5E9', text: '#1B5E20' },
     buyer: { bg: '#E3F2FD', text: '#1565C0' },
     supplier: { bg: '#FFF3E0', text: '#E65100' },
     lgu_staff: { bg: '#E0F2F1', text: '#00695C' },
+    tenant_admin: { bg: '#E0F2F1', text: '#00695C' },
     super_admin: { bg: '#FCE4EC', text: '#880E4F' },
   };
   const roleColor = roleColors[user.role] || { bg: '#F5F5F5', text: '#333333' };
-  const roleEmoji = user.role === 'farmer' ? '🧑‍🌾' : user.role === 'buyer' ? '🛒' : user.role === 'supplier' ? '📦' : user.role === 'lgu_staff' ? '🏛️' : '🛡️';
-  const roleLabel = user.role === 'lgu_staff' ? 'LGU Staff' : user.role === 'super_admin' ? 'Super Admin' : user.role.charAt(0).toUpperCase() + user.role.slice(1);
+  const roleEmoji = user.role === 'farmer' ? <Icon name="farmer" /> : user.role === 'buyer' ? <Icon name="cart" /> : user.role === 'supplier' ? <Icon name="package" /> : isLguRole(user.role) ? <Icon name="government" /> : <Icon name="shield" />;
+  const roleLabel = isLguRole(user.role) ? 'LGU Staff' : user.role === 'super_admin' ? 'Platform Admin' : user.role.charAt(0).toUpperCase() + user.role.slice(1);
   const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Unnamed User';
   const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase() || '?';
 
@@ -85,6 +88,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
 
   const getRoleDescription = () => {
     switch (user.role) {
+      case 'tenant_admin':
       case 'lgu_staff':
         return 'Local Government Officer authorized to verify farmers, oversee regional programs, and benchmark agricultural market commodity prices.';
       case 'farmer':
@@ -174,7 +178,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
             onMouseEnter={(e) => (e.currentTarget.style.background = '#E2E8F0')}
             onMouseLeave={(e) => (e.currentTarget.style.background = '#F1F5F9')}
           >
-            ✕
+            <Icon name="close" />
           </button>
         </div>
 
@@ -297,7 +301,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
                   fontWeight: 700,
                 }}
               >
-                {copiedField === 'email' ? '✓ Copied' : '📋'}
+                {copiedField === 'email' ? '✓ Copied' : <Icon name="list" />}
               </button>
             </div>
 
@@ -318,7 +322,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
                 <div style={{ fontSize: '13px', fontWeight: 700, color: '#1A1C1A', marginTop: '2px' }}>
                   {user.phone ? (
                     <a href={`tel:${user.phone}`} style={{ color: '#176B3A', textDecoration: 'none' }}>
-                      📞 {user.phone}
+                      <Icon name="phone" /> {user.phone}
                     </a>
                   ) : (
                     <span style={{ color: '#8C8E88', fontWeight: 500, fontStyle: 'italic' }}>Not provided</span>
@@ -340,7 +344,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
                     fontWeight: 700,
                   }}
                 >
-                  {copiedField === 'phone' ? '✓ Copied' : '📋'}
+                  {copiedField === 'phone' ? '✓ Copied' : <Icon name="list" />}
                 </button>
               )}
             </div>
@@ -424,7 +428,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
             gap: '6px',
           }}
         >
-          <div>📅 Registered: {formatDateTime(user.createdAt)}</div>
+          <div><Icon name="calendar" /> Registered: {formatDateTime(user.createdAt)}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span>ID:</span>
             <code style={{ fontSize: '11px', background: '#F1F5F9', padding: '2px 4px', borderRadius: '4px' }}>
@@ -436,7 +440,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
               style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '11px', color: '#166534' }}
               title="Copy Full ID"
             >
-              {copiedField === 'id' ? '✓' : '📋'}
+              {copiedField === 'id' ? '✓' : <Icon name="list" />}
             </button>
           </div>
         </div>
@@ -495,7 +499,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
                   opacity: actionLoading === user.id ? 0.6 : 1,
                 }}
               >
-                ✕ Reject
+                <Icon name="close" /> Reject
               </button>
               <button
                 type="button"
@@ -545,7 +549,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
                 opacity: actionLoading === user.id ? 0.6 : 1,
               }}
             >
-              {actionLoading === user.id ? 'Suspending…' : '⏸ Suspend Account'}
+              {actionLoading === user.id ? 'Suspending…' : <><Icon name="pause" /> Suspend Account</>}
             </button>
           )}
 
@@ -572,7 +576,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
                   opacity: actionLoading === user.id ? 0.6 : 1,
                 }}
               >
-                ✕ Reject
+                <Icon name="close" /> Reject
               </button>
               <button
                 type="button"

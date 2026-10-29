@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { isLguRole } from '../utils/roles';
 
 export interface BreadcrumbInfo {
   parent: string;
@@ -10,7 +11,7 @@ export interface BreadcrumbInfo {
 
 export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo => {
   if (pathname === '/dashboard') {
-    if (role === 'lgu_staff' || role === 'lgu_officer' || role === 'lgu') {
+    if (isLguRole(role) || role === 'lgu_officer' || role === 'lgu') {
       return { parent: 'LGU Portal', parentPath: '/dashboard', current: 'Overview' };
     }
     if (role === 'super_admin') {
@@ -21,6 +22,18 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
 
   if (pathname === '/messages') {
     return { parent: 'Dashboard', parentPath: '/dashboard', current: 'Messages & Inquiries' };
+  }
+
+  if (pathname === '/platform/tenants') {
+    return { parent: 'Platform Governance', parentPath: '/dashboard', current: 'Municipalities' };
+  }
+
+  if (pathname === '/platform/crops') {
+    return { parent: 'Platform Governance', parentPath: '/dashboard', current: 'Crop Catalog' };
+  }
+
+  if (pathname === '/team') {
+    return { parent: 'LGU Tools', parentPath: '/dashboard', current: 'Team & Invites' };
   }
 
   if (pathname === '/produce/manage') {
@@ -40,7 +53,7 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
   }
 
   if (pathname === '/market-prices/manage') {
-    if (role === 'lgu_staff' || role === 'lgu_officer' || role === 'lgu') {
+    if (isLguRole(role) || role === 'lgu_officer' || role === 'lgu') {
       return { parent: 'LGU Tools', parentPath: '/market-prices/manage', current: 'Manage Price Benchmarks' };
     }
     if (role === 'super_admin') {
@@ -58,7 +71,7 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
   }
 
   if (pathname === '/programs/manage') {
-    if (role === 'lgu_staff' || role === 'lgu_officer' || role === 'lgu') {
+    if (isLguRole(role) || role === 'lgu_officer' || role === 'lgu') {
       return { parent: 'LGU Tools', parentPath: '/programs/manage', current: 'Government Programs' };
     }
     if (role === 'super_admin') {

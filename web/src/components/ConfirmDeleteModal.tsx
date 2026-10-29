@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { getImageUrl } from '../api';
+import { Icon } from './Icon';
 
 export interface DeletableItem {
   id: string;
@@ -153,7 +154,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
             }}
             aria-label="Close"
           >
-            ✕
+            <Icon name="close" />
           </button>
         </div>
 
@@ -224,7 +225,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
                 flexShrink: 0,
               }}
             >
-              📦
+              <Icon name="package" />
             </div>
           )}
 
@@ -294,7 +295,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
             gap: '10px',
           }}
         >
-          <span style={{ fontSize: '16px', lineHeight: 1 }}>⚠️</span>
+          <span style={{ fontSize: '16px', lineHeight: 1 }}><Icon name="warning" /></span>
           <span style={{ fontSize: '12.5px', color: '#991B1B', lineHeight: '1.45', fontWeight: 500 }}>
             Past customer orders and transaction receipts won't be deleted, but new buyers will no longer be able to discover or order this item.
           </span>

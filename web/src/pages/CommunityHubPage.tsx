@@ -10,11 +10,13 @@ import { VideoPlayer } from '../components/community/VideoPlayer';
 import { ReactionModal } from '../components/community/ReactionModal';
 import { ShareModal } from '../components/community/ShareModal';
 import { CommunityPostSkeleton } from '../components/PageSkeletons';
+import { isLguRole } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 interface FarmingGuide {
   id: string;
   category: 'pest' | 'crop' | 'soil' | 'water' | 'postharvest';
-  categoryLabel: string;
+  categoryLabel: React.ReactNode;
   badgeColor: string;
   title: string;
   readTime: string;
@@ -34,7 +36,7 @@ const sampleGuides: FarmingGuide[] = [
   {
     id: 'guide-1',
     category: 'pest',
-    categoryLabel: '🐛 Pest & Disease Control',
+    categoryLabel: <><Icon name="bug" /> Pest & Disease Control</>,
     badgeColor: '#BA3C3C',
     title: 'Fall Armyworm (Spodoptera frugiperda) Management in Corn',
     readTime: '6 min read',
@@ -75,7 +77,7 @@ const sampleGuides: FarmingGuide[] = [
   {
     id: 'guide-2',
     category: 'crop',
-    categoryLabel: '🌱 Crop Care & Planting',
+    categoryLabel: <><Icon name="seedling" /> Crop Care & Planting</>,
     badgeColor: '#176B3A',
     title: 'High-Yield Rainy Season Tomato Production & Drainage Guide',
     readTime: '5 min read',
@@ -116,7 +118,7 @@ const sampleGuides: FarmingGuide[] = [
   {
     id: 'guide-3',
     category: 'soil',
-    categoryLabel: '🧪 Soil & Fertilizers',
+    categoryLabel: <><Icon name="flask" /> Soil & Fertilizers</>,
     badgeColor: '#D97706',
     title: 'Low-Cost Organic Foliar Fertilizer & Compost Tea Preparation',
     readTime: '7 min read',
@@ -157,7 +159,7 @@ const sampleGuides: FarmingGuide[] = [
   {
     id: 'guide-4',
     category: 'water',
-    categoryLabel: '💧 Water & Irrigation',
+    categoryLabel: <><Icon name="water" /> Water & Irrigation</>,
     badgeColor: '#0284C7',
     title: 'Gravity-Fed Drip Irrigation for Smallholder Vegetable Plots',
     readTime: '4 min read',
@@ -604,33 +606,34 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case 'farmer':
-        return { label: '🌾 Farmer', bg: '#dcfce7', color: '#15803d' };
+        return { label: <><Icon name="crop" /> Farmer</>, bg: '#dcfce7', color: '#15803d' };
       case 'supplier':
-        return { label: '🏪 Supplier', bg: '#e0f2fe', color: '#0369a1' };
+        return { label: <><Icon name="store" /> Supplier</>, bg: '#e0f2fe', color: '#0369a1' };
       case 'lgu':
+      case 'tenant_admin':
       case 'lgu_staff':
       case 'lgu_officer':
-        return { label: '🏛️ LGU Staff', bg: '#fef3c7', color: '#b45309' };
+        return { label: <><Icon name="government" /> LGU Staff</>, bg: '#fef3c7', color: '#b45309' };
       case 'buyer':
-        return { label: '🛒 Buyer', bg: '#f1f5f9', color: '#475569' };
+        return { label: <><Icon name="cart" /> Buyer</>, bg: '#f1f5f9', color: '#475569' };
       default:
-        return { label: '👤 Member', bg: '#f1f5f9', color: '#475569' };
+        return { label: <><Icon name="user" /> Member</>, bg: '#f1f5f9', color: '#475569' };
     }
   };
 
   const getCategoryLabel = (cat: string) => {
     switch (cat) {
       case 'crop_advice':
-        return '🌱 Crop Care';
+        return <><Icon name="seedling" /> Crop Care</>;
       case 'pest_control':
-        return '🐛 Pest Control';
+        return <><Icon name="bug" /> Pest Control</>;
       case 'market_talk':
-        return '💰 Market & Prices';
+        return <><Icon name="money" /> Market & Prices</>;
       case 'equipment':
-        return '🚜 Equipment';
+        return <><Icon name="tractor" /> Equipment</>;
       case 'general':
       default:
-        return '🌾 General Farming';
+        return <><Icon name="crop" /> General Farming</>;
     }
   };
 
@@ -709,7 +712,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
               boxShadow: activeTab === 'community' ? '0 2px 8px rgba(0,0,0,0.08)' : 'none',
             }}
           >
-            <span>🌾</span>
+            <span><Icon name="crop" /></span>
             <span>
               <span className="community-tab-text-full">Community Feed</span>
               <span className="community-tab-text-short">Community</span>
@@ -735,7 +738,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
               boxShadow: activeTab === 'guides' ? '0 2px 8px rgba(0,0,0,0.08)' : 'none',
             }}
           >
-            <span>📖</span>
+            <span><Icon name="book" /></span>
             <span>
               <span className="community-tab-text-full">Learn & Field Guides</span>
               <span className="community-tab-text-short">Guides</span>
@@ -762,7 +765,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                 boxShadow: activeTab === 'myposts' ? '0 2px 8px rgba(0,0,0,0.08)' : 'none',
               }}
             >
-              <span>📝</span>
+              <span><Icon name="note" /></span>
               <span>My Posts</span>
             </button>
           )}
@@ -822,7 +825,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (
-                    user?.firstName ? user.firstName.charAt(0).toUpperCase() : '👨‍🌾'
+                    user?.firstName ? user.firstName.charAt(0).toUpperCase() : <Icon name="farmer" />
                   )}
                 </div>
 
@@ -943,7 +946,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                     }}
                     title="Remove attachment"
                   >
-                    ✕
+                    <Icon name="close" />
                   </button>
 
                   <div
@@ -960,7 +963,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       backdropFilter: 'blur(4px)',
                     }}
                   >
-                    {mediaType === 'video' ? '🎥 Video Attached' : '📷 Photo Attached'}
+                    {mediaType === 'video' ? <><Icon name="video" /> Video Attached</> : <><Icon name="camera" /> Photo Attached</>}
                     {mediaFile && ` • ${(mediaFile.size / (1024 * 1024)).toFixed(1)} MB`}
                   </div>
                 </div>
@@ -982,7 +985,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                     gap: '8px',
                   }}
                 >
-                  <span className="animate-spin">⏳</span>
+                  <span className="animate-spin"><Icon name="pending" /></span>
                   <span>Uploading media to Cloudflare R2 storage... please wait.</span>
                 </div>
               )}
@@ -1024,7 +1027,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                     onMouseEnter={(e) => { e.currentTarget.style.background = '#DCFCE7'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.background = '#FFFFFF'; }}
                   >
-                    <span>📷</span>
+                    <span><Icon name="camera" /></span>
                     <span>Photo</span>
                   </button>
 
@@ -1049,7 +1052,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                     onMouseEnter={(e) => { e.currentTarget.style.background = '#DBEAFE'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.background = '#FFFFFF'; }}
                   >
-                    <span>🎥</span>
+                    <span><Icon name="video" /></span>
                     <span>Video</span>
                   </button>
 
@@ -1072,11 +1075,11 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       cursor: 'pointer',
                     }}
                   >
-                    <option value="crop_advice">🌱 Crop Care</option>
-                    <option value="pest_control">🐛 Pest Control</option>
-                    <option value="market_talk">💰 Market & Prices</option>
-                    <option value="equipment">🚜 Equipment</option>
-                    <option value="general">🌾 General Farming</option>
+                    <option value="crop_advice">Crop Care</option>
+                    <option value="pest_control">Pest Control</option>
+                    <option value="market_talk">Market & Prices</option>
+                    <option value="equipment">Equipment</option>
+                    <option value="general">General Farming</option>
                   </select>
                 </div>
 
@@ -1131,11 +1134,11 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
             <div className="community-category-scroll" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px', flexWrap: 'wrap' }}>
               {[
                 { key: 'all', label: 'All Feeds' },
-                { key: 'crop_advice', label: '🌱 Crop Care' },
-                { key: 'pest_control', label: '🐛 Pest Control' },
-                { key: 'market_talk', label: '💰 Market & Prices' },
-                { key: 'equipment', label: '🚜 Equipment' },
-                { key: 'general', label: '🌾 General' },
+                { key: 'crop_advice', label: <><Icon name="seedling" /> Crop Care</> },
+                { key: 'pest_control', label: <><Icon name="bug" /> Pest Control</> },
+                { key: 'market_talk', label: <><Icon name="money" /> Market & Prices</> },
+                { key: 'equipment', label: <><Icon name="tractor" /> Equipment</> },
+                { key: 'general', label: <><Icon name="crop" /> General</> },
               ].map((cat) => (
                 <button
                   key={cat.key}
@@ -1174,7 +1177,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
             </div>
           ) : posts.length === 0 ? (
             <div className="card" style={{ padding: '48px', textAlign: 'center', color: '#64748b' }}>
-              <div style={{ fontSize: '40px', marginBottom: '12px' }}>🌱</div>
+              <div style={{ fontSize: '40px', marginBottom: '12px' }}><Icon name="seedling" /></div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
                 No Posts in this Category Yet
               </div>
@@ -1189,7 +1192,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {posts.map((post) => {
                 const rBadge = getRoleBadge(post.authorRole);
-                const isLGU = post.authorRole === 'lgu_staff';
+                const isLGU = isLguRole(post.authorRole);
                 const isCommentOpen = activeCommentPostId === post.id;
 
                 return (
@@ -1266,6 +1269,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                             >
                               {rBadge.label}
                             </span>
+                            {post.authorPosition && <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>{post.authorPosition}</span>}
                           </div>
                           <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span>{formatTimeAgo(post.createdAt)}</span>
@@ -1324,7 +1328,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                                 onMouseEnter={(e) => { e.currentTarget.style.background = '#F0FDF4'; }}
                                 onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
                               >
-                                ✏️ Edit Post
+                                <Icon name="edit" /> Edit Post
                               </button>
                               <div style={{ height: '1px', background: '#F1F5F9', margin: '0 12px' }} />
                               <button
@@ -1339,7 +1343,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                                 onMouseEnter={(e) => { e.currentTarget.style.background = '#FFF1F2'; }}
                                 onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
                               >
-                                🗑️ Delete Post
+                                <Icon name="trash" /> Delete Post
                               </button>
                             </div>
                           )}
@@ -1614,7 +1618,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                                         height: '34px',
                                         borderRadius: '50%',
                                         overflow: 'hidden',
-                                        backgroundColor: c.authorRole === 'lgu_staff' ? '#0D9488' : '#0E4A27',
+                                        backgroundColor: isLguRole(c.authorRole) ? '#0D9488' : '#0E4A27',
                                         color: '#FFFFFF',
                                         display: 'flex',
                                         alignItems: 'center',
@@ -1706,7 +1710,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                               position: 'relative',
                             }}
                           >
-                            <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : '👨‍🌾'}</span>
+                            <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : <Icon name="farmer" />}</span>
                             {user?.photoUrl && (
                               <img
                                 src={getImageUrl(user.photoUrl)}
@@ -1788,7 +1792,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
               <div className="guides-search-col">
                 <label className="form-label guides-filter-label" style={{ fontWeight: 800 }}>Search Agricultural Guides</label>
                 <div className="guides-search-box" style={{ position: 'relative' }}>
-                  <span className="guides-search-icon" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px', color: '#94a3b8' }}>🔍</span>
+                  <span className="guides-search-icon" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', fontSize: '15px', color: '#94a3b8' }}><Icon name="search" /></span>
                   <input
                     type="text"
                     value={guidesSearch}
@@ -1821,10 +1825,10 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
             <div className="guides-category-scroll" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               {[
                 { key: 'all', label: 'All Guides' },
-                { key: 'pest', label: '🐛 Pest Control' },
-                { key: 'crop', label: '🌱 Crop Production' },
-                { key: 'soil', label: '🧪 Soil & Fertilizers' },
-                { key: 'water', label: '💧 Irrigation' },
+                { key: 'pest', label: <><Icon name="bug" /> Pest Control</> },
+                { key: 'crop', label: <><Icon name="seedling" /> Crop Production</> },
+                { key: 'soil', label: <><Icon name="flask" /> Soil & Fertilizers</> },
+                { key: 'water', label: <><Icon name="water" /> Irrigation</> },
               ].map((pill) => (
                 <button
                   key={pill.key}
@@ -1881,7 +1885,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       {guide.categoryLabel}
                     </span>
                     <span className="guide-card-time" style={{ fontSize: '14px', color: '#525450', fontWeight: 600 }}>
-                      ⏱️ {guide.readTime}
+                      <Icon name="timer" /> {guide.readTime}
                     </span>
                   </div>
 
@@ -1890,7 +1894,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                   </h3>
 
                   <div className="guide-card-author" style={{ fontSize: '14px', color: '#525450', marginBottom: '14px', fontWeight: 600 }}>
-                    ✍️ By <strong>{guide.author}</strong> ({guide.authorRole})
+                    <Icon name="edit" /> By <strong>{guide.author}</strong> ({guide.authorRole})
                   </div>
 
                   <p className="guide-card-summary" style={{ fontSize: '16px', color: '#334155', lineHeight: 1.5, marginBottom: '18px' }}>
@@ -1952,7 +1956,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                   {activeGuideModal.title}
                 </h2>
                 <div style={{ fontSize: '15px', color: '#525450', fontWeight: 600 }}>
-                  👨‍🌾 Prepared by <strong>{activeGuideModal.author}</strong> ({activeGuideModal.authorRole}) • ⏱️ {activeGuideModal.readTime}
+                  <Icon name="farmer" /> Prepared by <strong>{activeGuideModal.author}</strong> ({activeGuideModal.authorRole}) • <Icon name="timer" /> {activeGuideModal.readTime}
                 </div>
               </div>
 
@@ -1960,7 +1964,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                 onClick={() => setActiveGuideModal(null)}
                 style={{ background: '#F8F7F3', border: 'none', fontSize: '22px', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -1975,7 +1979,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
 
             <div style={{ marginBottom: '24px' }}>
               <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27', marginBottom: '12px' }}>
-                🛠️ Required Inputs & Materials
+                <Icon name="tools" /> Required Inputs & Materials
               </h3>
               <ul style={{ margin: 0, paddingLeft: '22px', fontSize: '16px', color: '#334155', lineHeight: 1.6 }}>
                 {activeGuideModal.fullContent.materials.map((m, idx) => (
@@ -1986,7 +1990,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
 
             <div style={{ marginBottom: '24px' }}>
               <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27', marginBottom: '14px' }}>
-                📋 Practical Step-by-Step Procedure
+                <Icon name="list" /> Practical Step-by-Step Procedure
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {activeGuideModal.fullContent.steps.map((st, idx) => (
@@ -2005,7 +2009,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
             {/* Critical Field Warning */}
             <div style={{ padding: '18px', borderRadius: '14px', background: '#FEF2F2', border: '2px solid #F87171', marginBottom: '28px' }}>
               <div style={{ fontSize: '16px', fontWeight: 800, color: '#991B1B', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>⚠️</span> Critical Field Safety Warning:
+                <span><Icon name="warning" /></span> Critical Field Safety Warning:
               </div>
               <p style={{ margin: '6px 0 0 0', fontSize: '15px', color: '#7F1D1D', lineHeight: 1.5 }}>
                 {activeGuideModal.fullContent.warnings}
@@ -2061,7 +2065,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                 border: '1.5px dashed #C8E6D2',
               }}
             >
-              <div style={{ fontSize: '52px', marginBottom: '12px' }}>🌾</div>
+              <div style={{ fontSize: '52px', marginBottom: '12px' }}><Icon name="crop" /></div>
               <p style={{ fontSize: '18px', fontWeight: 700, color: '#0E4A27', margin: '0 0 6px' }}>No Posts Yet</p>
               <p style={{ fontSize: '15px', color: '#64748B', margin: 0 }}>You haven't shared anything with the community yet.</p>
             </div>
@@ -2109,7 +2113,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       onMouseEnter={(e) => { e.currentTarget.style.background = '#DCFCE7'; }}
                       onMouseLeave={(e) => { e.currentTarget.style.background = '#F0FDF4'; }}
                     >
-                      ✏️ Edit
+                      <Icon name="edit" /> Edit
                     </button>
                     <button
                       onClick={() => handleDeletePost(post.id)}
@@ -2123,7 +2127,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       onMouseEnter={(e) => { e.currentTarget.style.background = '#FFE4E6'; }}
                       onMouseLeave={(e) => { e.currentTarget.style.background = '#FFF1F2'; }}
                     >
-                      🗑️ Delete
+                      <Icon name="trash" /> Delete
                     </button>
                   </div>
                 </div>
@@ -2185,7 +2189,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       e.currentTarget.style.color = '#64748B';
                     }}
                   >
-                    <span>❤️</span>
+                    <span><Icon name="heart" /></span>
                     <span>{post.totalReactions || 0} {post.totalReactions === 1 ? 'reaction' : 'reactions'}</span>
                   </button>
 
@@ -2220,7 +2224,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       }
                     }}
                   >
-                    <span>💬</span>
+                    <span><Icon name="message" /></span>
                     <span>{post.commentsCount || 0} {post.commentsCount === 1 ? 'comment' : 'comments'}</span>
                   </button>
 
@@ -2258,7 +2262,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                                   height: '34px',
                                   borderRadius: '50%',
                                   overflow: 'hidden',
-                                  backgroundColor: c.authorRole === 'lgu_staff' ? '#0D9488' : '#0E4A27',
+                                  backgroundColor: isLguRole(c.authorRole) ? '#0D9488' : '#0E4A27',
                                   color: '#FFFFFF',
                                   display: 'flex',
                                   alignItems: 'center',
@@ -2350,7 +2354,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                           position: 'relative',
                         }}
                       >
-                        <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : '👨‍🌾'}</span>
+                        <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : <Icon name="farmer" />}</span>
                         {user?.photoUrl && (
                           <img
                             src={getImageUrl(user.photoUrl)}
@@ -2461,7 +2465,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-              <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#0E4A27' }}>✏️ Edit Post</h2>
+              <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#0E4A27' }}><Icon name="edit" /> Edit Post</h2>
               <button
                 onClick={() => setEditingPost(null)}
                 style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', color: '#94A3B8', lineHeight: 1 }}
@@ -2481,11 +2485,11 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                     background: '#F8FAFC', outline: 'none',
                   }}
                 >
-                  <option value="general">🌾 General Farming</option>
-                  <option value="crop_advice">🌱 Crop Care & Advice</option>
-                  <option value="pest_control">🐛 Pest & Disease Control</option>
-                  <option value="market_talk">💰 Market & Prices</option>
-                  <option value="equipment">🚜 Equipment & Tools</option>
+                  <option value="general">General Farming</option>
+                  <option value="crop_advice">Crop Care & Advice</option>
+                  <option value="pest_control">Pest & Disease Control</option>
+                  <option value="market_talk">Market & Prices</option>
+                  <option value="equipment">Equipment & Tools</option>
                 </select>
               </div>
 
@@ -2544,7 +2548,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                     cursor: savingEdit ? 'not-allowed' : 'pointer', transition: 'all 0.2s ease',
                   }}
                 >
-                  {savingEdit ? 'Saving…' : '✅ Save Changes'}
+                  {savingEdit ? 'Saving…' : <><Icon name="approved" /> Save Changes</>}
                 </button>
               </div>
             </form>
@@ -2570,7 +2574,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
               boxShadow: '0 24px 60px rgba(0,0,0,0.25)', textAlign: 'center',
             }}
           >
-            <div style={{ fontSize: '52px', marginBottom: '16px' }}>🗑️</div>
+            <div style={{ fontSize: '52px', marginBottom: '16px' }}><Icon name="trash" /></div>
             <h2 style={{ margin: '0 0 10px', fontSize: '22px', fontWeight: 800, color: '#1E293B' }}>Delete Post?</h2>
             <p style={{ margin: '0 0 28px', fontSize: '15px', color: '#64748B', lineHeight: 1.6 }}>
               This post will be removed from the community feed. This action cannot be undone.
@@ -2594,7 +2598,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                   color: '#FFFFFF', fontWeight: 700, fontSize: '15px', cursor: 'pointer',
                 }}
               >
-                🗑️ Delete
+                <Icon name="trash" /> Delete
               </button>
             </div>
           </div>

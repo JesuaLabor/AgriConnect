@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
+import { Icon } from '../components/Icon';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -100,7 +101,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               bg: '#FFFFFF',
               iconBg: '#FEE2E2',
               iconColor: '#991B1B',
-              icon: '✕',
+              icon: <Icon name="close" />,
               titleColor: '#7F1D1D',
               barColor: '#EF4444',
             },
@@ -109,7 +110,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               bg: '#FFFFFF',
               iconBg: '#FEF3C7',
               iconColor: '#92400E',
-              icon: '⚠️',
+              icon: <Icon name="warning" />,
               titleColor: '#78350F',
               barColor: '#F59E0B',
             },
@@ -118,7 +119,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               bg: '#FFFFFF',
               iconBg: '#DBEAFE',
               iconColor: '#1E40AF',
-              icon: 'ℹ',
+              icon: <Icon name="info" />,
               titleColor: '#1E3A8A',
               barColor: '#3B82F6',
             },
@@ -210,7 +211,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 onMouseLeave={(e) => (e.currentTarget.style.color = '#9CA3AF')}
                 aria-label="Close notification"
               >
-                ✕
+                <Icon name="close" />
               </button>
 
               {/* Auto-dismiss progress indicator */}

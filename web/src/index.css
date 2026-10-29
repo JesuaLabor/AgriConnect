@@ -239,10 +239,12 @@ select {
 /* ─── Senior Farmer Accessibility & Touch Targets ───────────────── */
 a,
 button,
-input,
+input:where(:not([type="checkbox"], [type="radio"])), /* :where keeps the specificity of a plain `input`, so component rules still win */
 select,
 textarea,
 [role="button"] {
+  /* Checkboxes and radios keep their own size: a 52px minimum made them (and the rows holding them) too tall.
+     Their tap area is the whole label in this app. */
   min-height: var(--touch-target-min);
 }
 

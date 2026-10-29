@@ -134,6 +134,9 @@ a {
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  /* #root is a flex column, and auto margins stop a flex item from stretching: without an explicit width the
+     shell sized itself to its widest content (a row of chips) and pushed past a phone's width. */
+  width: 100%;
   max-width: 480px;
   margin: 0 auto;
   position: relative;
@@ -261,12 +264,12 @@ a {
 
 .tab-icon {
   font-size: 20px;
-  opacity: 0.6;
-  transition: opacity 0.15s;
+  color: var(--color-text-muted); /* the icon is an SVG that follows the text colour */
+  transition: color 0.15s;
   line-height: 1;
 }
 
-.tab-btn.active .tab-icon { opacity: 1; }
+.tab-btn.active .tab-icon { color: var(--color-accent-dark); }
 
 .tab-label {
   font-size: 11px;
@@ -305,6 +308,7 @@ a {
   align-items: center;
   justify-content: center;
   font-size: 32px;
+  color: #fff;
   margin-bottom: var(--sp-3);
 }
 
@@ -1235,6 +1239,6 @@ a {
   gap: var(--sp-4);
 }
 
-.loading-logo { font-size: 48px; }
+.loading-logo { font-size: 48px; color: #fff; }
 .loading-title { font-size: 22px; font-weight: 800; color: #fff; }
 .loading-sub { font-size: 13px; color: rgba(255,255,255,0.6); }

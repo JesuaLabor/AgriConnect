@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { getImageUrl } from '../api';
+import { hasPermission, isLguRole, PERM } from '../utils/roles';
+import { Icon } from './Icon';
 
 interface MobileBottomNavProps {
   onOpenAddModal?: () => void;
@@ -10,20 +12,21 @@ interface MobileBottomNavProps {
 interface QuickAction {
   title: string;
   desc: string;
-  icon: string;
+  icon: React.ReactNode;
   action: () => void;
 }
 
-const roleDisplayNames: Record<string, { label: string; badgeIcon: string }> = {
-  farmer: { label: 'Farmer', badgeIcon: '🧑‍🌾' },
-  buyer: { label: 'Buyer', badgeIcon: '🛒' },
-  supplier: { label: 'Supplier', badgeIcon: '📦' },
-  lgu_staff: { label: 'LGU Staff', badgeIcon: '🏛️' },
-  super_admin: { label: 'Super Admin', badgeIcon: '🛡️' },
+const roleDisplayNames: Record<string, { label: string; badgeIcon: React.ReactNode }> = {
+  farmer: { label: 'Farmer', badgeIcon: <Icon name="farmer" /> },
+  buyer: { label: 'Buyer', badgeIcon: <Icon name="cart" /> },
+  supplier: { label: 'Supplier', badgeIcon: <Icon name="package" /> },
+  lgu_staff: { label: 'LGU Staff', badgeIcon: <Icon name="government" /> },
+  tenant_admin: { label: 'Municipal / City Admin', badgeIcon: <Icon name="government" /> },
+  super_admin: { label: 'Platform Admin', badgeIcon: <Icon name="shield" /> },
 };
 
 const getTab4Config = (role?: string) => {
-  if (role === 'lgu_staff') {
+  if (isLguRole(role)) {
     return { label: 'Approvals', path: '/lgu/approvals', iconType: 'approvals' };
   }
   if (role === 'super_admin') {
@@ -54,7 +57,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
   };
 
   const userRole = user?.role || 'farmer';
-  const roleInfo = roleDisplayNames[userRole] || { label: 'User', badgeIcon: '🌱' };
+  const roleInfo = roleDisplayNames[userRole] || { label: 'User', badgeIcon: <Icon name="seedling" /> };
   const tab4 = getTab4Config(userRole);
 
   const getActions = (): QuickAction[] => {
@@ -64,7 +67,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Browse Harvest Marketplace',
             desc: 'Find fresh produce directly from local farmers',
-            icon: '🥬',
+            icon: <Icon name="leaf" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/produce');
@@ -73,7 +76,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Order Agri-Supplies',
             desc: 'Buy certified seeds, fertilizers & tools',
-            icon: '🛍️',
+            icon: <Icon name="bag" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/supply');
@@ -82,7 +85,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Check Market Prices',
             desc: 'View latest official crop price trends',
-            icon: '📈',
+            icon: <Icon name="trend" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/market-prices');
@@ -91,7 +94,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Community Hub',
             desc: 'Connect & discuss with local agricultural producers',
-            icon: '💬',
+            icon: <Icon name="message" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/community');
@@ -104,7 +107,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Add Supply Product',
             desc: 'List seeds, fertilizers, or farm machinery for sale',
-            icon: '📦',
+            icon: <Icon name="package" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/supply/manage?action=new');
@@ -113,7 +116,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'View Customer Orders',
             desc: 'Manage pending agri-supply customer orders',
-            icon: '📋',
+            icon: <Icon name="list" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/supply/orders');
@@ -122,7 +125,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Post Announcement',
             desc: 'Share product deals & store updates with farmers',
-            icon: '📢',
+            icon: <Icon name="megaphone" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/community?action=ask');
@@ -131,7 +134,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Community Hub',
             desc: 'Engage directly with agricultural buyers & farmers',
-            icon: '💬',
+            icon: <Icon name="message" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/community');
@@ -139,30 +142,33 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           },
         ];
 
+      case 'tenant_admin':
+
       case 'lgu_staff':
+        // A municipality's team only sees the actions its permissions allow.
         return [
-          {
+          hasPermission(user, PERM.programsManage) && {
             title: 'Add Gov\'t Program',
             desc: 'Publish new financial aid, subsidy, or training program',
-            icon: '🏛️',
+            icon: <Icon name="government" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/programs/manage?action=new');
             },
           },
-          {
+          hasPermission(user, PERM.pricesRecord) && {
             title: 'Update Price Benchmark',
             desc: 'Record official trading post crop prices',
-            icon: '📊',
+            icon: <Icon name="chart" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/market-prices/manage?action=new');
             },
           },
-          {
+          hasPermission(user, PERM.usersApprove) && {
             title: 'Approve Regional Accounts',
             desc: 'Verify pending farmer, buyer & supplier registrations',
-            icon: '🛡️',
+            icon: <Icon name="shield" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/lgu/approvals');
@@ -171,20 +177,38 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Regional Dashboard',
             desc: 'Access regional monitoring & data insights',
-            icon: '📈',
+            icon: <Icon name="trend" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/lgu/dashboard');
             },
           },
-        ];
+          (hasPermission(user, PERM.staffManage) || hasPermission(user, PERM.usersInvite)) && {
+            title: 'Team & Invites',
+            desc: 'Invite people and manage your LGU staff',
+            icon: <Icon name="users" />,
+            action: () => {
+              setShowAddMenu(false);
+              navigate('/team');
+            },
+          },
+        ].filter((a): a is Exclude<typeof a, false> => a !== false);
 
       case 'super_admin':
         return [
           {
+            title: 'Municipalities',
+            desc: 'Add subscribers and manage municipal admins',
+            icon: <Icon name="government" />,
+            action: () => {
+              setShowAddMenu(false);
+              navigate('/platform/tenants');
+            },
+          },
+          {
             title: 'Account Approvals',
             desc: 'Approve LGU staff & official platform registrations',
-            icon: '🛡️',
+            icon: <Icon name="shield" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/admin/approvals');
@@ -193,7 +217,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Manage Gov\'t Programs',
             desc: 'Oversight for national assistance programs',
-            icon: '🏛️',
+            icon: <Icon name="government" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/programs/manage?action=new');
@@ -202,7 +226,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Manage Price Data',
             desc: 'Monitor & edit national price benchmarks',
-            icon: '📊',
+            icon: <Icon name="chart" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/market-prices/manage');
@@ -211,7 +235,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Community Moderation',
             desc: 'Oversee discussions, announcements & guides',
-            icon: '💬',
+            icon: <Icon name="message" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/community');
@@ -225,7 +249,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Add Crop Listing',
             desc: 'Create a new listing to sell your harvest',
-            icon: '🥦',
+            icon: <Icon name="leaf" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/produce/manage?action=new');
@@ -234,7 +258,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Record Expense / Income',
             desc: 'Track farm input costs or revenue',
-            icon: '💸',
+            icon: <Icon name="cash" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/finances?action=expense');
@@ -243,7 +267,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Add Farm Activity',
             desc: 'Schedule planting, fertilizing, or harvest date',
-            icon: '📅',
+            icon: <Icon name="calendar" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/finances?action=activity');
@@ -252,7 +276,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
           {
             title: 'Ask Community',
             desc: 'Request agricultural advice from local farmers',
-            icon: '💬',
+            icon: <Icon name="message" />,
             action: () => {
               setShowAddMenu(false);
               navigate('/community?action=ask');
@@ -474,7 +498,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
                 onClick={() => setShowAddMenu(false)}
                 style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', color: '#6F716C', padding: '0 4px' }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 

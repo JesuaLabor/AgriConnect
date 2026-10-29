@@ -7,6 +7,7 @@ import { useToast } from '../contexts/ToastContext';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { ManageItemSkeleton } from '../components/PageSkeletons';
 import { PRODUCE_CATEGORIES, type ProduceListing, type ListingStatus } from '../types/produce';
+import { Icon } from '../components/Icon';
 
 export const ManageProduceListingsPage: React.FC = () => {
   const { user } = useAuth();
@@ -59,7 +60,7 @@ export const ManageProduceListingsPage: React.FC = () => {
 
   // Category Icon resolver
   const getCategoryIcon = (catName?: string): string => {
-    if (!catName) return '🌱';
+    if (!catName) return '🌱'; // emoji-ok: crop
     const match = PRODUCE_CATEGORIES.find(
       (c) =>
         c.name.toLowerCase() === catName.toLowerCase() ||
@@ -67,7 +68,7 @@ export const ManageProduceListingsPage: React.FC = () => {
         catName.toLowerCase().includes(c.id) ||
         (catName.toLowerCase().includes('livestock') && c.id === 'livestock')
     );
-    return match ? match.icon : '🌱';
+    return match ? match.icon : '🌱'; // emoji-ok: crop
   };
 
   // Adaptive suggested tags based on category
@@ -409,7 +410,7 @@ export const ManageProduceListingsPage: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <div className="manage-search-box" style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
             <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '16px', color: '#94a3b8' }}>
-              🔍
+              <Icon name="search" />
             </span>
             <input
               type="text"
@@ -445,7 +446,7 @@ export const ManageProduceListingsPage: React.FC = () => {
               transition: 'all 0.15s ease',
             }}
           >
-            🌱 All ({myListings.length})
+            <Icon name="seedling" /> All ({myListings.length})
           </button>
 
           {PRODUCE_CATEGORIES.map((cat) => {
@@ -527,7 +528,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -615,7 +616,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                 }}
               >
                 <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '6px' }}>
-                  ⚡ Quick Units for {currentCatConfig.name}:
+                  <Icon name="bolt" /> Quick Units for {currentCatConfig.name}:
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {currentCatConfig.suggestedUnits.map((u) => {
@@ -778,7 +779,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                       transition: 'all 0.2s ease',
                     }}
                   >
-                    <div style={{ fontSize: '28px', marginBottom: '6px' }}>{isLivestock ? '🐓' : '📷'}</div>
+                    <div style={{ fontSize: '28px', marginBottom: '6px' }}>{isLivestock ? '🐓' : <Icon name="camera" />}</div>
                     <div style={{ fontWeight: 700, color: '#1d4ed8', fontSize: '15px' }}>
                       {isLivestock ? 'Click to upload animal photo' : 'Click to upload fresh harvest photo'}
                     </div>
@@ -911,7 +912,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                       ₱{item.pricePerUnit} per {item.unit || 'kg'} • {item.quantity} {item.unit || 'kg'} available
                     </div>
                     <div className="manage-listing-meta" style={{ fontSize: '14px', color: '#525450', fontWeight: 500 }}>
-                      📍 {item.location || 'Region X'} • Ready: {item.harvestDate ? String(item.harvestDate).split('T')[0] : 'Ready'}
+                      <Icon name="location" /> {item.location || 'Region X'} • Ready: {item.harvestDate ? String(item.harvestDate).split('T')[0] : 'Ready'}
                     </div>
 
                     {/* Highlight Tags */}
@@ -949,7 +950,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                     className={`manage-listing-status-badge ${isLive ? 'badge badge-verified' : isSoldOut ? 'badge badge-danger' : 'badge badge-warning'}`}
                     style={{ fontSize: '14px', padding: '6px 14px', borderRadius: '20px' }}
                   >
-                    {isLive ? '✓ Live & Selling' : isSoldOut ? '📦 Sold Out' : '⏸ Temporarily Paused'}
+                    {isLive ? '✓ Live & Selling' : isSoldOut ? <><Icon name="package" /> Sold Out</> : <><Icon name="pause" /> Temporarily Paused</>}
                   </span>
 
                   <button
@@ -987,7 +988,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                       e.currentTarget.style.backgroundColor = '#fff1f2';
                     }}
                   >
-                    🗑
+                    <Icon name="trash" />
                   </button>
                 </div>
               </div>
@@ -996,7 +997,7 @@ export const ManageProduceListingsPage: React.FC = () => {
         </div>
       ) : myListings.length > 0 ? (
         <div className="card" style={{ padding: '40px 20px', textAlign: 'center', borderRadius: '20px' }}>
-          <div style={{ fontSize: '40px', marginBottom: '8px' }}>🔍</div>
+          <div style={{ fontSize: '40px', marginBottom: '8px' }}><Icon name="search" /></div>
           <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#1A1C1A', margin: '0 0 6px 0' }}>
             No listings matched your filter
           </h3>
@@ -1015,7 +1016,7 @@ export const ManageProduceListingsPage: React.FC = () => {
         </div>
       ) : (
         <div className="card" style={{ padding: '60px 20px', textAlign: 'center', borderRadius: '20px' }}>
-          <div style={{ fontSize: '56px', marginBottom: '12px' }}>🌾</div>
+          <div style={{ fontSize: '56px', marginBottom: '12px' }}><Icon name="crop" /></div>
           <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
             You don't have any farm listings yet
           </h2>

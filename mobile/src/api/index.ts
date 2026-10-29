@@ -43,6 +43,11 @@ export const api = {
     setToken(res.data.token);
     return res.data;
   },
+  acceptInvite: async (token: string, password: string): Promise<AuthResponse> => {
+    const res = await apiClient.post<AuthResponse>('/api/auth/accept-invite', { token, password });
+    setToken(res.data.token);
+    return res.data;
+  },
   getProfile: async (): Promise<User> => {
     const res = await apiClient.get<User>('/api/users/me');
     return res.data;

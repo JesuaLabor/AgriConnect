@@ -6,6 +6,7 @@ import { AccountDetailsModal } from '../components/AccountDetailsModal';
 import { UserAvatar } from '../components/UserAvatar';
 import { Skeleton } from '../components/Skeleton';
 import type { User } from '../types/auth';
+import { Icon } from '../components/Icon';
 
 export const LGUAccountApprovalsPage: React.FC = () => {
   const { user } = useAuth();
@@ -120,13 +121,13 @@ export const LGUAccountApprovalsPage: React.FC = () => {
   const getRoleIcon = (role: string) => {
     switch (role) {
       case 'farmer':
-        return '🧑‍🌾';
+        return <Icon name="farmer" />;
       case 'supplier':
-        return '🚜';
+        return <Icon name="tractor" />;
       case 'buyer':
-        return '📦';
+        return <Icon name="package" />;
       default:
-        return '👤';
+        return <Icon name="user" />;
     }
   };
 
@@ -146,7 +147,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
               border: '1px solid #BBF7D0',
             }}
           >
-            🏛️ LGU Agricultural Jurisdiction
+            <Icon name="government" /> LGU Agricultural Jurisdiction
           </span>
           <span style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>
             {user?.municipality || 'Malaybalay City'}, {user?.province || 'Bukidnon'}
@@ -199,7 +200,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
           }}
         >
           <div style={{ fontSize: '11px', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            ⏳ Pending Action
+            <Icon name="pending" /> Pending Action
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#B45309', marginTop: '2px' }}>
             {pendingCount}
@@ -235,7 +236,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
           }}
         >
           <div style={{ fontSize: '11px', fontWeight: 700, color: '#6D28D9', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            ⏸ Suspended
+            <Icon name="pause" /> Suspended
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#7C3AED', marginTop: '2px' }}>
             {suspendedCount}
@@ -253,7 +254,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
           }}
         >
           <div style={{ fontSize: '11px', fontWeight: 700, color: '#991B1B', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            ✕ Rejected
+            <Icon name="close" /> Rejected
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#B91C1C', marginTop: '2px' }}>
             {rejectedCount}
@@ -292,9 +293,9 @@ export const LGUAccountApprovalsPage: React.FC = () => {
               }}
             >
               <option value="all">All Roles</option>
-              <option value="farmer">🧑‍🌾 Farmers</option>
-              <option value="supplier">🚜 Agri-Suppliers</option>
-              <option value="buyer">📦 Wholesale Buyers</option>
+              <option value="farmer">Farmers</option>
+              <option value="supplier">Agri-Suppliers</option>
+              <option value="buyer">Wholesale Buyers</option>
             </select>
           </div>
 
@@ -312,10 +313,10 @@ export const LGUAccountApprovalsPage: React.FC = () => {
                 backgroundColor: '#FFFFFF',
               }}
             >
-              <option value="pending">⏳ Pending Approval ({pendingCount})</option>
-              <option value="approved">✅ Approved ({approvedCount})</option>
-              <option value="suspended">⏸ Suspended ({suspendedCount})</option>
-              <option value="rejected">❌ Rejected ({rejectedCount})</option>
+              <option value="pending">Pending Approval ({pendingCount})</option>
+              <option value="approved">Approved ({approvedCount})</option>
+              <option value="suspended">Suspended ({suspendedCount})</option>
+              <option value="rejected">Rejected ({rejectedCount})</option>
               <option value="all">All Statuses</option>
             </select>
           </div>
@@ -382,7 +383,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
             border: '1.5px solid #E2E8F0',
           }}
         >
-          <div style={{ fontSize: '38px', marginBottom: '8px' }}>🛡️</div>
+          <div style={{ fontSize: '38px', marginBottom: '8px' }}><Icon name="shield" /></div>
           <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A', margin: '0 0 4px 0' }}>
             No Matching Accounts Found
           </h3>
@@ -486,7 +487,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
                           border: '1px solid #E2E8F0',
                         }}
                       >
-                        📍 {u.municipality}
+                        <Icon name="location" /> {u.municipality}
                       </span>
                     )}
 
@@ -504,7 +505,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
                           textDecoration: 'none',
                         }}
                       >
-                        📞 {u.phone}
+                        <Icon name="phone" /> {u.phone}
                       </a>
                     )}
                   </div>
@@ -554,14 +555,14 @@ export const LGUAccountApprovalsPage: React.FC = () => {
                           {actionLoading === u.id ? 'Approving…' : '✓ Approve'}
                         </button>
                         <button className="btn btn-secondary" style={{ flex: 1, padding: '8px 12px', fontSize: '13px', borderRadius: '8px', fontWeight: 700, color: '#DC2626', borderColor: '#FECACA' }} disabled={actionLoading === u.id} onClick={() => handleReject(u.id, fullName)}>
-                          {actionLoading === u.id ? 'Rejecting…' : '✕ Reject'}
+                          {actionLoading === u.id ? 'Rejecting…' : <><Icon name="close" /> Reject</>}
                         </button>
                       </>
                     )}
                     {/* APPROVED → Suspend only */}
                     {isApproved && (
                       <button className="btn btn-secondary" style={{ flex: 1, padding: '8px 12px', fontSize: '13px', borderRadius: '8px', fontWeight: 700, color: '#7C3AED', borderColor: '#C4B5FD' }} disabled={actionLoading === u.id} onClick={() => handleSuspend(u.id, fullName)}>
-                        {actionLoading === u.id ? 'Suspending…' : '⏸ Suspend Account'}
+                        {actionLoading === u.id ? 'Suspending…' : <><Icon name="pause" /> Suspend Account</>}
                       </button>
                     )}
                     {/* SUSPENDED → Unsuspend + Reject */}
@@ -571,7 +572,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
                           {actionLoading === u.id ? 'Reinstating…' : '▶ Unsuspend'}
                         </button>
                         <button className="btn btn-secondary" style={{ padding: '8px 12px', fontSize: '13px', borderRadius: '8px', fontWeight: 700, color: '#DC2626', borderColor: '#FECACA' }} disabled={actionLoading === u.id} onClick={() => handleReject(u.id, fullName)}>
-                          {actionLoading === u.id ? 'Rejecting…' : '✕ Reject'}
+                          {actionLoading === u.id ? 'Rejecting…' : <><Icon name="close" /> Reject</>}
                         </button>
                       </>
                     )}

@@ -1,3 +1,5 @@
+import { Icon } from '../components/Icon';
+
 export type SupplyCategory =
   | 'fertilizer'
   | 'pesticide_herbicide_fungicide'
@@ -14,7 +16,7 @@ export type SupplyCategory =
 export interface SupplyCategoryConfig {
   key: SupplyCategory;
   label: string;
-  icon: string;
+  icon: React.ReactNode;
   suggestedUnits: string[];
   placeholderName: string;
 }
@@ -23,77 +25,77 @@ export const SUPPLY_CATEGORIES: SupplyCategoryConfig[] = [
   {
     key: 'fertilizer',
     label: 'Fertilizers & Soil Nutrients',
-    icon: '🌱',
+    icon: <Icon name="seedling" />,
     suggestedUnits: ['sack (50kg)', 'bag (25kg)', 'kg', 'bottle (1L)', 'liter'],
     placeholderName: 'e.g. Complete 14-14-14, Urea 46-0-0, Organic Vermicast',
   },
   {
     key: 'pesticide_herbicide_fungicide',
     label: 'Crop Protection & Chemicals',
-    icon: '🧪',
+    icon: <Icon name="flask" />,
     suggestedUnits: ['bottle (1L)', 'bottle (500ml)', 'sachet (100g)', 'kg', 'pack'],
     placeholderName: 'e.g. Broad-spectrum Insecticide, Glyphosate Herbicide, Mancozeb Fungicide',
   },
   {
     key: 'seeds_seedlings',
     label: 'Seeds & Planting Materials',
-    icon: '🌽',
+    icon: <Icon name="leaf" />,
     suggestedUnits: ['can (50g)', 'can (100g)', 'pouch', 'pack (1kg)', 'seedling tray', 'piece'],
     placeholderName: 'e.g. Hybrid Yellow Corn Seeds, Diamante Max Tomato Seeds, Grafted Mango Seedlings',
   },
   {
     key: 'animal_feeds',
     label: 'Animal Feeds & Nutrition',
-    icon: '🌾',
+    icon: <Icon name="crop" />,
     suggestedUnits: ['sack (50kg)', 'bag (25kg)', 'kg', 'bundle', 'pack'],
     placeholderName: 'e.g. Chick Booster Crumble, Hog Grower Pellets, Cattle Concentrate, Rice Bran (Darak)',
   },
   {
     key: 'vet_medicines',
     label: 'Veterinary Medicine & Biologics',
-    icon: '💉',
+    icon: <Icon name="syringe" />,
     suggestedUnits: ['bottle (100ml)', 'bottle (1L)', 'vial', 'sachet (10g)', 'sachet (100g)', 'box'],
     placeholderName: 'e.g. Vitstress Electrolytes + Vitamin B-Complex, Albendazole Dewormer, Amoxicillin Powder',
   },
   {
     key: 'irrigation',
     label: 'Irrigation & Water Systems',
-    icon: '💧',
+    icon: <Icon name="water" />,
     suggestedUnits: ['roll (100m)', 'roll (500m)', 'piece', 'set', 'meter'],
     placeholderName: 'e.g. Drip Irrigation Tape Kit 16mm, PE Pipe, Micro Sprinkler Set, Automatic Hog Nipple Drinker',
   },
   {
     key: 'machinery_equipment',
     label: 'Farm Machinery & Power Equipment',
-    icon: '⚙️',
+    icon: <Icon name="tractor" />,
     suggestedUnits: ['unit', 'set', 'piece'],
     placeholderName: 'e.g. 2-in-1 Rechargeable Battery Knapsack Sprayer 16L, 4-Stroke Brush Cutter, 3-inch Water Pump',
   },
   {
     key: 'nursery_greenhouse',
     label: 'Greenhouse, Mulch & Nursery',
-    icon: '🏡',
+    icon: <Icon name="home" />,
     suggestedUnits: ['roll', 'piece (tray)', 'bundle (100pcs)', 'meter'],
     placeholderName: 'e.g. Silver-Black Plastic Mulch 1.2m x 400m, Black Shade Net 70%, 104-Hole Seedling Trays',
   },
   {
     key: 'packaging_storage',
     label: 'Packaging, Sacks & Crates',
-    icon: '📦',
+    icon: <Icon name="package" />,
     suggestedUnits: ['piece', 'bundle (50pcs)', 'bundle (100pcs)', 'bale'],
     placeholderName: 'e.g. 50kg Woven Polypropylene Sacks, Heavy-Duty Plastic Harvest Crates (Kaing)',
   },
   {
     key: 'tools',
     label: 'Hand Tools & Implements',
-    icon: '🔧',
+    icon: <Icon name="wrench" />,
     suggestedUnits: ['piece', 'set', 'pair'],
     placeholderName: 'e.g. Heavy-Duty Carabao Bolo, Digging Shovel, Pruning Shears, Garden Rake',
   },
   {
     key: 'ppe',
     label: 'Safety Gear & PPE',
-    icon: '🥽',
+    icon: <Icon name="shield" />,
     suggestedUnits: ['pair', 'piece', 'set', 'box'],
     placeholderName: 'e.g. Chemical Spraying Respirator Mask, Rubber Knee Boots, Heavy-Duty Nitrile Gloves',
   },

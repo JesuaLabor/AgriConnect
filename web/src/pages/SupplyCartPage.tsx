@@ -7,6 +7,7 @@ import { produceApi } from '../api/produce';
 import { getImageUrl } from '../api';
 import { useToast } from '../contexts/ToastContext';
 import type { SupplyProduct } from '../types/supply';
+import { Icon } from '../components/Icon';
 
 interface CartItem {
   product: SupplyProduct;
@@ -524,7 +525,7 @@ export const SupplyCartPage: React.FC = () => {
         <Navbar />
         <main style={{ maxWidth: '640px', margin: '60px auto', padding: '32px 24px', textAlign: 'center' }}>
           <div className="card" style={{ padding: '48px 32px', borderRadius: '20px', boxShadow: '0 4px 20px rgba(0,0,0,0.06)' }}>
-            <div style={{ fontSize: '56px', marginBottom: '16px' }}>🏪</div>
+            <div style={{ fontSize: '56px', marginBottom: '16px' }}><Icon name="store" /></div>
             <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#0f172a', marginBottom: '10px' }}>
               Shopping Cart Unavailable
             </h2>
@@ -533,10 +534,10 @@ export const SupplyCartPage: React.FC = () => {
             </p>
             <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
               <button onClick={() => navigate('/supply/manage')} className="btn btn-primary" style={{ padding: '12px 20px', fontSize: '15px', fontWeight: 700 }}>
-                🏷️ Manage My Products
+                <Icon name="tag" /> Manage My Products
               </button>
               <button onClick={() => navigate('/supply/orders')} className="btn btn-secondary" style={{ padding: '12px 20px', fontSize: '15px', fontWeight: 700 }}>
-                📦 View Customer Orders
+                <Icon name="package" /> View Customer Orders
               </button>
             </div>
           </div>
@@ -553,7 +554,7 @@ export const SupplyCartPage: React.FC = () => {
         {/* Page Title */}
         <div style={{ marginBottom: '24px' }}>
           <h1 className="cart-page-title">
-            🛒 Shopping Cart & Express Checkout
+            <Icon name="cart" /> Shopping Cart & Express Checkout
           </h1>
           <p style={{ color: '#64748b', fontSize: '15px', marginTop: '4px' }}>
             Review your selected farm inputs or fresh crop harvests and proceed to checkout.
@@ -581,7 +582,7 @@ export const SupplyCartPage: React.FC = () => {
               transition: 'all 0.15s ease',
             }}
           >
-            <span>🏪 Agri-Supplies</span>
+            <span><Icon name="store" /> Agri-Supplies</span>
             <span style={{
               backgroundColor: activeTab === 'supplies' ? '#ca8a04' : '#e2e8f0',
               color: activeTab === 'supplies' ? '#ffffff' : '#64748b',
@@ -613,7 +614,7 @@ export const SupplyCartPage: React.FC = () => {
               transition: 'all 0.15s ease',
             }}
           >
-            <span>🌱 Farm Produce</span>
+            <span><Icon name="seedling" /> Farm Produce</span>
             <span style={{
               backgroundColor: activeTab === 'produce' ? '#176B3A' : '#e2e8f0',
               color: activeTab === 'produce' ? '#ffffff' : '#64748b',
@@ -629,7 +630,7 @@ export const SupplyCartPage: React.FC = () => {
 
         {activeItemsCount === 0 ? (
           <div className="glass-panel" style={{ padding: '60px', borderRadius: '20px', textAlign: 'center' }}>
-            <span style={{ fontSize: '54px' }}>{activeTab === 'supplies' ? '🏪' : '🌱'}</span>
+            <span style={{ fontSize: '54px' }}>{activeTab === 'supplies' ? <Icon name="store" /> : <Icon name="seedling" />}</span>
             <h3 style={{ marginTop: '14px', fontSize: '20px', fontWeight: 800, color: '#0f172a' }}>
               Your {activeTab === 'supplies' ? 'Agri-Supply' : 'Farm Produce'} Cart is Empty
             </h3>
@@ -715,7 +716,7 @@ export const SupplyCartPage: React.FC = () => {
                           onError={(e) => {
                             (e.currentTarget as HTMLElement).style.display = 'none';
                             if (e.currentTarget.parentElement) {
-                              e.currentTarget.parentElement.innerText = '📦';
+                              e.currentTarget.parentElement.innerText = '📦'; // emoji-ok: image-error fallback via DOM
                               e.currentTarget.parentElement.style.fontSize = '26px';
                             }
                           }}
@@ -804,7 +805,7 @@ export const SupplyCartPage: React.FC = () => {
                           title="Remove item"
                           style={{ border: 'none', background: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '18px', padding: '4px' }}
                         >
-                          ✕
+                          <Icon name="close" />
                         </button>
                       </div>
                     </div>
@@ -842,7 +843,7 @@ export const SupplyCartPage: React.FC = () => {
                           onError={(e) => {
                             (e.currentTarget as HTMLElement).style.display = 'none';
                             if (e.currentTarget.parentElement) {
-                              e.currentTarget.parentElement.innerText = '🌱';
+                              e.currentTarget.parentElement.innerText = '🌱'; // emoji-ok: image-error fallback via DOM
                               e.currentTarget.parentElement.style.fontSize = '26px';
                             }
                           }}
@@ -857,7 +858,7 @@ export const SupplyCartPage: React.FC = () => {
                           {item.listing.cropName}
                         </h3>
                         <p style={{ fontSize: '13px', color: '#64748b', margin: '2px 0 0 0' }}>
-                          ₱{item.listing.pricePerUnit} / {item.listing.unit || 'kg'} • 📍 {item.listing.location || 'Northern Mindanao'}
+                          ₱{item.listing.pricePerUnit} / {item.listing.unit || 'kg'} • <Icon name="location" /> {item.listing.location || 'Northern Mindanao'}
                         </p>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
                           <span style={{
@@ -931,7 +932,7 @@ export const SupplyCartPage: React.FC = () => {
                           title="Remove item"
                           style={{ border: 'none', background: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '18px', padding: '4px' }}
                         >
-                          ✕
+                          <Icon name="close" />
                         </button>
                       </div>
                     </div>
@@ -958,7 +959,7 @@ export const SupplyCartPage: React.FC = () => {
                     marginBottom: '16px',
                     lineHeight: 1.45,
                   }}>
-                    📦 <strong>Multi-Supplier Cart ({uniqueSelectedSuppliers.length} Suppliers):</strong> Items from {uniqueSelectedSuppliers.join(', ')} will be seamlessly split into separate orders at checkout.
+                    <Icon name="package" /> <strong>Multi-Supplier Cart ({uniqueSelectedSuppliers.length} Suppliers):</strong> Items from {uniqueSelectedSuppliers.join(', ')} will be seamlessly split into separate orders at checkout.
                   </div>
                 )}
 
@@ -973,7 +974,7 @@ export const SupplyCartPage: React.FC = () => {
                     marginBottom: '16px',
                     lineHeight: 1.45,
                   }}>
-                    🌾 <strong>Multi-Farmer Cart ({uniqueSelectedFarmers.length} Farmers):</strong> Harvests from {uniqueSelectedFarmers.join(', ')} will be seamlessly split into separate orders at checkout.
+                    <Icon name="crop" /> <strong>Multi-Farmer Cart ({uniqueSelectedFarmers.length} Farmers):</strong> Harvests from {uniqueSelectedFarmers.join(', ')} will be seamlessly split into separate orders at checkout.
                   </div>
                 )}
 

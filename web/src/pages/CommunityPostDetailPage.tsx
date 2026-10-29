@@ -9,6 +9,8 @@ import { VideoPlayer } from '../components/community/VideoPlayer';
 import { ReactionModal } from '../components/community/ReactionModal';
 import { ShareModal } from '../components/community/ShareModal';
 import { CommunityPostSkeleton } from '../components/PageSkeletons';
+import { isLguRole } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 export const CommunityPostDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -117,33 +119,34 @@ export const CommunityPostDetailPage: React.FC = () => {
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case 'farmer':
-        return { label: '🌾 Farmer', bg: '#dcfce7', color: '#15803d' };
+        return { label: <><Icon name="crop" /> Farmer</>, bg: '#dcfce7', color: '#15803d' };
       case 'supplier':
-        return { label: '🏪 Agri Supplier', bg: '#e0f2fe', color: '#0369a1' };
+        return { label: <><Icon name="store" /> Agri Supplier</>, bg: '#e0f2fe', color: '#0369a1' };
       case 'lgu':
+      case 'tenant_admin':
       case 'lgu_staff':
       case 'lgu_officer':
-        return { label: '🏛️ LGU Staff', bg: '#fef3c7', color: '#b45309' };
+        return { label: <><Icon name="government" /> LGU Staff</>, bg: '#fef3c7', color: '#b45309' };
       case 'buyer':
-        return { label: '🛒 Buyer', bg: '#f1f5f9', color: '#475569' };
+        return { label: <><Icon name="cart" /> Buyer</>, bg: '#f1f5f9', color: '#475569' };
       default:
-        return { label: '👤 Member', bg: '#f1f5f9', color: '#475569' };
+        return { label: <><Icon name="user" /> Member</>, bg: '#f1f5f9', color: '#475569' };
     }
   };
 
   const getCategoryLabel = (cat: string) => {
     switch (cat) {
       case 'crop_advice':
-        return '🌱 Crop Care & Health';
+        return <><Icon name="seedling" /> Crop Care & Health</>;
       case 'pest_control':
-        return '🐛 Pest & Disease Control';
+        return <><Icon name="bug" /> Pest & Disease Control</>;
       case 'market_talk':
-        return '💰 Market Prices & Sales';
+        return <><Icon name="money" /> Market Prices & Sales</>;
       case 'equipment':
-        return '🚜 Tools & Equipment';
+        return <><Icon name="tractor" /> Tools & Equipment</>;
       case 'general':
       default:
-        return '🌾 General Farming';
+        return <><Icon name="crop" /> General Farming</>;
     }
   };
 
@@ -198,7 +201,7 @@ export const CommunityPostDetailPage: React.FC = () => {
           padding: '28px',
           borderRadius: '20px',
           marginBottom: '28px',
-          borderLeft: post.authorRole === 'lgu_staff' ? '6px solid #0D9488' : '6px solid #16a34a',
+          borderLeft: isLguRole(post.authorRole) ? '6px solid #0D9488' : '6px solid #16a34a',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
@@ -209,7 +212,7 @@ export const CommunityPostDetailPage: React.FC = () => {
                 height: '48px',
                 borderRadius: '50%',
                 overflow: 'hidden',
-                backgroundColor: post.authorRole === 'lgu_staff' ? '#0D9488' : '#16a34a',
+                backgroundColor: isLguRole(post.authorRole) ? '#0D9488' : '#16a34a',
                 color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
@@ -239,6 +242,7 @@ export const CommunityPostDetailPage: React.FC = () => {
                 >
                   {authorBadge.label}
                 </span>
+                {post.authorPosition && <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>{post.authorPosition}</span>}
               </div>
               <span style={{ fontSize: '13px', color: '#64748b' }}>
                 Posted on {new Date(post.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
@@ -508,7 +512,7 @@ export const CommunityPostDetailPage: React.FC = () => {
 
         {comments.length === 0 ? (
           <div className="card" style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
-            <div style={{ fontSize: '32px', marginBottom: '8px' }}>💬</div>
+            <div style={{ fontSize: '32px', marginBottom: '8px' }}><Icon name="message" /></div>
             <div style={{ fontSize: '17px', fontWeight: 700, color: '#0E4A27', marginBottom: '4px' }}>No Replies Yet</div>
             <p style={{ fontSize: '14px', margin: 0 }}>Be the first to share your knowledge or experience with this farmer!</p>
           </div>
@@ -523,8 +527,8 @@ export const CommunityPostDetailPage: React.FC = () => {
                   style={{
                     padding: '20px',
                     borderRadius: '16px',
-                    background: c.authorRole === 'lgu_staff' ? '#F0FDF4' : '#FFFFFF',
-                    border: c.authorRole === 'lgu_staff' ? '1.5px solid #86EFAC' : '1px solid #E2E8F0',
+                    background: isLguRole(c.authorRole) ? '#F0FDF4' : '#FFFFFF',
+                    border: isLguRole(c.authorRole) ? '1.5px solid #86EFAC' : '1px solid #E2E8F0',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
@@ -535,7 +539,7 @@ export const CommunityPostDetailPage: React.FC = () => {
                           height: '38px',
                           borderRadius: '50%',
                           overflow: 'hidden',
-                          backgroundColor: c.authorRole === 'lgu_staff' ? '#0D9488' : '#16a34a',
+                          backgroundColor: isLguRole(c.authorRole) ? '#0D9488' : '#16a34a',
                           color: '#fff',
                           display: 'flex',
                           alignItems: 'center',
@@ -580,6 +584,7 @@ export const CommunityPostDetailPage: React.FC = () => {
                           >
                             {cBadge.label}
                           </span>
+                          {c.authorPosition && <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>{c.authorPosition}</span>}
                         </div>
                         <span style={{ fontSize: '12px', color: '#64748b' }}>
                           {new Date(c.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}

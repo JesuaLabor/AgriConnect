@@ -6,6 +6,7 @@ import { api } from '../api';
 import { chatApi } from '../api/chat';
 import type { Role } from '../types/auth';
 import type { Conversation } from '../types/chat';
+import { Icon } from './Icon';
 
 interface HelpSupportModalProps {
   isOpen: boolean;
@@ -17,13 +18,13 @@ type Lang = 'en' | 'tl' | 'bis';
 const translations = {
   en: {
     title: 'Contact AgriConnect Support',
-    subtitle: 'Connect directly with LGU Agri Staff or Super Admin Support.',
+    subtitle: 'Connect directly with LGU Agri Staff or Platform Admin Support.',
     searchPlaceholder: 'Search help topics, FAQs, or guides...',
     tabs: {
-      contact: '💬 Contact Admin',
-      guides: '📖 User Guides',
-      faqs: '❓ FAQs',
-      report: '📝 Report Issue',
+      contact: <><Icon name="message" /> Contact Admin</>,
+      guides: <><Icon name="book" /> User Guides</>,
+      faqs: <><Icon name="help" /> FAQs</>,
+      report: <><Icon name="note" /> Report Issue</>,
     },
     hotlineTitle: 'Call Support Hotline',
     hotlineDesc: 'Speak directly to our friendly support team. Available 7:00 AM – 7:00 PM daily.',
@@ -33,21 +34,21 @@ const translations = {
     chatDesc: 'Connect directly with your municipal LGU Agriculture Office for local farming aid, RSBSA verification, and municipal programs.',
     startChat: 'Message Admin Now',
     liveTechTitle: 'Live Platform Tech Support',
-    liveTechDesc: 'Encountered a bug, account issue, or platform error? Chat directly with Super Admin for real-time troubleshooting.',
+    liveTechDesc: 'Encountered a bug, account issue, or platform error? Chat directly with Platform Admin for real-time troubleshooting.',
     videoTitle: 'Watch Easy Video Guides',
     videoDesc: 'Watch 2-minute video demonstrations in Tagalog and Bisaya.',
     watchVideos: 'Watch Videos',
-    reportSuccess: '✓ Thank you! Your report has been submitted directly to Super Admin.',
+    reportSuccess: '✓ Thank you! Your report has been submitted directly to Platform Admin.',
   },
   tl: {
     title: 'Makipag-ugnayan sa AgriConnect Support',
-    subtitle: 'Direktang makipag-usap sa LGU Agri Staff o Super Admin Support.',
+    subtitle: 'Direktang makipag-usap sa LGU Agri Staff o Platform Admin Support.',
     searchPlaceholder: 'Maghanap ng paksa, sagot, o gabay...',
     tabs: {
-      contact: '💬 Kausapin ang Admin',
-      guides: '📖 Gabay sa Paggamit',
-      faqs: '❓ Mga Tanong (FAQs)',
-      report: '📝 Mag-ulat ng Problema',
+      contact: <><Icon name="message" /> Kausapin ang Admin</>,
+      guides: <><Icon name="book" /> Gabay sa Paggamit</>,
+      faqs: <><Icon name="help" /> Mga Tanong (FAQs)</>,
+      report: <><Icon name="note" /> Mag-ulat ng Problema</>,
     },
     hotlineTitle: 'Tumawag sa Support Hotline',
     hotlineDesc: 'Kausapin ang aming koponan. Bukas mula 7:00 AM hanggang 7:00 PM araw-araw.',
@@ -57,21 +58,21 @@ const translations = {
     chatDesc: 'Kausapin ang iyong lokal na LGU Agriculture Office para sa tulong sa pagsasaka, RSBSA, at mga programa.',
     startChat: 'I-chat ang Admin',
     liveTechTitle: 'Live Platform Tech Support',
-    liveTechDesc: 'May nakitang bug o problema sa platform? I-chat ang Super Admin para sa mabilis na teknikal na tulong.',
+    liveTechDesc: 'May nakitang bug o problema sa platform? I-chat ang Platform Admin para sa mabilis na teknikal na tulong.',
     videoTitle: 'Manood ng Maikling Video',
     videoDesc: 'Panoorin ang 2-minutong palabas sa Tagalog at Bisaya.',
     watchVideos: 'Panoorin',
-    reportSuccess: '✓ Salamat! Naisumite na ang iyong ulat sa Super Admin.',
+    reportSuccess: '✓ Salamat! Naisumite na ang iyong ulat sa Platform Admin.',
   },
   bis: {
     title: 'Pakig-ugnayan sa AgriConnect Support',
-    subtitle: 'Direktang makig-sulti sa LGU Agri Staff o Super Admin Support.',
+    subtitle: 'Direktang makig-sulti sa LGU Agri Staff o Platform Admin Support.',
     searchPlaceholder: 'Pangitaa ang mga topiko, FAQs, o giya...',
     tabs: {
-      contact: '💬 Kausapin ang Admin',
-      guides: '📖 Mga Giya sa Paggamit',
-      faqs: '❓ Kanunayng Pangutana',
-      report: '📝 I-report ang Problema',
+      contact: <><Icon name="message" /> Kausapin ang Admin</>,
+      guides: <><Icon name="book" /> Mga Giya sa Paggamit</>,
+      faqs: <><Icon name="help" /> Kanunayng Pangutana</>,
+      report: <><Icon name="note" /> I-report ang Problema</>,
     },
     hotlineTitle: 'Tawag sa Support Hotline',
     hotlineDesc: 'Pakigsulti sa among suporta. Abertas 7:00 AM – 7:00 PM adlaw-adlaw.',
@@ -81,11 +82,11 @@ const translations = {
     chatDesc: 'Direktang makig-storya sa imong municipal LGU Agriculture Office alang sa tabang sa pag-uma, RSBSA, ug suporta.',
     startChat: 'I-chat ang Admin',
     liveTechTitle: 'Live Platform Tech Support',
-    liveTechDesc: 'Nakahatag ug bug o problema sa app? I-chat ang Super Admin alang sa paspas nga teknikal nga tabang.',
+    liveTechDesc: 'Nakahatag ug bug o problema sa app? I-chat ang Platform Admin alang sa paspas nga teknikal nga tabang.',
     videoTitle: 'Tan-aw ug Video Giya',
     videoDesc: 'Tan-awa ang 2-minutos nga video sa Tagalog ug Bisaya.',
     watchVideos: 'Tan-awa',
-    reportSuccess: '✓ Salamat! Na-submit na ang imong report sa Super Admin.',
+    reportSuccess: '✓ Salamat! Na-submit na ang imong report sa Platform Admin.',
   },
 };
 
@@ -94,7 +95,7 @@ interface GuideItem {
   role: Role;
   title: string;
   desc: string;
-  icon: string;
+  icon: React.ReactNode;
 }
 
 const guideData: GuideItem[] = [
@@ -104,21 +105,21 @@ const guideData: GuideItem[] = [
     role: 'farmer',
     title: '1. How to list a crop for sale',
     desc: 'Tap the big green "+" Add Crop button on your mobile bottom nav. Enter your crop name, price/kg, available harvest quantity, and tap "Publish Listing".',
-    icon: '🥦',
+    icon: <Icon name="leaf" />,
   },
   {
     id: 'f2',
     role: 'farmer',
     title: '2. How to track daily crop market prices',
     desc: 'Go to Market Prices in the menu to check official DA trading post prices for Cagayan de Oro and Bukidnon updated daily.',
-    icon: '📈',
+    icon: <Icon name="trend" />,
   },
   {
     id: 'f3',
     role: 'farmer',
     title: '3. Record farm expenses & harvest schedule',
     desc: 'Use the Farm Financial Tracker to log seeds, fertilizer expenses, and schedule upcoming planting or harvest dates.',
-    icon: '💸',
+    icon: <Icon name="cash" />,
   },
   // Buyer
   {
@@ -126,14 +127,14 @@ const guideData: GuideItem[] = [
     role: 'buyer',
     title: '1. How to buy fresh crops directly from farmers',
     desc: 'Open the Marketplace page, filter by crop type or province, and tap "Direct Message" or "Order" to initiate a trade with verified farmers.',
-    icon: '🥬',
+    icon: <Icon name="leaf" />,
   },
   {
     id: 'b2',
     role: 'buyer',
     title: '2. How to purchase agri-supplies & seeds',
     desc: 'Navigate to Agri-Supply Store to add certified seeds, fertilizers, or tools to your cart and checkout with Cash on Delivery or GCash.',
-    icon: '🛍️',
+    icon: <Icon name="bag" />,
   },
   // Supplier
   {
@@ -141,14 +142,14 @@ const guideData: GuideItem[] = [
     role: 'supplier',
     title: '1. How to list seeds, fertilizer & machinery',
     desc: 'Go to Manage Supply Store, click "+ Add Supply Product", upload photos, set price and inventory, then publish your product.',
-    icon: '📦',
+    icon: <Icon name="package" />,
   },
   {
     id: 's2',
     role: 'supplier',
     title: '2. How to manage customer orders & delivery',
     desc: 'Check Supply Orders to review pending orders, update delivery status, and notify buyers upon shipment.',
-    icon: '📋',
+    icon: <Icon name="list" />,
   },
   // LGU Staff
   {
@@ -156,14 +157,14 @@ const guideData: GuideItem[] = [
     role: 'lgu_staff',
     title: '1. How to publish government assistance programs',
     desc: 'Go to Manage Gov\'t Programs, enter subsidy/grant details, eligibility requirements, and application deadlines for farmers.',
-    icon: '🏛️',
+    icon: <Icon name="government" />,
   },
   {
     id: 'l2',
     role: 'lgu_staff',
     title: '2. How to verify regional farmer & buyer accounts',
     desc: 'Open Approvals tab to review RSBSA numbers and LGU certificates, then click "Approve Account" to grant verified badges.',
-    icon: '🛡️',
+    icon: <Icon name="shield" />,
   },
 ];
 
@@ -236,7 +237,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
   const [activeTab, setActiveTab] = useState<'options' | 'howTo' | 'faqs' | 'report'>('options');
   const [lang, setLang] = useState<Lang>('en');
   const [searchQuery, setSearchQuery] = useState('');
-  const [roleFilter, setRoleFilter] = useState<Role>(user?.role || 'farmer');
+  const [roleFilter, setRoleFilter] = useState<Role>(user?.role === 'tenant_admin' ? 'lgu_staff' : user?.role || 'farmer'); // admins read the LGU staff guides
   const [copiedPhone, setCopiedPhone] = useState(false);
 
   // Issue reporting form state
@@ -304,7 +305,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
 
         onClose();
         const chatTitle = targetRole === 'super_admin'
-          ? 'Super Admin Support'
+          ? 'Platform Admin Support'
           : `LGU Agri Office – ${selectedOfficer.municipality || user?.municipality || 'Municipal Desk'}`;
 
         await openChatWith(selectedOfficer.id, { type: 'general', title: chatTitle }, initialMsg);
@@ -321,11 +322,11 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
 
     const targetTitle = isLgu
       ? userLocation ? `LGU Agri Office – ${userLocation}` : 'LGU Agriculture Office Desk'
-      : 'Super Admin Platform & Tech Support';
+      : 'Platform Admin Platform & Tech Support';
 
     const targetName = isLgu
       ? user?.municipality ? `${user.municipality} LGU Agri Desk` : 'LGU Agriculture Office'
-      : 'Super Admin Support';
+      : 'Platform Admin Support';
 
     const welcomeMsg = isLgu
       ? user?.municipality
@@ -334,7 +335,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
       : 'Hello! How can the AgriConnect support team assist you with platform or technical issues today?';
 
     const lastMsgContent = initialMsg
-      ? `📝 **TICKET REPORT:** ${initialMsg.replace(/^📝 \*\*SUBMITTED TICKET REPORT\*\*\n\n/, '')}`
+      ? `📝 **TICKET REPORT:** ${initialMsg.replace(/^📝 \*\*SUBMITTED TICKET REPORT\*\*\n\n/, '')}` // emoji-ok: ticket text sent as a chat message
       : welcomeMsg;
 
     const supportConv: Conversation = {
@@ -376,7 +377,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
     e.preventDefault();
     if (!reportSubject.trim() || !reportMessage.trim()) return;
 
-    const formattedReport = `📝 **SUBMITTED TICKET REPORT**\n\n📌 **Subject:** ${reportSubject.trim()}\n\n💬 **Details:**\n${reportMessage.trim()}`;
+    const formattedReport = `📝 **SUBMITTED TICKET REPORT**\n\n📌 **Subject:** ${reportSubject.trim()}\n\n💬 **Details:**\n${reportMessage.trim()}`; // emoji-ok: ticket text sent as a chat message
 
     setReportSubmitted(true);
     setTimeout(async () => {
@@ -467,14 +468,14 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
               justifyContent: 'center',
             }}
           >
-            ✕
+            <Icon name="close" />
           </button>
         </div>
 
         {/* Modal Header Title & Subtitle */}
         <div className="help-modal-header-wrap" style={{ marginBottom: '14px' }}>
           <h2 className="help-modal-title" style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27', margin: 0, lineHeight: 1.25 }}>
-            ❓ {t.title}
+            <Icon name="help" /> {t.title}
           </h2>
           <p className="help-modal-subtitle" style={{ fontSize: '13px', color: '#6F716C', margin: '4px 0 0 0', lineHeight: 1.35 }}>
             {t.subtitle}
@@ -529,7 +530,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                 fontSize: '14px',
               }}
             >
-              ✕
+              <Icon name="close" />
             </button>
           )}
         </div>
@@ -549,10 +550,10 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
           }}
         >
           {[
-            { id: 'options', label: t.tabs.contact, shortLabel: '💬 Contact' },
-            { id: 'howTo', label: t.tabs.guides, shortLabel: '📖 Guides' },
-            { id: 'faqs', label: t.tabs.faqs, shortLabel: '❓ FAQs' },
-            { id: 'report', label: t.tabs.report, shortLabel: '📝 Report' },
+            { id: 'options', label: t.tabs.contact, shortLabel: <><Icon name="message" /> Contact</> },
+            { id: 'howTo', label: t.tabs.guides, shortLabel: <><Icon name="book" /> Guides</> },
+            { id: 'faqs', label: t.tabs.faqs, shortLabel: <><Icon name="help" /> FAQs</> },
+            { id: 'report', label: t.tabs.report, shortLabel: <><Icon name="note" /> Report</> },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -609,7 +610,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                       </span>
                     </div>
                     <div className="help-card-hotline-title" style={{ fontSize: '18px', fontWeight: 800, color: '#0E4A27', marginTop: '4px' }}>
-                      💬 {t.chatTitle}
+                      <Icon name="message" /> {t.chatTitle}
                     </div>
                     <div className="help-card-hotline-desc" style={{ fontSize: '13px', color: '#1C513D', marginTop: '4px', lineHeight: 1.4 }}>
                       {t.chatDesc}
@@ -638,7 +639,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                     width: '100%',
                   }}
                 >
-                  <span style={{ fontSize: '24px', flexShrink: 0 }}>🏛️</span>
+                  <span style={{ fontSize: '24px', flexShrink: 0 }}><Icon name="government" /></span>
                   <div>
                     <div style={{ color: '#0E4A27', fontWeight: 800, fontSize: '15px' }}>Message LGU Staff</div>
                     <div style={{ fontSize: '11px', color: '#6F716C', fontWeight: 500 }}>Local Agriculture & RSBSA Support</div>
@@ -663,7 +664,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
               >
                 <div style={{ flex: 1, minWidth: '200px' }}>
                   <div className="help-card-title" style={{ fontSize: '17px', fontWeight: 800, color: '#0F172A' }}>
-                    📞 {t.hotlineTitle}
+                    <Icon name="phone" /> {t.hotlineTitle}
                   </div>
                   <div className="help-card-desc" style={{ fontSize: '13px', color: '#64748B', marginTop: '4px' }}>
                     {t.hotlineDesc}
@@ -689,7 +690,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                       gap: '6px',
                     }}
                   >
-                    📞 {t.callNow}
+                    <Icon name="phone" /> {t.callNow}
                   </a>
                   <button
                     onClick={handleCallSupport}
@@ -704,7 +705,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                       cursor: 'pointer',
                     }}
                   >
-                    {copiedPhone ? t.copied : '📋 Copy'}
+                    {copiedPhone ? t.copied : <><Icon name="list" /> Copy</>}
                   </button>
                 </div>
               </div>
@@ -725,7 +726,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
               >
                 <div style={{ flex: 1, minWidth: '200px' }}>
                   <div className="help-card-title" style={{ fontSize: '17px', fontWeight: 800, color: '#0F172A' }}>
-                    🎥 {t.videoTitle}
+                    <Icon name="video" /> {t.videoTitle}
                   </div>
                   <div className="help-card-desc" style={{ fontSize: '13px', color: '#64748B', marginTop: '4px' }}>
                     {t.videoDesc}
@@ -761,10 +762,10 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingBottom: '4px' }}>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', flexShrink: 0 }}>Filter Role:</span>
                 {[
-                  { r: 'farmer', label: '🧑‍🌾 Farmer' },
-                  { r: 'buyer', label: '🛒 Buyer' },
-                  { r: 'supplier', label: '📦 Supplier' },
-                  { r: 'lgu_staff', label: '🏛️ LGU Staff' },
+                  { r: 'farmer', label: <><Icon name="farmer" /> Farmer</> },
+                  { r: 'buyer', label: <><Icon name="cart" /> Buyer</> },
+                  { r: 'supplier', label: <><Icon name="package" /> Supplier</> },
+                  { r: 'lgu_staff', label: <><Icon name="government" /> LGU Staff</> },
                 ].map((item) => (
                   <button
                     key={item.r}
@@ -811,7 +812,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                 ))
               ) : (
                 <div style={{ textAlign: 'center', padding: '30px 10px', color: '#64748B' }}>
-                  <div style={{ fontSize: '32px', marginBottom: '8px' }}>🔍</div>
+                  <div style={{ fontSize: '32px', marginBottom: '8px' }}><Icon name="search" /></div>
                   <p style={{ margin: 0, fontWeight: 700 }}>No user guides match "{searchQuery}"</p>
                 </div>
               )}
@@ -845,7 +846,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                 ))
               ) : (
                 <div style={{ textAlign: 'center', padding: '30px 10px', color: '#64748B' }}>
-                  <div style={{ fontSize: '32px', marginBottom: '8px' }}>🔍</div>
+                  <div style={{ fontSize: '32px', marginBottom: '8px' }}><Icon name="search" /></div>
                   <p style={{ margin: 0, fontWeight: 700 }}>No FAQs match "{searchQuery}"</p>
                   <button
                     onClick={() => handleStartChatWithRole('super_admin')}
@@ -861,7 +862,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                       cursor: 'pointer',
                     }}
                   >
-                    💬 Ask Support Agent
+                    <Icon name="message" /> Ask Support Agent
                   </button>
                 </div>
               )}
@@ -890,7 +891,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                     </span>
                   </div>
                   <div style={{ fontSize: '17px', fontWeight: 800, color: '#0C4A6E', marginTop: '4px' }}>
-                    🛡️ {t.liveTechTitle}
+                    <Icon name="shield" /> {t.liveTechTitle}
                   </div>
                   <div style={{ fontSize: '13px', color: '#0369A1', marginTop: '4px', lineHeight: 1.4 }}>
                     {t.liveTechDesc}
@@ -918,8 +919,8 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                     width: '100%',
                   }}
                 >
-                  <span style={{ fontSize: '20px' }}>🛡️</span>
-                  <span>Message Super Admin Now</span>
+                  <span style={{ fontSize: '20px' }}><Icon name="shield" /></span>
+                  <span>Message Platform Admin Now</span>
                 </button>
               </div>
 
@@ -943,7 +944,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                     color: '#15803D',
                   }}
                 >
-                  <div style={{ fontSize: '36px', marginBottom: '8px' }}>🎉</div>
+                  <div style={{ fontSize: '36px', marginBottom: '8px' }}><Icon name="celebrate" /></div>
                   <div style={{ fontSize: '17px', fontWeight: 800 }}>{t.reportSuccess}</div>
                 </div>
               ) : (

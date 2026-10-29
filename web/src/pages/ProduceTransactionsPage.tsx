@@ -7,6 +7,7 @@ import { produceApi } from '../api/produce';
 import { supplyApi } from '../api/supply';
 import { api, getImageUrl } from '../api';
 import type { PublicUserProfile } from '../types/auth';
+import { Icon } from '../components/Icon';
 
 export interface OrderItem {
   id: string;
@@ -77,41 +78,41 @@ export function parseContactMessage(msg?: string): ParsedContactInfo {
   };
 }
 
-export const paymentMethodLabels: Record<string, { label: string; icon: string }> = {
-  cod: { label: 'Cash on Delivery', icon: '💵' },
-  gcash: { label: 'GCash', icon: '📱' },
-  maya: { label: 'Maya', icon: '💳' },
-  bank_transfer: { label: 'Bank Transfer', icon: '🏦' },
-  card: { label: 'Credit / Debit Card', icon: '💳' },
+export const paymentMethodLabels: Record<string, { label: string; icon: React.ReactNode }> = {
+  cod: { label: 'Cash on Delivery', icon: <Icon name="cash" /> },
+  gcash: { label: 'GCash', icon: <Icon name="mobile" /> },
+  maya: { label: 'Maya', icon: <Icon name="card" /> },
+  bank_transfer: { label: 'Bank Transfer', icon: <Icon name="bank" /> },
+  card: { label: 'Credit / Debit Card', icon: <Icon name="card" /> },
 };
 
 export const getPaymentBadge = (paymentMethod?: string, paymentStatus?: string, paymentRefNo?: string) => {
   if (paymentMethod === 'cod') {
-    return { label: 'COD (Pay on Delivery)', bg: '#F1F5F9', color: '#475569', icon: '💵' };
+    return { label: 'COD (Pay on Delivery)', bg: '#F1F5F9', color: '#475569', icon: <Icon name="cash" /> };
   }
   if (paymentStatus === 'paid') {
-    return { label: 'Paid & Verified', bg: '#DCFCE7', color: '#166534', icon: '✅' };
+    return { label: 'Paid & Verified', bg: '#DCFCE7', color: '#166534', icon: <Icon name="approved" /> };
   }
   if (paymentRefNo) {
-    return { label: 'Pending Verification', bg: '#FEF3C7', color: '#92400E', icon: '⌛' };
+    return { label: 'Pending Verification', bg: '#FEF3C7', color: '#92400E', icon: <Icon name="pending" /> };
   }
-  return { label: 'Awaiting Payment', bg: '#FEF9C3', color: '#854D0E', icon: '⏳' };
+  return { label: 'Awaiting Payment', bg: '#FEF9C3', color: '#854D0E', icon: <Icon name="pending" /> };
 };
 
 export function getCropIcon(cropName: string = ''): string {
   const c = cropName.toLowerCase();
   if (c.includes('corn') || c.includes('mais')) return '🌽';
-  if (c.includes('rice') || c.includes('palay') || c.includes('bugas') || c.includes('dinorado')) return '🌾';
+  if (c.includes('rice') || c.includes('palay') || c.includes('bugas') || c.includes('dinorado')) return '🌾'; // emoji-ok: crop
   if (c.includes('tomato') || c.includes('kamatis')) return '🍅';
   if (c.includes('mango') || c.includes('mangga')) return '🥭';
   if (c.includes('banana') || c.includes('saging')) return '🍌';
   if (c.includes('potato') || c.includes('patatas') || c.includes('cassava') || c.includes('kamote')) return '🥔';
   if (c.includes('onion') || c.includes('sibuyas')) return '🧅';
   if (c.includes('garlic') || c.includes('ahos') || c.includes('bawang')) return '🧄';
-  if (c.includes('cabbage') || c.includes('lettuce') || c.includes('pechay')) return '🥬';
+  if (c.includes('cabbage') || c.includes('lettuce') || c.includes('pechay')) return '🥬'; // emoji-ok: crop
   if (c.includes('eggplant') || c.includes('talong')) return '🍆';
   if (c.includes('chili') || c.includes('sili')) return '🌶️';
-  return '🌱';
+  return '🌱'; // emoji-ok: crop
 }
 
 export function getCropImageFallback(cropName: string = ''): string {
@@ -311,7 +312,7 @@ export const ProduceTransactionsPage: React.FC = () => {
         refNo,
         proofUrl
       );
-      toastSuccess('Payment Reference Submitted! 🎉', 'Your payment reference and proof receipt have been sent to the selling farmer for verification.');
+      toastSuccess('Payment Reference Submitted!', 'Your payment reference and proof receipt have been sent to the selling farmer for verification.');
     } catch (err: any) {
       // Rollback on failure
       setOrders(prevOrders);
@@ -348,7 +349,7 @@ export const ProduceTransactionsPage: React.FC = () => {
         target.shippingFee,
         'paid'
       );
-      toastSuccess('Payment Verified! ✅', 'Payment received and verified successfully.');
+      toastSuccess('Payment Verified!', 'Payment received and verified successfully.');
       const finalStatus = updatedTx?.status
         ? ((updatedTx.status.charAt(0).toUpperCase() + updatedTx.status.slice(1).toLowerCase()) as any)
         : target.status;
@@ -747,7 +748,7 @@ export const ProduceTransactionsPage: React.FC = () => {
           border: '#FDE047',
           color: '#854D0E',
           dot: '#CA8A04',
-          label: '⏳ Pending Confirmation',
+          label: <><Icon name="pending" /> Pending Confirmation</>,
         };
       case 'Quoted':
         return {
@@ -755,7 +756,7 @@ export const ProduceTransactionsPage: React.FC = () => {
           border: '#FCD34D',
           color: '#92400E',
           dot: '#F59E0B',
-          label: '⚡ Review Delivery Fee',
+          label: <><Icon name="bolt" /> Review Delivery Fee</>,
         };
       case 'Confirmed':
         return {
@@ -763,7 +764,7 @@ export const ProduceTransactionsPage: React.FC = () => {
           border: '#BFDBFE',
           color: '#1E40AF',
           dot: '#3B82F6',
-          label: '🚚 Confirmed / In Delivery',
+          label: <><Icon name="delivery" /> Confirmed / In Delivery</>,
         };
       case 'Completed':
         return {
@@ -779,7 +780,7 @@ export const ProduceTransactionsPage: React.FC = () => {
           border: '#FECACA',
           color: '#991B1B',
           dot: '#EF4444',
-          label: '✕ Cancelled',
+          label: <><Icon name="close" /> Cancelled</>,
         };
     }
   };
@@ -829,7 +830,7 @@ export const ProduceTransactionsPage: React.FC = () => {
             transition: 'all 0.15s ease',
           }}
         >
-          <span>{isFarmer ? '🌾 Crop Sales Orders' : '🌱 Farm Purchases'}</span>
+          <span>{isFarmer ? <><Icon name="crop" /> Crop Sales Orders</> : <><Icon name="seedling" /> Farm Purchases</>}</span>
           <span style={{
             backgroundColor: !isViewingPurchases ? '#176B3A' : '#cbd5e1',
             color: '#ffffff',
@@ -868,7 +869,7 @@ export const ProduceTransactionsPage: React.FC = () => {
               transition: 'all 0.15s ease',
             }}
           >
-            <span>🛒 My Crop Purchases</span>
+            <span><Icon name="cart" /> My Crop Purchases</span>
             <span style={{
               backgroundColor: isViewingPurchases ? '#7C3AED' : '#cbd5e1',
               color: '#ffffff',
@@ -909,7 +910,7 @@ export const ProduceTransactionsPage: React.FC = () => {
             e.currentTarget.style.color = '#64748b';
           }}
         >
-          <span>{user?.role === 'supplier' ? '📦 Customer Supply Orders' : '🏪 Agri Supply Purchases'}</span>
+          <span>{user?.role === 'supplier' ? <><Icon name="package" /> Customer Supply Orders</> : <><Icon name="store" /> Agri Supply Purchases</>}</span>
           {supplyOrdersCount !== null && (
             <span style={{
               backgroundColor: '#cbd5e1',
@@ -929,7 +930,7 @@ export const ProduceTransactionsPage: React.FC = () => {
       <div className="orders-header-wrap" style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
-            <span style={{ fontSize: '32px' }}>{isViewingPurchases ? '🛒' : (isFarmer ? '🌾' : '🛒')}</span>
+            <span style={{ fontSize: '32px' }}>{isViewingPurchases ? <Icon name="cart" /> : (isFarmer ? <Icon name="crop" /> : <Icon name="cart" />)}</span>
             <h1 className="orders-header-title" style={{ fontSize: '32px', fontWeight: 800, color: isViewingPurchases ? '#4C1D95' : '#0E4A27', margin: 0 }}>
               {isViewingPurchases ? 'My Crop Purchases' : (isFarmer ? 'Crop Sales & Buyer Orders' : 'Farm Purchases')}
             </h1>
@@ -945,7 +946,7 @@ export const ProduceTransactionsPage: React.FC = () => {
 
         {loading && (
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px', borderRadius: '20px', backgroundColor: '#E0F2FE', color: '#0369A1', fontWeight: 700, fontSize: '14px' }}>
-            <span style={{ animation: 'spin 1s linear infinite' }}>🔄</span> Syncing latest orders...
+            <span style={{ animation: 'spin 1s linear infinite' }}><Icon name="refresh" /></span> Syncing latest orders...
           </span>
         )}
       </div>
@@ -974,7 +975,7 @@ export const ProduceTransactionsPage: React.FC = () => {
           }}
         >
           <div className="orders-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#F0FDF4', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
-            📋
+            <Icon name="list" />
           </div>
           <div className="orders-kpi-info" style={{ minWidth: 0, flex: 1 }}>
             <div className="orders-kpi-label" style={{ fontSize: '13px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Orders</div>
@@ -996,7 +997,7 @@ export const ProduceTransactionsPage: React.FC = () => {
           }}
         >
           <div className="orders-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#FEF9C3', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
-            ⏳
+            <Icon name="pending" />
           </div>
           <div className="orders-kpi-info" style={{ minWidth: 0, flex: 1 }}>
             <div className="orders-kpi-label" style={{ fontSize: '13px', fontWeight: 700, color: activePendingCount > 0 ? '#A16207' : '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -1022,7 +1023,7 @@ export const ProduceTransactionsPage: React.FC = () => {
           }}
         >
           <div className="orders-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
-            🚚
+            <Icon name="delivery" />
           </div>
           <div className="orders-kpi-info" style={{ minWidth: 0, flex: 1 }}>
             <div className="orders-kpi-label" style={{ fontSize: '13px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Deliveries</div>
@@ -1044,7 +1045,7 @@ export const ProduceTransactionsPage: React.FC = () => {
           }}
         >
           <div className="orders-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#ECFDF5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
-            💰
+            <Icon name="money" />
           </div>
           <div className="orders-kpi-info" style={{ minWidth: 0, flex: 1 }}>
             <div className="orders-kpi-label" style={{ fontSize: '13px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Fulfilled Volume</div>
@@ -1102,7 +1103,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                   whiteSpace: 'nowrap',
                 }}
               >
-                <span>{tab === 'To Pay' ? '💳 To Pay' : tab}</span>
+                <span>{tab === 'To Pay' ? <><Icon name="card" /> To Pay</> : tab}</span>
                 <span
                   style={{
                     fontSize: '12px',
@@ -1123,7 +1124,7 @@ export const ProduceTransactionsPage: React.FC = () => {
         {/* Search Input Box */}
         <div className="orders-search-box" style={{ position: 'relative', minWidth: '280px', flex: '1 1 280px', maxWidth: '400px' }}>
           <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', fontSize: '16px' }}>
-            🔍
+            <Icon name="search" />
           </span>
           <input
             type="text"
@@ -1158,7 +1159,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                 fontWeight: 700,
               }}
             >
-              ✕
+              <Icon name="close" />
             </button>
           )}
         </div>
@@ -1223,12 +1224,12 @@ export const ProduceTransactionsPage: React.FC = () => {
                     >
                       <span>{shortId}</span>
                       <span style={{ fontSize: '12px', opacity: 0.7 }}>
-                        {copiedId === ord.id ? '✓ Copied!' : '📋'}
+                        {copiedId === ord.id ? '✓ Copied!' : <Icon name="list" />}
                       </span>
                     </div>
 
                     <span style={{ fontSize: '14px', color: '#64748B', fontWeight: 600 }}>
-                      🕒 {ord.date}
+                      <Icon name="clock" /> {ord.date}
                     </span>
                   </div>
 
@@ -1278,9 +1279,9 @@ export const ProduceTransactionsPage: React.FC = () => {
                         Live Crop Order Timeline
                       </span>
                       <span style={{ fontSize: '12px', color: '#0E4A27', fontWeight: 700 }}>
-                        {ord.status === 'Pending' && '⏳ Waiting for Farmer Confirmation'}
-                        {ord.status === 'Quoted' && '⚡ Fee Quoted · Awaiting Buyer Review'}
-                        {ord.status === 'Confirmed' && '🚚 Harvest Confirmed · Ready for Pickup / Delivery'}
+                        {ord.status === 'Pending' && <><Icon name="pending" /> Waiting for Farmer Confirmation</>}
+                        {ord.status === 'Quoted' && <><Icon name="bolt" /> Fee Quoted · Awaiting Buyer Review</>}
+                        {ord.status === 'Confirmed' && <><Icon name="delivery" /> Harvest Confirmed · Ready for Pickup / Delivery</>}
                         {ord.status === 'Completed' && '✓ Successfully Delivered & Completed'}
                       </span>
                     </div>
@@ -1410,7 +1411,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                       </h3>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: '13px', fontWeight: 700, backgroundColor: '#ECFDF5', color: '#065F46', padding: '3px 10px', borderRadius: '8px' }}>
-                          📦 Quantity: {ord.quantity}
+                          <Icon name="package" /> Quantity: {ord.quantity}
                         </span>
                         {ord.unitPrice > 0 && (
                           <span style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>
@@ -1506,7 +1507,7 @@ export const ProduceTransactionsPage: React.FC = () => {
 
                       {(() => {
                         const pmKey = ord.paymentMethod || 'gcash';
-                        const pInfo = paymentMethodLabels[pmKey] || { label: pmKey.toUpperCase(), icon: '💳' };
+                        const pInfo = paymentMethodLabels[pmKey] || { label: pmKey.toUpperCase(), icon: <Icon name="card" /> };
                         const pBadge = getPaymentBadge(ord.paymentMethod, ord.paymentStatus, ord.paymentRefNo);
                         const fProf = ord.farmerId ? farmerProfiles[ord.farmerId] : null;
                         const isNonCOD = ord.paymentMethod !== 'cod';
@@ -1582,7 +1583,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                                           cursor: 'pointer',
                                         }}
                                       >
-                                        📋 Copy
+                                        <Icon name="list" /> Copy
                                       </button>
                                     )}
                                   </div>
@@ -1592,7 +1593,7 @@ export const ProduceTransactionsPage: React.FC = () => {
 
                             {ord.paymentRefNo && (
                               <div style={{ fontSize: '12px', color: '#0369A1', fontWeight: 800, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <span>🧾 Ref No:</span>
+                                <span><Icon name="receipt" /> Ref No:</span>
                                 <span style={{ fontFamily: 'monospace', background: '#E0F2FE', padding: '1px 6px', borderRadius: '4px' }}>#{ord.paymentRefNo}</span>
                               </div>
                             )}
@@ -1617,7 +1618,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                                     textDecoration: 'none',
                                   }}
                                 >
-                                  📸 View Payment Receipt Proof
+                                  <Icon name="camera" /> View Payment Receipt Proof
                                 </a>
                               </div>
                             )}
@@ -1647,7 +1648,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                                   boxShadow: '0 2px 4px rgba(2,132,199,0.25)',
                                 }}
                               >
-                                <span>📱</span>
+                                <span><Icon name="mobile" /></span>
                                 <span>{ord.paymentRefNo || ord.paymentProofUrl ? 'Update Payment Ref / Proof' : 'Submit Payment Ref / Proof'}</span>
                               </button>
                             )}
@@ -1674,7 +1675,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                                   boxShadow: '0 2px 4px rgba(22,163,74,0.25)',
                                 }}
                               >
-                                <span>✅</span>
+                                <span><Icon name="approved" /></span>
                                 <span>Verify & Confirm Payment Received</span>
                               </button>
                             )}
@@ -1702,7 +1703,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ fontSize: '22px' }}>⚡</span>
+                      <span style={{ fontSize: '22px' }}><Icon name="bolt" /></span>
                       <div>
                         <div style={{ fontSize: '14px', fontWeight: 800, color: '#854D0E' }}>
                           Delivery Hauling Fee Quoted: ₱{(ord.shippingFee || 0).toLocaleString()}
@@ -1756,7 +1757,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                             gap: '4px',
                           }}
                         >
-                          <span>🏪</span>
+                          <span><Icon name="store" /></span>
                           <span>Switch to Pickup (₱0)</span>
                         </button>
                         <button
@@ -1774,7 +1775,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                             cursor: 'pointer',
                           }}
                         >
-                          <span>✕</span>
+                          <span><Icon name="close" /></span>
                           <span>Decline</span>
                         </button>
                       </div>
@@ -1823,10 +1824,10 @@ export const ProduceTransactionsPage: React.FC = () => {
                       <span>•</span>
                       <span>
                         {ord.deliveryMethod === 'pickup'
-                          ? '🏪 Farm-Gate Pickup (₱0)'
+                          ? <><Icon name="store" /> Farm-Gate Pickup (₱0)</>
                           : ord.shippingFee && ord.shippingFee > 0
-                            ? `🚚 Delivery: ₱${ord.shippingFee.toLocaleString()}`
-                            : (ord.status === 'Pending' ? '🚚 Delivery: Fee Pending Farmer Confirmation' : '🚚 Delivery: ₱0')}
+                            ? <><Icon name="delivery" /> Delivery: ₱{ord.shippingFee.toLocaleString()}</>
+                            : (ord.status === 'Pending' ? <><Icon name="delivery" /> Delivery: Fee Pending Farmer Confirmation</> : <><Icon name="delivery" /> Delivery: ₱0</>)}
                       </span>
                     </div>
                     <div className="order-total-amount" style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', marginTop: '2px' }}>
@@ -1866,7 +1867,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                               boxShadow: '0 2px 4px rgba(22,163,74,0.2)',
                             }}
                           >
-                            <span>{ord.deliveryMethod === 'pickup' ? '✓' : '⚡'}</span>
+                            <span>{ord.deliveryMethod === 'pickup' ? '✓' : <Icon name="bolt" />}</span>
                             <span>{ord.deliveryMethod === 'pickup' ? 'Accept & Confirm Order' : 'Quote Shipping Fee'}</span>
                           </button>
                         )}
@@ -1886,7 +1887,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                               gap: '6px',
                             }}
                           >
-                            <span>⏳</span>
+                            <span><Icon name="pending" /></span>
                             <span>Waiting for Farmer Confirmation</span>
                           </span>
                         )}
@@ -1906,7 +1907,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                               gap: '6px',
                             }}
                           >
-                            <span>⏳</span>
+                            <span><Icon name="pending" /></span>
                             <span>Awaiting Buyer Quote Approval</span>
                           </span>
                         )}
@@ -1956,7 +1957,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                                   : '0 2px 6px rgba(37,99,235,0.25)',
                               }}
                             >
-                              <span>{(isFarmer && !isViewingPurchases) ? (isCOD ? '💵' : '✓') : '✓'}</span>
+                              <span>{(isFarmer && !isViewingPurchases) ? (isCOD ? <Icon name="cash" /> : '✓') : '✓'}</span>
                               <span>
                                 {isUpdatingStatus
                                   ? 'Updating...'
@@ -1988,7 +1989,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                                   gap: '4px',
                                 }}
                               >
-                                <span>🔒</span>
+                                <span><Icon name="lock" /></span>
                                 <span>Paid — Cancellation Restricted</span>
                               </span>
                             ) : (
@@ -2014,7 +2015,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                                   gap: '6px',
                                 }}
                               >
-                                <span>✕</span>
+                                <span><Icon name="close" /></span>
                                 <span>Cancel Order</span>
                               </button>
                             )}
@@ -2046,7 +2047,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                           }}
                           title={isViewingPurchases ? `Chat with Farmer (${ord.farmerName || 'Farmer'})` : (isFarmer ? `Chat with Buyer (${ord.buyerName})` : `Chat with Farmer (${ord.farmerName || 'Farmer'})`)}
                         >
-                          <span>💬</span>
+                          <span><Icon name="message" /></span>
                           <span>{isViewingPurchases ? 'Chat Farmer' : (isFarmer ? 'Chat Buyer' : 'Chat Farmer')}</span>
                         </button>
                       )}
@@ -2085,7 +2086,7 @@ export const ProduceTransactionsPage: React.FC = () => {
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: '56px', marginBottom: '16px' }}>🌾📦</div>
+          <div style={{ fontSize: '56px', marginBottom: '16px' }}><Icon name="crop" /><Icon name="package" /></div>
           <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A', marginBottom: '8px' }}>
             No orders found in "{selectedTab}"
           </h2>
@@ -2221,7 +2222,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                     >
                       <span>{formatOrderId(selectedOrder.id)}</span>
                       <span style={{ fontSize: '11px', color: '#64748B' }}>
-                        {copiedId === selectedOrder.id ? '✓' : '📋'}
+                        {copiedId === selectedOrder.id ? '✓' : <Icon name="list" />}
                       </span>
                     </button>
                   </div>
@@ -2231,7 +2232,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                       Order Summary
                     </h2>
                     <span style={{ fontSize: '12px', color: '#64748B' }}>
-                      • 📅 {selectedOrder.date}
+                      • <Icon name="calendar" /> {selectedOrder.date}
                     </span>
                   </div>
                 </div>
@@ -2281,7 +2282,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                       e.currentTarget.style.color = '#64748B';
                     }}
                   >
-                    ✕
+                    <Icon name="close" />
                   </button>
                 </div>
               </div>
@@ -2427,7 +2428,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                         flexShrink: 0,
                       }}
                     >
-                      ✕
+                      <Icon name="close" />
                     </div>
                     <div>
                       <div style={{ fontSize: '14px', fontWeight: 800, color: '#991B1B' }}>
@@ -2452,9 +2453,9 @@ export const ProduceTransactionsPage: React.FC = () => {
                         Order Lifecycle Tracker
                       </span>
                       <span style={{ fontSize: '11px', fontWeight: 700, color: isCompleted ? '#16A34A' : isConfirmed ? '#2563EB' : isQuoted ? '#D97706' : '#D97706' }}>
-                        {isPending && '⏳ Waiting for Farmer Confirmation'}
-                        {isQuoted && '⚡ Quoted · Awaiting Buyer Decision'}
-                        {isConfirmed && '🚚 Ready for Delivery / Pickup'}
+                        {isPending && <><Icon name="pending" /> Waiting for Farmer Confirmation</>}
+                        {isQuoted && <><Icon name="bolt" /> Quoted · Awaiting Buyer Decision</>}
+                        {isConfirmed && <><Icon name="delivery" /> Ready for Delivery / Pickup</>}
                         {isCompleted && '✓ Completed & Delivered'}
                       </span>
                     </div>
@@ -2571,7 +2572,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                     }}
                   >
                     <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#64748B', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <span>📍</span>
+                      <span><Icon name="location" /></span>
                       <span>Fulfillment & Logistics</span>
                     </div>
                     <div>
@@ -2613,7 +2614,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                     }}
                   >
                     <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: isViewingAsBuyer ? '#6D28D9' : '#64748B', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <span>👤</span>
+                      <span><Icon name="user" /></span>
                       <span>{isViewingAsBuyer ? 'Selling Farmer' : 'Customer & Payment'}</span>
                     </div>
                     <div>
@@ -2628,7 +2629,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                     {/* Phone Row with Copy */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '2px', backgroundColor: '#FFFFFF', padding: '6px 10px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
                       <span style={{ fontSize: '12px', color: '#334155', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span>📞</span>
+                        <span><Icon name="phone" /></span>
                         <span>{parsedModal.phone || 'No phone'}</span>
                       </span>
                       {parsedModal.phone && (
@@ -2696,7 +2697,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                       onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#FEE2E2')}
                       onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#FEF2F2')}
                     >
-                      <span>✕</span>
+                      <span><Icon name="close" /></span>
                       <span>Cancel Order</span>
                     </button>
                   )}
@@ -2720,7 +2721,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                         gap: '6px',
                       }}
                     >
-                      <span>📞</span>
+                      <span><Icon name="phone" /></span>
                       <span>{isViewingAsBuyer ? 'Call Farmer' : 'Call Buyer'}</span>
                     </a>
                   )}
@@ -2771,7 +2772,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                         gap: '6px',
                       }}
                     >
-                      <span>⏳</span>
+                      <span><Icon name="pending" /></span>
                       <span>Awaiting Farmer Acceptance</span>
                     </span>
                   )}
@@ -2818,7 +2819,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                           gap: '6px',
                         }}
                       >
-                        <span>🏪</span>
+                        <span><Icon name="store" /></span>
                         <span>Switch to Pickup (₱0 Fee)</span>
                       </button>
                       <button
@@ -2839,7 +2840,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                           gap: '6px',
                         }}
                       >
-                        <span>✕</span>
+                        <span><Icon name="close" /></span>
                         <span>Decline Quote</span>
                       </button>
                     </div>
@@ -2860,7 +2861,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                           gap: '6px',
                         }}
                       >
-                        <span>⏳</span>
+                        <span><Icon name="pending" /></span>
                         <span>Quoted ₱{(selectedOrder.shippingFee || 0).toLocaleString()} · Awaiting Buyer Approval</span>
                       </span>
                       <button
@@ -2928,7 +2929,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                             : '0 2px 6px rgba(37, 99, 235, 0.25)',
                         }}
                       >
-                        <span>{(isFarmer && !isViewingPurchases) ? (isSelectedCOD ? '💵' : '✓') : '✓'}</span>
+                        <span>{(isFarmer && !isViewingPurchases) ? (isSelectedCOD ? <Icon name="cash" /> : '✓') : '✓'}</span>
                         <span>
                           {isUpdatingStatus
                             ? 'Updating...'
@@ -3031,7 +3032,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                   flexShrink: 0,
                 }}
               >
-                ⚠️
+                <Icon name="warning" />
               </div>
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
@@ -3081,7 +3082,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                 Are you sure you want to cancel this order for{' '}
                 <strong>{orderToCancel.quantity}</strong> of <strong>{orderToCancel.product}</strong>?
                 <div style={{ marginTop: '4px', color: '#B91C1C', fontWeight: 600, fontSize: '12px' }}>
-                  🌾 Reserved harvest will be immediately returned to the marketplace listing for other buyers.
+                  <Icon name="crop" /> Reserved harvest will be immediately returned to the marketplace listing for other buyers.
                 </div>
               </div>
             </div>
@@ -3131,7 +3132,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                   boxShadow: '0 2px 8px rgba(220, 38, 38, 0.3)',
                 }}
               >
-                <span>✕</span>
+                <span><Icon name="close" /></span>
                 <span>{isUpdatingStatus ? 'Cancelling...' : 'Yes, Cancel Order'}</span>
               </button>
             </div>
@@ -3182,7 +3183,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                   border: '1px solid #BBF7D0',
                 }}
               >
-                🚚
+                <Icon name="delivery" />
               </div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#0F172A' }}>
@@ -3205,7 +3206,7 @@ export const ProduceTransactionsPage: React.FC = () => {
               }}
             >
               <div style={{ color: '#334155', marginBottom: '6px' }}>
-                📍 <strong>Delivery Address:</strong> {orderToSetShipping.deliveryAddress || orderToSetShipping.buyerLocation || 'Buyer Address'}
+                <Icon name="location" /> <strong>Delivery Address:</strong> {orderToSetShipping.deliveryAddress || orderToSetShipping.buyerLocation || 'Buyer Address'}
               </div>
               <div style={{ color: '#64748B', fontSize: '12px', lineHeight: '1.4' }}>
                 As the farmer supplying this harvest, confirm the trucking/hauling fee based on the vehicle (trike, multicab, or truck) you arranged locally to deliver this produce to the buyer.
@@ -3219,12 +3220,12 @@ export const ProduceTransactionsPage: React.FC = () => {
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                 {[
-                  { label: 'Free Delivery', fee: 0, icon: '🎁' },
-                  { label: 'Trike / Bike', fee: 150, icon: '🛵' },
-                  { label: 'Multicab', fee: 500, icon: '🛻' },
-                  { label: 'Canter / Truck', fee: 1500, icon: '🚚' },
-                  { label: 'Elf 6-Wheeler', fee: 3500, icon: '🚛' },
-                  { label: '10-W Forwarder', fee: 7500, icon: '🏗️' },
+                  { label: 'Free Delivery', fee: 0, icon: <Icon name="gift" /> },
+                  { label: 'Trike / Bike', fee: 150, icon: <Icon name="delivery" /> },
+                  { label: 'Multicab', fee: 500, icon: <Icon name="delivery" /> },
+                  { label: 'Canter / Truck', fee: 1500, icon: <Icon name="delivery" /> },
+                  { label: 'Elf 6-Wheeler', fee: 3500, icon: <Icon name="delivery" /> },
+                  { label: '10-W Forwarder', fee: 7500, icon: <Icon name="building" /> },
                 ].map((preset) => (
                   <button
                     key={preset.label}
@@ -3423,14 +3424,14 @@ export const ProduceTransactionsPage: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>💳 Submit Payment Reference & Proof</span>
+                <span><Icon name="card" /> Submit Payment Reference & Proof</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setOrderToSubmitRef(null)}
                 style={{ background: 'none', border: 'none', fontSize: '20px', color: '#94A3B8', cursor: 'pointer' }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </div>
 
@@ -3486,7 +3487,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                         onClick={() => copyModalText(modalFarmerProfile?.phone || modalFarmerProfile?.gcashNumber || '', 'Payment Number')}
                         style={{ padding: '4px 10px', fontSize: '12px', fontWeight: 700, borderRadius: '6px', background: '#E0F2FE', color: '#0369A1', border: 'none', cursor: 'pointer' }}
                       >
-                        📋 {copiedModalText === 'Payment Number' ? 'Copied!' : 'Copy Payment Number'}
+                        <Icon name="list" /> {copiedModalText === 'Payment Number' ? 'Copied!' : 'Copy Payment Number'}
                       </button>
                     </div>
                   )}
@@ -3494,7 +3495,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                   {orderToSubmitRef.paymentMethod === 'maya' && !modalFarmerProfile?.mayaNumber && !modalFarmerProfile?.mayaQrUrl && (
                     <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '10px', padding: '10px 12px', marginTop: '4px' }}>
                       <div style={{ fontWeight: 800, color: '#92400E', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                        ⚠️ Farmer Has Not Configured Maya
+                        <Icon name="warning" /> Farmer Has Not Configured Maya
                       </div>
                       <div style={{ fontSize: '11.5px', color: '#78350F', lineHeight: 1.4, marginBottom: '6px' }}>
                         This farmer hasn't set up Maya yet. You can transfer using their alternate verified accounts below or scan their QRPh code:
@@ -3502,28 +3503,28 @@ export const ProduceTransactionsPage: React.FC = () => {
                       {(modalFarmerProfile?.gcashNumber || modalFarmerProfile?.phone) && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>
                           <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                            📱 GCash: {modalFarmerProfile.gcashNumber || modalFarmerProfile.phone}
+                            <Icon name="mobile" /> GCash: {modalFarmerProfile.gcashNumber || modalFarmerProfile.phone}
                           </span>
                           <button
                             type="button"
                             onClick={() => copyModalText(modalFarmerProfile.gcashNumber || modalFarmerProfile.phone || '', 'GCash Number')}
                             style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#E0F2FE', color: '#0284C7', border: 'none', cursor: 'pointer' }}
                           >
-                            📋 {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
+                            <Icon name="list" /> {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
                           </button>
                         </div>
                       )}
                       {modalFarmerProfile?.bankAccountNo && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A' }}>
                           <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                            🏦 {modalFarmerProfile.bankName || 'Bank'}: {modalFarmerProfile.bankAccountNo}
+                            <Icon name="bank" /> {modalFarmerProfile.bankName || 'Bank'}: {modalFarmerProfile.bankAccountNo}
                           </span>
                           <button
                             type="button"
                             onClick={() => copyModalText(modalFarmerProfile.bankAccountNo || '', 'Bank Account')}
                             style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#E2E8F0', color: '#334155', border: 'none', cursor: 'pointer' }}
                           >
-                            📋 {copiedModalText === 'Bank Account' ? 'Copied!' : 'Copy'}
+                            <Icon name="list" /> {copiedModalText === 'Bank Account' ? 'Copied!' : 'Copy'}
                           </button>
                         </div>
                       )}
@@ -3533,7 +3534,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                   {orderToSubmitRef.paymentMethod === 'bank_transfer' && !modalFarmerProfile?.bankAccountNo && !modalFarmerProfile?.bankQrUrl && (
                     <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '10px', padding: '10px 12px', marginTop: '4px' }}>
                       <div style={{ fontWeight: 800, color: '#92400E', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                        ⚠️ Farmer Has Not Configured Bank Account
+                        <Icon name="warning" /> Farmer Has Not Configured Bank Account
                       </div>
                       <div style={{ fontSize: '11.5px', color: '#78350F', lineHeight: 1.4, marginBottom: '6px' }}>
                         This farmer hasn't set up bank details yet. You can transfer using their alternate accounts below:
@@ -3541,14 +3542,14 @@ export const ProduceTransactionsPage: React.FC = () => {
                       {(modalFarmerProfile?.gcashNumber || modalFarmerProfile?.phone) && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>
                           <span style={{ fontSize: '12px', color: '#0F172A', fontWeight: 700 }}>
-                            📱 GCash: {modalFarmerProfile.gcashNumber || modalFarmerProfile.phone}
+                            <Icon name="mobile" /> GCash: {modalFarmerProfile.gcashNumber || modalFarmerProfile.phone}
                           </span>
                           <button
                             type="button"
                             onClick={() => copyModalText(modalFarmerProfile.gcashNumber || modalFarmerProfile.phone || '', 'GCash Number')}
                             style={{ padding: '2px 8px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', background: '#E0F2FE', color: '#0284C7', border: 'none', cursor: 'pointer' }}
                           >
-                            📋 {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
+                            <Icon name="list" /> {copiedModalText === 'GCash Number' ? 'Copied!' : 'Copy'}
                           </button>
                         </div>
                       )}
@@ -3663,7 +3664,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                         gap: '6px',
                       }}
                     >
-                      <span style={{ fontSize: '24px' }}>📸</span>
+                      <span style={{ fontSize: '24px' }}><Icon name="camera" /></span>
                       <span>{uploadingProof ? 'Uploading Receipt Image…' : 'Click to Upload Transaction Receipt Image'}</span>
                       <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 500 }}>Supports JPG, PNG, WEBP receipts</span>
                     </label>

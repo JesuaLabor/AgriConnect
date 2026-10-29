@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useChat } from '../../contexts/ChatContext';
 import { chatApi } from '../../api/chat';
 import type { ChatMessage, ProductCard } from '../../types/chat';
+import { Icon } from '../Icon';
 
 export const FloatingChatDock: React.FC = () => {
   const { user } = useAuth();
@@ -155,7 +156,7 @@ export const FloatingChatDock: React.FC = () => {
         }}
       >
         <div style={{ position: 'relative' }}>
-          <span style={{ fontSize: '20px' }}>💬</span>
+          <span style={{ fontSize: '20px' }}><Icon name="message" /></span>
           {unreadCount > 0 && (
             <span
               style={{
@@ -191,7 +192,7 @@ export const FloatingChatDock: React.FC = () => {
             padding: '2px',
           }}
         >
-          ✕
+          <Icon name="close" />
         </button>
       </div>
     );
@@ -236,7 +237,7 @@ export const FloatingChatDock: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           {showList || !activeConversation ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '20px' }}>💬</span>
+              <span style={{ fontSize: '20px' }}><Icon name="message" /></span>
               <div>
                 <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>Messages</h3>
                 <span style={{ fontSize: '11px', opacity: 0.85 }}>AgriConnect Direct Chat</span>
@@ -368,7 +369,7 @@ export const FloatingChatDock: React.FC = () => {
             }}
             title="Close"
           >
-            ✕
+            <Icon name="close" />
           </button>
         </div>
       </div>
@@ -397,7 +398,7 @@ export const FloatingChatDock: React.FC = () => {
           <div style={{ flex: 1, overflowY: 'auto', padding: '6px 0' }}>
             {filteredConversations.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px 20px', color: '#6B7280' }}>
-                <span style={{ fontSize: '36px', display: 'block', marginBottom: '8px' }}>💬</span>
+                <span style={{ fontSize: '36px', display: 'block', marginBottom: '8px' }}><Icon name="message" /></span>
                 <p style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 4px 0' }}>No conversations yet</p>
                 <p style={{ fontSize: '12px', margin: 0 }}>
                   Click <strong>"Chat Now"</strong> on any crop listing or supply item to start chatting!
@@ -477,7 +478,7 @@ export const FloatingChatDock: React.FC = () => {
                             textOverflow: 'ellipsis',
                           }}
                         >
-                          📦 {c.context.title}
+                          <Icon name="package" /> {c.context.title}
                         </div>
                       )}
                       <div
@@ -604,7 +605,7 @@ export const FloatingChatDock: React.FC = () => {
           >
             {messages.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '30px 10px', color: '#6B7280' }}>
-                <span style={{ fontSize: '32px', display: 'block', marginBottom: '6px' }}>👋</span>
+                <span style={{ fontSize: '32px', display: 'block', marginBottom: '6px' }}><Icon name="message" /></span>
                 <p style={{ fontSize: '13px', fontWeight: 600, margin: '0 0 4px 0' }}>Say hello!</p>
                 <p style={{ fontSize: '12px', margin: 0 }}>
                   Start your negotiation or inquiry with {otherParticipant?.name || 'the seller'}.

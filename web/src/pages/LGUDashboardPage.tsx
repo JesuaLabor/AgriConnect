@@ -5,21 +5,23 @@ import { Skeleton } from '../components/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import type { LGUDashboardSummary } from '../types/analytics';
 import { getRegions, getProvinces, getMunicipalities } from '../data/philippineLocations';
+import { isLguRole } from '../utils/roles';
+import { Icon } from '../components/Icon';
 
 function fmt(n: number) {
   return `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-const STATUS_META: Record<string, { label: string; color: string; bg: string; icon: string }> = {
+const STATUS_META: Record<string, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
   approved:     { label: 'Approved',     color: '#1E7E45', bg: '#EAF6EE', icon: '✓' },
-  rejected:     { label: 'Rejected',     color: '#BA3C3C', bg: '#FDF2F2', icon: '✕' },
-  under_review: { label: 'Under Review', color: '#B87A00', bg: '#FEF3D6', icon: '🔍' },
-  submitted:    { label: 'Submitted',    color: '#2B72B3', bg: '#EBF4FC', icon: '📨' },
+  rejected:     { label: 'Rejected',     color: '#BA3C3C', bg: '#FDF2F2', icon: <Icon name="close" /> },
+  under_review: { label: 'Under Review', color: '#B87A00', bg: '#FEF3D6', icon: <Icon name="search" /> },
+  submitted:    { label: 'Submitted',    color: '#2B72B3', bg: '#EBF4FC', icon: <Icon name="mail" /> },
 };
 
 export const LGUDashboardPage: React.FC = () => {
   const { user } = useAuth();
-  const isLguStaff = user?.role === 'lgu_staff';
+  const isLguStaff = isLguRole(user?.role);
 
   const defaultRegion = isLguStaff && user?.region ? user.region : 'All Regions';
   const defaultProvince = isLguStaff && user?.province ? user.province : 'All Provinces';
@@ -75,7 +77,7 @@ export const LGUDashboardPage: React.FC = () => {
 
   const kpiCards = data ? [
     {
-      icon: '👨‍🌾',
+      icon: <Icon name="farmer" />,
       label: 'Registered Farmers',
       value: data.totalRegisteredFarmers.toLocaleString(),
       sub: activeMunName ? `Verified accounts in ${activeMunName}` : 'Verified accounts across area',
@@ -83,7 +85,7 @@ export const LGUDashboardPage: React.FC = () => {
       bg: '#EAF6EE',
     },
     {
-      icon: '💰',
+      icon: <Icon name="money" />,
       label: 'Trade Volume',
       value: fmt(data.totalTransactionsValue),
       sub: `${data.totalTransactionsCount} completed transactions`,
@@ -91,7 +93,7 @@ export const LGUDashboardPage: React.FC = () => {
       bg: '#EBF4FC',
     },
     {
-      icon: '🏛️',
+      icon: <Icon name="government" />,
       label: 'Program Applications',
       value: data.programApplicationsByStatus.reduce((s, a) => s + a.count, 0).toString(),
       sub: activeMunName ? `For ${activeMunName} subsidy programs` : 'Across all subsidy programs',
@@ -99,7 +101,7 @@ export const LGUDashboardPage: React.FC = () => {
       bg: '#F3E5F5',
     },
     {
-      icon: '💬',
+      icon: <Icon name="message" />,
       label: 'Community Posts',
       value: data.communityActivity.totalPosts.toString(),
       sub: `${data.communityActivity.totalComments} community replies`,
@@ -141,7 +143,7 @@ export const LGUDashboardPage: React.FC = () => {
                 background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.25)',
                 letterSpacing: '0.04em', textTransform: 'uppercase',
               }}>
-                🏛️ Regional Oversight & Analytics
+                <Icon name="government" /> Regional Oversight & Analytics
               </span>
             </div>
             <h1 style={{
@@ -162,7 +164,7 @@ export const LGUDashboardPage: React.FC = () => {
                 background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.25)',
                 fontSize: '13px', fontWeight: 700, color: '#FFFFFF',
               }}>
-                📍 {user.municipality ? `${user.municipality}, ` : ''}{user.region}
+                <Icon name="location" /> {user.municipality ? `${user.municipality}, ` : ''}{user.region}
               </div>
             )}
           </div>
@@ -184,7 +186,7 @@ export const LGUDashboardPage: React.FC = () => {
           {isLguStaff ? (
             <div style={{ flex: 2, minWidth: '220px' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#525450', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                📍 Jurisdiction (Assigned Municipality)
+                <Icon name="location" /> Jurisdiction (Assigned Municipality)
               </label>
               <div style={{
                 height: '40px', padding: '0 14px', borderRadius: '10px',
@@ -192,14 +194,14 @@ export const LGUDashboardPage: React.FC = () => {
                 fontSize: '14px', fontWeight: 700, color: '#176B3A',
                 display: 'flex', alignItems: 'center', gap: '6px',
               }}>
-                📍 {user?.municipality ? `${user.municipality}, ` : ''}{user?.province ? `${user.province}, ` : ''}{selectedRegion}
+                <Icon name="location" /> {user?.municipality ? `${user.municipality}, ` : ''}{user?.province ? `${user.province}, ` : ''}{selectedRegion}
               </div>
             </div>
           ) : (
             <>
               <div style={{ flex: 1.5, minWidth: '180px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#525450', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  🗺️ Region
+                  <Icon name="map" /> Region
                 </label>
                 <select
                   value={selectedRegion}
@@ -228,7 +230,7 @@ export const LGUDashboardPage: React.FC = () => {
 
               <div style={{ flex: 1.5, minWidth: '180px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#525450', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  🏛️ Province
+                  <Icon name="government" /> Province
                 </label>
                 <select
                   value={selectedProvince}
@@ -258,7 +260,7 @@ export const LGUDashboardPage: React.FC = () => {
 
               <div style={{ flex: 1.5, minWidth: '180px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#525450', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  📍 Municipality / City
+                  <Icon name="location" /> Municipality / City
                 </label>
                 <select
                   value={selectedMunicipality}
@@ -287,7 +289,7 @@ export const LGUDashboardPage: React.FC = () => {
 
           <div style={{ flex: 1, minWidth: '160px' }}>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#525450', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              📅 Start Date
+              <Icon name="calendar" /> Start Date
             </label>
             <input
               type="date"
@@ -310,7 +312,7 @@ export const LGUDashboardPage: React.FC = () => {
 
           <div style={{ flex: 1, minWidth: '160px' }}>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#525450', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              📅 End Date
+              <Icon name="calendar" /> End Date
             </label>
             <input
               type="date"
@@ -352,7 +354,7 @@ export const LGUDashboardPage: React.FC = () => {
             onMouseEnter={e => (e.currentTarget.style.background = '#0E4A27')}
             onMouseLeave={e => (e.currentTarget.style.background = '#176B3A')}
           >
-            🔄 Refresh Metrics
+            <Icon name="refresh" /> Refresh Metrics
           </button>
         </div>
 
@@ -378,7 +380,7 @@ export const LGUDashboardPage: React.FC = () => {
           </div>
         ) : !data ? (
           <div className="empty-state">
-            <div className="empty-state__icon">📊</div>
+            <div className="empty-state__icon"><Icon name="chart" /></div>
             <h3 className="empty-state__title">No analytics data available</h3>
           </div>
         ) : (
@@ -451,7 +453,7 @@ export const LGUDashboardPage: React.FC = () => {
               }}>
                 <div style={{ marginBottom: '20px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '18px' }}>🌾</span>
+                    <span style={{ fontSize: '18px' }}><Icon name="crop" /></span>
                     <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#0E4A27' }}>Top Produce Commodities</h2>
                   </div>
                   <p style={{ fontSize: '12px', color: '#6F716C', marginLeft: '26px' }}>Most listed crops by farmers in this region</p>
@@ -497,7 +499,7 @@ export const LGUDashboardPage: React.FC = () => {
               }}>
                 <div style={{ marginBottom: '20px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '18px' }}>📋</span>
+                    <span style={{ fontSize: '18px' }}><Icon name="list" /></span>
                     <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#0E4A27' }}>Program Applications</h2>
                   </div>
                   <p style={{ fontSize: '12px', color: '#6F716C', marginLeft: '26px' }}>Farmer applications across all subsidy programs</p>
@@ -549,7 +551,7 @@ export const LGUDashboardPage: React.FC = () => {
               }}>
                 <div style={{ marginBottom: '20px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '18px' }}>📈</span>
+                    <span style={{ fontSize: '18px' }}><Icon name="trend" /></span>
                     <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#0E4A27' }}>Regional Market Price Trends</h2>
                   </div>
                   <p style={{ fontSize: '12px', color: '#6F716C', marginLeft: '26px' }}>Historical daily market rates recorded by local agriculture staff</p>

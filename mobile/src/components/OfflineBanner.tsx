@@ -1,5 +1,6 @@
 import React from 'react';
 import { useOffline } from '../contexts/OfflineContext';
+import { Icon } from './Icon';
 
 export const OfflineBanner: React.FC = () => {
   const { isOnline, pendingCount, syncing, toastMessage, triggerSync } = useOffline();
@@ -21,15 +22,15 @@ export const OfflineBanner: React.FC = () => {
           <div className="offline-banner-text">
             {!isOnline ? (
               <>
-                <span>⚡</span> Offline Mode &mdash; {pendingCount} item{pendingCount === 1 ? '' : 's'} queued
+                <span><Icon name="bolt" /></span> Offline Mode &mdash; {pendingCount} item{pendingCount === 1 ? '' : 's'} queued
               </>
             ) : syncing ? (
               <>
-                <span>🔄</span> Syncing {pendingCount} offline item{pendingCount === 1 ? '' : 's'}...
+                <span><Icon name="refresh" /></span> Syncing {pendingCount} offline item{pendingCount === 1 ? '' : 's'}...
               </>
             ) : (
               <>
-                <span>⏳</span> {pendingCount} offline item{pendingCount === 1 ? '' : 's'} ready to sync
+                <span><Icon name="pending" /></span> {pendingCount} offline item{pendingCount === 1 ? '' : 's'} ready to sync
               </>
             )}
           </div>

@@ -13,6 +13,8 @@ import { CommunityScreen } from './screens/CommunityScreen';
 import { SupplyStoreScreen } from './screens/SupplyStoreScreen';
 import { FinancialTrackerScreen } from './screens/FinancialTrackerScreen';
 import { ProduceOrdersScreen } from './screens/ProduceOrdersScreen';
+import { AcceptInviteScreen } from './screens/AcceptInviteScreen';
+import { Icon } from './components/Icon';
 
 const AppRoutes: React.FC = () => {
   const { user, loading } = useAuth();
@@ -20,7 +22,7 @@ const AppRoutes: React.FC = () => {
   if (loading) {
     return (
       <div className="loading-screen">
-        <div className="loading-logo">🌾</div>
+        <div className="loading-logo"><Icon name="crop" /></div>
         <div className="loading-title">AgriConnect</div>
         <div className="loading-sub">Loading your farm dashboard...</div>
       </div>
@@ -32,6 +34,7 @@ const AppRoutes: React.FC = () => {
       <Routes>
         <Route path="/login" element={<LoginScreen />} />
         <Route path="/register" element={<RegisterScreen />} />
+        <Route path="/accept-invite" element={<AcceptInviteScreen />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -50,6 +53,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/supply" element={<SupplyStoreScreen />} />
           <Route path="/profile" element={<ProfileScreen />} />
           <Route path="/financial" element={<FinancialTrackerScreen />} />
+          <Route path="/accept-invite" element={<AcceptInviteScreen />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </div>

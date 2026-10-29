@@ -1,0 +1,57 @@
+import { apiClient } from './index';
+import type { User } from '../types/auth';
+import type {
+  CreateStaffPayload,
+  CreateTenantPayload,
+  InviteMemberPayload,
+  InviteResult,
+  TenantMe,
+  TenantSummary,
+  UpdateTenantPayload,
+} from '../types/tenant';
+
+/** Platform Admin: subscribing municipalities and cities. */
+export const platformApi = {
+  listTenants: async (): Promise<TenantSummary[]> => (await apiClient.get<TenantSummary[]>('/api/platform/tenants')).data,
+
+  createTenant: async (payload: CreateTenantPayload): Promise<{ tenant: TenantSummary; admin?: InviteResult }> =>
+    (await apiClient.post('/api/platform/tenants', payload)).data,
+
+  updateTenant: async (id: string, payload: UpdateTenantPayload): Promise<TenantSummary> =>
+    (await apiClient.put<TenantSummary>(`/api/platform/tenants/${id}`, payload)).data,
+
+  setStatus: async (id: string, status: string, note?: string): Promise<TenantSummary> =>
+    (await apiClient.put<TenantSummary>(`/api/platform/tenants/${id}/status`, { status, note })).data,
+
+  listStaff: async (id: string): Promise<User[]> => (await apiClient.get<User[]>(`/api/platform/tenants/${id}/staff`)).data,
+
+  createAdmin: async (id: string, admin: { email: string; firstName: string; lastName: string; position?: string }): Promise<InviteResult> =>
+    (await apiClient.post<InviteResult>(`/api/platform/tenants/${id}/admin`, admin)).data,
+
+  resendInvite: async (userId: string): Promise<InviteResult> =>
+    (await apiClient.post<InviteResult>(`/api/platform/invites/${userId}/resend`)).data,
+};
+
+/** A municipality's own team: staff and invitations. */
+export const tenantApi = {
+  me: async (): Promise<TenantMe> => (await apiClient.get<TenantMe>('/api/tenant/me')).data,
+
+  listStaff: async (): Promise<User[]> => (await apiClient.get<User[]>('/api/tenant/staff')).data,
+
+  createStaff: async (payload: CreateStaffPayload): Promise<InviteResult> =>
+    (await apiClient.post<InviteResult>('/api/tenant/staff', payload)).data,
+
+  updateStaff: async (id: string, payload: { firstName?: string; lastName?: string; position?: string; preset?: string; permissions?: string[] }): Promise<User> =>
+    (await apiClient.put<User>(`/api/tenant/staff/${id}`, payload)).data,
+
+  listInvites: async (): Promise<User[]> => (await apiClient.get<User[]>('/api/tenant/invites')).data,
+
+  invite: async (payload: InviteMemberPayload): Promise<InviteResult> =>
+    (await apiClient.post<InviteResult>('/api/tenant/invites', payload)).data,
+
+  bulkInvite: async (rows: InviteMemberPayload[]): Promise<InviteResult[]> =>
+    (await apiClient.post<InviteResult[]>('/api/tenant/invites/bulk', { rows })).data,
+
+  resendInvite: async (userId: string): Promise<InviteResult> =>
+    (await apiClient.post<InviteResult>(`/api/tenant/invites/${userId}/resend`)).data,
+};
