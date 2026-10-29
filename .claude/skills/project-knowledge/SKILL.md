@@ -39,6 +39,9 @@ Price quality (`service/price_quality.go`, `components/prices/{PriceHint,EditedN
 ## Price alerts, overview, export, e2e
 `models/price_watch.go`, `repository/price_watch_repository.go`, `service/price_alert_service.go` (hooked from `PriceService` via `SetAlerts`), `handler/price_watch_handler.go`; web `components/prices/PriceAlerts.tsx`, mobile `screens/PricesScreen.tsx`. Overview: `service/overview_service.go`, `repository/overview_repository.go`, web `components/PlatformOverview.tsx`. Audit export: `service/audit_export.go` (shares `filterConds` with `List`). Browser tests: `e2e/` (Playwright, `run-stack.mjs` starts the stack; helpers in `e2e/helpers`).
 
+## Places (PSGC)
+`internal/psgc` (embedded dataset, `Normalize`, `Locate`, `Match`), `cmd/psgcimport`, `handler/location_handler.go`, `service/{location,place_service}.go`, `repository/place_repository.go`, `models/place.go`. Web: `api/location.ts` (cached lists), `components/LocationSelector.tsx` (drill-down picker), `hooks/usePlaceLists.ts` (filters), `pages/PlatformPlacesPage.tsx`. Mobile: `api/location.ts`, `components/LocationPicker.tsx` (sheet; the user's own area is prefetched at sign-in).
+
 ## Audit trail
 `models/audit.go`, `repository/audit_repository.go` (insert-only), `service/audit_service.go` (`Log`, `List`), `handler/audit_handler.go`, `middleware/auditmeta.go`. Services call `s.audit.Log(ctx, actor, entry)` after a privileged action succeeds (nil-safe, never fails the caller). Tenant staff (with `audit.view`) see only their tenant's entries (`tenant_id`; entries written before tenants are matched by the tenant's place); the Platform Admin sees all and may filter by tenant. Web page: `web/src/pages/AuditTrailPage.tsx`.
 
