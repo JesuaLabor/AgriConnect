@@ -42,6 +42,9 @@ Price quality (`service/price_quality.go`, `components/prices/{PriceHint,EditedN
 ## Places (PSGC)
 `internal/psgc` (embedded dataset, `Normalize`, `Locate`, `Match`), `cmd/psgcimport`, `handler/location_handler.go`, `service/{location,place_service}.go`, `repository/place_repository.go`, `models/place.go`. Web: `api/location.ts` (cached lists), `components/LocationSelector.tsx` (drill-down picker), `hooks/usePlaceLists.ts` (filters), `pages/PlatformPlacesPage.tsx`. Mobile: `api/location.ts`, `components/LocationPicker.tsx` (sheet; the user's own area is prefetched at sign-in).
 
+## Billing, jobs, export
+Backend: `models/{plan,invoice,job}.go`, `repository/{plan,invoice,job_run,export}_repository.go`, `service/{billing_quote,billing_service,billing_reminders,jobs,tenant_export}.go`, `handler/{billing,jobs,export}_handler.go`. Web: `api/billing.ts`, `pages/{PlatformBillingPage,BillingPage,InvoicePage}.tsx`, `components/billing/{BillingUi,SubscriptionPanel}.tsx` (the panel sits in the tenant dialog of `PlatformTenantsPage`), `utils/money.ts`. Scheduler: `.github/workflows/jobs.yml`. Env: see `backend/.env.example` (BILLING_*, SELLER_*, JOBS_SECRET).
+
 ## Audit trail
 `models/audit.go`, `repository/audit_repository.go` (insert-only), `service/audit_service.go` (`Log`, `List`), `handler/audit_handler.go`, `middleware/auditmeta.go`. Services call `s.audit.Log(ctx, actor, entry)` after a privileged action succeeds (nil-safe, never fails the caller). Tenant staff (with `audit.view`) see only their tenant's entries (`tenant_id`; entries written before tenants are matched by the tenant's place); the Platform Admin sees all and may filter by tenant. Web page: `web/src/pages/AuditTrailPage.tsx`.
 

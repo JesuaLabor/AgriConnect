@@ -1,0 +1,31 @@
+# Runs the API's daily jobs (trial and overdue-invoice reminders). The free hosting plan sleeps, so the API cannot keep
+# its own timer; this calls POST /api/internal/jobs/run once a day. Needs two repository secrets:
+#   API_URL      the API's public address, for example https://agriconnect-api.onrender.com
+#   JOBS_SECRET  the same value as the API's JOBS_SECRET (without it the route does not exist)
+# GitHub pauses scheduled workflows in a repository with no activity for 60 days; the Platform Admin dashboard shows when the
+# jobs last ran and turns amber after 36 hours.
+name: jobs
+on:
+  schedule:
+    - cron: "30 22 * * *" # 06:30 in the Philippines
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the jobs endpoint
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+        run: |
+          test -n "$API_URL" && test -n "$JOBS_SECRET" || { echo "API_URL and JOBS_SECRET must be set as repository secrets"; exit 1; }
+          # the first call may wake a sleeping API, so allow it time and one retry
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o response.json -w '%{http_code}' --max-time 120 -X POST -H "X-Jobs-Secret: $JOBS_SECRET" "$API_URL/api/internal/jobs/run" || echo 000)
+            echo "attempt $attempt: HTTP $code"
+            [ "$code" = "200" ] && break
+            sleep 20
+          done
+          cat response.json || true
+          [ "$code" = "200" ]
+          ! grep -q '"error":"' response.json
