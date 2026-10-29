@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { overviewApi } from '../api/overview';
 import type { DayCount, PlatformOverview as Overview } from '../types/overview';
 import { formatDate } from '../utils/formatDate';
+import { peso } from '../utils/money';
 import { Icon } from './Icon';
 import { StatusChip } from './tenant/TenantUi';
 
@@ -76,6 +77,7 @@ export const PlatformOverview: React.FC = () => {
   const t = data.tenants;
   const q = data.queues;
   const members = Object.values(data.people.members).reduce((a, b) => a + b, 0);
+  const jobsStale = !data.jobs.lastRunAt || Date.now() - new Date(data.jobs.lastRunAt).getTime() > 36 * 3_600_000 || !!data.jobs.lastError;
 
   return (
     <section aria-label="Platform overview" style={{ marginBottom: 28 }}>
@@ -96,6 +98,16 @@ export const PlatformOverview: React.FC = () => {
         <Tile label="At their seat limit" value={t.atSeatLimit} to="/platform/tenants" />
         <Tile label="Unmatched price names" value={q.unmatchedPriceNames} to="/platform/crops" warn={q.unmatchedPriceNames > 0} />
       </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 8 }}>
+        <Tile label="Monthly revenue" value={peso(data.billing.mrrCentavos)} hint={`${data.billing.paying} paying`} to="/platform/billing" />
+        <Tile label="Outstanding" value={peso(data.billing.outstandingCentavos)} hint="issued, not yet paid" to="/platform/billing" />
+        <Tile label="Overdue" value={peso(data.billing.overdueCentavos)} hint={`${data.billing.overdueCount} statement${data.billing.overdueCount === 1 ? '' : 's'}`} to="/platform/billing" warn={data.billing.overdueCount > 0} />
+        <Tile label="Free pilots" value={data.billing.pilots} hint={`${data.billing.withoutPlan} with no plan yet`} to="/platform/tenants" warn={data.billing.withoutPlan > 0} />
+      </div>
+      <p style={{ margin: '0 0 16px', fontSize: 12, color: jobsStale ? '#B45309' : 'var(--color-text-secondary, #64748B)' }}>
+        {data.jobs.lastRunAt ? `Daily reminders last ran ${new Date(data.jobs.lastRunAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}${data.jobs.lastError ? ` with an error: ${data.jobs.lastError}` : ''}${jobsStale ? '. That is more than 36 hours ago.' : '.'}` : 'Daily reminders have not run yet: the scheduler must call the jobs endpoint.'}
+      </p>
 
       <div className="card" style={{ padding: '16px 18px', borderRadius: 16, border: '1.5px solid var(--color-border, #E2E8F0)', marginBottom: 16 }}>
         <div style={{ fontWeight: 800, marginBottom: 8 }}>Prices recorded per day</div>

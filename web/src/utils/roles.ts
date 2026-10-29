@@ -9,6 +9,8 @@ export const PERM = {
   pricesRecord: 'prices.record',
   auditView: 'audit.view',
   staffManage: 'staff.manage',
+  billingView: 'billing.view',
+  dataExport: 'data.export',
 } as const;
 
 /** True for a municipality's own team: its admin and its LGU staff. */

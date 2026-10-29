@@ -28,6 +28,14 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
     return { parent: 'Platform Governance', parentPath: '/dashboard', current: 'Municipalities' };
   }
 
+  if (pathname === '/platform/billing') {
+    return { parent: 'Platform Governance', parentPath: '/dashboard', current: 'Billing' };
+  }
+
+  if (pathname === '/billing') {
+    return { parent: 'LGU Tools', parentPath: '/dashboard', current: 'Billing and plan' };
+  }
+
   if (pathname === '/platform/places') {
     return { parent: 'Platform Governance', parentPath: '/dashboard', current: 'Unmatched Places' };
   }

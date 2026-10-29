@@ -1,6 +1,6 @@
 import {
   Ban, Banknote, Bell, BookOpen, Bookmark, Bug, Building2, Calculator, Calendar, Camera, ChartColumn, Circle,
-  CircleCheck, CircleDollarSign, CircleHelp, CircleX, ClipboardList, Clock, CreditCard, Droplets, Eye, EyeOff,
+  CircleCheck, CircleDollarSign, CircleHelp, CircleX, ClipboardList, Clock, CreditCard, Download, Droplets, Eye, EyeOff,
   FilePen, FileText, FlaskConical, Flag, Gift, Globe, GraduationCap, Hammer, Heart, Hourglass, House, IdCard, Image,
   Info,
   KeyRound, Landmark, Laptop, Leaf, Lightbulb, Link, Lock, LockKeyhole, LogOut, Mail, Map, MapPin, Megaphone,
@@ -16,7 +16,7 @@ const ICONS = {
   approved: CircleCheck, close: X, attach: Paperclip, bag: ShoppingBag, bank: Landmark, basket: ShoppingBasket, bell: Bell,
   blocked: Ban, bolt: Zap, book: BookOpen, bookmark: Bookmark, bug: Bug, building: Building2, calculator: Calculator,
   calendar: Calendar, camera: Camera, card: CreditCard, cart: ShoppingCart, cash: Banknote, celebrate: PartyPopper,
-  chart: ChartColumn, clock: Clock, crop: Wheat, delivery: Truck, dot: Circle, edit: Pencil, farmer: Wheat,
+  chart: ChartColumn, clock: Clock, crop: Wheat, delivery: Truck, dot: Circle, download: Download, edit: Pencil, farmer: Wheat,
   file: FileText, flag: Flag, flask: FlaskConical, fund: CircleDollarSign, gift: Gift, globe: Globe,
   government: Landmark, graduation: GraduationCap, heart: Heart, help: CircleHelp, hide: EyeOff, home: House,
   id: IdCard, image: Image, info: Info, key: KeyRound, laptop: Laptop, leaf: Leaf, ledger: NotebookText, link: Link,

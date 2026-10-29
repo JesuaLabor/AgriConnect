@@ -1,4 +1,5 @@
 import type { User } from './auth';
+import type { Subscription } from './billing';
 
 export type TenantStatus = 'trial' | 'active' | 'suspended' | 'cancelled';
 
@@ -31,6 +32,8 @@ export interface TenantSummary extends Tenant {
   memberCount: number;
   pendingCount: number;
   adminEmail?: string;
+  /** Billing arrangement (Platform Admin only). */
+  subscription: Subscription;
 }
 
 export interface TenantMe {

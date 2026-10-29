@@ -10,6 +10,34 @@ import type {
   UpdateTenantPayload,
 } from '../types/tenant';
 
+export interface DataExport {
+  blob: Blob;
+  filename: string;
+}
+
+/** Reads the error of a failed file download (the body arrives as a Blob). */
+const downloadError = async (e: any): Promise<string> => {
+  const data = e?.response?.data;
+  if (data instanceof Blob) {
+    try {
+      return JSON.parse(await data.text()).error || 'Could not export the data.';
+    } catch {
+      /* not JSON */
+    }
+  }
+  return e?.response?.data?.error || 'Could not export the data.';
+};
+
+const download = async (url: string): Promise<DataExport> => {
+  try {
+    const res = await apiClient.get<Blob>(url, { responseType: 'blob' });
+    const filename = /filename="([^"]+)"/.exec(String(res.headers['content-disposition'] || ''))?.[1] || 'data-export.zip';
+    return { blob: res.data, filename };
+  } catch (e: any) {
+    throw new Error(await downloadError(e));
+  }
+};
+
 /** Platform Admin: subscribing municipalities and cities. */
 export const platformApi = {
   listTenants: async (): Promise<TenantSummary[]> => (await apiClient.get<TenantSummary[]>('/api/platform/tenants')).data,
@@ -25,6 +53,8 @@ export const platformApi = {
 
   listStaff: async (id: string): Promise<User[]> => (await apiClient.get<User[]>(`/api/platform/tenants/${id}/staff`)).data,
 
+  exportData: (id: string): Promise<DataExport> => download(`/api/platform/tenants/${id}/export`),
+
   createAdmin: async (id: string, admin: { email: string; firstName: string; lastName: string; position?: string }): Promise<InviteResult> =>
     (await apiClient.post<InviteResult>(`/api/platform/tenants/${id}/admin`, admin)).data,
 
@@ -35,6 +65,8 @@ export const platformApi = {
 /** A municipality's own team: staff and invitations. */
 export const tenantApi = {
   me: async (): Promise<TenantMe> => (await apiClient.get<TenantMe>('/api/tenant/me')).data,
+
+  exportData: (): Promise<DataExport> => download('/api/tenant/export'),
 
   listStaff: async (): Promise<User[]> => (await apiClient.get<User[]>('/api/tenant/staff')).data,
 

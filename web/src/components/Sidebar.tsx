@@ -82,6 +82,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isItemActive = (to: string): boolean => {
     if (to === '/platform/crops') return currentPath === '/platform/crops';
     if (to === '/platform/places') return currentPath === '/platform/places';
+    if (to === '/platform/billing') return currentPath === '/platform/billing';
+    if (to === '/billing') return currentPath === '/billing';
     if (to === '/dashboard') return currentPath === '/dashboard';
     if (to === '/produce') return currentPath === '/produce' || currentPath === '/supply' || currentPath === '/supply/cart';
     if (to === '/produce/orders') return currentPath === '/produce/orders' || (role !== 'supplier' && currentPath === '/supply/orders');
@@ -213,6 +215,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <path d="M3 21h18" /><path d="M5 21V8l7-5 7 5v13" /><path d="M9 21v-6h6v6" /><line x1="9" y1="10" x2="9.01" y2="10" /><line x1="15" y1="10" x2="15.01" y2="10" />
       </svg>
     ),
+    billing: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z" /><path d="M8 7h8" /><path d="M8 11h8" /><path d="M8 15h5" />
+      </svg>
+    ),
     team: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
@@ -272,6 +279,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         title: 'PLATFORM GOVERNANCE',
         items: [
           { label: 'Municipalities', to: '/platform/tenants', icon: icons.tenants },
+          { label: 'Billing', to: '/platform/billing', icon: icons.billing },
           { label: 'Crop Catalog', to: '/platform/crops', icon: icons.crops, badge: pendingCrops },
           { label: 'Unmatched Places', to: '/platform/places', icon: icons.tenants },
           { label: 'Staff & Approvals', to: '/admin/approvals', icon: icons.approvals },
@@ -298,6 +306,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       (can(PERM.programsManage) || can(PERM.applicationsReview)) && { label: 'Manage Programs', to: '/programs/manage', icon: icons.programs },
       can(PERM.pricesRecord) && { label: 'Record Market Prices', to: '/market-prices/manage', icon: icons.marketPrices },
       (can(PERM.staffManage) || can(PERM.usersInvite)) && { label: 'Team & Invites', to: '/team', icon: icons.team },
+      can(PERM.billingView) && role === 'tenant_admin' && { label: 'Billing & Plan', to: '/billing', icon: icons.billing },
     ] as (NavItem | false)[]).filter((item): item is NavItem => item !== false);
     navGroups = [
       {

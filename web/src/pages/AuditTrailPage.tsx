@@ -24,6 +24,16 @@ const ACTION_LABELS: Record<string, string> = {
   'tenant.create': 'Added a municipality',
   'tenant.update': 'Updated a municipality',
   'tenant.status': 'Changed subscription status',
+  'tenant.plan_assign': 'Assigned a plan',
+  'tenant.pilot_convert': 'Converted a pilot to a paid plan',
+  'tenant.export': 'Exported the municipality data',
+  'plan.create': 'Added a plan',
+  'plan.update': 'Edited a plan',
+  'invoice.create': 'Created a billing statement',
+  'invoice.issue': 'Issued a billing statement',
+  'invoice.pay': 'Recorded a payment',
+  'invoice.void': 'Voided a billing statement',
+  'billing.reminder': 'Sent a billing reminder',
   'program.create': 'Created program',
   'program.status': 'Changed program status',
   'program.list_upload': 'Posted beneficiary list',
@@ -58,6 +68,9 @@ const ACTION_GROUPS: { value: string; label: string }[] = [
   { value: 'auth.*', label: 'Sign-ins & passwords' },
   { value: 'role.*', label: 'Staff permissions' },
   { value: 'tenant.*', label: 'Municipalities' },
+  { value: 'plan.*', label: 'Plans' },
+  { value: 'invoice.*', label: 'Billing statements' },
+  { value: 'billing.*', label: 'Billing reminders' },
 ];
 
 const OUTCOME_STYLE: Record<AuditOutcome, { label: React.ReactNode; bg: string; color: string; border: string }> = {

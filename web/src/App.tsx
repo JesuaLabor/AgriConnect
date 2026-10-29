@@ -35,6 +35,9 @@ import { AuditTrailPage } from './pages/AuditTrailPage';
 import { PlatformTenantsPage } from './pages/PlatformTenantsPage';
 import { CropCatalogPage } from './pages/CropCatalogPage';
 import { PlatformPlacesPage } from './pages/PlatformPlacesPage';
+import { PlatformBillingPage } from './pages/PlatformBillingPage';
+import { BillingPage } from './pages/BillingPage';
+import { InvoicePage } from './pages/InvoicePage';
 import { TeamPage } from './pages/TeamPage';
 import { RequirePermission } from './components/RequirePermission';
 import { PERM } from './utils/roles';
@@ -366,6 +369,34 @@ export const App: React.FC = () => {
                 <ProtectedRoute>
                   <AppLayout>
                     <PlatformTenantsPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Platform Admin: plans, billing statements and revenue */}
+            <Route
+              path="/platform/billing"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <PlatformBillingPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* A billing statement on its own page, laid out for printing (Platform Admin, or the admin of the billed municipality) */}
+            <Route path="/platform/invoices/:id" element={<ProtectedRoute><InvoicePage /></ProtectedRoute>} />
+            <Route path="/billing/invoices/:id" element={<ProtectedRoute><InvoicePage /></ProtectedRoute>} />
+
+            {/* A Municipal/City Admin's plan and billing statements */}
+            <Route
+              path="/billing"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <BillingPage />
                   </AppLayout>
                 </ProtectedRoute>
               }

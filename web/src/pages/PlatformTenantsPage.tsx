@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { billingApi } from '../api/billing';
 import { platformApi } from '../api/tenant';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { Icon } from '../components/Icon';
 import { LocationSelector } from '../components/LocationSelector';
+import { PilotBadge } from '../components/billing/BillingUi';
+import { SubscriptionPanel } from '../components/billing/SubscriptionPanel';
 import { FormField, InviteOutcome, Modal, StatusChip } from '../components/tenant/TenantUi';
+import { saveBlob } from '../utils/download';
 import { formatDate } from '../utils/formatDate';
 import { MAX_POSITION_LENGTH, roleLabel, STAFF_POSITIONS } from '../utils/roles';
 import type { User } from '../types/auth';
+import type { Plan } from '../types/billing';
 import type { CreateTenantPayload, InviteResult, TenantSummary } from '../types/tenant';
 
 const apiError = (e: any, fallback: string): string => e?.response?.data?.error || fallback;
@@ -57,8 +63,14 @@ const CreateTenantModal: React.FC<{ onClose: () => void; onCreated: () => void }
   const [form, setForm] = useState<CreateForm>(emptyForm);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const [done, setDone] = useState<{ name: string; admin?: InviteResult } | null>(null);
+  const [done, setDone] = useState<{ name: string; admin?: InviteResult; planProblem?: string } | null>(null);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const set = (patch: Partial<CreateForm>) => setForm((f) => ({ ...f, ...patch }));
+  useEffect(() => {
+    billingApi.listPlans().then(setPlans).catch(() => setPlans([]));
+  }, []);
+  const offered = plans.filter((p) => p.active && p.code !== 'legacy' && (p.appliesTo === 'any' || p.appliesTo === form.type));
+  const isPilot = form.plan === 'pilot';
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,15 +92,24 @@ const CreateTenantModal: React.FC<{ onClose: () => void; onCreated: () => void }
     }
     const payload: CreateTenantPayload = {
       name, type: form.type, region: form.region, province: form.province, municipality: form.municipality, locationCode: form.locationCode,
-      plan: form.plan.trim(), seatLimit: seats, status: form.status, trialDays: Number(form.trialDays) || 30,
+      seatLimit: seats, status: form.status, trialDays: Number(form.trialDays) || 30,
       contact: { name: form.contactName.trim(), email: form.contactEmail.trim(), phone: form.contactPhone.trim() },
       ...(adminFilled ? { admin: { email: form.adminEmail.trim(), firstName: form.adminFirst.trim(), lastName: form.adminLast.trim(), position: form.adminPosition.trim() } } : {}),
     };
     setBusy(true);
     try {
       const res = await platformApi.createTenant(payload);
+      let planProblem: string | undefined;
+      if (form.plan) {
+        // A second call: the plan decides the status (the free pilot starts active with no end date), so it is applied by the server.
+        try {
+          await billingApi.updateSubscription(res.tenant.id, { planCode: form.plan });
+        } catch (err: any) {
+          planProblem = apiError(err, 'The plan could not be assigned.');
+        }
+      }
       success('Municipality added', `${res.tenant.name} is set up.`);
-      setDone({ name: res.tenant.name, admin: res.admin });
+      setDone({ name: res.tenant.name, admin: res.admin, planProblem });
       onCreated();
     } catch (err: any) {
       const msg = apiError(err, 'Could not create the tenant.');
@@ -103,6 +124,7 @@ const CreateTenantModal: React.FC<{ onClose: () => void; onCreated: () => void }
     return (
       <Modal title="Municipality added" onClose={onClose}>
         <p style={{ margin: '0 0 12px 0', fontSize: '14px' }}><strong>{done.name}</strong> is ready.</p>
+        {done.planProblem && <div role="alert" style={{ margin: '0 0 12px', padding: '10px 12px', borderRadius: '10px', background: '#FEF3C7', border: '1px solid #FDE68A', fontSize: '13px' }}>The plan was not assigned: {done.planProblem} Open the municipality to assign it.</div>}
         {done.admin ? <InviteOutcome result={done.admin} /> : <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>No admin was invited yet. Open the municipality to invite one.</p>}
         <div style={{ marginTop: '16px', textAlign: 'right' }}>
           <button type="button" className="btn btn-primary" onClick={onClose}>Done</button>
@@ -135,19 +157,22 @@ const CreateTenantModal: React.FC<{ onClose: () => void; onCreated: () => void }
               <option value="city">City</option>
             </select>
           </Field>
-          <Field label="Plan" htmlFor="tenant-plan" help="A label, for example Standard.">
-            <input id="tenant-plan" className="form-input" value={form.plan} maxLength={60} onChange={(e) => set({ plan: e.target.value })} />
+          <Field label="Plan" htmlFor="tenant-plan" help={isPilot ? 'Free pilot: no end date and no seat limit. You can stop it at any time.' : 'Optional. You can assign or change it later.'}>
+            <select id="tenant-plan" className="form-input" value={form.plan} onChange={(e) => set({ plan: e.target.value })}>
+              <option value="">No plan yet</option>
+              {offered.map((p) => <option key={p.code} value={p.code}>{p.name}{p.pilot ? '' : ` (${new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 }).format(p.monthlyCentavos / 100)}/month)`}</option>)}
+            </select>
           </Field>
           <Field label="Staff seats" htmlFor="tenant-seats" help="Admins plus LGU staff that may sign in.">
             <input id="tenant-seats" className="form-input" type="number" min={1} value={form.seatLimit} onChange={(e) => set({ seatLimit: e.target.value })} />
           </Field>
-          <Field label="Starts as" htmlFor="tenant-status">
+          {!isPilot && <Field label="Starts as" htmlFor="tenant-status">
             <select id="tenant-status" className="form-input" value={form.status} onChange={(e) => set({ status: e.target.value as CreateForm['status'] })}>
               <option value="trial">Free trial</option>
               <option value="active">Active (paid)</option>
             </select>
-          </Field>
-          {form.status === 'trial' && (
+          </Field>}
+          {!isPilot && form.status === 'trial' && (
             <Field label="Trial days" htmlFor="tenant-trial">
               <input id="tenant-trial" className="form-input" type="number" min={1} max={365} value={form.trialDays} onChange={(e) => set({ trialDays: e.target.value })} />
             </Field>
@@ -194,7 +219,6 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
   const [t, setT] = useState<TenantSummary>(tenant);
   const [staff, setStaff] = useState<User[] | null>(null);
   const [name, setName] = useState(tenant.name);
-  const [plan, setPlan] = useState(tenant.plan ?? '');
   const [seats, setSeats] = useState(String(tenant.seatLimit));
   const [extend, setExtend] = useState('');
   const [busy, setBusy] = useState(false);
@@ -218,7 +242,6 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
   const apply = (next: TenantSummary) => {
     setT(next);
     setName(next.name);
-    setPlan(next.plan ?? '');
     setSeats(String(next.seatLimit));
     setExtend('');
     onChanged();
@@ -228,7 +251,6 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
     e.preventDefault();
     const payload: Parameters<typeof platformApi.updateTenant>[1] = {};
     if (name.trim() !== t.name) payload.name = name.trim();
-    if (plan.trim() !== (t.plan ?? '')) payload.plan = plan.trim();
     if (Number(seats) !== t.seatLimit) payload.seatLimit = Number(seats);
     if (extend.trim()) payload.extendTrialDays = Number(extend);
     if (Object.keys(payload).length === 0) {
@@ -254,6 +276,19 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
       success('Status changed', `Now ${status}.`);
     } catch (err: any) {
       toastError('Could not change status', apiError(err, 'Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportData = async () => {
+    setBusy(true);
+    try {
+      const { blob, filename } = await platformApi.exportData(t.id);
+      saveBlob(blob, filename);
+      success('Export ready', `Saved ${filename}.`);
+    } catch (err: any) {
+      toastError('Could not export', err?.message || 'Please try again.');
     } finally {
       setBusy(false);
     }
@@ -286,12 +321,13 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
     }
   };
 
+  const isPilot = t.subscription?.planCode === 'pilot';
   const actions: StatusAction[] = (
     [
-      t.status !== 'active' && { status: 'active', label: 'Activate' },
-      (t.status === 'active' || t.status === 'trial') && { status: 'suspended', label: 'Suspend', warn: 'Its admin and staff lose access within a minute. Farmers, buyers and suppliers keep the marketplace.' },
-      t.status !== 'cancelled' && { status: 'cancelled', label: 'Cancel subscription', warn: 'Its admin and staff lose access, and new registrations are no longer attached to it. You can reactivate it later.' },
-      (t.status === 'suspended' || t.status === 'cancelled') && { status: 'trial', label: 'Restart 30-day trial' },
+      t.status !== 'active' && { status: 'active', label: isPilot ? 'Restart pilot' : 'Activate' },
+      (t.status === 'active' || t.status === 'trial') && { status: 'suspended', label: isPilot ? 'Stop pilot' : 'Suspend', warn: 'Its admin and staff lose access within a minute. Farmers, buyers and suppliers keep the marketplace.' },
+      t.status !== 'cancelled' && { status: 'cancelled', label: isPilot ? 'Cancel pilot' : 'Cancel subscription', warn: 'Its admin and staff lose access, and new registrations are no longer attached to it. You can reactivate it later.' },
+      (t.status === 'suspended' || t.status === 'cancelled') && !isPilot && { status: 'trial', label: 'Restart 30-day trial' },
     ] as (StatusAction | false)[]
   ).filter((a): a is StatusAction => a !== false);
   const pendingAction = actions.find((a) => a.status === confirming);
@@ -312,13 +348,14 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
 
       <form onSubmit={save} noValidate style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', alignItems: 'end' }}>
         <Field label="Display name" htmlFor="td-name"><input id="td-name" className="form-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Plan" htmlFor="td-plan"><input id="td-plan" className="form-input" value={plan} maxLength={60} onChange={(e) => setPlan(e.target.value)} /></Field>
         <Field label="Staff seats (0 = unlimited)" htmlFor="td-seats"><input id="td-seats" className="form-input" type="number" min={0} value={seats} onChange={(e) => setSeats(e.target.value)} /></Field>
         <Field label="Extend trial by (days)" htmlFor="td-extend"><input id="td-extend" className="form-input" type="number" min={1} max={365} value={extend} onChange={(e) => setExtend(e.target.value)} /></Field>
         <div style={{ marginBottom: '12px' }}><button type="submit" className="btn btn-primary" disabled={busy}>Save changes</button></div>
       </form>
 
-      <h3 style={{ fontSize: '14px', fontWeight: 800, margin: '8px 0' }}>Subscription status</h3>
+      <SubscriptionPanel tenant={t} onTenant={apply} />
+
+      <h3 style={{ fontSize: '14px', fontWeight: 800, margin: '18px 0 8px 0' }}>Subscription status</h3>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {actions.map((a) => (
           <button key={a.status} type="button" className={a.status === 'active' || a.status === 'trial' ? 'btn btn-secondary' : 'btn'} disabled={busy} onClick={() => (a.warn ? setConfirming(a.status) : changeStatus(a.status))}
@@ -335,6 +372,10 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
           <button type="button" className="btn btn-secondary" onClick={() => setConfirming(null)}>Keep it as is</button>
         </div>
       )}
+
+      <h3 style={{ fontSize: '14px', fontWeight: 800, margin: '18px 0 8px 0' }}>Data export</h3>
+      <p style={{ margin: '0 0 8px', fontSize: '13px', color: 'var(--color-text-secondary, #64748B)' }}>A zip of spreadsheet files with this municipality's team, programs, applications, prices, audit trail and billing statements. Available for 30 days after a cancellation.</p>
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={exportData}><Icon name="download" /> Export data</button>
 
       <h3 style={{ fontSize: '14px', fontWeight: 800, margin: '18px 0 8px 0' }}>Admins and staff</h3>
       {staff === null ? (
@@ -472,7 +513,7 @@ export const PlatformTenantsPage: React.FC = () => {
                 <tr key={t.id} className="tenant-row" tabIndex={0} onClick={() => setOpenId(t.id)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setOpenId(t.id)}>
                   <td><strong>{t.name}</strong><br /><span style={{ color: 'var(--color-text-secondary, #64748B)' }}>{[t.municipality, t.province].filter(Boolean).join(', ')}</span></td>
                   <td><StatusChip status={t.effectiveStatus} />{trialText(t) && <div style={{ fontSize: '11px', color: 'var(--color-text-secondary, #64748B)', marginTop: '3px' }}>{trialText(t)}</div>}</td>
-                  <td>{t.plan || '—'}</td>
+                  <td>{t.plan || '—'} {t.subscription?.planCode === 'pilot' && <PilotBadge />}</td>
                   <td>{seatsText(t)}</td>
                   <td>{t.memberCount}</td>
                   <td>{t.pendingCount}</td>
