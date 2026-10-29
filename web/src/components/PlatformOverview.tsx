@@ -103,6 +103,7 @@ export const PlatformOverview: React.FC = () => {
         <Tile label="Monthly revenue" value={peso(data.billing.mrrCentavos)} hint={`${data.billing.paying} paying`} to="/platform/billing" />
         <Tile label="Outstanding" value={peso(data.billing.outstandingCentavos)} hint="issued, not yet paid" to="/platform/billing" />
         <Tile label="Overdue" value={peso(data.billing.overdueCentavos)} hint={`${data.billing.overdueCount} statement${data.billing.overdueCount === 1 ? '' : 's'}`} to="/platform/billing" warn={data.billing.overdueCount > 0} />
+        <Tile label="AI assistant" value={data.ai.tenantsEnabled} hint={`${data.ai.tokens30d.toLocaleString('en-PH')} tokens in 30 days`} to="/platform/tenants" />
         <Tile label="Free pilots" value={data.billing.pilots} hint={`${data.billing.withoutPlan} with no plan yet`} to="/platform/tenants" warn={data.billing.withoutPlan > 0} />
       </div>
       <p style={{ margin: '0 0 16px', fontSize: 12, color: jobsStale ? '#B45309' : 'var(--color-text-secondary, #64748B)' }}>

@@ -34,6 +34,11 @@ const ACTION_LABELS: Record<string, string> = {
   'invoice.pay': 'Recorded a payment',
   'invoice.void': 'Voided a billing statement',
   'billing.reminder': 'Sent a billing reminder',
+  'ai.connect': 'Connected an AI provider',
+  'ai.update': 'Changed the AI assistant settings',
+  'ai.disconnect': 'Removed the AI connection',
+  'ai.test': 'Tested the AI connection',
+  'ai.platform_switch': 'Switched the AI assistant on or off for a municipality',
   'program.create': 'Created program',
   'program.status': 'Changed program status',
   'program.list_upload': 'Posted beneficiary list',
@@ -71,6 +76,7 @@ const ACTION_GROUPS: { value: string; label: string }[] = [
   { value: 'plan.*', label: 'Plans' },
   { value: 'invoice.*', label: 'Billing statements' },
   { value: 'billing.*', label: 'Billing reminders' },
+  { value: 'ai.*', label: 'AI assistant' },
 ];
 
 const OUTCOME_STYLE: Record<AuditOutcome, { label: React.ReactNode; bg: string; color: string; border: string }> = {
@@ -406,7 +412,7 @@ export const AuditTrailPage: React.FC = () => {
           </span>
           <span style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>{scope}</span>
         </div>
-        <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-dark-green, #0E4A27)', margin: '4px 0', lineHeight: 1.2 }}>Audit Trail</h1>
+        <h1 data-guide="audit-title" style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-dark-green, #0E4A27)', margin: '4px 0', lineHeight: 1.2 }}>Audit Trail</h1>
         <p style={{ fontSize: '14px', color: '#64748B', margin: 0 }}>
           A read-only record of who approved, suspended, reviewed or published what, and when. Entries cannot be edited or deleted.
           {retentionDays !== null && (retentionDays > 0 ? ` Entries are kept for ${retentionDays} days.` : ' Entries are kept indefinitely.')}
@@ -486,6 +492,7 @@ export const AuditTrailPage: React.FC = () => {
           type="button"
           onClick={exportCsv}
           disabled={!from || !to || exporting}
+          data-guide="audit-export"
           title={!from || !to ? 'Choose a From and To date to export' : 'Download the entries in this date range as a CSV file'}
           style={{ ...controlStyle, cursor: !from || !to || exporting ? 'not-allowed' : 'pointer', opacity: !from || !to ? 0.6 : 1, color: '#176B3A', fontWeight: 700 }}
         >

@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { api } from '../api';
 import { Icon } from '../components/Icon';
+import { AiSettingsSection } from '../components/ai/AiSettingsSection';
 
 export const SettingsPage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -99,6 +100,22 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', maxWidth: '720px' }}>
+
+        {/* The Municipal/City Admin connects their own AI provider */}
+        {user.role === 'tenant_admin' && (
+          <div className="card settings-main-card" style={{ padding: '28px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
+              <div className="settings-icon-badge" style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#EAF6EE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>
+                <Icon name="sparkles" />
+              </div>
+              <div>
+                <h2 className="settings-section-title" style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>AgriBot (AI assistant)</h2>
+                <p className="settings-section-desc" style={{ fontSize: '15px', color: '#525450', margin: '2px 0 0 0' }}>Connect your own AI model so AgriBot can help you and your staff.</p>
+              </div>
+            </div>
+            <AiSettingsSection />
+          </div>
+        )}
 
         {/* ═══════════════════════════════════════════════════════════════ */}
         {/* Privacy & Security Section                                     */}

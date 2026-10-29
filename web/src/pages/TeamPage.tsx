@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { adminApi } from '../api/admin';
 import { tenantApi } from '../api/tenant';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { FormField, InviteOutcome, Modal, StatusChip } from '../components/tenant/TenantUi';
+import { takeInviteDraft } from '../utils/agribot';
 import { formatDate } from '../utils/formatDate';
 import { hasPermission, isLguRole, MAX_POSITION_LENGTH, PERM, PERMISSION_LABELS, roleLabel, STAFF_PERMISSIONS, STAFF_POSITIONS, STAFF_PRESETS } from '../utils/roles';
 import type { User } from '../types/auth';
@@ -257,6 +258,7 @@ const StaffModal: React.FC<{ staff?: User; onClose: () => void; onSaved: (result
 export const TeamPage: React.FC = () => {
   const { user } = useAuth();
   const { success, error: toastError } = useToast();
+  const location = useLocation();
 
   const canInvite = hasPermission(user, PERM.usersInvite);
   const canManageStaff = hasPermission(user, PERM.staffManage);
@@ -274,6 +276,7 @@ export const TeamPage: React.FC = () => {
   // single invite
   const [one, setOne] = useState({ first: '', last: '', email: '', role: 'farmer' as InviteMemberPayload['role'], barangay: '' });
   const [sending, setSending] = useState(false);
+  const [draftFromBot, setDraftFromBot] = useState(false);
   // bulk invite
   const [bulkText, setBulkText] = useState('');
   const [bulkResults, setBulkResults] = useState<InviteResult[] | null>(null);
@@ -300,6 +303,18 @@ export const TeamPage: React.FC = () => {
     if (allowed) load();
   }, [allowed, load]);
 
+  // AgriBot may hand over ONE invitation draft. It is read once; the form opens filled in, and nothing is sent until the person
+  // checks it and presses Send invitation. (A new navigation, even to this same page, has a new key and reads a new draft.)
+  useEffect(() => {
+    if (!allowed || !canInvite) return;
+    const draft = takeInviteDraft();
+    if (!draft) return;
+    setTab('invite');
+    setOne({ first: draft.firstName, last: draft.lastName, email: draft.email, role: draft.role, barangay: draft.barangay ?? '' });
+    setOutcome(null);
+    setDraftFromBot(true);
+  }, [allowed, canInvite, location.key]);
+
   if (!allowed) return <Navigate to="/dashboard" replace />;
 
   const sendOne = async (e: React.FormEvent) => {
@@ -313,6 +328,7 @@ export const TeamPage: React.FC = () => {
     try {
       const res = await tenantApi.invite({ email: one.email.trim(), firstName: one.first.trim(), lastName: one.last.trim(), role: one.role, barangay: one.barangay.trim() });
       setOutcome(res);
+      setDraftFromBot(false);
       setOne({ ...one, first: '', last: '', email: '' });
       load();
     } catch (err: any) {
@@ -404,6 +420,11 @@ export const TeamPage: React.FC = () => {
         <div style={{ display: 'grid', gap: '18px' }}>
           <form onSubmit={sendOne} noValidate style={{ background: 'var(--color-surface, #FFFFFF)', border: '1.5px solid var(--color-border, #E2E8F0)', borderRadius: '16px', padding: '18px' }}>
             <h2 style={{ fontSize: '16px', fontWeight: 800, margin: '0 0 12px 0' }}>Invite one person</h2>
+            {draftFromBot && (
+              <div role="status" style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '10px', background: '#EAF6EE', border: '1px solid #BBF7D0', color: '#14532D', fontSize: '13px', fontWeight: 600 }}>
+                AgriBot filled this in for one person. Check the name, email and role. Nothing has been sent: it is only sent when you press Send invitation.
+              </div>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
               <div className="form-group"><label className="form-label" htmlFor="inv-first">First name</label><input id="inv-first" className="form-input" value={one.first} onChange={(e) => setOne({ ...one, first: e.target.value })} /></div>
               <div className="form-group"><label className="form-label" htmlFor="inv-last">Last name</label><input id="inv-last" className="form-input" value={one.last} onChange={(e) => setOne({ ...one, last: e.target.value })} /></div>
@@ -419,7 +440,7 @@ export const TeamPage: React.FC = () => {
             <p style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', margin: '0 0 12px 0' }}>
               Their account is approved for {me ? me.tenant.municipality : 'your municipality'} as soon as they set a password.
             </p>
-            <button type="submit" className="btn btn-primary" disabled={sending}>{sending ? 'Sending…' : 'Send invitation'}</button>
+            <button type="submit" className="btn btn-primary" data-guide="invite-send" disabled={sending}>{sending ? 'Sending…' : 'Send invitation'}</button>
           </form>
 
           <div style={{ background: 'var(--color-surface, #FFFFFF)', border: '1.5px solid var(--color-border, #E2E8F0)', borderRadius: '16px', padding: '18px' }}>

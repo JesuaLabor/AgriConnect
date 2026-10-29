@@ -154,7 +154,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
           </span>
         </div>
 
-        <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', margin: '4px 0', lineHeight: 1.2 }}>
+        <h1 data-guide="approvals-title" style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', margin: '4px 0', lineHeight: 1.2 }}>
           Regional Account Approvals
         </h1>
         <p style={{ fontSize: '14px', color: '#64748B', margin: 0 }}>
@@ -551,7 +551,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
                     {/* PENDING → Approve + Reject */}
                     {isPending && (
                       <>
-                        <button className="btn btn-primary" style={{ flex: 1, padding: '8px 12px', fontSize: '13px', borderRadius: '8px', fontWeight: 700 }} disabled={actionLoading === u.id} onClick={() => handleApprove(u.id, fullName)}>
+                        <button className="btn btn-primary" data-guide="approve-button" style={{ flex: 1, padding: '8px 12px', fontSize: '13px', borderRadius: '8px', fontWeight: 700 }} disabled={actionLoading === u.id} onClick={() => handleApprove(u.id, fullName)}>
                           {actionLoading === u.id ? 'Approving…' : '✓ Approve'}
                         </button>
                         <button className="btn btn-secondary" style={{ flex: 1, padding: '8px 12px', fontSize: '13px', borderRadius: '8px', fontWeight: 700, color: '#DC2626', borderColor: '#FECACA' }} disabled={actionLoading === u.id} onClick={() => handleReject(u.id, fullName)}>

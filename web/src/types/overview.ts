@@ -24,4 +24,5 @@ export interface PlatformOverview {
   queues: { cropRequests: number; pendingApprovals: number; unmatchedPriceNames: number };
   billing: { mrrCentavos: number; outstandingCentavos: number; overdueCentavos: number; overdueCount: number; pilots: number; paying: number; withoutPlan: number };
   jobs: { lastRunAt?: string; lastError?: string };
+  ai: { tenantsEnabled: number; tokens30d: number };
 }

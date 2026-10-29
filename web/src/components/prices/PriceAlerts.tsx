@@ -134,7 +134,7 @@ export const PriceAlertsCard: React.FC<{ crop?: Crop; region?: string }> = ({ cr
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary, #64748B)', margin: '4px 0 0 0' }}>Follow a crop and get a notification when its price in your region moves.</p>
         </div>
         {crop && (
-          <button type="button" className="btn btn-primary" disabled={!!following || (watches?.length ?? 0) >= MAX_WATCHES} onClick={() => setDialog({ crop })}>
+          <button type="button" className="btn btn-primary" data-guide="price-follow" disabled={!!following || (watches?.length ?? 0) >= MAX_WATCHES} onClick={() => setDialog({ crop })}>
             {following ? `Following ${crop.name}` : `Follow ${crop.name}`}
           </button>
         )}

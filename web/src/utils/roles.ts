@@ -9,6 +9,7 @@ export const PERM = {
   pricesRecord: 'prices.record',
   auditView: 'audit.view',
   staffManage: 'staff.manage',
+  aiUse: 'ai.use',
   billingView: 'billing.view',
   dataExport: 'data.export',
 } as const;
@@ -45,6 +46,7 @@ export const STAFF_PERMISSIONS: { key: string; label: string; help: string }[] =
   { key: PERM.applicationsReview, label: 'Review applications', help: 'Approve or reject program applications' },
   { key: PERM.pricesRecord, label: 'Record market prices', help: 'Record daily crop prices' },
   { key: PERM.auditView, label: 'View audit trail', help: 'See who did what in this municipality' },
+  { key: PERM.aiUse, label: 'Use the AI assistant', help: 'Ask the assistant about the platform and this municipality (it never sees members’ personal data)' },
 ];
 
 export const PERMISSION_LABELS: Record<string, string> = Object.fromEntries(STAFF_PERMISSIONS.map((p) => [p.key, p.label]));
@@ -55,7 +57,7 @@ export const STAFF_PRESETS: { key: string; label: string; help: string; permissi
   { key: 'program_officer', label: 'Program officer', help: 'Runs programs and reviews applications', permissions: [PERM.programsManage, PERM.applicationsReview] },
   { key: 'price_encoder', label: 'Price encoder', help: 'Records market prices', permissions: [PERM.pricesRecord] },
   { key: 'viewer', label: 'Viewer', help: 'Can read the audit trail', permissions: [PERM.auditView] },
-  { key: 'full', label: 'Full staff access', help: 'Everything except managing staff', permissions: STAFF_PERMISSIONS.map((p) => p.key) },
+  { key: 'full', label: 'Full staff access', help: 'Everything except managing staff and the AI assistant', permissions: STAFF_PERMISSIONS.map((p) => p.key).filter((k) => k !== PERM.aiUse) },
 ];
 
 /**

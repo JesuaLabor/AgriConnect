@@ -543,7 +543,7 @@ export const GovernmentProgramsPage: React.FC = () => {
       <div className="programs-header-wrap" style={{ marginBottom: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
           <span style={{ fontSize: '26px' }}><Icon name="government" /></span>
-          <h1 className="programs-title" style={{ fontSize: '32px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
+          <h1 data-guide="programs-title" className="programs-title" style={{ fontSize: '32px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
             Government Cash Assistance & Grants
           </h1>
         </div>
@@ -1194,6 +1194,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                     ) : (
                       <button
                         onClick={() => handleStartApply(prog)}
+                        data-guide="program-apply"
                         className="btn btn-primary"
                         style={{
                           flex: 1.6,

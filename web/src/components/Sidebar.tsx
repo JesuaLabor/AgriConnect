@@ -604,6 +604,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   return (
                     <button
                       key={item.label}
+                      data-guide={`nav:${item.to}`}
                       onClick={() => {
                         onCloseMobile();
                         navigate(item.to);

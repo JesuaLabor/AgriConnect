@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { takeProgramDraft } from '../utils/agribot';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { programApi, listUploadErrorMessage } from '../api/program';
 import { api, getImageUrl } from '../api';
 import { useToast } from '../contexts/ToastContext';
@@ -25,6 +26,7 @@ const MUNICIPALITY_DEFAULT = 'All Municipalities';
 export const ManageGovernmentProgramsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { success, error: toastError } = useToast();
   const isLguStaff = isLguRole(user?.role);
   const assignedMunicipality = user?.municipality || '';
@@ -65,6 +67,26 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
   const [deadline, setDeadline] = useState(new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]);
   const [creating, setCreating] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [draftFromBot, setDraftFromBot] = useState(false);
+
+  // AgriBot may hand over a draft program. It is read once; the form opens filled in, and nothing is saved until the person
+  // reviews it and presses Create.
+  useEffect(() => {
+    if (!isLguStaff) return;
+    const draft = takeProgramDraft();
+    if (!draft) return;
+    setTitle(draft.title);
+    setDescription(draft.description ?? '');
+    if (draft.agency) setAgency(draft.agency);
+    setProgramType(draft.type);
+    if (draft.type === 'application') {
+      if (draft.eligibility?.length) setCriteria(draft.eligibility.join(', '));
+      if (draft.requiredDocuments?.length) setReqDocs(draft.requiredDocuments.join(', '));
+      if (draft.deadline) setDeadline(draft.deadline);
+    }
+    setShowCreateForm(true);
+    setDraftFromBot(true);
+  }, [isLguStaff, location.key]); // pressing the button while already on this page is a new navigation, with a new key
 
   // Program type and beneficiary-list PDF state
   const [programType, setProgramType] = useState<ProgramType>('application');
@@ -500,6 +522,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   });
                 }}
                 className={showCreateForm ? 'btn btn-secondary' : 'btn btn-primary'}
+                data-guide="program-new"
                 style={{
                   padding: '9px 16px',
                   borderRadius: '10px',
@@ -749,11 +772,16 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleCreateProgram}>
+              {draftFromBot && (
+                <div role="status" style={{ marginBottom: '14px', padding: '10px 12px', borderRadius: '10px', background: '#EAF6EE', border: '1px solid #BBF7D0', color: '#14532D', fontSize: '13px', fontWeight: 600 }}>
+                  AgriBot filled this in as a draft. Check every field before you press Create: nothing has been saved yet.
+                </div>
+              )}
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }} id="program-type-label">
                   How do farmers take part? *
                 </div>
-                <div role="radiogroup" aria-labelledby="program-type-label" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <div role="radiogroup" aria-labelledby="program-type-label" data-guide="program-type" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                   {([
                     ['beneficiary_list', <><Icon name="file" /> Beneficiary list (subsidy)</>, 'Attach a PDF of the farmers who receive it. No application form.'],
                     ['application', <><Icon name="note" /> Application required (training, etc.)</>, 'Farmers apply and you review each application.'],
@@ -796,6 +824,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Free Certified Rice Seeds 2026"
+                    data-guide="program-title"
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
                   />
                 </div>
@@ -1033,6 +1062,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   <input
                     type="date"
                     required
+                    data-guide="program-deadline"
                     value={deadline}
                     onChange={(e) => setDeadline(e.target.value)}
                     style={{ width: '100%', padding: '8px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
@@ -1045,6 +1075,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 type="submit"
                 disabled={creating || uploadingImage}
                 className="btn btn-primary"
+                data-guide="program-publish"
                 style={{ padding: '10px 22px', borderRadius: '10px', fontWeight: 800, fontSize: '13px' }}
               >
                 {creating || uploadingImage

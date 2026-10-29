@@ -7,6 +7,7 @@ import { useToast } from '../contexts/ToastContext';
 import { Icon } from '../components/Icon';
 import { LocationSelector } from '../components/LocationSelector';
 import { PilotBadge } from '../components/billing/BillingUi';
+import { AiPlatformPanel } from '../components/ai/AiPlatformPanel';
 import { SubscriptionPanel } from '../components/billing/SubscriptionPanel';
 import { FormField, InviteOutcome, Modal, StatusChip } from '../components/tenant/TenantUi';
 import { saveBlob } from '../utils/download';
@@ -372,6 +373,8 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
           <button type="button" className="btn btn-secondary" onClick={() => setConfirming(null)}>Keep it as is</button>
         </div>
       )}
+
+      <AiPlatformPanel tenantId={t.id} />
 
       <h3 style={{ fontSize: '14px', fontWeight: 800, margin: '18px 0 8px 0' }}>Data export</h3>
       <p style={{ margin: '0 0 8px', fontSize: '13px', color: 'var(--color-text-secondary, #64748B)' }}>A zip of spreadsheet files with this municipality's team, programs, applications, prices, audit trail and billing statements. Available for 30 days after a cancellation.</p>

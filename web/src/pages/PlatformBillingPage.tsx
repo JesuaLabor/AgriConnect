@@ -22,13 +22,13 @@ const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repea
 
 interface PlanForm {
   code: string; name: string; description: string; appliesTo: Plan['appliesTo'];
-  monthly: string; annual: string; seats: string; extra: string; months: string; active: boolean; sort: string; pilot: boolean;
+  monthly: string; annual: string; seats: string; extra: string; months: string; active: boolean; sort: string; pilot: boolean; ai: boolean;
 }
 
 const formOf = (p?: Plan): PlanForm => ({
   code: p?.code ?? '', name: p?.name ?? '', description: p?.description ?? '', appliesTo: p?.appliesTo ?? 'any',
   monthly: pesoInput(p?.monthlyCentavos ?? 0), annual: pesoInput(p?.annualCentavos ?? 0), seats: String(p?.seatsIncluded ?? 5),
-  extra: pesoInput(p?.extraSeatMonthlyCentavos ?? 0), months: String(p?.annualMonths ?? 10), active: p?.active ?? true, sort: String(p?.sort ?? 10), pilot: p?.pilot ?? false,
+  extra: pesoInput(p?.extraSeatMonthlyCentavos ?? 0), months: String(p?.annualMonths ?? 10), active: p?.active ?? true, sort: String(p?.sort ?? 10), pilot: p?.pilot ?? false, ai: p ? !(p.disabledFeatures ?? []).includes('ai_assistant') : false, // a new plan leaves the assistant out
 });
 
 const PlanModal: React.FC<{ plan?: Plan; onClose: () => void; onSaved: () => void }> = ({ plan, onClose, onSaved }) => {
@@ -48,7 +48,7 @@ const PlanModal: React.FC<{ plan?: Plan; onClose: () => void; onSaved: () => voi
     }
     const payload: PlanPayload = {
       name: f.name.trim(), description: f.description.trim(), appliesTo: f.appliesTo, monthlyCentavos: monthly, annualCentavos: annual,
-      seatsIncluded: Number(f.seats), extraSeatMonthlyCentavos: extra, annualMonths: Number(f.months), active: f.active, sort: Number(f.sort) || 0,
+      seatsIncluded: Number(f.seats), extraSeatMonthlyCentavos: extra, annualMonths: Number(f.months), aiAssistant: f.ai, active: f.active, sort: Number(f.sort) || 0,
     };
     setBusy(true);
     try {
@@ -89,6 +89,9 @@ const PlanModal: React.FC<{ plan?: Plan; onClose: () => void; onSaved: () => voi
         <FormField label="Description" htmlFor="pl-desc"><input id="pl-desc" className="form-input" value={f.description} maxLength={300} onChange={(e) => set({ description: e.target.value })} /></FormField>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, fontWeight: 600 }}>
           <input type="checkbox" checked={f.active} onChange={(e) => set({ active: e.target.checked })} /> Offered to new tenants
+        </label>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, fontWeight: 600, marginTop: 8 }}>
+          <input type="checkbox" checked={f.ai} onChange={(e) => set({ ai: e.target.checked })} /> Includes the AI assistant
         </label>
         {problem && <div role="alert" style={{ margin: '10px 0', padding: '10px 12px', borderRadius: 10, background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', fontSize: 13, fontWeight: 600 }}>{problem}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Sidebar } from './Sidebar';
 import { HeaderBar } from './HeaderBar';
 import { MobileBottomNav } from './MobileBottomNav';
+import { AgriBotLauncher } from './ai/AgriBotLauncher';
+import { GuideOverlay } from './ai/GuideOverlay';
 import { BreadcrumbTrail } from './BreadcrumbTrail';
 import { HelpSupportModal } from './HelpSupportModal';
 import { FarmerOnboardingModal } from './FarmerOnboardingModal';
@@ -57,6 +59,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
       {/* Mobile Bottom Navigation Bar */}
       <MobileBottomNav />
+      <AgriBotLauncher />
+      <GuideOverlay />
 
       {/* Modals & Prompts */}
       <HelpSupportModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />

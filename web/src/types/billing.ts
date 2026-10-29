@@ -15,6 +15,8 @@ export interface Plan {
   extraSeatMonthlyCentavos: number;
   annualMonths: number;
   pilot: boolean;
+  /** Features this plan leaves out (empty = all). */
+  disabledFeatures?: string[];
   active: boolean;
   sort: number;
 }
@@ -30,6 +32,7 @@ export interface PlanPayload {
   extraSeatMonthlyCentavos?: number;
   annualMonths?: number;
   pilot?: boolean;
+  aiAssistant?: boolean;
   active?: boolean;
   sort?: number;
 }

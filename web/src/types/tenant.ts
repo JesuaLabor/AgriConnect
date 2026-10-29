@@ -34,6 +34,8 @@ export interface TenantSummary extends Tenant {
   adminEmail?: string;
   /** Billing arrangement (Platform Admin only). */
   subscription: Subscription;
+  /** The Platform Admin switched the AI assistant off for this tenant. */
+  aiDisabled?: boolean;
 }
 
 export interface TenantMe {

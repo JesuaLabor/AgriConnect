@@ -385,7 +385,7 @@ export const ManageMarketPricesPage: React.FC = () => {
                 </FormField>
                 {outlier && <OutlierConfirm info={outlier} busy={saving} onConfirm={() => submit(null, true)} onChange={() => { setOutlier(null); document.getElementById('mp-price')?.focus(); }} />}
                 {formError && <div role="alert" style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '10px', background: '#FEF2F2', color: '#991B1B', fontSize: '13px', fontWeight: 600 }}>{formError}</div>}
-                <button type="submit" className="btn btn-primary btn-full" disabled={saving}>{saving ? 'Publishing…' : 'Publish price'}</button>
+                <button type="submit" className="btn btn-primary btn-full" data-guide="price-publish" disabled={saving}>{saving ? 'Publishing…' : 'Publish price'}</button>
               </form>
             </div>
           ) : isTeam ? (
