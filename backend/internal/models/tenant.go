@@ -57,9 +57,12 @@ type Tenant struct {
 	// Subscription is billing data; it never reaches the tenant's staff (the Platform Admin and the tenant admin read it
 	// through the billing endpoints).
 	Subscription `bson:",inline" json:"-"`
-	CreatedBy    bson.ObjectID `bson:"created_by,omitempty"   json:"createdBy,omitempty"`
-	CreatedAt    time.Time     `bson:"created_at"             json:"createdAt"`
-	UpdatedAt    time.Time     `bson:"updated_at"             json:"updatedAt"`
+	// AIDisabled is the Platform Admin's switch for the AI assistant of this tenant. Only the platform endpoint writes it, so
+	// a tenant admin saving their own AI settings cannot clear it.
+	AIDisabled bool          `bson:"ai_disabled,omitempty" json:"-"`
+	CreatedBy  bson.ObjectID `bson:"created_by,omitempty"   json:"createdBy,omitempty"`
+	CreatedAt  time.Time     `bson:"created_at"             json:"createdAt"`
+	UpdatedAt  time.Time     `bson:"updated_at"             json:"updatedAt"`
 }
 
 // Subscription is a tenant's billing arrangement. PlanCode empty means no plan has been assigned yet.
@@ -152,6 +155,7 @@ type TenantSummary struct {
 	AdminEmail      string `json:"adminEmail,omitempty"`
 	// Subscription is shown to the Platform Admin only (TenantMe never carries it).
 	Subscription Subscription `json:"subscription"`
+	AIDisabled   bool         `json:"aiDisabled"`
 }
 
 // TenantMe is what a tenant user sees about their own tenant (GET /api/tenant/me).

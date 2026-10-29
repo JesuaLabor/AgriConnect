@@ -11,6 +11,15 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 )
 
+// globalMiddleware is the chain every request goes through. It is a function so a test can prove that none of it hides
+// http.Flusher, which the AI chat's server-sent events need.
+func globalMiddleware(corsOrigins string) []func(http.Handler) http.Handler {
+	return []func(http.Handler) http.Handler{
+		chimiddleware.Logger, chimiddleware.Recoverer, chimiddleware.RequestID, chimiddleware.RealIP,
+		middleware.AuditMeta, middleware.SecurityHeaders, middleware.CORS(corsOrigins),
+	}
+}
+
 // New creates and configures the application router with all routes and middleware.
 func New(
 	authHandler *handler.AuthHandler,
@@ -36,6 +45,7 @@ func New(
 	billingHandler *handler.BillingHandler,
 	exportHandler *handler.ExportHandler,
 	jobsHandler *handler.JobsHandler,
+	aiHandler *handler.AIHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -43,13 +53,7 @@ func New(
 	r := chi.NewRouter()
 
 	// Global middleware
-	r.Use(chimiddleware.Logger)
-	r.Use(chimiddleware.Recoverer)
-	r.Use(chimiddleware.RequestID)
-	r.Use(chimiddleware.RealIP)
-	r.Use(middleware.AuditMeta)
-	r.Use(middleware.SecurityHeaders)
-	r.Use(middleware.CORS(corsOrigins))
+	r.Use(globalMiddleware(corsOrigins)...)
 
 	// Health check
 	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
@@ -85,6 +89,8 @@ func New(
 		r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
 
 		// Plans, subscriptions and invoices (billing statements).
+		r.Get("/tenants/{id}/ai", aiHandler.PlatformState)
+		r.Put("/tenants/{id}/ai", aiHandler.PlatformSwitch)
 		r.Get("/billing/settings", billingHandler.Settings)
 		r.Get("/plans", billingHandler.ListPlans)
 		r.Post("/plans", billingHandler.CreatePlan)
@@ -117,6 +123,15 @@ func New(
 
 		r.Get("/me", tenantHandler.Me)
 		r.With(middleware.RateLimit(4, time.Hour)).Get("/export", exportHandler.Own) // the service lets only the tenant admin through
+		// The AI connection is the Municipal/City Admin's alone (the service checks staff.manage as well).
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.RequireRole(models.RoleTenantAdmin))
+			r.Get("/ai/settings", aiHandler.GetSettings)
+			r.Put("/ai/settings", aiHandler.SaveSettings)
+			r.Delete("/ai/settings", aiHandler.RemoveSettings)
+			r.With(middleware.RateLimit(10, time.Minute)).Post("/ai/test", aiHandler.TestConnection)
+			r.Get("/ai/usage", aiHandler.Usage)
+		})
 		r.Get("/staff", tenantHandler.ListStaff)
 		r.Post("/staff", tenantHandler.CreateStaff)
 		r.Put("/staff/{id}", tenantHandler.UpdateStaff)
@@ -136,6 +151,20 @@ func New(
 
 		r.Get("/", billingHandler.MyBilling)
 		r.Get("/invoices/{id}", billingHandler.GetInvoice)
+	})
+
+	// The AI assistant: the admin, staff the admin allowed (ai.use) and members of the roles the admin switched on; the service checks which. Answers stream as server-sent events.
+	r.Route("/api/ai", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleTenantAdmin, models.RoleLGUStaff, models.RoleFarmer, models.RoleBuyer, models.RoleSupplier))
+
+		r.Get("/status", aiHandler.Status)
+		r.Post("/consent", aiHandler.AcceptConsent)
+		r.Delete("/consent", aiHandler.WithdrawConsent)
+		r.With(middleware.RateLimit(60, time.Minute)).Post("/chat", aiHandler.Chat)
+		r.Get("/conversations", aiHandler.Conversations)
+		r.Get("/conversations/{id}", aiHandler.Conversation)
+		r.Delete("/conversations/{id}", aiHandler.DeleteConversation)
 	})
 
 	// Scheduled jobs: called by the scheduler with a shared secret; the route answers 404 unless JOBS_SECRET is set.

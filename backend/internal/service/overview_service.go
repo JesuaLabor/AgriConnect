@@ -32,7 +32,11 @@ type OverviewService struct {
 	plans    *repository.PlanRepository // optional; the revenue and jobs tiles need them (SetBilling)
 	invoices *repository.InvoiceRepository
 	jobs     *JobsService
+	ai       *AISettingsService
 }
+
+// SetAI lets the overview show how many tenants use the assistant.
+func (s *OverviewService) SetAI(a *AISettingsService) { s.ai = a }
 
 // SetBilling lets the overview show revenue and the last scheduled job run.
 func (s *OverviewService) SetBilling(plans *repository.PlanRepository, invoices *repository.InvoiceRepository, jobs *JobsService) {
@@ -183,6 +187,11 @@ func (s *OverviewService) build(ctx context.Context) (*models.PlatformOverview, 
 
 	if err := s.billing(ctx, o, tenants, staff, now); err != nil {
 		return nil, err
+	}
+	if s.ai != nil {
+		if o.AI, err = s.ai.Overview(ctx); err != nil {
+			return nil, err
+		}
 	}
 
 	for i := 0; i < overviewActiveDays; i++ {

@@ -34,7 +34,13 @@ type Plan struct {
 	// AnnualMonths is how many months of extra seats an annual invoice charges (10 = two months free).
 	AnnualMonths int `bson:"annual_months" json:"annualMonths"`
 	// Pilot plans are free, have no end date, are assigned only by the Platform Admin and never produce invoices.
-	Pilot     bool      `bson:"pilot"      json:"pilot"`
+	Pilot bool `bson:"pilot" json:"pilot"`
+	// DisabledFeatures lists the features this plan does not include. Empty means every feature, so older plans, the pilot
+	// and tenants with no plan need no migration.
+	DisabledFeatures []string `bson:"disabled_features,omitempty" json:"disabledFeatures"`
+	// AIDecided marks a plan whose AI setting was chosen on purpose (seeded, or set by the Platform Admin). Plans without it get
+	// the assistant excluded once, by the startup migration.
+	AIDecided bool      `bson:"ai_decided,omitempty" json:"-"`
 	Active    bool      `bson:"active"     json:"active"`
 	Sort      int       `bson:"sort"       json:"sort"`
 	CreatedAt time.Time `bson:"created_at" json:"createdAt"`
@@ -53,8 +59,19 @@ type PlanRequest struct {
 	ExtraSeatMonthlyCents *int64  `json:"extraSeatMonthlyCentavos,omitempty"`
 	AnnualMonths          *int    `json:"annualMonths,omitempty"`
 	Pilot                 *bool   `json:"pilot,omitempty"`
+	AIAssistant           *bool   `json:"aiAssistant,omitempty"` // false switches the AI assistant off for tenants on this plan
 	Active                *bool   `json:"active,omitempty"`
 	Sort                  *int    `json:"sort,omitempty"`
+}
+
+// Allows reports whether the plan includes a feature.
+func (p *Plan) Allows(feature string) bool {
+	for _, f := range p.DisabledFeatures {
+		if f == feature {
+			return false
+		}
+	}
+	return true
 }
 
 // QuoteLine is one row of a price breakdown.

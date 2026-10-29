@@ -97,7 +97,7 @@ func (s *TenantService) staffSeats(ctx context.Context, tenantID bson.ObjectID) 
 }
 
 func (s *TenantService) summary(ctx context.Context, t *models.Tenant) (models.TenantSummary, error) {
-	sum := models.TenantSummary{Tenant: *t, EffectiveStatus: t.EffectiveStatus(time.Now()), Subscription: t.Subscription}
+	sum := models.TenantSummary{Tenant: *t, EffectiveStatus: t.EffectiveStatus(time.Now()), Subscription: t.Subscription, AIDisabled: t.AIDisabled}
 	var err error
 	if sum.StaffCount, err = s.staffSeats(ctx, t.ID); err != nil {
 		return sum, err
@@ -520,7 +520,7 @@ func (s *TenantService) Me(ctx context.Context, actorID string) (*models.TenantM
 	}
 	perms := actor.Permissions
 	if actor.Role == models.RoleTenantAdmin {
-		perms = append(append([]string{}, models.StaffPermissions...), models.PermStaffManage, models.PermBillingView, models.PermDataExport)
+		perms = append(append([]string{}, models.StaffPermissions...), models.PermStaffManage, models.PermBillingView, models.PermDataExport, models.PermAIUse)
 	}
 	if perms == nil {
 		perms = []string{}

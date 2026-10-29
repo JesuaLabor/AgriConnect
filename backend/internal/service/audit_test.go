@@ -29,7 +29,7 @@ type auditEnv struct {
 	inv   *InviteService
 	chat  *ChatService
 
-	tenants         *repository.TenantRepository
+	tenants          *repository.TenantRepository
 	tenantA, tenantB *models.Tenant
 
 	super, staffA, staffA2, staffB, noRegion *models.User
@@ -584,7 +584,15 @@ func TestAuditLimitIsCapped(t *testing.T) {
 	}
 }
 
-func newAnalyticsRepo(e *auditEnv) *repository.AnalyticsRepository { return repository.NewAnalyticsRepository(e.db) }
-func newProgRepo(e *auditEnv) *repository.ProgramRepository       { return repository.NewProgramRepository(e.db) }
-func newPriceRepo(e *auditEnv) *repository.PriceRepository        { return repository.NewPriceRepository(e.db) }
-func newCommunityRepo(e *auditEnv) *repository.CommunityRepository { return repository.NewCommunityRepository(e.db) }
+func newAnalyticsRepo(e *auditEnv) *repository.AnalyticsRepository {
+	return repository.NewAnalyticsRepository(e.db)
+}
+func newProgRepo(e *auditEnv) *repository.ProgramRepository {
+	return repository.NewProgramRepository(e.db)
+}
+func newPriceRepo(e *auditEnv) *repository.PriceRepository {
+	return repository.NewPriceRepository(e.db)
+}
+func newCommunityRepo(e *auditEnv) *repository.CommunityRepository {
+	return repository.NewCommunityRepository(e.db)
+}

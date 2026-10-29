@@ -33,12 +33,45 @@ type BillingConfig struct {
 }
 
 // defaultPlans are the placeholder prices; the Platform Admin edits them. They are inserted only into an empty catalog.
-var defaultPlans = []models.Plan{
+var defaultPlans = withoutAI([]models.Plan{
 	{Code: models.PlanPilot, Name: "Pilot (free)", Description: "Free pilot for testing. No end date, no seat limit; the Platform Admin can stop it at any time.", AppliesTo: "any", Pilot: true, Active: true, Sort: 1},
 	{Code: "starter", Name: "Starter", Description: "Small municipalities", AppliesTo: "municipality", MonthlyCentavos: 2_500_00, AnnualCentavos: 25_000_00, SeatsIncluded: 3, ExtraSeatMonthlyCents: 300_00, AnnualMonths: 10, Active: true, Sort: 2},
 	{Code: "standard", Name: "Standard", Description: "Municipalities", AppliesTo: "municipality", MonthlyCentavos: 5_000_00, AnnualCentavos: 50_000_00, SeatsIncluded: 5, ExtraSeatMonthlyCents: 300_00, AnnualMonths: 10, Active: true, Sort: 3},
 	{Code: "city", Name: "City", Description: "Cities", AppliesTo: "city", MonthlyCentavos: 12_000_00, AnnualCentavos: 120_000_00, SeatsIncluded: 15, ExtraSeatMonthlyCents: 400_00, AnnualMonths: 10, Active: true, Sort: 4},
 	{Code: models.PlanLegacy, Name: "Legacy", Description: "Tenants created before plans existed. Not offered to new tenants.", AppliesTo: "any", Active: false, Sort: 9},
+})
+
+// withoutAI marks plans as not including the AI assistant (a decision taken on purpose: for now it is not part of the plans;
+// the Platform Admin can include it per plan).
+func withoutAI(plans []models.Plan) []models.Plan {
+	for i := range plans {
+		plans[i].DisabledFeatures, plans[i].AIDecided = []string{models.AIFeature}, true
+	}
+	return plans
+}
+
+// MigratePlanFeatures leaves the AI assistant out of plans that existed before the setting did. It runs once per plan: a plan the
+// Platform Admin has decided on (AIDecided) is never touched. Idempotent.
+func (s *BillingService) MigratePlanFeatures(ctx context.Context) (int, error) {
+	all, err := s.plans.List(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, p := range all {
+		if p.AIDecided {
+			continue
+		}
+		disabled := p.DisabledFeatures
+		if p.Allows(models.AIFeature) {
+			disabled = append(append([]string{}, disabled...), models.AIFeature)
+		}
+		if err := s.plans.Update(ctx, p.Code, bson.M{"disabled_features": disabled, "ai_decided": true}); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }
 
 // BillingService manages plans, subscriptions and invoices (Platform Admin) and shows a tenant its own billing.
@@ -166,7 +199,7 @@ func (s *BillingService) CreatePlan(ctx context.Context, actorID string, req mod
 	if !planCodeRe.MatchString(code) {
 		return nil, errors.New("plan code must be 2 to 30 lower-case letters, digits, - or _, starting with a letter")
 	}
-	p := &models.Plan{Code: code, AppliesTo: "any", AnnualMonths: 10, Active: true}
+	p := &models.Plan{Code: code, AppliesTo: "any", AnnualMonths: 10, Active: true, DisabledFeatures: []string{models.AIFeature}, AIDecided: true}
 	applyPlanRequest(p, req)
 	if err := validatePlan(p); err != nil {
 		return nil, err
@@ -210,6 +243,19 @@ func applyPlanRequest(p *models.Plan, req models.PlanRequest) {
 	if req.Active != nil {
 		p.Active = *req.Active
 	}
+	if req.AIAssistant != nil {
+		p.AIDecided = true
+		rest := p.DisabledFeatures[:0:0]
+		for _, f := range p.DisabledFeatures {
+			if f != models.AIFeature {
+				rest = append(rest, f)
+			}
+		}
+		if !*req.AIAssistant {
+			rest = append(rest, models.AIFeature)
+		}
+		p.DisabledFeatures = rest
+	}
 	if req.Sort != nil {
 		p.Sort = *req.Sort
 	}
@@ -248,13 +294,14 @@ func (s *BillingService) UpdatePlan(ctx context.Context, actorID, code string, r
 	diff("extraSeat", money(before.ExtraSeatMonthlyCents), money(p.ExtraSeatMonthlyCents))
 	diff("annualMonths", fmt.Sprint(before.AnnualMonths), fmt.Sprint(p.AnnualMonths))
 	diff("active", fmt.Sprint(before.Active), fmt.Sprint(p.Active))
+	diff("aiAssistant", fmt.Sprint(before.Allows(models.AIFeature)), fmt.Sprint(p.Allows(models.AIFeature)))
 	if len(changes) == 0 && before.Description == p.Description && before.Sort == p.Sort {
 		return p, nil
 	}
 	if err := s.plans.Update(ctx, code, bson.M{
 		"name": p.Name, "description": p.Description, "applies_to": p.AppliesTo, "monthly_centavos": p.MonthlyCentavos,
 		"annual_centavos": p.AnnualCentavos, "seats_included": p.SeatsIncluded, "extra_seat_monthly_centavos": p.ExtraSeatMonthlyCents,
-		"annual_months": p.AnnualMonths, "active": p.Active, "sort": p.Sort,
+		"annual_months": p.AnnualMonths, "active": p.Active, "sort": p.Sort, "disabled_features": p.DisabledFeatures, "ai_decided": p.AIDecided,
 	}); err != nil {
 		return nil, err
 	}

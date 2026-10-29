@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"math"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/router"
+	"github.com/agriconnect/backend/internal/secret"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/agriconnect/backend/internal/storage"
 	"github.com/joho/godotenv"
@@ -109,9 +111,24 @@ func main() {
 		VATBps:          int(math.Round(cfg.BillingVATPercent * 100)),
 		Seller:          models.InvoiceSeller{Name: cfg.SellerName, Address: cfg.SellerAddress, TIN: cfg.SellerTIN, PaymentInstructions: cfg.PaymentInstructions},
 	})
+	// AI assistant: each municipality brings its own provider key, encrypted with AI_KEY_ENCRYPTION_KEY. Without that key the
+	// assistant stays off.
+	keyRing, err := secret.NewRing(cfg.AIKeyEncryptionKey, cfg.AIKeyEncryptionKeyOld)
+	if err != nil && !errors.Is(err, secret.ErrNotConfigured) {
+		log.Fatal("❌ ", err)
+	}
+	if keyRing == nil {
+		log.Println("ℹ️  AI_KEY_ENCRYPTION_KEY is not set: the AI assistant is off")
+	}
+	aiRepo := repository.NewAIRepository(db)
+	aiSettingsService := service.NewAISettingsService(aiRepo, tenantRepo, planRepo, userRepo, auditService, tenantService,
+		service.AIConfig{Enabled: cfg.AIEnabled, Ring: keyRing, MaxDailyTokens: cfg.AIMaxDailyTokens, RetentionDays: cfg.AIRetentionDays, AllowPrivate: cfg.AIAllowPrivateURLs})
+	aiService := service.NewAIService(aiRepo, aiSettingsService, tenantService, adminService, programService, priceService, auditService, billingService)
+
 	jobRunRepo := repository.NewJobRunRepository(db)
-	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService))
+	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService))
 	overviewService.SetBilling(planRepo, invoiceRepo, jobsService)
+	overviewService.SetAI(aiSettingsService)
 	exportService := service.NewExportService(tenantService, repository.NewExportRepository(db), invoiceRepo, auditService)
 
 	// Seed Super Admin user if not exists
@@ -128,6 +145,9 @@ func main() {
 	// Fill the plan catalog with the placeholder plans (only if it is empty) and give legacy tenants their plan code.
 	if _, err := billingService.SeedPlans(context.Background()); err != nil {
 		log.Printf("❌ Plan seeding failed: %v\n", err)
+	}
+	if _, err := billingService.MigratePlanFeatures(context.Background()); err != nil {
+		log.Printf("❌ Plan feature migration failed: %v\n", err)
 	}
 	if _, err := billingService.MigrateTenantPlans(context.Background()); err != nil {
 		log.Printf("❌ Tenant plan migration failed: %v\n", err)
@@ -175,6 +195,7 @@ func main() {
 	billingHandler := handler.NewBillingHandler(billingService)
 	exportHandler := handler.NewExportHandler(exportService)
 	jobsHandler := handler.NewJobsHandler(jobsService, cfg.JobsSecret)
+	aiHandler := handler.NewAIHandler(aiSettingsService, aiService)
 
 	// Build router
 	r := router.New(
@@ -201,6 +222,7 @@ func main() {
 		billingHandler,
 		exportHandler,
 		jobsHandler,
+		aiHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

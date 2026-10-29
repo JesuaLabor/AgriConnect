@@ -55,6 +55,11 @@ const (
 	AuditInvoiceVoid    = "invoice.void"
 	AuditBillingRemind  = "billing.reminder"
 	AuditTenantExport   = "tenant.export"
+	AuditAIConnect      = "ai.connect"
+	AuditAIUpdate       = "ai.update"
+	AuditAIDisconnect   = "ai.disconnect"
+	AuditAITest         = "ai.test"
+	AuditAISwitch       = "ai.platform_switch"
 )
 
 // Audit outcomes.

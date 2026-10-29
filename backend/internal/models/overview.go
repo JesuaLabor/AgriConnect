@@ -12,6 +12,7 @@ type PlatformOverview struct {
 	Queues      QueueOverview    `json:"queues"`
 	Billing     BillingOverview  `json:"billing"`
 	Jobs        JobsOverview     `json:"jobs"`
+	AI          AIOverview       `json:"ai"`
 }
 
 // TenantOverview counts tenants by the status that is enforced (an ended trial counts as suspended).

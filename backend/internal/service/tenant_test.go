@@ -914,7 +914,7 @@ func TestMigrateToTenants(t *testing.T) {
 	if g := get(q1); g.Role != models.RoleTenantAdmin || g.TenantID != tn.ID || len(g.Permissions) != 0 {
 		t.Errorf("oldest staff: %+v", g)
 	}
-	if g := get(q2); g.Role != models.RoleLGUStaff || len(g.Permissions) != len(models.StaffPermissions) {
+	if g := get(q2); g.Role != models.RoleLGUStaff || len(g.Permissions) != len(models.PermissionPresets["full"]) || containsStr(g.Permissions, models.PermAIUse) { // migrated staff get the full preset, which never includes the AI assistant
 		t.Errorf("second staff: %+v", g)
 	}
 	if g := get(q3); g.Role != models.RoleLGUStaff || g.Status != models.StatusPending || g.TenantID != tn.ID {

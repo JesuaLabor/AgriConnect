@@ -55,6 +55,15 @@ type Config struct {
 	// JobsSecret protects POST /api/internal/jobs/run; empty disables the route.
 	JobsSecret string
 
+	// AI assistant. Tenants bring their own provider key; it is encrypted with AIKeyEncryptionKey (32 random bytes, base64).
+	// Without it the assistant stays off. AIAllowPrivateURLs lifts the address guard and exists for tests only.
+	AIEnabled             bool
+	AIKeyEncryptionKey    string
+	AIKeyEncryptionKeyOld string
+	AIMaxDailyTokens      int
+	AIRetentionDays       int
+	AIAllowPrivateURLs    bool
+
 	// Optional bootstrap Super Admin; seeding is skipped unless both are set.
 	SeedAdminEmail    string
 	SeedAdminPassword string
@@ -63,26 +72,26 @@ type Config struct {
 // Load reads configuration from environment variables with sensible defaults.
 func Load() *Config {
 	cfg := &Config{
-		MongoURI:          getEnv("MONGO_URI", "mongodb://localhost:27017"),
-		DBName:            getEnv("DB_NAME", "agriconnect"),
-		JWTSecret:         getEnv("JWT_SECRET", ""),
-		JWTExpiryHrs:      getEnvInt("JWT_EXPIRY_HOURS", 24),
-		Port:              getEnv("PORT", "8080"),
-		UploadDir:         getEnv("UPLOAD_DIR", "./uploads"),
-		R2AccountID:       getEnv("R2_ACCOUNT_ID", ""),
-		R2AccessKeyID:     getEnv("R2_ACCESS_KEY_ID", ""),
-		R2SecretAccessKey: getEnv("R2_SECRET_ACCESS_KEY", ""),
-		R2BucketName:      getEnv("R2_BUCKET_NAME", ""),
-		R2PublicURL:       getEnv("R2_PUBLIC_URL", ""),
-		CloudinaryCloudName: getEnv("CLOUDINARY_CLOUD_NAME", ""),
-		CloudinaryAPIKey:    getEnv("CLOUDINARY_API_KEY", ""),
-		CloudinaryAPISecret: getEnv("CLOUDINARY_API_SECRET", ""),
-		BrevoAPIKey:       getEnv("BREVO_API_KEY", ""),
-		AppBaseURL:        getEnv("APP_BASE_URL", "http://localhost:5173"),
-		MemberAppURL:      getEnv("MEMBER_APP_URL", ""),
-		CORSOrigins:       getEnv("CORS_ORIGINS", ""),
-		AuditRetentionDays: getEnvInt("AUDIT_RETENTION_DAYS", 0),
-		ProgramListMaxMB:   getEnvInt("PROGRAM_LIST_MAX_MB", 10),
+		MongoURI:               getEnv("MONGO_URI", "mongodb://localhost:27017"),
+		DBName:                 getEnv("DB_NAME", "agriconnect"),
+		JWTSecret:              getEnv("JWT_SECRET", ""),
+		JWTExpiryHrs:           getEnvInt("JWT_EXPIRY_HOURS", 24),
+		Port:                   getEnv("PORT", "8080"),
+		UploadDir:              getEnv("UPLOAD_DIR", "./uploads"),
+		R2AccountID:            getEnv("R2_ACCOUNT_ID", ""),
+		R2AccessKeyID:          getEnv("R2_ACCESS_KEY_ID", ""),
+		R2SecretAccessKey:      getEnv("R2_SECRET_ACCESS_KEY", ""),
+		R2BucketName:           getEnv("R2_BUCKET_NAME", ""),
+		R2PublicURL:            getEnv("R2_PUBLIC_URL", ""),
+		CloudinaryCloudName:    getEnv("CLOUDINARY_CLOUD_NAME", ""),
+		CloudinaryAPIKey:       getEnv("CLOUDINARY_API_KEY", ""),
+		CloudinaryAPISecret:    getEnv("CLOUDINARY_API_SECRET", ""),
+		BrevoAPIKey:            getEnv("BREVO_API_KEY", ""),
+		AppBaseURL:             getEnv("APP_BASE_URL", "http://localhost:5173"),
+		MemberAppURL:           getEnv("MEMBER_APP_URL", ""),
+		CORSOrigins:            getEnv("CORS_ORIGINS", ""),
+		AuditRetentionDays:     getEnvInt("AUDIT_RETENTION_DAYS", 0),
+		ProgramListMaxMB:       getEnvInt("PROGRAM_LIST_MAX_MB", 10),
 		BillingPricesConfirmed: getEnv("BILLING_PRICES_CONFIRMED", "") == "true",
 		BillingVATPercent:      getEnvFloat("BILLING_VAT_PERCENT", 0),
 		SellerName:             getEnv("SELLER_NAME", "AgriConnect"),
@@ -90,11 +99,23 @@ func Load() *Config {
 		SellerTIN:              getEnv("SELLER_TIN", ""),
 		PaymentInstructions:    getEnv("PAYMENT_INSTRUCTIONS", ""),
 		JobsSecret:             getEnv("JOBS_SECRET", ""),
-		SeedAdminEmail:    getEnv("SEED_ADMIN_EMAIL", ""),
-		SeedAdminPassword: getEnv("SEED_ADMIN_PASSWORD", ""),
+		AIEnabled:              getEnv("AI_ENABLED", "true") != "false",
+		AIKeyEncryptionKey:     getEnv("AI_KEY_ENCRYPTION_KEY", ""),
+		AIKeyEncryptionKeyOld:  getEnv("AI_KEY_ENCRYPTION_KEY_PREVIOUS", ""),
+		AIMaxDailyTokens:       getEnvInt("AI_MAX_DAILY_TOKENS", 1_000_000),
+		AIRetentionDays:        getEnvInt("AI_CONVERSATION_RETENTION_DAYS", 90),
+		AIAllowPrivateURLs:     getEnv("AI_ALLOW_PRIVATE_URLS", "") == "true",
+		SeedAdminEmail:         getEnv("SEED_ADMIN_EMAIL", ""),
+		SeedAdminPassword:      getEnv("SEED_ADMIN_PASSWORD", ""),
 	}
 	if cfg.BillingVATPercent < 0 || cfg.BillingVATPercent > 100 {
 		cfg.BillingVATPercent = 0
+	}
+	if cfg.AIMaxDailyTokens < 10_000 {
+		cfg.AIMaxDailyTokens = 1_000_000
+	}
+	if cfg.AIRetentionDays < 1 || cfg.AIRetentionDays > 730 {
+		cfg.AIRetentionDays = 90
 	}
 	if cfg.ProgramListMaxMB < 1 || cfg.ProgramListMaxMB > 100 {
 		cfg.ProgramListMaxMB = 10

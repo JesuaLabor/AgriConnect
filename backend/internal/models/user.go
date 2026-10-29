@@ -86,6 +86,9 @@ type User struct {
 	// the Platform Admin's activity counts use it.
 	LastLoginAt *time.Time `bson:"last_login_at,omitempty" json:"-"`
 
+	// AIConsent is a member's acceptance of the AI assistant notice. Internal: never sent to clients.
+	AIConsent *AIConsent `bson:"ai_consent,omitempty" json:"-"`
+
 	IsVerified bool      `bson:"is_verified"             json:"isVerified"`
 	Status     string    `bson:"status"                  json:"status"`
 	CreatedAt  time.Time `bson:"created_at"              json:"createdAt"`

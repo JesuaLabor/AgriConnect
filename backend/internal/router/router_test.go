@@ -1,12 +1,15 @@
 package router
 
 import (
+	"bufio"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/agriconnect/backend/internal/handler"
+	"github.com/go-chi/chi/v5"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -24,7 +27,7 @@ func token(t *testing.T, role string) string {
 // The audit route must reject anonymous and non-privileged callers and expose no write method.
 // Handlers are nil except the audit one: only auth/RBAC (which run before the handler) are exercised.
 func TestAuditRouteAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewAuditHandler(nil), nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewAuditHandler(nil), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 
 	do := func(method, authz string) int {
 		req := httptest.NewRequest(method, "/api/audit-logs", nil)
@@ -56,7 +59,7 @@ func TestAuditRouteAccessControl(t *testing.T) {
 // Beneficiary-list routes: anonymous callers are refused, and only staff/admin may change a list.
 // Handlers are nil: only auth and role checks, which run before the handler, are exercised.
 func TestProgramListRouteAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, authz string) int {
 		req := httptest.NewRequest(method, "/api/programs/507f1f77bcf86cd799439011/list", nil)
 		if authz != "" {
@@ -83,7 +86,7 @@ func TestProgramListRouteAccessControl(t *testing.T) {
 // Platform routes are for the Platform Admin only; /api/tenant is for a tenant's own team only. Handlers are
 // nil: only auth and role checks, which run before the handler, are exercised.
 func TestTenantRoutesAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, path, authz string) int {
 		req := httptest.NewRequest(method, path, nil)
 		if authz != "" {
@@ -127,7 +130,7 @@ func TestTenantRoutesAccessControl(t *testing.T) {
 // municipality's team edits prices (the Platform Admin may only delete). Handlers are nil: only auth and role
 // checks, which run before the handler, are exercised.
 func TestCropAndPriceRoutesAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, path, authz string) int {
 		req := httptest.NewRequest(method, path, nil)
 		if authz != "" {
@@ -200,7 +203,7 @@ func TestCropAndPriceRoutesAccessControl(t *testing.T) {
 // The jobs route is for the scheduler only: it does not exist without JOBS_SECRET and needs the secret otherwise.
 func TestJobsRouteNeedsTheSecret(t *testing.T) {
 	call := func(secretSet, header string) int {
-		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, secretSet), secret, t.TempDir(), "")
+		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, secretSet), nil, secret, t.TempDir(), "")
 		req := httptest.NewRequest("POST", "/api/internal/jobs/run", nil)
 		if header != "" {
 			req.Header.Set("X-Jobs-Secret", header)
@@ -218,13 +221,85 @@ func TestJobsRouteNeedsTheSecret(t *testing.T) {
 		}
 	}
 	for _, role := range []string{"super_admin", "tenant_admin"} { // a user token is not the scheduler's secret
-		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, "s3cret"), secret, t.TempDir(), "")
+		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, "s3cret"), nil, secret, t.TempDir(), "")
 		req := httptest.NewRequest("POST", "/api/internal/jobs/run", nil)
 		req.Header.Set("Authorization", "Bearer "+token(t, role))
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s token: %d, want 401", role, rec.Code)
+		}
+	}
+}
+
+// The chat streams server-sent events, so no global middleware may hide http.Flusher: the first event must reach the client
+// while the handler is still working.
+func TestGlobalMiddlewareKeepsStreamingWorking(t *testing.T) {
+	r := chi.NewRouter()
+	r.Use(globalMiddleware("")...)
+	release := make(chan struct{})
+	r.Get("/stream", func(w http.ResponseWriter, req *http.Request) {
+		fl, ok := w.(http.Flusher)
+		if !ok {
+			t.Error("a middleware hides http.Flusher")
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("event: delta\ndata: {}\n\n"))
+		fl.Flush()
+		<-release
+	})
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+	res, err := http.Get(srv.URL + "/stream")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	line, err := bufio.NewReader(res.Body).ReadString('\n') // arrives while the handler is still blocked
+	close(release)
+	if err != nil || !strings.HasPrefix(line, "event: delta") {
+		t.Errorf("first event not streamed: %q %v", line, err)
+	}
+}
+
+// The AI routes: the admin's connection is the Municipal/City Admin's alone, the assistant is for the admin and staff, and
+// the Platform Admin's switch is the Platform Admin's alone. Handlers are nil: only auth and role checks run.
+func TestAIRoutesAccessControl(t *testing.T) {
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	do := func(method, path, authz string) int {
+		req := httptest.NewRequest(method, path, nil)
+		if authz != "" {
+			req.Header.Set("Authorization", "Bearer "+authz)
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	const id = "507f1f77bcf86cd799439011"
+	type route struct{ method, path string }
+	for name, tc := range map[string]struct {
+		routes []route
+		denied []string
+	}{
+		"connection": {[]route{{"GET", "/api/tenant/ai/settings"}, {"PUT", "/api/tenant/ai/settings"}, {"DELETE", "/api/tenant/ai/settings"}, {"POST", "/api/tenant/ai/test"}, {"GET", "/api/tenant/ai/usage"}},
+			[]string{"farmer", "buyer", "supplier", "lgu_staff", "super_admin"}},
+		// members are let in by the router (the service checks that the admin switched their role on); the Platform Admin never is
+		"assistant": {[]route{{"GET", "/api/ai/status"}, {"POST", "/api/ai/chat"}, {"POST", "/api/ai/consent"}, {"DELETE", "/api/ai/consent"}, {"GET", "/api/ai/conversations"}, {"GET", "/api/ai/conversations/" + id}, {"DELETE", "/api/ai/conversations/" + id}},
+			[]string{"super_admin"}},
+		"platform switch": {[]route{{"GET", "/api/platform/tenants/" + id + "/ai"}, {"PUT", "/api/platform/tenants/" + id + "/ai"}},
+			[]string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"}},
+	} {
+		for _, rt := range tc.routes {
+			if got := do(rt.method, rt.path, ""); got != http.StatusUnauthorized {
+				t.Errorf("%s: anonymous %s %s: %d, want 401", name, rt.method, rt.path, got)
+			}
+			for _, role := range tc.denied {
+				if got := do(rt.method, rt.path, token(t, role)); got != http.StatusForbidden {
+					t.Errorf("%s: %s %s %s: %d, want 403", name, role, rt.method, rt.path, got)
+				}
+			}
 		}
 	}
 }

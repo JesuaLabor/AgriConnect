@@ -169,3 +169,19 @@ func (r *UserRepository) UpdateStatus(ctx context.Context, id bson.ObjectID, sta
 		"is_verified": isVerified,
 	})
 }
+
+// SetAIConsent records (or, with nil, removes) a member's acceptance of the AI assistant notice.
+func (r *UserRepository) SetAIConsent(ctx context.Context, id bson.ObjectID, c *models.AIConsent) error {
+	update := bson.M{"$unset": bson.M{"ai_consent": ""}}
+	if c != nil {
+		update = bson.M{"$set": bson.M{"ai_consent": c}}
+	}
+	res, err := r.coll.UpdateByID(ctx, id, update)
+	if err != nil {
+		return fmt.Errorf("update ai consent: %w", err)
+	}
+	if res.MatchedCount == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
