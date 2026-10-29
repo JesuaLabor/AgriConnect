@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+//Test
+
 func TestTenantKeyIgnoresCaseAndSpacing(t *testing.T) {
 	if TenantKey(" Region X ", "Bukidnon", "Malaybalay  City") != TenantKey("region x", "BUKIDNON", "malaybalay city") {
 		t.Error("keys differ by case/spacing")
