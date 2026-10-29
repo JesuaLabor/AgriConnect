@@ -11,6 +11,10 @@ export interface User {
   province?: string;
   municipality?: string;
   barangay?: string;
+  regionCode?: string;
+  provinceCode?: string;
+  municipalityCode?: string;
+  barangayCode?: string;
   address?: string;
   photoUrl?: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -33,6 +37,8 @@ export interface RegisterPayload {
   province?: string;
   municipality?: string;
   barangay?: string;
+  /** PSGC code of the most specific place chosen; the server fills the names and codes of every level from it. */
+  locationCode?: string;
 }
 
 export interface LoginPayload {
@@ -48,5 +54,7 @@ export interface UpdateProfilePayload {
   province?: string;
   municipality?: string;
   barangay?: string;
+  /** PSGC code of the most specific place chosen; the server fills the names and codes of every level from it. */
+  locationCode?: string;
   address?: string;
 }

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { User, LoginPayload, RegisterPayload, AuthResponse } from '../types/auth';
 import { api, setToken } from '../api';
+import { prefetchOwnArea } from '../api/location';
 
 const TOKEN_KEY = 'agriconnect_token';
 
@@ -42,6 +43,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
     }
   }, []);
+
+  // Keep the lists of the person's own area on the device, so the profile and registration pickers work offline.
+  useEffect(() => {
+    if (user) prefetchOwnArea(user);
+  }, [user?.id, user?.municipalityCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const persistToken = (t: string) => {
     localStorage.setItem(TOKEN_KEY, t);

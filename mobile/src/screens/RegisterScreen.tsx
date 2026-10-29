@@ -3,12 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import type { Role } from '../types/auth';
 import { Spinner } from '../components/Spinner';
-import {
-  getRegions,
-  getProvinces,
-  getMunicipalities,
-  getBarangays,
-} from '../data/philippineLocations';
+import { LocationPicker } from '../components/LocationPicker';
 import { Icon } from '../components/Icon';
 
 const roles: { role: Role; label: string; icon: React.ReactNode; desc: string }[] = [
@@ -16,12 +11,6 @@ const roles: { role: Role; label: string; icon: React.ReactNode; desc: string }[
   { role: 'buyer', label: 'Buyer', icon: <Icon name="package" />, desc: 'Source fresh crops from local farms' },
   { role: 'supplier', label: 'Supplier', icon: <Icon name="store" />, desc: 'Sell seeds, fertilizers & machinery' },
 ];
-
-const ALL_REGIONS = getRegions();
-const DEFAULT_REGION = 'Region X - Northern Mindanao';
-const DEFAULT_PROV = 'Bukidnon';
-const DEFAULT_MUN = 'Malaybalay City';
-const DEFAULT_BAR = 'Aglayan';
 
 export const RegisterScreen: React.FC = () => {
   const { register } = useAuth();
@@ -31,48 +20,16 @@ export const RegisterScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [region, setRegion] = useState(DEFAULT_REGION);
-  const [province, setProvince] = useState(DEFAULT_PROV);
-  const [municipality, setMunicipality] = useState(DEFAULT_MUN);
-  const [barangay, setBarangay] = useState(DEFAULT_BAR);
+  const [region, setRegion] = useState('');
+  const [province, setProvince] = useState('');
+  const [municipality, setMunicipality] = useState('');
+  const [barangay, setBarangay] = useState('');
+  const [locationCode, setLocationCode] = useState('');
 
   const [role, setRole] = useState<Role>('farmer');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [submittedPending, setSubmittedPending] = useState(false);
-
-  const provinces = getProvinces(region);
-  const municipalities = getMunicipalities(region, province);
-  const barangays = getBarangays(region, province, municipality);
-
-  const handleRegionChange = (newRegion: string) => {
-    const provs = getProvinces(newRegion);
-    const newProv = provs[0] || '';
-    const muns = getMunicipalities(newRegion, newProv);
-    const newMun = muns[0] || '';
-    const bars = getBarangays(newRegion, newProv, newMun);
-
-    setRegion(newRegion);
-    setProvince(newProv);
-    setMunicipality(newMun);
-    setBarangay(bars[0] || '');
-  };
-
-  const handleProvinceChange = (newProv: string) => {
-    const muns = getMunicipalities(region, newProv);
-    const newMun = muns[0] || '';
-    const bars = getBarangays(region, newProv, newMun);
-
-    setProvince(newProv);
-    setMunicipality(newMun);
-    setBarangay(bars[0] || '');
-  };
-
-  const handleMunicipalityChange = (newMun: string) => {
-    const bars = getBarangays(region, province, newMun);
-    setMunicipality(newMun);
-    setBarangay(bars[0] || '');
-  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,11 +39,14 @@ export const RegisterScreen: React.FC = () => {
     if (password.length < 8) {
       setError('Password must be at least 8 characters.'); return;
     }
+    if (!locationCode || !municipality || !barangay) {
+      setError('Please choose your region, city or municipality, and barangay.'); return;
+    }
     setError('');
     setLoading(true);
 
     try {
-      const res = await register({ email, password, role, firstName, lastName, region, province, municipality, barangay });
+      const res = await register({ email, password, role, firstName, lastName, region, province, municipality, barangay, locationCode });
       if (res.token) {
         navigate('/dashboard');
       } else {
@@ -197,65 +157,19 @@ export const RegisterScreen: React.FC = () => {
             <Icon name="location" /> Your LGU Jurisdiction
           </div>
 
-          {/* 1. Region */}
-          <div className="field">
-            <label className="label" htmlFor="reg-region">1. Region</label>
-            <select
-              id="reg-region"
-              className="input"
-              value={region}
-              onChange={(e) => handleRegionChange(e.target.value)}
-            >
-              {ALL_REGIONS.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* 2. Province */}
-          <div className="field">
-            <label className="label" htmlFor="reg-province">2. Province</label>
-            <select
-              id="reg-province"
-              className="input"
-              value={province}
-              onChange={(e) => handleProvinceChange(e.target.value)}
-            >
-              {provinces.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* 3. Municipality */}
-          <div className="field">
-            <label className="label" htmlFor="reg-municipality">3. Municipality / City</label>
-            <select
-              id="reg-municipality"
-              className="input"
-              value={municipality}
-              onChange={(e) => handleMunicipalityChange(e.target.value)}
-            >
-              {municipalities.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* 4. Barangay */}
-          <div className="field">
-            <label className="label" htmlFor="reg-barangay">4. Barangay</label>
-            <select
-              id="reg-barangay"
-              className="input"
-              value={barangay}
-              onChange={(e) => setBarangay(e.target.value)}
-            >
-              {barangays.map((b) => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
-          </div>
+          <LocationPicker
+            region={region}
+            province={province}
+            municipality={municipality}
+            barangay={barangay}
+            onChange={(n, code) => {
+              setRegion(n.region);
+              setProvince(n.province);
+              setMunicipality(n.municipality);
+              setBarangay(n.barangay);
+              setLocationCode(code);
+            }}
+          />
         </div>
 
         <div className="field">
