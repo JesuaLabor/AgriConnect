@@ -425,7 +425,7 @@ export const CropCatalogPage: React.FC = () => {
           ) : (
             <div style={{ display: 'grid', gap: 10 }}>
               {pending.map((r) => (
-                <div key={r.id} className="cc-row">
+                <div key={r.id} className="cc-row" data-testid="catalog-row">
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                     <strong>{r.name}</strong>
                     <div style={{ fontSize: 12, color: 'var(--color-text-secondary, #64748B)', marginTop: 2 }}>

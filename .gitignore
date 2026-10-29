@@ -14,3 +14,8 @@ mobile/android/build/
 mobile/android/app/build/
 mobile/android/app/src/main/assets/public/
 mobile/*.apk
+
+# Playwright
+e2e/test-results/
+e2e/playwright-report/
+e2e/.auth/

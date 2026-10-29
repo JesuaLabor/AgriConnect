@@ -1,0 +1,78 @@
+// Starts a throwaway stack (API on its own database, built web app) and runs the Playwright tests against it.
+//   npm test                      uses MONGO_URI (default mongodb://localhost:27017)
+//   E2E_CHANNEL=chrome npm test   uses the installed Chrome instead of the downloaded Chromium
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const API_PORT = process.env.E2E_API_PORT ?? '8091';
+const WEB_PORT = process.env.E2E_WEB_PORT ?? '4181';
+const apiUrl = `http://localhost:${API_PORT}`;
+const webUrl = `http://localhost:${WEB_PORT}`;
+const dbName = `e2e_${Date.now()}`;
+const mongo = process.env.MONGO_URI ?? 'mongodb://localhost:27017';
+const work = mkdtempSync(join(tmpdir(), 'agri-e2e-'));
+const children = [];
+
+const run = (cmd, args, opts) => {
+  const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts });
+  if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed`);
+};
+const waitFor = async (url, what) => {
+  for (let i = 0; i < 80; i++) {
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`${what} did not start at ${url}`);
+};
+const stop = () => {
+  for (const c of children) c.kill();
+  try {
+    spawnSync('mongosh', ['--quiet', mongo + '/' + dbName, '--eval', 'db.dropDatabase()'], { stdio: 'ignore' });
+  } catch {
+    /* mongosh is optional: CI discards the database */
+  }
+  rmSync(work, { recursive: true, force: true });
+};
+
+let code = 1;
+try {
+  console.log('building the API and the web app...');
+  run('go', ['build', '-o', join(work, 'api'), './cmd/api/main.go'], { cwd: join(root, 'backend') });
+  run('npx', ['vite', 'build', '--outDir', join(work, 'web'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'web'), env: { ...process.env, VITE_API_URL: apiUrl } });
+
+  const api = spawn(join(work, 'api'), [], {
+    cwd: join(root, 'backend'),
+    stdio: process.env.E2E_VERBOSE ? 'inherit' : 'ignore', // the request log is noise (set E2E_VERBOSE=1 to see it)
+    env: {
+      ...process.env, MONGO_URI: mongo, DB_NAME: dbName, PORT: API_PORT, UPLOAD_DIR: join(work, 'uploads'),
+      JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-1234', APP_BASE_URL: webUrl, CORS_ORIGINS: webUrl,
+      SEED_ADMIN_EMAIL: 'e2e-admin@agriconnect.local', SEED_ADMIN_PASSWORD: 'E2e-Admin-Pass-1', BREVO_API_KEY: '',
+    },
+  });
+  children.push(api);
+  await waitFor(`${apiUrl}/api/health`, 'the API');
+
+  const preview = spawn('npx', ['vite', 'preview', '--outDir', join(work, 'web'), '--port', WEB_PORT, '--strictPort'], { cwd: join(root, 'web'), stdio: 'ignore' });
+  children.push(preview);
+  await waitFor(webUrl, 'the web app');
+
+  const test = spawnSync('npx', ['playwright', 'test', ...process.argv.slice(2)], {
+    cwd: dirname(fileURLToPath(import.meta.url)),
+    stdio: 'inherit',
+    env: { ...process.env, E2E_API_URL: apiUrl, E2E_WEB_URL: webUrl },
+  });
+  code = test.status ?? 1;
+} catch (e) {
+  console.error(String(e));
+} finally {
+  stop();
+}
+process.exit(code);

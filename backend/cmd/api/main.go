@@ -89,6 +89,10 @@ func main() {
 	inviteService := service.NewInviteService(resetTokenRepo, emailService, cfg.AppBaseURL, cfg.MemberAppURL)
 	tenantService := service.NewTenantService(tenantRepo, userRepo, inviteService, auditService)
 	tenantService.SetBackfillRepos(programRepo, priceRepo)
+	priceWatchRepo := repository.NewPriceWatchRepository(db)
+	priceAlertService := service.NewPriceAlertService(priceWatchRepo, priceRepo, cropRepo, userRepo, notifRepo)
+	priceService.SetAlerts(priceAlertService)
+	overviewService := service.NewOverviewService(repository.NewOverviewRepository(db), tenantRepo, userRepo, cropRequestRepo, priceRepo)
 	cropService := service.NewCropService(cropRepo, priceRepo, cropRequestRepo, userRepo, tenantRepo, notifRepo, auditService)
 	notifService := service.NewNotificationService(notifRepo)
 	chatService := service.NewChatService(chatRepo, userRepo, notifRepo)
@@ -130,6 +134,8 @@ func main() {
 	auditHandler := handler.NewAuditHandler(auditService)
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	cropHandler := handler.NewCropHandler(cropService)
+	priceWatchHandler := handler.NewPriceWatchHandler(priceAlertService)
+	overviewHandler := handler.NewOverviewHandler(overviewService)
 
 	// Build router
 	r := router.New(
@@ -149,6 +155,8 @@ func main() {
 		auditHandler,
 		tenantHandler,
 		cropHandler,
+		priceWatchHandler,
+		overviewHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

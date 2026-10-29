@@ -13,7 +13,6 @@ Agri marketplace/community platform: produce listings, supply, prices, financial
   - Config via `backend/.env` (see `.env.example`). Uploads in `backend/uploads`.
 - `web/` — Vite + React 19 + TS web app (`pages/`, `components/`, `contexts/`, `api/`). Port 5173.
 - `mobile/` — Vite + React 18 PWA (`screens/`, `components/`, `contexts/`, `db/` Dexie offline store, `api/`). Port 5174. Despite the name, it is not Expo/React Native.
-- `packages/api-client/` — shared TS API client, currently NOT imported by web or mobile (they have their own `src/api/`). Undecided: adopt or delete.
 - `render.yaml` — Render deploy (Docker backend, Singapore; `MONGO_URI` set in dashboard).
 
 ## Run / build
@@ -34,6 +33,11 @@ Agri marketplace/community platform: produce listings, supply, prices, financial
 
 ## Crop catalog and price governance
 `models/crop.go` (categories fixed server-side, units, `NormalizeCropKey`), `repository/{crop,crop_request,price}_repository.go`, `service/{crop_service,crop_migration,price_service}.go`, `handler/{crop,price}_handler.go`. Collections `crops` (unique multikey index on `keys`), `crop_requests` (partial unique index: one pending per tenant+key), `market_prices` (+ `crop_id`, `edited`, soft-delete `deleted_at`). Routes: public `GET /api/crops`; Platform Admin `/api/platform/crops[...]` and `PUT /api/crop-requests/{id}/approve|reject`; staff `POST/GET /api/crop-requests`, `PUT/DELETE /api/market-prices/{id}`. Prices list/latest accept `cropId`, `tenantId`. Web: `pages/CropCatalogPage.tsx`, `components/CropPicker.tsx`, `components/crop/RequestCropModal.tsx`, `pages/ManageMarketPricesPage.tsx`; crop emoji are data (`web/src/data/cropEmoji.ts` is in the emoji guard's data list).
+
+Price quality (`service/price_quality.go`, `components/prices/{PriceHint,EditedNote,BulkPriceEntry}.tsx`): outlier check via `checkOutlier` (median computed in Go from `PriceRepository.RecentPrices`, constants at the top of the file), `Reference` endpoint, edit snapshot fields on `MarketPrice`, bulk entry `CreatePriceRecordsBulk` (per-row results; table draft kept in localStorage).
+
+## Price alerts, overview, export, e2e
+`models/price_watch.go`, `repository/price_watch_repository.go`, `service/price_alert_service.go` (hooked from `PriceService` via `SetAlerts`), `handler/price_watch_handler.go`; web `components/prices/PriceAlerts.tsx`, mobile `screens/PricesScreen.tsx`. Overview: `service/overview_service.go`, `repository/overview_repository.go`, web `components/PlatformOverview.tsx`. Audit export: `service/audit_export.go` (shares `filterConds` with `List`). Browser tests: `e2e/` (Playwright, `run-stack.mjs` starts the stack; helpers in `e2e/helpers`).
 
 ## Audit trail
 `models/audit.go`, `repository/audit_repository.go` (insert-only), `service/audit_service.go` (`Log`, `List`), `handler/audit_handler.go`, `middleware/auditmeta.go`. Services call `s.audit.Log(ctx, actor, entry)` after a privileged action succeeds (nil-safe, never fails the caller). Tenant staff (with `audit.view`) see only their tenant's entries (`tenant_id`; entries written before tenants are matched by the tenant's place); the Platform Admin sees all and may filter by tenant. Web page: `web/src/pages/AuditTrailPage.tsx`.

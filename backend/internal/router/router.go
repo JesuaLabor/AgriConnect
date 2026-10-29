@@ -29,6 +29,8 @@ func New(
 	auditHandler *handler.AuditHandler,
 	tenantHandler *handler.TenantHandler,
 	cropHandler *handler.CropHandler,
+	priceWatchHandler *handler.PriceWatchHandler,
+	overviewHandler *handler.OverviewHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -65,6 +67,7 @@ func New(
 		r.Use(middleware.JWTAuth(jwtSecret))
 		r.Use(middleware.RequireRole(models.RoleSuperAdmin))
 
+		r.Get("/overview", overviewHandler.Get)
 		r.Get("/tenants", tenantHandler.ListTenants)
 		r.Post("/tenants", tenantHandler.CreateTenant)
 		r.Get("/tenants/{id}", tenantHandler.GetTenant)
@@ -120,6 +123,7 @@ func New(
 		r.Use(middleware.RequireRole(models.RoleSuperAdmin, models.RoleLGUStaff, models.RoleTenantAdmin))
 
 		r.Get("/", auditHandler.ListAuditLogs)
+		r.With(middleware.RateLimit(5, time.Minute)).Get("/export", auditHandler.ExportAuditLogs)
 	})
 
 	// Notification routes
@@ -203,15 +207,28 @@ func New(
 		r.With(middleware.RequireRole(models.RoleSuperAdmin)).Put("/{id}/reject", cropHandler.Reject)
 	})
 
+	// Price alerts: members follow a crop and are notified when its price moves.
+	r.Route("/api/price-watches", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleFarmer, models.RoleBuyer, models.RoleSupplier))
+
+		r.Get("/", priceWatchHandler.List)
+		r.Post("/", priceWatchHandler.Create)
+		r.Put("/{id}", priceWatchHandler.Update)
+		r.Delete("/{id}", priceWatchHandler.Delete)
+	})
+
 	// Market Price Monitoring routes
 	r.Route("/api/market-prices", func(r chi.Router) {
 		r.Get("/", priceHandler.ListHistory)
 		r.Get("/latest", priceHandler.GetLatestPrice)
+		r.Get("/reference", priceHandler.Reference)
 
 		// LGU staff / Admin role can record daily crop prices
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(jwtSecret))
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin)).Post("/", priceHandler.CreateRecord)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin), middleware.RateLimit(10, time.Minute)).Post("/bulk", priceHandler.CreateBulk)
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin)).Put("/{id}", priceHandler.UpdateRecord)
 			// The Platform Admin may hide a wrong record, never create or edit one.
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Delete("/{id}", priceHandler.DeleteRecord)
