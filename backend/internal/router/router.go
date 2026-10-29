@@ -27,6 +27,8 @@ func New(
 	uploadHandler *handler.UploadHandler,
 	chatHandler *handler.ChatHandler,
 	auditHandler *handler.AuditHandler,
+	tenantHandler *handler.TenantHandler,
+	cropHandler *handler.CropHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -55,12 +57,55 @@ func New(
 		r.Post("/login", authHandler.Login)
 		r.Post("/forgot-password", authHandler.ForgotPassword)
 		r.Post("/reset-password", authHandler.ResetPassword)
+		r.Post("/accept-invite", authHandler.AcceptInvite)
+	})
+
+	// Platform Admin: subscribing municipalities and cities (tenants) and their first admins.
+	r.Route("/api/platform", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleSuperAdmin))
+
+		r.Get("/tenants", tenantHandler.ListTenants)
+		r.Post("/tenants", tenantHandler.CreateTenant)
+		r.Get("/tenants/{id}", tenantHandler.GetTenant)
+		r.Put("/tenants/{id}", tenantHandler.UpdateTenant)
+		r.Put("/tenants/{id}/status", tenantHandler.SetTenantStatus)
+		r.Get("/tenants/{id}/staff", tenantHandler.ListTenantStaff)
+		r.Post("/tenants/{id}/admin", tenantHandler.CreateTenantAdmin)
+		r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
+
+		// The crop catalog: only the Platform Admin writes it.
+		r.Get("/crops", cropHandler.ListAll)
+		r.Post("/crops", cropHandler.Create)
+		r.Get("/crops/unmatched", cropHandler.ListUnmatched)
+		r.Post("/crops/unmatched/assign", cropHandler.AssignUnmatched)
+		r.Put("/crops/{id}", cropHandler.Update)
+		r.Put("/crops/{id}/retire", cropHandler.Retire)
+		r.Put("/crops/{id}/reactivate", cropHandler.Reactivate)
+	})
+
+	// A tenant's own team: its staff, and invitations for its farmers, buyers and suppliers.
+	r.Route("/api/tenant", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleTenantAdmin, models.RoleLGUStaff))
+
+		r.Get("/me", tenantHandler.Me)
+		r.Get("/staff", tenantHandler.ListStaff)
+		r.Post("/staff", tenantHandler.CreateStaff)
+		r.Put("/staff/{id}", tenantHandler.UpdateStaff)
+		r.Get("/invites", tenantHandler.ListInvites)
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.RateLimit(30, time.Minute)) // invites send emails
+			r.Post("/invites", tenantHandler.InviteMember)
+			r.Post("/invites/bulk", tenantHandler.BulkInvite)
+			r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
+		})
 	})
 
 	// Admin / LGU account management routes
 	r.Route("/api/admin", func(r chi.Router) {
 		r.Use(middleware.JWTAuth(jwtSecret))
-		r.Use(middleware.RequireRole(models.RoleSuperAdmin, models.RoleLGUStaff))
+		r.Use(middleware.RequireRole(models.RoleSuperAdmin, models.RoleLGUStaff, models.RoleTenantAdmin))
 
 		r.Get("/users", adminHandler.ListUsers)
 		r.Put("/users/{id}/approve", adminHandler.ApproveUser)
@@ -72,7 +117,7 @@ func New(
 	// Audit trail (read-only; there is deliberately no write route)
 	r.Route("/api/audit-logs", func(r chi.Router) {
 		r.Use(middleware.JWTAuth(jwtSecret))
-		r.Use(middleware.RequireRole(models.RoleSuperAdmin, models.RoleLGUStaff))
+		r.Use(middleware.RequireRole(models.RoleSuperAdmin, models.RoleLGUStaff, models.RoleTenantAdmin))
 
 		r.Get("/", auditHandler.ListAuditLogs)
 	})
@@ -145,6 +190,19 @@ func New(
 		})
 	})
 
+	// Crop catalog (public read) and crop requests from municipalities.
+	r.Get("/api/crops", cropHandler.ListActive)
+	r.Route("/api/crop-requests", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin))
+
+		r.Get("/", cropHandler.ListRequests)
+		r.With(middleware.RateLimit(10, time.Minute)).Post("/", cropHandler.CreateRequest)
+		r.With(middleware.RequireRole(models.RoleSuperAdmin)).Get("/pending-count", cropHandler.PendingCount)
+		r.With(middleware.RequireRole(models.RoleSuperAdmin)).Put("/{id}/approve", cropHandler.Approve)
+		r.With(middleware.RequireRole(models.RoleSuperAdmin)).Put("/{id}/reject", cropHandler.Reject)
+	})
+
 	// Market Price Monitoring routes
 	r.Route("/api/market-prices", func(r chi.Router) {
 		r.Get("/", priceHandler.ListHistory)
@@ -153,7 +211,10 @@ func New(
 		// LGU staff / Admin role can record daily crop prices
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(jwtSecret))
-			r.With(middleware.RequireRole(models.RoleLGUStaff)).Post("/", priceHandler.CreateRecord)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin)).Post("/", priceHandler.CreateRecord)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin)).Put("/{id}", priceHandler.UpdateRecord)
+			// The Platform Admin may hide a wrong record, never create or edit one.
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Delete("/{id}", priceHandler.DeleteRecord)
 		})
 	})
 
@@ -182,14 +243,14 @@ func New(
 
 			// Beneficiary list PDF: view is checked per program in the service; changes are staff/admin only.
 			r.Get("/{id}/list", programHandler.DownloadList)
-			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Put("/{id}/list", programHandler.UploadList)
-			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Delete("/{id}/list", programHandler.RemoveList)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Put("/{id}/list", programHandler.UploadList)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Delete("/{id}/list", programHandler.RemoveList)
 
 			// LGU / Admin endpoints
-			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Post("/", programHandler.CreateProgram)
-			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Put("/{id}/status", programHandler.UpdateProgramStatus)
-			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Get("/{id}/applications", programHandler.ListApplicationsByProgram)
-			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Put("/applications/{appId}/status", programHandler.ReviewApplication)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Post("/", programHandler.CreateProgram)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Put("/{id}/status", programHandler.UpdateProgramStatus)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Get("/{id}/applications", programHandler.ListApplicationsByProgram)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Put("/applications/{appId}/status", programHandler.ReviewApplication)
 		})
 	})
 
@@ -218,7 +279,7 @@ func New(
 	// LGU Regional Monitoring Dashboard routes
 	r.Route("/api/lgu", func(r chi.Router) {
 		r.Use(middleware.JWTAuth(jwtSecret))
-		r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleSuperAdmin)).Get("/dashboard", analyticsHandler.GetLGUDashboard)
+		r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Get("/dashboard", analyticsHandler.GetLGUDashboard)
 	})
 
 	// Chat routes

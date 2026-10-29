@@ -39,6 +39,7 @@ func (h *AuditHandler) ListAuditLogs(w http.ResponseWriter, r *http.Request) {
 		To:           qp.Get("to"),
 		Q:            qp.Get("q"),
 		Municipality: qp.Get("municipality"),
+		TenantID:     qp.Get("tenantId"),
 		Limit:        limit,
 		Cursor:       qp.Get("cursor"),
 	})

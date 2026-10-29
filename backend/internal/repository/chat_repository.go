@@ -138,13 +138,9 @@ func (r *ChatRepository) ListUserConversations(ctx context.Context, userID bson.
 }
 
 // ListLGUConversations returns conversations for LGU staff (direct chats + LGU municipal support threads).
-func (r *ChatRepository) ListLGUConversations(ctx context.Context, userID bson.ObjectID, municipality, province string) ([]models.Conversation, error) {
-	filter := bson.M{
-		"$or": []bson.M{
-			{"participant_ids": userID},
-			{"participants.role": string(models.RoleLGUStaff)},
-		},
-	}
+func (r *ChatRepository) ListLGUConversations(ctx context.Context, teamIDs []bson.ObjectID) ([]models.Conversation, error) {
+	// A tenant's team shares one inbox: every conversation that includes any member of that team.
+	filter := bson.M{"participant_ids": bson.M{"$in": teamIDs}}
 	opts := options.Find().SetSort(bson.M{"updated_at": -1}).SetLimit(50)
 
 	cursor, err := r.conversationCol.Find(ctx, filter, opts)

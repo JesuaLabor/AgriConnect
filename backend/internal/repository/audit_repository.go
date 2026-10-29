@@ -29,6 +29,7 @@ func (r *AuditRepository) ensureIndexes(retentionDays int) {
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "ts", Value: -1}, {Key: "_id", Value: -1}}},
 		{Keys: bson.D{{Key: "municipality", Value: 1}, {Key: "ts", Value: -1}}},
+		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "ts", Value: -1}}},
 		{Keys: bson.D{{Key: "actor_id", Value: 1}, {Key: "ts", Value: -1}}},
 		{Keys: bson.D{{Key: "action", Value: 1}, {Key: "ts", Value: -1}}},
 	})

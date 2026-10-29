@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log"
 	"net/http"
 	"time"
@@ -36,6 +37,64 @@ type brevoPayload struct {
 type brevoContact struct {
 	Name  string `json:"name,omitempty"`
 	Email string `json:"email"`
+}
+
+// Configured reports whether emails are really delivered (a Brevo API key is set).
+func (s *EmailService) Configured() bool { return s != nil && s.apiKey != "" }
+
+// SendInviteEmail tells someone that a municipality created an AgriConnect account for them and links to
+// the page where they choose their own password. Without an API key it only logs (development).
+func (s *EmailService) SendInviteEmail(toEmail, toName, tenantName, roleLabel, link string) error {
+	if !s.Configured() {
+		log.Println("⚠️  BREVO_API_KEY not set — invite email to", toEmail, "not sent")
+		return nil
+	}
+	display := toName
+	if display == "" {
+		display = "there"
+	}
+	htmlBody := fmt.Sprintf(`<div style="font-family:Segoe UI,Roboto,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111827">
+<h2 style="color:#14532D;margin:0 0 16px">Welcome to AgriConnect</h2>
+<p>Hi %s,</p>
+<p>%s has created an AgriConnect account for you as <strong>%s</strong>. Choose your password to finish setting it up. This link expires in <strong>72 hours</strong> and works once.</p>
+<p style="margin:24px 0"><a href="%s" style="background:#166534;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700">Set my password</a></p>
+<p style="font-size:12px;color:#6B7280;word-break:break-all">If the button does not work, open this link: %s</p>
+<p style="font-size:12px;color:#9CA3AF">If you were not expecting this, you can ignore this email.</p>
+</div>`, html.EscapeString(display), html.EscapeString(tenantName), html.EscapeString(roleLabel), html.EscapeString(link), html.EscapeString(link))
+	return s.send(toEmail, toName, "Your AgriConnect account is ready", htmlBody)
+}
+
+// send posts one transactional email to Brevo.
+func (s *EmailService) send(toEmail, toName, subject, htmlBody string) error {
+	payload := brevoPayload{
+		Sender:      brevoContact{Name: s.senderName, Email: s.senderEmail},
+		To:          []brevoContact{{Name: toName, Email: toEmail}},
+		Subject:     subject,
+		HTMLContent: htmlBody,
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("marshal brevo payload: %w", err)
+	}
+	req, err := http.NewRequest("POST", "https://api.brevo.com/v3/smtp/email", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("create brevo request: %w", err)
+	}
+	req.Header.Set("accept", "application/json")
+	req.Header.Set("content-type", "application/json")
+	req.Header.Set("api-key", s.apiKey)
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return fmt.Errorf("brevo HTTP error: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		var errBody map[string]interface{}
+		_ = json.NewDecoder(resp.Body).Decode(&errBody)
+		return fmt.Errorf("brevo API error (HTTP %d): %v", resp.StatusCode, errBody)
+	}
+	log.Printf("📧 Email %q sent to %s via Brevo\n", subject, toEmail)
+	return nil
 }
 
 // SendPasswordResetEmail dispatches a branded password reset email via Brevo.

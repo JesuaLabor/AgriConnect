@@ -1,0 +1,181 @@
+package models
+
+import (
+	"strings"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+)
+
+// TenantType is what kind of local government the tenant is.
+type TenantType string
+
+const (
+	TenantMunicipality TenantType = "municipality"
+	TenantCity         TenantType = "city"
+)
+
+// Tenant subscription statuses. A trial past TrialEndsAt behaves as suspended (see EffectiveStatus).
+const (
+	TenantTrial     = "trial"
+	TenantActive    = "active"
+	TenantSuspended = "suspended"
+	TenantCancelled = "cancelled"
+)
+
+// ValidTenantStatus lists the statuses a Platform Admin may set.
+var ValidTenantStatus = map[string]bool{TenantTrial: true, TenantActive: true, TenantSuspended: true, TenantCancelled: true}
+
+// TenantContact is the municipality's contact person for the subscription.
+type TenantContact struct {
+	Name  string `bson:"name,omitempty"  json:"name,omitempty"`
+	Email string `bson:"email,omitempty" json:"email,omitempty"`
+	Phone string `bson:"phone,omitempty" json:"phone,omitempty"`
+}
+
+// Tenant is one subscribing municipality or city. Governance data (staff, approvals, programs,
+// prices, audit) is isolated per tenant; the marketplace stays platform-wide.
+type Tenant struct {
+	ID           bson.ObjectID `bson:"_id,omitempty"          json:"id"`
+	Name         string        `bson:"name"                   json:"name"`
+	Type         TenantType    `bson:"type"                   json:"type"`
+	Region       string        `bson:"region"                 json:"region"`
+	Province     string        `bson:"province,omitempty"     json:"province,omitempty"`
+	Municipality string        `bson:"municipality"           json:"municipality"`
+	// Key is the lower-cased region|province|municipality tuple; a unique index keeps one tenant per place.
+	Key         string        `bson:"key"                    json:"-"`
+	Status      string        `bson:"status"                 json:"status"`
+	Plan        string        `bson:"plan,omitempty"         json:"plan,omitempty"`
+	SeatLimit   int           `bson:"seat_limit"             json:"seatLimit"` // staff seats incl. the tenant admin; 0 = unlimited
+	TrialEndsAt *time.Time    `bson:"trial_ends_at,omitempty" json:"trialEndsAt,omitempty"`
+	ActivatedAt *time.Time    `bson:"activated_at,omitempty" json:"activatedAt,omitempty"`
+	SuspendedAt *time.Time    `bson:"suspended_at,omitempty" json:"suspendedAt,omitempty"`
+	Contact     TenantContact `bson:"contact"                json:"contact"`
+	CreatedBy   bson.ObjectID `bson:"created_by,omitempty"   json:"createdBy,omitempty"`
+	CreatedAt   time.Time     `bson:"created_at"             json:"createdAt"`
+	UpdatedAt   time.Time     `bson:"updated_at"             json:"updatedAt"`
+}
+
+// TenantKey builds the unique place key for a tenant (case and surrounding spaces are ignored).
+func TenantKey(region, province, municipality string) string {
+	n := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+	return n(region) + "|" + n(province) + "|" + n(municipality)
+}
+
+// EffectiveStatus is the status that is enforced: a trial that has ended counts as suspended.
+func (t *Tenant) EffectiveStatus(now time.Time) string {
+	if t.Status == TenantTrial && t.TrialEndsAt != nil && now.After(*t.TrialEndsAt) {
+		return TenantSuspended
+	}
+	return t.Status
+}
+
+// Usable reports whether the tenant's staff may use the platform (active, or a running trial).
+func (t *Tenant) Usable(now time.Time) bool {
+	s := t.EffectiveStatus(now)
+	return s == TenantActive || s == TenantTrial
+}
+
+// TenantAdminInput is the person who becomes the tenant's first Municipal/City Admin.
+type TenantAdminInput struct {
+	Email     string `json:"email"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Position  string `json:"position,omitempty"`
+}
+
+// CreateTenantRequest is the JSON body for POST /api/platform/tenants.
+type CreateTenantRequest struct {
+	Name         string            `json:"name"`
+	Type         TenantType        `json:"type"`
+	Region       string            `json:"region"`
+	Province     string            `json:"province"`
+	Municipality string            `json:"municipality"`
+	Plan         string            `json:"plan"`
+	SeatLimit    int               `json:"seatLimit"`
+	Status       string            `json:"status"`    // "trial" (default) or "active"
+	TrialDays    int               `json:"trialDays"` // default 30
+	Contact      TenantContact     `json:"contact"`
+	Admin        *TenantAdminInput `json:"admin,omitempty"`
+}
+
+// UpdateTenantRequest is the JSON body for PUT /api/platform/tenants/{id}. Nil fields are left unchanged.
+type UpdateTenantRequest struct {
+	Name            *string        `json:"name,omitempty"`
+	Plan            *string        `json:"plan,omitempty"`
+	SeatLimit       *int           `json:"seatLimit,omitempty"`
+	ExtendTrialDays *int           `json:"extendTrialDays,omitempty"`
+	Contact         *TenantContact `json:"contact,omitempty"`
+}
+
+// TenantStatusRequest is the JSON body for PUT /api/platform/tenants/{id}/status.
+type TenantStatusRequest struct {
+	Status string `json:"status"`
+	Note   string `json:"note,omitempty"`
+}
+
+// TenantSummary is a tenant with the counts the Platform Admin list needs.
+type TenantSummary struct {
+	Tenant
+	EffectiveStatus string `json:"effectiveStatus"`
+	StaffCount      int64  `json:"staffCount"`  // tenant admins + staff that may log in
+	MemberCount     int64  `json:"memberCount"` // farmers, buyers, suppliers
+	PendingCount    int64  `json:"pendingCount"`
+	AdminEmail      string `json:"adminEmail,omitempty"`
+}
+
+// TenantMe is what a tenant user sees about their own tenant (GET /api/tenant/me).
+type TenantMe struct {
+	Tenant          Tenant   `json:"tenant"`
+	EffectiveStatus string   `json:"effectiveStatus"`
+	SeatsUsed       int64    `json:"seatsUsed"`
+	Permissions     []string `json:"permissions"`
+}
+
+// CreateStaffRequest is the JSON body for POST /api/tenant/staff.
+type CreateStaffRequest struct {
+	Email       string   `json:"email"`
+	FirstName   string   `json:"firstName"`
+	LastName    string   `json:"lastName"`
+	Position    string   `json:"position,omitempty"`
+	Preset      string   `json:"preset,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+}
+
+// UpdateStaffRequest is the JSON body for PUT /api/tenant/staff/{id}.
+type UpdateStaffRequest struct {
+	FirstName   *string  `json:"firstName,omitempty"`
+	LastName    *string  `json:"lastName,omitempty"`
+	Position    *string  `json:"position,omitempty"` // empty string clears it
+	Preset      string   `json:"preset,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+}
+
+// InviteMemberRequest is one invited farmer, buyer or supplier.
+type InviteMemberRequest struct {
+	Email     string `json:"email"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Role      Role   `json:"role"`
+	Barangay  string `json:"barangay,omitempty"`
+}
+
+// BulkInviteRequest is the JSON body for POST /api/tenant/invites/bulk.
+type BulkInviteRequest struct {
+	Rows []InviteMemberRequest `json:"rows"`
+}
+
+// InviteResult reports what happened to one invite. InviteLink is set only when no email could be sent.
+type InviteResult struct {
+	Email      string `json:"email"`
+	Status     string `json:"status"` // "invited" or "failed"
+	Error      string `json:"error,omitempty"`
+	UserID     string `json:"userId,omitempty"`
+	InviteLink string `json:"inviteLink,omitempty"`
+}
+
+// AcceptInviteRequest is the JSON body for POST /api/auth/accept-invite.
+type AcceptInviteRequest struct {
+	Token    string `json:"token"`
+	Password string `json:"password"`
+}

@@ -13,6 +13,8 @@ type PasswordResetToken struct {
 	Token     string        `bson:"token"         json:"token"`
 	ExpiresAt time.Time     `bson:"expires_at"    json:"expiresAt"`
 	Used      bool          `bson:"used"          json:"used"`
+	// Purpose is "invite" for account-setup links; empty means a normal password reset.
+	Purpose   string        `bson:"purpose,omitempty" json:"-"`
 	CreatedAt time.Time     `bson:"created_at"    json:"createdAt"`
 }
 

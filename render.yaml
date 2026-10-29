@@ -21,6 +21,12 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         sync: false
+      - key: APP_BASE_URL
+        sync: false # web app URL; the links in staff invitation emails point here
+      - key: MEMBER_APP_URL
+        sync: false # optional: where invited farmers/buyers/suppliers open their link (e.g. the mobile PWA)
+      - key: BREVO_API_KEY
+        sync: false # invitation and password-reset emails; without it the inviter gets the link to share
       - key: SEED_ADMIN_EMAIL
         sync: false
       - key: SEED_ADMIN_PASSWORD

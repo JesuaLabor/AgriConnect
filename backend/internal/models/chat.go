@@ -33,6 +33,8 @@ type ConversationParticipant struct {
 	Name     string        `bson:"name"                json:"name"`
 	Role     Role          `bson:"role"                json:"role"`
 	PhotoURL string        `bson:"photo_url,omitempty" json:"photoUrl,omitempty"`
+	// Position is filled from the user's current profile whenever conversations are read (not stored).
+	Position string `bson:"-" json:"position,omitempty"`
 }
 
 // LastMessageSummary is stored on Conversation for rapid inbox rendering.

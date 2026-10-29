@@ -121,11 +121,52 @@ func (s *ChatService) FindOrCreateConversation(
 		conv, _ = s.chatRepo.GetConversationByID(ctx, conv.ID)
 	}
 
+	s.withPositions(ctx, []models.Conversation{*conv})
 	return conv, nil
 }
 
 // ListConversations returns all conversations for a user (or municipal inbox for LGU Staff).
 func (s *ChatService) ListConversations(ctx context.Context, userIDStr string) ([]models.Conversation, error) {
+	convs, err := s.listConversations(ctx, userIDStr)
+	if err != nil {
+		return nil, err
+	}
+	s.withPositions(ctx, convs)
+	return convs, nil
+}
+
+// withPositions fills each staff participant's current job title from their profile. It is best effort: the
+// title is a display label, so a failed lookup only leaves it out.
+func (s *ChatService) withPositions(ctx context.Context, convs []models.Conversation) {
+	var ids []bson.ObjectID
+	seen := map[bson.ObjectID]bool{}
+	for i := range convs {
+		for _, p := range convs[i].Participants {
+			if models.IsStaffRole(p.Role) && !seen[p.UserID] {
+				seen[p.UserID] = true
+				ids = append(ids, p.UserID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	users, err := s.userRepo.FindUsers(ctx, bson.M{"_id": bson.M{"$in": ids}})
+	if err != nil {
+		return
+	}
+	position := make(map[bson.ObjectID]string, len(users))
+	for i := range users {
+		position[users[i].ID] = users[i].Position
+	}
+	for i := range convs {
+		for j := range convs[i].Participants {
+			convs[i].Participants[j].Position = position[convs[i].Participants[j].UserID]
+		}
+	}
+}
+
+func (s *ChatService) listConversations(ctx context.Context, userIDStr string) ([]models.Conversation, error) {
 	uOID, err := bson.ObjectIDFromHex(userIDStr)
 	if err != nil {
 		return nil, fmt.Errorf("invalid user ID: %w", err)
@@ -133,8 +174,12 @@ func (s *ChatService) ListConversations(ctx context.Context, userIDStr string) (
 
 	currentUser, err := s.userRepo.FindByID(ctx, uOID)
 	if err == nil && currentUser != nil {
-		if currentUser.Role == models.RoleLGUStaff {
-			return s.chatRepo.ListLGUConversations(ctx, uOID, currentUser.Municipality, currentUser.Province)
+		if models.IsStaffRole(currentUser.Role) && !currentUser.TenantID.IsZero() {
+			ids, err := s.tenantTeamIDs(ctx, currentUser.TenantID)
+			if err != nil {
+				return nil, err
+			}
+			return s.chatRepo.ListLGUConversations(ctx, ids)
 		}
 		if currentUser.Role == models.RoleSuperAdmin {
 			return s.chatRepo.ListSuperAdminConversations(ctx, uOID)
@@ -169,11 +214,31 @@ func (s *ChatService) GetConversationByID(ctx context.Context, convIDStr, userID
 			break
 		}
 	}
-	if !isParticipant && currentUser != nil {
-		for _, part := range conv.Participants {
-			if part.Role == currentUser.Role {
-				isParticipant = true
-				break
+	// Beyond their own conversations, only two inboxes are shared: the Platform Admin's support threads, and
+	// a tenant team's inbox (conversations that include any member of the same tenant's team). Having the
+	// same role as a participant proves nothing.
+	if !isParticipant && currentUser != nil && currentUser.Status == models.StatusApproved {
+		switch {
+		case currentUser.Role == models.RoleSuperAdmin:
+			for _, part := range conv.Participants {
+				if part.Role == models.RoleSuperAdmin {
+					isParticipant = true
+					break
+				}
+			}
+		case models.IsStaffRole(currentUser.Role) && !currentUser.TenantID.IsZero():
+			team, err := s.tenantTeamIDs(ctx, currentUser.TenantID)
+			if err != nil {
+				return nil, err
+			}
+		inbox:
+			for _, p := range conv.ParticipantIDs {
+				for _, t := range team {
+					if p == t {
+						isParticipant = true
+						break inbox
+					}
+				}
 			}
 		}
 	}
@@ -181,7 +246,21 @@ func (s *ChatService) GetConversationByID(ctx context.Context, convIDStr, userID
 		return nil, ErrNotParticipant
 	}
 
+	s.withPositions(ctx, []models.Conversation{*conv})
 	return conv, nil
+}
+
+// tenantTeamIDs lists the accounts of a tenant's own team (its admins and LGU staff).
+func (s *ChatService) tenantTeamIDs(ctx context.Context, tenantID bson.ObjectID) ([]bson.ObjectID, error) {
+	team, err := s.userRepo.FindUsers(ctx, bson.M{"tenant_id": tenantID, "role": bson.M{"$in": []models.Role{models.RoleTenantAdmin, models.RoleLGUStaff}}})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]bson.ObjectID, 0, len(team))
+	for i := range team {
+		ids = append(ids, team[i].ID)
+	}
+	return ids, nil
 }
 
 // ListMessages fetches messages in a conversation.

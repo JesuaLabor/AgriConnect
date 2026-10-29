@@ -45,6 +45,8 @@ func (r *ProgramRepository) ensureIndexes() {
 		{Keys: bson.D{{Key: "municipality", Value: 1}}},
 	})
 
+	_, _ = r.progColl.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "tenant_id", Value: 1}}})
+	_, _ = r.appColl.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "tenant_id", Value: 1}}})
 	_, _ = r.appColl.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "program_id", Value: 1}}},
 		{Keys: bson.D{{Key: "farmer_id", Value: 1}}},
@@ -307,4 +309,29 @@ func (r *ProgramRepository) ClearList(ctx context.Context, id bson.ObjectID) (*m
 		return nil, fmt.Errorf("clear program list: %w", err)
 	}
 	return before.ListFile, nil
+}
+
+// BackfillProgramTenant files programs created by creatorID that have no tenant under tenantID (one-off migration).
+func (r *ProgramRepository) BackfillProgramTenant(ctx context.Context, creatorID, tenantID bson.ObjectID) (int64, error) {
+	res, err := r.progColl.UpdateMany(ctx,
+		bson.M{"created_by": creatorID, "tenant_id": bson.M{"$exists": false}},
+		bson.M{"$set": bson.M{"tenant_id": tenantID}})
+	if err != nil {
+		return 0, fmt.Errorf("backfill program tenant: %w", err)
+	}
+	return res.ModifiedCount, nil
+}
+
+// BackfillApplicationTenant files applications of the given farmers that have no tenant under tenantID.
+func (r *ProgramRepository) BackfillApplicationTenant(ctx context.Context, farmerIDs []bson.ObjectID, tenantID bson.ObjectID) (int64, error) {
+	if len(farmerIDs) == 0 {
+		return 0, nil
+	}
+	res, err := r.appColl.UpdateMany(ctx,
+		bson.M{"farmer_id": bson.M{"$in": farmerIDs}, "tenant_id": bson.M{"$exists": false}},
+		bson.M{"$set": bson.M{"tenant_id": tenantID}})
+	if err != nil {
+		return 0, fmt.Errorf("backfill application tenant: %w", err)
+	}
+	return res.ModifiedCount, nil
 }

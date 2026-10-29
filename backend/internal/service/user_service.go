@@ -20,7 +20,11 @@ type UserService struct {
 	repo    *repository.UserRepository
 	storage storage.StorageService
 	audit   *AuditService
+	tenants *repository.TenantRepository // optional; set with SetTenantRepo
 }
+
+// SetTenantRepo lets a not-yet-approved member's tenant follow the place they correct on their profile.
+func (s *UserService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
 
 // NewUserService creates a new UserService.
 func NewUserService(repo *repository.UserRepository, storage storage.StorageService, audit *AuditService) *UserService {
@@ -48,6 +52,7 @@ func (s *UserService) GetPublicProfile(ctx context.Context, userID string) (*mod
 		FirstName:       u.FirstName,
 		LastName:        u.LastName,
 		Role:            u.Role,
+		Position:        u.Position,
 		Phone:           u.Phone,
 		Region:          u.Region,
 		Province:        u.Province,
@@ -89,6 +94,10 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 	if req.Phone != nil {
 		update["phone"] = *req.Phone
 	}
+	// A Municipal/City Admin keeps their own job title; other staff titles are set by their admin.
+	if req.Position != nil && existingUser.Role == models.RoleTenantAdmin {
+		update["position"] = clean(*req.Position, maxPositionLen)
+	}
 
 	// Jurisdiction Locking Rule:
 	// If an account in any role (except SuperAdmin) is already approved (or active verified account),
@@ -97,9 +106,9 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 		existingUser.Status != models.StatusPending && existingUser.Status != models.StatusRejected
 	isLocationLocked := isApproved && existingUser.Role != models.RoleSuperAdmin
 
-	// LGU Staff jurisdiction (Region, Province, Municipality) is locked to prevent data leaks.
-	// Barangay is explicitly excluded/cleared for LGU Staff since their jurisdiction covers the entire Municipality.
-	if existingUser.Role == models.RoleLGUStaff {
+	// A tenant's team (Municipal/City Admin and LGU staff) has its jurisdiction locked to the tenant to prevent
+	// data leaks. Barangay is cleared for them since their jurisdiction covers the entire Municipality.
+	if models.IsStaffRole(existingUser.Role) {
 		update["barangay"] = "" // LGU Staff represents the entire Municipality, no specific barangay
 	} else if !isLocationLocked {
 		if req.Region != nil {
@@ -157,6 +166,20 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 
 	if err := s.repo.Update(ctx, oid, update); err != nil {
 		return nil, err
+	}
+
+	// A pending member who corrected their place belongs to that place's tenant (or to none).
+	_, r := update["region"]
+	_, p := update["province"]
+	_, m := update["municipality"]
+	if s.tenants != nil && (r || p || m) && !models.IsStaffRole(existingUser.Role) && existingUser.Role != models.RoleSuperAdmin {
+		if u, err := s.repo.FindByID(ctx, oid); err == nil {
+			if t, err := s.tenants.FindByLocation(ctx, u.Region, u.Province, u.Municipality); err == nil {
+				_ = s.repo.Update(ctx, oid, bson.M{"tenant_id": t.ID})
+			} else if !u.TenantID.IsZero() {
+				_ = s.repo.Unset(ctx, oid, "tenant_id")
+			}
+		}
 	}
 
 	return s.repo.FindByID(ctx, oid)
@@ -248,19 +271,42 @@ func (s *UserService) ChangePassword(ctx context.Context, userID string, req mod
 	return nil
 }
 
-// ListSupportContacts returns approved support accounts (super_admin or lgu_staff).
+// ListSupportContacts returns the approved support accounts the caller may contact: the Platform Admin,
+// plus the admins and staff of the caller's own tenant. A tenant's staff are never listed to other tenants.
+// roleFilter "lgu_staff" means the municipality's team (its admins and staff).
 func (s *UserService) ListSupportContacts(ctx context.Context, currentUserID string, roleFilter string) ([]models.User, error) {
-	filter := bson.M{}
-
-	if roleFilter != "" {
-		filter["role"] = roleFilter
-	} else {
-		filter["role"] = bson.M{"$in": []models.Role{models.RoleSuperAdmin, models.RoleLGUStaff}}
+	currentUID, err := bson.ObjectIDFromHex(currentUserID)
+	if err != nil {
+		return nil, errors.New("invalid user ID")
+	}
+	me, err := s.repo.FindByID(ctx, currentUID)
+	if err != nil {
+		return nil, err
 	}
 
-	if currentUID, err := bson.ObjectIDFromHex(currentUserID); err == nil {
-		filter["_id"] = bson.M{"$ne": currentUID}
+	roles := []models.Role{models.RoleSuperAdmin, models.RoleTenantAdmin, models.RoleLGUStaff}
+	switch roleFilter {
+	case "":
+	case string(models.RoleLGUStaff):
+		roles = []models.Role{models.RoleTenantAdmin, models.RoleLGUStaff}
+	case string(models.RoleSuperAdmin), string(models.RoleTenantAdmin):
+		roles = []models.Role{models.Role(roleFilter)}
+	default:
+		return []models.User{}, nil
 	}
 
+	filter := bson.M{
+		"role":              bson.M{"$in": roles},
+		"_id":               bson.M{"$ne": currentUID},
+		"status":            models.StatusApproved,
+		"must_set_password": bson.M{"$ne": true},
+	}
+	if me.Role != models.RoleSuperAdmin {
+		scope := []bson.M{{"role": models.RoleSuperAdmin}}
+		if !me.TenantID.IsZero() {
+			scope = append(scope, bson.M{"role": bson.M{"$in": []models.Role{models.RoleTenantAdmin, models.RoleLGUStaff}}, "tenant_id": me.TenantID})
+		}
+		filter["$or"] = scope
+	}
 	return s.repo.FindUsers(ctx, filter)
 }

@@ -67,6 +67,7 @@ func (s *CommunityService) CreatePost(ctx context.Context, authorID string, req 
 		AuthorID:       aOID,
 		AuthorName:     user.FirstName + " " + user.LastName,
 		AuthorRole:     user.Role,
+		AuthorPosition: user.Position,
 		AuthorPhotoUrl: user.PhotoURL,
 		Title:          title,
 		Body:           req.Body,
@@ -326,6 +327,7 @@ func (s *CommunityService) CreateComment(ctx context.Context, authorID string, p
 		AuthorID:       aOID,
 		AuthorName:     user.FirstName + " " + user.LastName,
 		AuthorRole:     user.Role,
+		AuthorPosition: user.Position,
 		AuthorPhotoUrl: user.PhotoURL,
 		Body:           req.Body,
 	}

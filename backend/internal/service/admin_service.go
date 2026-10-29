@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
@@ -22,8 +21,11 @@ func NewAdminService(userRepo *repository.UserRepository, audit *AuditService) *
 	return &AdminService{userRepo: userRepo, audit: audit}
 }
 
-// ListUsers retrieves accounts based on requester permissions and filters.
-func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter string) ([]models.User, error) {
+// ListUsers retrieves accounts the requester may govern. A tenant's team only ever sees its own tenant's
+// accounts (the tenant comes from the requester's stored profile, never from the request); the Platform
+// Admin sees everyone and may narrow by place or tenant (tenantFilter: a tenant ID, or "none" for accounts
+// that belong to no tenant yet).
+func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter string) ([]models.User, error) {
 	reqOID, err := bson.ObjectIDFromHex(requesterID)
 	if err != nil {
 		return nil, errors.New("invalid requester ID")
@@ -36,13 +38,23 @@ func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFi
 
 	filter := bson.M{}
 
-	if requester.Role == models.RoleSuperAdmin {
-		// Super Admin can filter by role, status, region, province, municipality, barangay
+	switch requester.Role {
+	case models.RoleSuperAdmin:
+		// Platform Admin can filter by role, status, tenant, region, province, municipality, barangay
 		if roleFilter != "" && roleFilter != "all" {
 			filter["role"] = roleFilter
 		}
 		if statusFilter != "" && statusFilter != "all" {
 			filter["status"] = statusFilter
+		}
+		if tenantFilter == "none" {
+			filter["tenant_id"] = bson.M{"$exists": false}
+		} else if tenantFilter != "" && tenantFilter != "all" {
+			tid, err := bson.ObjectIDFromHex(tenantFilter)
+			if err != nil {
+				return nil, errors.New("invalid tenant ID")
+			}
+			filter["tenant_id"] = tid
 		}
 		if regionFilter != "" && regionFilter != "all" {
 			filter["region"] = regionFilter
@@ -60,47 +72,43 @@ func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFi
 		if roleFilter == "" || roleFilter == "all" {
 			filter["role"] = bson.M{"$ne": models.RoleSuperAdmin}
 		}
-	} else if requester.Role == models.RoleLGUStaff {
-		// LGU Staff can ONLY see users in their assigned Municipality & Region.
-		// Never allow client query parameters to override the officer's assigned jurisdiction.
-		region := requester.Region
-		if region == "" {
-			region = "Region X - Northern Mindanao"
+	case models.RoleTenantAdmin, models.RoleLGUStaff:
+		if requester.Status != models.StatusApproved || requester.TenantID.IsZero() {
+			return []models.User{}, nil // no tenant: fail closed
 		}
-		filter["region"] = region
-
-		if requester.Province != "" {
-			filter["province"] = requester.Province
+		if !models.HasPermission(requester, models.PermUsersApprove) {
+			return nil, errors.New("insufficient permissions")
 		}
+		// Never let query parameters change the tenant.
+		filter["tenant_id"] = requester.TenantID
 
-		if requester.Municipality != "" {
-			filter["municipality"] = requester.Municipality
+		// A Municipal/City Admin also manages the tenant's LGU staff; plain staff only see members.
+		visible := []models.Role{models.RoleFarmer, models.RoleBuyer, models.RoleSupplier}
+		if requester.Role == models.RoleTenantAdmin {
+			visible = append(visible, models.RoleLGUStaff)
 		}
-
-		// LGU Staff governs the whole Municipality, but can optionally filter by barangay within their town
-		if barangayFilter != "" && barangayFilter != "all" {
-			filter["barangay"] = barangayFilter
-		}
-
 		if roleFilter != "" && roleFilter != "all" {
-			// Prevent LGU Staff from requesting lgu_staff or super_admin lists
-			if roleFilter == string(models.RoleLGUStaff) || roleFilter == string(models.RoleSuperAdmin) {
-				return nil, errors.New("insufficient permissions to view staff accounts")
+			allowed := false
+			for _, r := range visible {
+				if string(r) == roleFilter {
+					allowed = true
+				}
+			}
+			if !allowed {
+				return nil, errors.New("insufficient permissions to view these accounts")
 			}
 			filter["role"] = roleFilter
 		} else {
-			// Only show farmer, buyer, supplier
-			filter["role"] = bson.M{"$in": []models.Role{
-				models.RoleFarmer,
-				models.RoleBuyer,
-				models.RoleSupplier,
-			}}
+			filter["role"] = bson.M{"$in": visible}
 		}
-
+		// The tenant governs its whole municipality, but the list can be narrowed by barangay.
+		if barangayFilter != "" && barangayFilter != "all" {
+			filter["barangay"] = barangayFilter
+		}
 		if statusFilter != "" && statusFilter != "all" {
 			filter["status"] = statusFilter
 		}
-	} else {
+	default:
 		return nil, errors.New("insufficient permissions")
 	}
 
@@ -170,6 +178,7 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		TargetType:   "user",
 		TargetID:     target.ID.Hex(),
 		TargetLabel:  fmt.Sprintf("%s %s (%s)", target.FirstName, target.LastName, target.Role),
+		TenantID:     target.TenantID,
 		Region:       target.Region,
 		Province:     target.Province,
 		Municipality: target.Municipality,
@@ -184,25 +193,27 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 	}
 
 	// ── Role-based target access checks ───────────────────────────────────────
-	if requester.Role == models.RoleSuperAdmin {
-		// Super Admin cannot act on other Super Admins
+	switch requester.Role {
+	case models.RoleSuperAdmin:
+		// Platform Admin cannot act on other Platform Admins
 		if target.Role == models.RoleSuperAdmin {
 			return deny("Super Admin accounts cannot be managed by other admins")
 		}
-	} else if requester.Role == models.RoleLGUStaff {
-		// LGU Staff can only manage farmer, buyer, supplier — never LGU Staff or Super Admin
-		if target.Role == models.RoleLGUStaff || target.Role == models.RoleSuperAdmin {
+	case models.RoleTenantAdmin, models.RoleLGUStaff:
+		if !canGovern(requester, target.TenantID) {
+			return deny("unauthorized to manage users outside of your municipality")
+		}
+		if !models.HasPermission(requester, models.PermUsersApprove) {
+			return deny("unauthorized to approve or suspend accounts")
+		}
+		if requester.Role == models.RoleLGUStaff && !isMemberRole(target.Role) {
 			return deny("LGU Staff cannot modify staff or admin account status")
 		}
-		// Must be within the same jurisdiction
-		if requester.Region == "" || !strings.EqualFold(strings.TrimSpace(requester.Region), strings.TrimSpace(target.Region)) {
-			return deny("cannot manage users outside of your assigned LGU region")
+		// A Municipal/City Admin manages members and LGU staff, never admins (including themselves).
+		if requester.Role == models.RoleTenantAdmin && !isMemberRole(target.Role) && target.Role != models.RoleLGUStaff {
+			return deny("administrator accounts are managed by the platform administrator")
 		}
-		// ...and within the staff member's province/municipality, matching what ListUsers shows them.
-		if !inJurisdiction(requester, target.Region, target.Province, target.Municipality) {
-			return deny("unauthorized to manage users outside of your assigned municipality")
-		}
-	} else {
+	default:
 		return errors.New("insufficient permissions")
 	}
 
@@ -234,6 +245,20 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 
 	default:
 		return fmt.Errorf("unknown target status: %s", newStatus)
+	}
+
+	// A tenant must always keep one active Municipal/City Admin; suspend the tenant instead of its last admin.
+	if target.Role == models.RoleTenantAdmin && (newStatus == models.StatusSuspended || newStatus == models.StatusRejected) {
+		others, err := s.userRepo.Count(ctx, bson.M{
+			"tenant_id": target.TenantID, "role": models.RoleTenantAdmin,
+			"status": models.StatusApproved, "_id": bson.M{"$ne": target.ID},
+		})
+		if err != nil {
+			return err
+		}
+		if others == 0 {
+			return deny("a tenant must keep at least one active Municipal/City Admin; suspend the tenant instead")
+		}
 	}
 
 	if err := s.userRepo.UpdateStatus(ctx, targetOID, newStatus); err != nil {

@@ -39,6 +39,10 @@ type Config struct {
 	// AuditRetentionDays > 0 expires audit entries after that many days; 0 keeps them forever.
 	AuditRetentionDays int
 
+	// MemberAppURL is where invited farmers, buyers and suppliers open their invitation link (for example the
+	// mobile PWA). Empty means the same as APP_BASE_URL.
+	MemberAppURL string
+
 	// Optional bootstrap Super Admin; seeding is skipped unless both are set.
 	SeedAdminEmail    string
 	SeedAdminPassword string
@@ -63,6 +67,7 @@ func Load() *Config {
 		CloudinaryAPISecret: getEnv("CLOUDINARY_API_SECRET", ""),
 		BrevoAPIKey:       getEnv("BREVO_API_KEY", ""),
 		AppBaseURL:        getEnv("APP_BASE_URL", "http://localhost:5173"),
+		MemberAppURL:      getEnv("MEMBER_APP_URL", ""),
 		CORSOrigins:       getEnv("CORS_ORIGINS", ""),
 		AuditRetentionDays: getEnvInt("AUDIT_RETENTION_DAYS", 0),
 		ProgramListMaxMB:   getEnvInt("PROGRAM_LIST_MAX_MB", 10),

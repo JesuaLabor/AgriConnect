@@ -20,11 +20,29 @@ const (
 	AuditListRemove     = "program.list_remove"
 	AuditApplicationRev = "application.review"
 	AuditPriceRecord    = "price.record"
+	AuditPriceUpdate    = "price.update"
+	AuditPriceDelete    = "price.delete"
+	AuditCropCreate     = "crop.create"
+	AuditCropUpdate     = "crop.update"
+	AuditCropRetire     = "crop.retire"
+	AuditCropReactivate = "crop.reactivate"
+	AuditCropAssign     = "crop.assign"
+	AuditCropRequest    = "crop.request"
+	AuditCropReqApprove = "crop.request_approve"
+	AuditCropReqReject  = "crop.request_reject"
 	AuditLogin          = "auth.login"
 	AuditLoginFailed    = "auth.login_failed"
 	AuditPasswordReset  = "auth.password_reset"
 	AuditPasswordChange = "auth.password_change"
 	AuditSeedAdmin      = "system.seed_admin"
+	AuditTenantCreate   = "tenant.create"
+	AuditTenantUpdate   = "tenant.update"
+	AuditTenantStatus   = "tenant.status"
+	AuditUserCreate     = "user.create"
+	AuditUserUpdate     = "user.update"
+	AuditUserInvite     = "user.invite"
+	AuditInviteAccept   = "invite.accept"
+	AuditRoleAssign     = "role.assign"
 )
 
 // Audit outcomes.
@@ -37,24 +55,26 @@ const (
 // AuditEntry is one immutable record of a privileged action.
 // Region/Province/Municipality are the jurisdiction the event belongs to and drive who may read it.
 type AuditEntry struct {
-	ID           bson.ObjectID        `bson:"_id,omitempty"          json:"id"`
-	Timestamp    time.Time            `bson:"ts"                     json:"timestamp"`
-	ActorID      bson.ObjectID        `bson:"actor_id,omitempty"     json:"actorId,omitempty"`
-	ActorName    string               `bson:"actor_name"             json:"actorName"`
-	ActorRole    string               `bson:"actor_role"             json:"actorRole"`
-	Action       string               `bson:"action"                 json:"action"`
-	TargetType   string               `bson:"target_type,omitempty"  json:"targetType,omitempty"`
-	TargetID     string               `bson:"target_id,omitempty"    json:"targetId,omitempty"`
-	TargetLabel  string               `bson:"target_label,omitempty" json:"targetLabel,omitempty"`
-	Region       string               `bson:"region,omitempty"       json:"region,omitempty"`
-	Province     string               `bson:"province,omitempty"     json:"province,omitempty"`
-	Municipality string               `bson:"municipality,omitempty" json:"municipality,omitempty"`
-	Changes      map[string][2]string `bson:"changes,omitempty"      json:"changes,omitempty"` // field -> [before, after]
-	Note         string               `bson:"note,omitempty"         json:"note,omitempty"`
-	Outcome      string               `bson:"outcome"                json:"outcome"`
-	IP           string               `bson:"ip,omitempty"           json:"ip,omitempty"`
-	UserAgent    string               `bson:"user_agent,omitempty"   json:"userAgent,omitempty"`
-	RequestID    string               `bson:"request_id,omitempty"   json:"requestId,omitempty"`
+	ID            bson.ObjectID        `bson:"_id,omitempty"          json:"id"`
+	Timestamp     time.Time            `bson:"ts"                     json:"timestamp"`
+	ActorID       bson.ObjectID        `bson:"actor_id,omitempty"     json:"actorId,omitempty"`
+	ActorName     string               `bson:"actor_name"             json:"actorName"`
+	ActorRole     string               `bson:"actor_role"             json:"actorRole"`
+	ActorPosition string               `bson:"actor_position,omitempty" json:"actorPosition,omitempty"` // job title when the event happened
+	Action        string               `bson:"action"                 json:"action"`
+	TargetType    string               `bson:"target_type,omitempty"  json:"targetType,omitempty"`
+	TargetID      string               `bson:"target_id,omitempty"    json:"targetId,omitempty"`
+	TargetLabel   string               `bson:"target_label,omitempty" json:"targetLabel,omitempty"`
+	TenantID      bson.ObjectID        `bson:"tenant_id,omitempty"    json:"tenantId,omitzero"` // owning tenant; zero for platform-level events and pre-tenant entries
+	Region        string               `bson:"region,omitempty"       json:"region,omitempty"`
+	Province      string               `bson:"province,omitempty"     json:"province,omitempty"`
+	Municipality  string               `bson:"municipality,omitempty" json:"municipality,omitempty"`
+	Changes       map[string][2]string `bson:"changes,omitempty"      json:"changes,omitempty"` // field -> [before, after]
+	Note          string               `bson:"note,omitempty"         json:"note,omitempty"`
+	Outcome       string               `bson:"outcome"                json:"outcome"`
+	IP            string               `bson:"ip,omitempty"           json:"ip,omitempty"`
+	UserAgent     string               `bson:"user_agent,omitempty"   json:"userAgent,omitempty"`
+	RequestID     string               `bson:"request_id,omitempty"   json:"requestId,omitempty"`
 }
 
 // AuditPage is one page of audit entries; NextCursor is empty on the last page.
@@ -69,6 +89,7 @@ type AuditQuery struct {
 	From, To                       string // YYYY-MM-DD, inclusive
 	Q                              string
 	Municipality                   string // honoured for super_admin only
+	TenantID                       string // honoured for super_admin only (a tenant ID, or "none" for platform-level entries)
 	Limit                          int
 	Cursor                         string
 }

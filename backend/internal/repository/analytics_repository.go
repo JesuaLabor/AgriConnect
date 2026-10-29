@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"regexp"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -31,8 +32,11 @@ func NewAnalyticsRepository(db *mongo.Database) *AnalyticsRepository {
 	}
 }
 
-// GetLGUDashboardSummary computes aggregated municipal / regional statistics.
-func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region, municipality string, startDate, endDate *time.Time) (*models.LGUDashboardSummary, error) {
+// GetLGUDashboardSummary computes aggregated municipal / regional statistics. When farmerIDs is not nil the
+// figures are limited to those farmers (a tenant's own farmers), even if the slice is empty; nil means the
+// platform-wide view for the Platform Admin.
+// shortcut: scoping is an $in over the tenant's farmer IDs, fine for thousands of farmers; use a stored tenant ID on transactions beyond that.
+func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region, municipality string, startDate, endDate *time.Time, farmerIDs []bson.ObjectID) (*models.LGUDashboardSummary, error) {
 	summary := &models.LGUDashboardSummary{
 		Region:                      region,
 		Municipality:                municipality,
@@ -45,18 +49,24 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 	// 1. Registered Farmers count
 	userQuery := bson.M{"role": models.RoleFarmer}
 	if municipality != "" && municipality != "all" && municipality != "All Municipalities" {
-		userQuery["municipality"] = bson.M{"$regex": "^" + municipality + "$", "$options": "i"}
+		userQuery["municipality"] = bson.M{"$regex": "^" + regexp.QuoteMeta(municipality) + "$", "$options": "i"}
 	} else if region != "" && region != "All Regions" {
-		userQuery["region"] = bson.M{"$regex": region, "$options": "i"}
+		userQuery["region"] = bson.M{"$regex": regexp.QuoteMeta(region), "$options": "i"}
 	}
-	farmerCount, err := r.userColl.CountDocuments(ctx, userQuery)
-	if err == nil {
+	if farmerIDs != nil {
+		summary.TotalRegisteredFarmers = int64(len(farmerIDs))
+	} else if farmerCount, err := r.userColl.CountDocuments(ctx, userQuery); err == nil {
 		summary.TotalRegisteredFarmers = farmerCount
 	}
+	inFarmers := bson.M{"farmer_id": bson.M{"$in": farmerIDs}}
 
 	// 2. Transactions Count & Value Aggregation Pipeline
+	txMatch := bson.M{"status": bson.M{"$ne": "cancelled"}}
+	if farmerIDs != nil {
+		txMatch["farmer_id"] = inFarmers["farmer_id"]
+	}
 	txPipeline := mongo.Pipeline{
-		bson.D{{Key: "$match", Value: bson.M{"status": bson.M{"$ne": "cancelled"}}}},
+		bson.D{{Key: "$match", Value: txMatch}},
 	}
 	if startDate != nil || endDate != nil {
 		dateFilter := bson.M{}
@@ -74,8 +84,7 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 		"totalValue": bson.M{"$sum": "$total_price"},
 	}}})
 
-	txCursor, err := r.txColl.Aggregate(ctx, txPipeline)
-	if err == nil {
+	if txCursor, err := r.txColl.Aggregate(ctx, txPipeline); err == nil {
 		var res []struct {
 			TotalCount int64   `bson:"totalCount"`
 			TotalValue float64 `bson:"totalValue"`
@@ -87,16 +96,19 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 	}
 
 	// 3. Top Crops Listed Aggregation Pipeline
-	cropPipeline := mongo.Pipeline{
+	cropPipeline := mongo.Pipeline{}
+	if farmerIDs != nil {
+		cropPipeline = append(cropPipeline, bson.D{{Key: "$match", Value: inFarmers}})
+	}
+	cropPipeline = append(cropPipeline,
 		bson.D{{Key: "$group", Value: bson.M{
 			"_id":          "$crop_name",
 			"listingCount": bson.M{"$sum": 1},
 		}}},
 		bson.D{{Key: "$sort", Value: bson.D{{Key: "listingCount", Value: -1}}}},
 		bson.D{{Key: "$limit", Value: 5}},
-	}
-	cropCursor, err := r.produceColl.Aggregate(ctx, cropPipeline)
-	if err == nil {
+	)
+	if cropCursor, err := r.produceColl.Aggregate(ctx, cropPipeline); err == nil {
 		_ = cropCursor.All(ctx, &summary.TopCrops)
 		if summary.TopCrops == nil {
 			summary.TopCrops = []models.CropStat{}
@@ -105,10 +117,12 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 
 	// 4. Program Applications by Status Aggregation (filtered by Municipality)
 	appMatch := bson.M{}
-	if municipality != "" && municipality != "all" && municipality != "All Municipalities" {
-		appMatch["farmer_municipality"] = bson.M{"$regex": "^" + municipality + "$", "$options": "i"}
+	if farmerIDs != nil {
+		appMatch["farmer_id"] = inFarmers["farmer_id"]
+	} else if municipality != "" && municipality != "all" && municipality != "All Municipalities" {
+		appMatch["farmer_municipality"] = bson.M{"$regex": "^" + regexp.QuoteMeta(municipality) + "$", "$options": "i"}
 	} else if region != "" && region != "All Regions" {
-		appMatch["farmer_region"] = bson.M{"$regex": region, "$options": "i"}
+		appMatch["farmer_region"] = bson.M{"$regex": regexp.QuoteMeta(region), "$options": "i"}
 	}
 
 	appPipeline := mongo.Pipeline{}
@@ -119,8 +133,7 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 		"_id":   "$status",
 		"count": bson.M{"$sum": 1},
 	}}})
-	appCursor, err := r.appColl.Aggregate(ctx, appPipeline)
-	if err == nil {
+	if appCursor, err := r.appColl.Aggregate(ctx, appPipeline); err == nil {
 		_ = appCursor.All(ctx, &summary.ProgramApplicationsByStatus)
 		if summary.ProgramApplicationsByStatus == nil {
 			summary.ProgramApplicationsByStatus = []models.StatusStat{}

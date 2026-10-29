@@ -41,6 +41,9 @@ func (r *UserRepository) ensureIndexes() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_, _ = r.coll.Indexes().CreateOne(ctx, indexModel)
+	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "role", Value: 1}, {Key: "status", Value: 1}}},
+	})
 }
 
 // Create inserts a new user into the database.
@@ -117,6 +120,37 @@ func (r *UserRepository) FindUsers(ctx context.Context, filter bson.M) ([]models
 		users = []models.User{}
 	}
 	return users, nil
+}
+
+// Unset removes fields from the user document.
+func (r *UserRepository) Unset(ctx context.Context, id bson.ObjectID, fields ...string) error {
+	unset := bson.M{}
+	for _, f := range fields {
+		unset[f] = ""
+	}
+	if _, err := r.coll.UpdateByID(ctx, id, bson.M{"$unset": unset}); err != nil {
+		return fmt.Errorf("unset user fields: %w", err)
+	}
+	return nil
+}
+
+// Count returns how many users match filter.
+func (r *UserRepository) Count(ctx context.Context, filter bson.M) (int64, error) {
+	n, err := r.coll.CountDocuments(ctx, filter)
+	if err != nil {
+		return 0, fmt.Errorf("count users: %w", err)
+	}
+	return n, nil
+}
+
+// UpdateMany applies a $set to every user matching filter and returns how many were changed.
+func (r *UserRepository) UpdateMany(ctx context.Context, filter bson.M, set bson.M) (int64, error) {
+	set["updated_at"] = time.Now()
+	res, err := r.coll.UpdateMany(ctx, filter, bson.M{"$set": set})
+	if err != nil {
+		return 0, fmt.Errorf("update users: %w", err)
+	}
+	return res.ModifiedCount, nil
 }
 
 // UpdateStatus updates the status and is_verified fields for a user.

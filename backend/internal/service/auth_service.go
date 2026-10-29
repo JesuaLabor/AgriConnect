@@ -14,6 +14,7 @@ import (
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/golang-jwt/jwt/v5"
+	"go.mongodb.org/mongo-driver/v2/bson"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -26,6 +27,7 @@ type AuthService struct {
 	jwtExpiry      time.Duration
 	appBaseURL     string
 	audit          *AuditService
+	tenants        *repository.TenantRepository // optional; set with SetTenantRepo
 }
 
 // NewAuthService creates a new AuthService.
@@ -49,9 +51,52 @@ func NewAuthService(
 	}
 }
 
+// SetTenantRepo enables tenant resolution at registration and tenant-status checks at sign-in.
+func (s *AuthService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
+
 // isPrivileged reports whether the role is audited for sign-in and password events.
 func isPrivileged(r models.Role) bool {
-	return r == models.RoleLGUStaff || r == models.RoleSuperAdmin
+	return models.IsStaffRole(r) || r == models.RoleSuperAdmin
+}
+
+// tenantUsable reports whether u may sign in as far as its tenant is concerned. Only the tenant's own team
+// (admins and staff) is blocked by a suspended or cancelled tenant; farmers, buyers and suppliers keep the
+// marketplace. A staff account with no tenant fails closed.
+func (s *AuthService) tenantUsable(ctx context.Context, u *models.User) (bool, error) {
+	if !models.IsStaffRole(u.Role) || s.tenants == nil {
+		return true, nil
+	}
+	if u.TenantID.IsZero() {
+		return false, nil
+	}
+	t, err := s.tenants.FindByID(ctx, u.TenantID)
+	if errors.Is(err, repository.ErrTenantNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return t.Usable(time.Now()), nil
+}
+
+// AccountActive is the check behind every authenticated request (see middleware.SetAccountActive): the
+// account is approved and, for a tenant's team, the tenant subscription is usable.
+func (s *AuthService) AccountActive(ctx context.Context, userID string) (bool, error) {
+	id, err := bson.ObjectIDFromHex(userID)
+	if err != nil {
+		return false, nil
+	}
+	u, err := s.repo.FindByID(ctx, id)
+	if errors.Is(err, repository.ErrUserNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if u.Status != models.StatusApproved || u.MustSetPassword {
+		return false, nil
+	}
+	return s.tenantUsable(ctx, u)
 }
 
 // logAuth records an auth event for a privileged account; other roles are not audited.
@@ -85,9 +130,13 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 	if len(req.Password) < 8 {
 		return nil, errors.New("password must be at least 8 characters")
 	}
-	// Super Admin is never self-service; it is only created by SeedSuperAdmin.
+	// Platform Admin is only created by SeedSuperAdmin; a tenant's admins and staff are created by the
+	// Platform Admin and the Municipal/City Admin (see TenantService), never by self-registration.
 	if !models.IsValidRole(req.Role) || req.Role == models.RoleSuperAdmin {
 		return nil, errors.New("invalid role")
+	}
+	if models.IsStaffRole(req.Role) {
+		return nil, errors.New("staff accounts are created by your municipality's administrator")
 	}
 	if req.FirstName == "" || req.LastName == "" {
 		return nil, errors.New("first name and last name are required")
@@ -119,6 +168,13 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 		Barangay:     req.Barangay,
 		Status:       status,
 		IsVerified:   isVerified,
+	}
+	// Attach the account to the subscribing municipality of the place they chose (if there is one), so its
+	// staff can approve them. Accounts for places with no tenant wait in the Platform Admin's queue.
+	if s.tenants != nil {
+		if t, err := s.tenants.FindByLocation(ctx, req.Region, req.Province, req.Municipality); err == nil {
+			user.TenantID = t.ID
+		}
 	}
 
 	if err := s.repo.Create(ctx, user); err != nil {
@@ -171,10 +227,7 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 		s.logAuth(ctx, user, models.AuditLoginFailed, models.AuditOutcomeFailed, "account status: "+user.Status)
 	}
 	if user.Status == models.StatusPending {
-		if user.Role == models.RoleLGUStaff {
-			return nil, errors.New("Your LGU Staff account is pending approval by the Super Admin.")
-		}
-		return nil, errors.New("Your account is pending approval by your LGU Staff.")
+		return nil, errors.New("Your account is pending approval by your municipality's LGU staff.")
 	}
 
 	if user.Status == models.StatusRejected {
@@ -185,6 +238,16 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 		return nil, errors.New("Your account has been suspended. Please contact your LGU or the platform administrator.")
 	}
 
+	if user.MustSetPassword {
+		return nil, errors.New("Please set your password using the invitation link we emailed you.")
+	}
+	if ok, err := s.tenantUsable(ctx, user); err != nil {
+		return nil, err
+	} else if !ok {
+		s.logAuth(ctx, user, models.AuditLoginFailed, models.AuditOutcomeFailed, "tenant not active")
+		return nil, errors.New("Your municipality's AgriConnect subscription is not active. Please contact your administrator.")
+	}
+
 	token, err := s.GenerateToken(user.ID.Hex(), string(user.Role))
 	if err != nil {
 		return nil, err
@@ -192,6 +255,61 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 
 	s.logAuth(ctx, user, models.AuditLogin, models.AuditOutcomeSuccess, "")
 	return &models.AuthResponse{Token: token, User: *user}, nil
+}
+
+// AcceptInvite lets an invited person choose their own password with the emailed single-use link, then
+// signs them in.
+func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password string) (*models.AuthResponse, error) {
+	if rawToken == "" {
+		return nil, errors.New("invite token is required")
+	}
+	if len(password) < 8 {
+		return nil, errors.New("password must be at least 8 characters")
+	}
+	tok, err := s.resetTokenRepo.FindByToken(ctx, repository.HashToken(rawToken), true)
+	if err != nil {
+		return nil, errors.New("this invitation link is invalid or has expired")
+	}
+	user, err := s.repo.FindByID(ctx, tok.UserID)
+	if err != nil || user.Status != models.StatusApproved {
+		return nil, errors.New("this invitation link is invalid or has expired")
+	}
+	if ok, err := s.tenantUsable(ctx, user); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, errors.New("Your municipality's AgriConnect subscription is not active. Please contact your administrator.")
+	}
+
+	hashed, err := HashPassword(password)
+	if err != nil {
+		return nil, fmt.Errorf("hash password: %w", err)
+	}
+	if err := s.repo.Update(ctx, user.ID, map[string]interface{}{"password": hashed, "must_set_password": false}); err != nil {
+		return nil, fmt.Errorf("set password: %w", err)
+	}
+	if err := s.resetTokenRepo.MarkUsed(ctx, tok.ID); err != nil {
+		log.Printf("⚠️  Failed to mark invite token as used: %v\n", err)
+	}
+	_ = s.resetTokenRepo.DeleteByUserID(ctx, user.ID)
+
+	updated, err := s.repo.FindByID(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	s.audit.Log(ctx, updated, models.AuditEntry{
+		Action:       models.AuditInviteAccept,
+		TargetType:   "user",
+		TargetID:     updated.ID.Hex(),
+		TargetLabel:  updated.Email,
+		Region:       updated.Region,
+		Province:     updated.Province,
+		Municipality: updated.Municipality,
+	})
+	token, err := s.GenerateToken(updated.ID.Hex(), string(updated.Role))
+	if err != nil {
+		return nil, err
+	}
+	return &models.AuthResponse{Token: token, User: *updated}, nil
 }
 
 // SeedSuperAdmin creates the bootstrap Super Admin from env-supplied credentials.
@@ -319,7 +437,7 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 
 	tokenHash := repository.HashToken(rawToken)
 
-	tok, err := s.resetTokenRepo.FindByToken(ctx, tokenHash)
+	tok, err := s.resetTokenRepo.FindByToken(ctx, tokenHash, false)
 	if err != nil {
 		return errors.New("reset token is invalid or has expired")
 	}
@@ -332,7 +450,8 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 
 	// Update the user's password
 	if err := s.repo.Update(ctx, tok.UserID, map[string]interface{}{
-		"password": hashed,
+		"password":          hashed,
+		"must_set_password": false, // choosing a password by reset also completes an unaccepted invite
 	}); err != nil {
 		return fmt.Errorf("update password: %w", err)
 	}

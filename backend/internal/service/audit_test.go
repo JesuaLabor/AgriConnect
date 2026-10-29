@@ -22,8 +22,15 @@ type auditEnv struct {
 	admin *AdminService
 	prog  *ProgramService
 	price *PriceService
+	crops *CropService
 	auth  *AuthService
 	usrs  *UserService
+	tsvc  *TenantService
+	inv   *InviteService
+	chat  *ChatService
+
+	tenants         *repository.TenantRepository
+	tenantA, tenantB *models.Tenant
 
 	super, staffA, staffA2, staffB, noRegion *models.User
 	farmerA, farmerB                         *models.User
@@ -37,21 +44,76 @@ func newAuditEnv(t *testing.T) *auditEnv {
 	e := &auditEnv{t: t, db: db}
 	e.ctx = models.WithAuditMeta(context.Background(), models.AuditMeta{IP: "203.0.113.9", UserAgent: "test-agent", RequestID: "req-1"})
 	e.users = repository.NewUserRepository(db.Collection("users"))
+	e.tenants = repository.NewTenantRepository(db)
 	e.audit = NewAuditService(repository.NewAuditRepository(db, 0), e.users)
+	e.audit.SetTenantRepo(e.tenants)
 	e.admin = NewAdminService(e.users, e.audit)
 	e.prog = NewProgramService(repository.NewProgramRepository(db), e.users, repository.NewNotificationRepository(db), e.audit)
-	e.price = NewPriceService(repository.NewPriceRepository(db), e.users, e.audit)
-	e.auth = NewAuthService(e.users, repository.NewResetTokenRepository(db), nil, "test-secret-test-secret-test-secret", 1, "http://x", e.audit)
+	priceRepo, cropRepo := repository.NewPriceRepository(db), repository.NewCropRepository(db)
+	e.price = NewPriceService(priceRepo, e.users, cropRepo, e.audit)
+	e.crops = NewCropService(cropRepo, priceRepo, repository.NewCropRequestRepository(db), e.users, e.tenants, repository.NewNotificationRepository(db), e.audit)
+	tokens := repository.NewResetTokenRepository(db)
+	e.auth = NewAuthService(e.users, tokens, nil, "test-secret-test-secret-test-secret", 1, "http://x", e.audit)
+	e.auth.SetTenantRepo(e.tenants)
 	e.usrs = NewUserService(e.users, nil, e.audit)
+	e.usrs.SetTenantRepo(e.tenants)
+
+	e.inv = NewInviteService(tokens, nil, "http://staff.test", "http://member.test")
+	e.tsvc = NewTenantService(e.tenants, e.users, e.inv, e.audit)
+	e.chat = NewChatService(repository.NewChatRepository(db), e.users, repository.NewNotificationRepository(db))
+
+	e.tenantA = e.mkTenant("Malaybalay City", "Malaybalay")
+	e.tenantB = e.mkTenant("Valencia City", "Valencia")
 
 	e.super = e.mk("super@x.com", "Sue", models.RoleSuperAdmin, models.StatusApproved, "Central Office", "", "")
-	e.staffA = e.mk("sa@x.com", "Alice", models.RoleLGUStaff, models.StatusApproved, region, province, "Malaybalay")
-	e.staffA2 = e.mk("sa2@x.com", "Adam", models.RoleLGUStaff, models.StatusApproved, region, province, "Malaybalay")
-	e.staffB = e.mk("sb@x.com", "Bob", models.RoleLGUStaff, models.StatusApproved, region, province, "Valencia")
-	e.noRegion = e.mk("sn@x.com", "Nora", models.RoleLGUStaff, models.StatusApproved, "", "", "")
-	e.farmerA = e.mk("fa@x.com", "Fay", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay")
-	e.farmerB = e.mk("fb@x.com", "Ben", models.RoleFarmer, models.StatusPending, region, province, "Valencia")
+	full := models.PermissionPresets["full"]
+	e.staffA = e.place(e.mk("sa@x.com", "Alice", models.RoleLGUStaff, models.StatusApproved, region, province, "Malaybalay"), e.tenantA, full)
+	e.staffA2 = e.place(e.mk("sa2@x.com", "Adam", models.RoleLGUStaff, models.StatusApproved, region, province, "Malaybalay"), e.tenantA, full)
+	e.staffB = e.place(e.mk("sb@x.com", "Bob", models.RoleLGUStaff, models.StatusApproved, region, province, "Valencia"), e.tenantB, full)
+	e.noRegion = e.mk("sn@x.com", "Nora", models.RoleLGUStaff, models.StatusApproved, "", "", "") // staff without a tenant
+	_ = e.users.Update(e.ctx, e.noRegion.ID, bson.M{"permissions": full})
+	e.noRegion, _ = e.users.FindByID(e.ctx, e.noRegion.ID)
+	e.farmerA = e.place(e.mk("fa@x.com", "Fay", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay"), e.tenantA, nil)
+	e.farmerB = e.place(e.mk("fb@x.com", "Ben", models.RoleFarmer, models.StatusPending, region, province, "Valencia"), e.tenantB, nil)
 	return e
+}
+
+// mkCrop adds an active catalog crop (via the Platform Admin) with default units kg and sack.
+func (e *auditEnv) mkCrop(name string, local ...string) *models.Crop {
+	e.t.Helper()
+	units := []string{"kg", "sack"}
+	c, err := e.crops.CreateCrop(e.ctx, e.super.ID.Hex(), models.CropInput{Name: &name, LocalNames: &local, Units: &units})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return c
+}
+
+func (e *auditEnv) mkTenant(name, muni string) *models.Tenant {
+	e.t.Helper()
+	now := time.Now()
+	tn := &models.Tenant{Name: name, Type: models.TenantMunicipality, Region: region, Province: province, Municipality: muni, Status: models.TenantActive, SeatLimit: 5, ActivatedAt: &now}
+	if err := e.tenants.Create(e.ctx, tn); err != nil {
+		e.t.Fatal(err)
+	}
+	return tn
+}
+
+// place attaches u to tenant t (with staff permissions) and returns the stored user.
+func (e *auditEnv) place(u *models.User, t *models.Tenant, perms []string) *models.User {
+	e.t.Helper()
+	set := bson.M{"tenant_id": t.ID}
+	if perms != nil {
+		set["permissions"] = perms
+	}
+	if err := e.users.Update(e.ctx, u.ID, set); err != nil {
+		e.t.Fatal(err)
+	}
+	got, err := e.users.FindByID(e.ctx, u.ID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return got
 }
 
 func (e *auditEnv) mk(email, first string, role models.Role, status, reg, prov, muni string) *models.User {
@@ -206,7 +268,7 @@ func TestAuditVisibility(t *testing.T) {
 	if got := e.list(e.super, models.AuditQuery{Municipality: "valencia"}); len(got) != 1 || got[0].Municipality != "Valencia" {
 		t.Errorf("super municipality filter: %+v", got)
 	}
-	// Staff without an assigned region: fail closed.
+	// Staff without a tenant: fail closed.
 	if n := len(e.list(e.noRegion, models.AuditQuery{})); n != 0 {
 		t.Errorf("staff without region sees %d", n)
 	}
@@ -403,7 +465,8 @@ func TestProgramAudit(t *testing.T) {
 
 func TestPriceAudit(t *testing.T) {
 	e := newAuditEnv(t)
-	if _, err := e.price.CreatePriceRecord(e.ctx, e.staffA.ID.Hex(), models.CreateMarketPriceRequest{CropName: "Rice", Price: 50, Unit: "kg", Region: region, MarketLocation: "Public Market"}); err != nil {
+	rice := e.mkCrop("Rice")
+	if _, err := e.price.CreatePriceRecord(e.ctx, e.staffA.ID.Hex(), models.CreateMarketPriceRequest{CropID: rice.ID.Hex(), Price: 50, Unit: "kg", Region: region, MarketLocation: "Public Market"}); err != nil {
 		t.Fatal(err)
 	}
 	got := e.list(e.staffA, models.AuditQuery{Action: models.AuditPriceRecord})
@@ -520,3 +583,8 @@ func TestAuditLimitIsCapped(t *testing.T) {
 		t.Errorf("default page size = %d, want 25", len(page.Items))
 	}
 }
+
+func newAnalyticsRepo(e *auditEnv) *repository.AnalyticsRepository { return repository.NewAnalyticsRepository(e.db) }
+func newProgRepo(e *auditEnv) *repository.ProgramRepository       { return repository.NewProgramRepository(e.db) }
+func newPriceRepo(e *auditEnv) *repository.PriceRepository        { return repository.NewPriceRepository(e.db) }
+func newCommunityRepo(e *auditEnv) *repository.CommunityRepository { return repository.NewCommunityRepository(e.db) }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -15,9 +14,7 @@ import (
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/agriconnect/backend/internal/storage"
 	"github.com/agriconnect/backend/internal/middleware"
-	"github.com/agriconnect/backend/internal/models"
 	"github.com/joho/godotenv"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func main() {
@@ -68,21 +65,31 @@ func main() {
 	chatRepo := repository.NewChatRepository(db)
 	resetTokenRepo := repository.NewResetTokenRepository(db)
 	auditRepo := repository.NewAuditRepository(db, cfg.AuditRetentionDays)
+	tenantRepo := repository.NewTenantRepository(db)
+	cropRepo := repository.NewCropRepository(db)
+	cropRequestRepo := repository.NewCropRequestRepository(db)
 
 	// Services
 	auditService := service.NewAuditService(auditRepo, userRepo)
+	auditService.SetTenantRepo(tenantRepo)
 	emailService := service.NewEmailService(cfg.BrevoAPIKey)
 	authService := service.NewAuthService(userRepo, resetTokenRepo, emailService, cfg.JWTSecret, cfg.JWTExpiryHrs, cfg.AppBaseURL, auditService)
+	authService.SetTenantRepo(tenantRepo)
 	userService := service.NewUserService(userRepo, storageSvc, auditService)
+	userService.SetTenantRepo(tenantRepo)
 	adminService := service.NewAdminService(userRepo, auditService)
 	produceService := service.NewProduceService(produceRepo, userRepo, notifRepo)
 	supplyService := service.NewSupplyService(supplyRepo, userRepo, notifRepo)
-	priceService := service.NewPriceService(priceRepo, userRepo, auditService)
+	priceService := service.NewPriceService(priceRepo, userRepo, cropRepo, auditService)
 	financialService := service.NewFinancialService(financialRepo)
 	programService := service.NewProgramService(programRepo, userRepo, notifRepo, auditService)
 	programService.SetListLimitMB(cfg.ProgramListMaxMB)
 	communityService := service.NewCommunityService(communityRepo, userRepo, notifRepo)
-	analyticsService := service.NewAnalyticsService(analyticsRepo)
+	analyticsService := service.NewAnalyticsService(analyticsRepo, userRepo)
+	inviteService := service.NewInviteService(resetTokenRepo, emailService, cfg.AppBaseURL, cfg.MemberAppURL)
+	tenantService := service.NewTenantService(tenantRepo, userRepo, inviteService, auditService)
+	tenantService.SetBackfillRepos(programRepo, priceRepo)
+	cropService := service.NewCropService(cropRepo, priceRepo, cropRequestRepo, userRepo, tenantRepo, notifRepo, auditService)
 	notifService := service.NewNotificationService(notifRepo)
 	chatService := service.NewChatService(chatRepo, userRepo, notifRepo)
 
@@ -91,21 +98,20 @@ func main() {
 		log.Printf("⚠️ Warning: Failed to seed Super Admin: %v\n", err)
 	}
 
-	// Reject tokens of users who are no longer approved (suspended, rejected, deleted).
-	middleware.SetAccountActive(func(ctx context.Context, userID string) (bool, error) {
-		id, err := bson.ObjectIDFromHex(userID)
-		if err != nil {
-			return false, nil
-		}
-		u, err := userRepo.FindByID(ctx, id)
-		if errors.Is(err, repository.ErrUserNotFound) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		return u.Status == models.StatusApproved, nil
-	})
+	// Move data created before multi-tenancy into tenants (idempotent). Staff of a place with no tenant stay
+	// locked out until this has run, so it happens before the server accepts requests.
+	if _, err := tenantService.MigrateToTenants(context.Background()); err != nil {
+		log.Printf("❌ Tenant migration failed: %v\n", err)
+	}
+
+	// Seed the crop catalog and link older price records to it (idempotent).
+	if _, err := cropService.MigrateCropCatalog(context.Background()); err != nil {
+		log.Printf("❌ Crop catalog migration failed: %v\n", err)
+	}
+
+	// Reject tokens of users who are no longer approved (suspended, rejected, deleted) and, for a tenant's
+	// team, tokens of a tenant whose subscription is not active.
+	middleware.SetAccountActive(authService.AccountActive)
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(authService)
@@ -122,6 +128,8 @@ func main() {
 	uploadHandler := handler.NewUploadHandler(storageSvc)
 	chatHandler := handler.NewChatHandler(chatService)
 	auditHandler := handler.NewAuditHandler(auditService)
+	tenantHandler := handler.NewTenantHandler(tenantService)
+	cropHandler := handler.NewCropHandler(cropService)
 
 	// Build router
 	r := router.New(
@@ -139,6 +147,8 @@ func main() {
 		uploadHandler,
 		chatHandler,
 		auditHandler,
+		tenantHandler,
+		cropHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

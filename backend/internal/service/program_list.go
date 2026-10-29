@@ -59,8 +59,9 @@ func isRegionWide(p *models.Program) bool {
 	return m == "" || strings.EqualFold(m, "all") || strings.EqualFold(m, "all municipalities")
 }
 
-// canViewList decides who may open a program's beneficiary list: approved farmers of the program's
-// municipality (region for region-wide programs), LGU staff of that jurisdiction, and Super Admin.
+// canViewList decides who may open a program's beneficiary list. A tenant's program is visible to that
+// tenant's team and approved farmers only. A platform-level program (no tenant) follows the old place rules
+// for farmers, is visible to staff of a tenant in the same region only when region-wide, and to the Platform Admin.
 func canViewList(u *models.User, p *models.Program) bool {
 	if u.Status != models.StatusApproved {
 		return false
@@ -71,12 +72,15 @@ func canViewList(u *models.User, p *models.Program) bool {
 	switch u.Role {
 	case models.RoleSuperAdmin:
 		return true
-	case models.RoleLGUStaff:
-		if isRegionWide(p) {
-			return regionMatches
+	case models.RoleTenantAdmin, models.RoleLGUStaff:
+		if !p.TenantID.IsZero() {
+			return !u.TenantID.IsZero() && u.TenantID == p.TenantID
 		}
-		return inJurisdiction(u, p.Region, p.Province, p.Municipality)
+		return isRegionWide(p) && regionMatches
 	case models.RoleFarmer:
+		if !p.TenantID.IsZero() {
+			return !u.TenantID.IsZero() && u.TenantID == p.TenantID
+		}
 		if isRegionWide(p) {
 			return regionMatches
 		}
@@ -128,19 +132,18 @@ func listAuditEntry(prog *models.Program, action string) models.AuditEntry {
 		TargetType:   "program",
 		TargetID:     prog.ID.Hex(),
 		TargetLabel:  prog.Title,
+		TenantID:     prog.TenantID,
 		Region:       prog.Region,
 		Province:     prog.Province,
 		Municipality: prog.Municipality,
 	}
 }
 
-// authorizeListManagement lets Super Admin and LGU staff of the program's jurisdiction change its list.
+// authorizeListManagement lets the Platform Admin and the team of the program's tenant (with the
+// programs.manage permission) change its list. Platform-level programs are the Platform Admin's alone.
 // A refusal is written to the audit trail as "denied".
 func (s *ProgramService) authorizeListManagement(ctx context.Context, actor *models.User, prog *models.Program, entry models.AuditEntry) error {
-	allowed := actor.Status == models.StatusApproved &&
-		(actor.Role == models.RoleSuperAdmin ||
-			(actor.Role == models.RoleLGUStaff && inJurisdiction(actor, prog.Region, prog.Province, prog.Municipality)))
-	if allowed {
+	if authorize(actor, prog.TenantID, models.PermProgramsManage) == nil {
 		return nil
 	}
 	entry.Outcome = models.AuditOutcomeDenied
@@ -291,11 +294,15 @@ func (s *ProgramService) notifyListPosted(ctx context.Context, prog *models.Prog
 		return
 	}
 	filter := bson.M{"role": models.RoleFarmer, "status": models.StatusApproved}
-	if r := strings.TrimSpace(prog.Region); r != "" {
-		filter["region"] = ciEq(r)
-	}
-	if !isRegionWide(prog) {
-		filter["municipality"] = ciEq(strings.TrimSpace(prog.Municipality))
+	if !prog.TenantID.IsZero() {
+		filter["tenant_id"] = prog.TenantID
+	} else {
+		if r := strings.TrimSpace(prog.Region); r != "" {
+			filter["region"] = ciEq(r)
+		}
+		if !isRegionWide(prog) {
+			filter["municipality"] = ciEq(strings.TrimSpace(prog.Municipality))
+		}
 	}
 	farmers, err := s.userRepo.FindUsers(ctx, filter)
 	if err != nil {

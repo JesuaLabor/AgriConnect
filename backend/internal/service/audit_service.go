@@ -34,12 +34,16 @@ var (
 type AuditService struct {
 	repo     *repository.AuditRepository
 	userRepo *repository.UserRepository
+	tenants  *repository.TenantRepository // optional; set with SetTenantRepo
 }
 
 // NewAuditService creates an AuditService.
 func NewAuditService(repo *repository.AuditRepository, userRepo *repository.UserRepository) *AuditService {
 	return &AuditService{repo: repo, userRepo: userRepo}
 }
+
+// SetTenantRepo lets tenant staff also see their tenant's entries written before tenants existed (no tenant ID).
+func (s *AuditService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
 
 // Log records one event. It is nil-safe and never fails the caller: the audited action has already
 // happened, so a write error is logged loudly instead of being reported to the client.
@@ -55,6 +59,10 @@ func (s *AuditService) Log(ctx context.Context, actor *models.User, e models.Aud
 			e.ActorName = actor.Email
 		}
 		e.ActorRole = string(actor.Role)
+		e.ActorPosition = actor.Position
+		if e.TenantID.IsZero() {
+			e.TenantID = actor.TenantID
+		}
 	}
 	if e.Outcome == "" {
 		e.Outcome = models.AuditOutcomeSuccess
@@ -95,18 +103,36 @@ func (s *AuditService) List(ctx context.Context, requesterID string, q models.Au
 		if m := strings.TrimSpace(q.Municipality); m != "" && !strings.EqualFold(m, "all") {
 			conds = append(conds, bson.M{"municipality": ciEq(m)})
 		}
-	case models.RoleLGUStaff:
-		region := strings.TrimSpace(requester.Region)
-		if region == "" {
-			return empty, nil // no assigned jurisdiction: fail closed
+		if t := strings.TrimSpace(q.TenantID); t == "none" {
+			conds = append(conds, bson.M{"tenant_id": bson.M{"$exists": false}})
+		} else if t != "" && t != "all" {
+			tid, err := bson.ObjectIDFromHex(t)
+			if err != nil {
+				return nil, errors.New("invalid tenant ID")
+			}
+			conds = append(conds, bson.M{"tenant_id": tid})
 		}
-		conds = append(conds, bson.M{"region": ciEq(region)})
-		if p := strings.TrimSpace(requester.Province); p != "" {
-			conds = append(conds, bson.M{"province": ciEq(p)})
+	case models.RoleTenantAdmin, models.RoleLGUStaff:
+		if !models.HasPermission(requester, models.PermAuditView) {
+			return nil, ErrAuditForbidden
 		}
-		if m := strings.TrimSpace(requester.Municipality); m != "" {
-			conds = append(conds, bson.M{"municipality": ciEq(m)})
+		if requester.Status != models.StatusApproved || requester.TenantID.IsZero() {
+			return empty, nil // no tenant: fail closed
 		}
+		// Own tenant only; the tenant comes from the stored profile, never from the request.
+		scope := []bson.M{{"tenant_id": requester.TenantID}}
+		if s.tenants != nil {
+			// Entries written before tenants existed carry no tenant ID (the trail is insert-only, so they
+			// cannot be backfilled); match them by the tenant's place instead.
+			if t, err := s.tenants.FindByID(ctx, requester.TenantID); err == nil {
+				legacy := bson.M{"tenant_id": bson.M{"$exists": false}, "region": ciEq(strings.TrimSpace(t.Region)), "municipality": ciEq(strings.TrimSpace(t.Municipality))}
+				if p := strings.TrimSpace(t.Province); p != "" {
+					legacy["province"] = ciEq(p)
+				}
+				scope = append(scope, legacy)
+			}
+		}
+		conds = append(conds, bson.M{"$or": scope})
 	default:
 		return nil, ErrAuditForbidden
 	}

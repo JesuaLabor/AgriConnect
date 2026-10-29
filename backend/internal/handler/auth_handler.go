@@ -37,6 +37,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 			"invalid role",
 			"first name and last name are required":
 			status = http.StatusBadRequest
+		case "staff accounts are created by your municipality's administrator":
+			status = http.StatusForbidden
 		case "email already registered":
 			status = http.StatusConflict
 		}
@@ -63,11 +65,37 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusBadRequest
 		case "invalid email or password":
 			status = http.StatusUnauthorized
+		default:
+			// Account-state messages (pending, suspended, inactive subscription, invite not accepted).
+			if strings.HasPrefix(err.Error(), "Your ") || strings.HasPrefix(err.Error(), "Please ") {
+				status = http.StatusForbidden
+			}
 		}
 		writeError(w, status, err.Error())
 		return
 	}
 
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// AcceptInvite handles POST /api/auth/accept-invite: an invited person chooses their password.
+func (h *AuthHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
+	var req models.AcceptInviteRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	resp, err := h.authService.AcceptInvite(r.Context(), req.Token, req.Password)
+	if err != nil {
+		status := http.StatusBadRequest
+		if strings.HasPrefix(err.Error(), "this invitation link") {
+			status = http.StatusUnauthorized
+		} else if strings.HasPrefix(err.Error(), "Your ") {
+			status = http.StatusForbidden
+		}
+		writeError(w, status, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, resp)
 }
 

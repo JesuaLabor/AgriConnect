@@ -72,11 +72,19 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 	province := req.Province
 	municipality := req.Municipality
 
-	// LGU staff is strictly scoped to their assigned Municipality & Province & Region
-	if creator.Role == models.RoleLGUStaff {
+	// A tenant's team needs the programs.manage permission and is strictly scoped to its own tenant (and the
+	// place the tenant covers). Only the Platform Admin publishes platform-level programs (no tenant).
+	var tenantID bson.ObjectID
+	if models.IsStaffRole(creator.Role) {
+		if err := authorize(creator, creator.TenantID, models.PermProgramsManage); err != nil {
+			return nil, err
+		}
+		tenantID = creator.TenantID
 		municipality = creator.Municipality
 		province = creator.Province
 		region = creator.Region
+	} else if creator.Role != models.RoleSuperAdmin {
+		return nil, ErrForbidden
 	} else if municipality == "" && creator.Municipality != "" {
 		municipality = creator.Municipality
 		province = creator.Province
@@ -96,6 +104,7 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		Deadline:            deadline,
 		Status:              models.ProgramStatusOpen,
 		Type:                progType,
+		TenantID:            tenantID,
 		CreatedBy:           cOID,
 	}
 	if progType == models.ProgramTypeBeneficiaryList {
@@ -112,6 +121,7 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		TargetType:   "program",
 		TargetID:     prog.ID.Hex(),
 		TargetLabel:  prog.Title,
+		TenantID:     prog.TenantID,
 		Region:       prog.Region,
 		Province:     prog.Province,
 		Municipality: prog.Municipality,
@@ -162,12 +172,13 @@ func (s *ProgramService) UpdateProgramStatus(ctx context.Context, actorID, idStr
 		TargetType:   "program",
 		TargetID:     prog.ID.Hex(),
 		TargetLabel:  prog.Title,
+		TenantID:     prog.TenantID,
 		Region:       prog.Region,
 		Province:     prog.Province,
 		Municipality: prog.Municipality,
 		Changes:      map[string][2]string{"status": {string(prog.Status), string(status)}},
 	}
-	if actor.Role == models.RoleLGUStaff && !inJurisdiction(actor, prog.Region, prog.Province, prog.Municipality) {
+	if authorize(actor, prog.TenantID, models.PermProgramsManage) != nil {
 		entry.Outcome = models.AuditOutcomeDenied
 		s.audit.Log(ctx, actor, entry)
 		return errors.New("unauthorized to update this program")
@@ -212,7 +223,12 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 	// Verify municipal jurisdiction:
 	// If program is scoped to a specific municipality, farmer must belong to that municipality
 	progMun := strings.TrimSpace(prog.Municipality)
-	if progMun != "" && !strings.EqualFold(progMun, "all") && !strings.EqualFold(progMun, "all municipalities") {
+	if !prog.TenantID.IsZero() {
+		// A tenant's program is only for farmers of that tenant.
+		if user.TenantID != prog.TenantID {
+			return nil, fmt.Errorf("this program is exclusively for farmers in %s (your registered municipality is %s)", progMun, strings.TrimSpace(user.Municipality))
+		}
+	} else if progMun != "" && !strings.EqualFold(progMun, "all") && !strings.EqualFold(progMun, "all municipalities") {
 		farmerMun := strings.TrimSpace(user.Municipality)
 		if !strings.EqualFold(progMun, farmerMun) {
 			return nil, fmt.Errorf("this program is exclusively for farmers in %s (your registered municipality is %s)", progMun, farmerMun)
@@ -221,6 +237,7 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 
 	app := &models.ProgramApplication{
 		ProgramID:        pOID,
+		TenantID:         user.TenantID,
 		FarmerID:         fOID,
 		FarmerName:       user.FirstName + " " + user.LastName,
 		FarmerPhone:        user.Phone,
@@ -242,13 +259,40 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 	return app, nil
 }
 
-// ListApplicationsByProgram fetches queue for LGU staff review.
-func (s *ProgramService) ListApplicationsByProgram(ctx context.Context, programIDStr string) ([]models.ProgramApplication, error) {
-	pOID, err := bson.ObjectIDFromHex(programIDStr)
-	if err != nil {
-		return nil, fmt.Errorf("invalid program ID: %w", err)
+// applicationOwner is the tenant that governs an application: the program's tenant, or for a platform-level
+// program the applicant's own tenant (so a municipality reviews its own farmers' applications).
+func applicationOwner(prog *models.Program, app *models.ProgramApplication) bson.ObjectID {
+	if !prog.TenantID.IsZero() {
+		return prog.TenantID
 	}
-	return s.progRepo.ListApplicationsByProgram(ctx, pOID)
+	return app.TenantID
+}
+
+// ListApplicationsByProgram fetches the review queue the requester may see: a tenant's team sees applications
+// of its own tenant's programs, or of its own farmers on platform-level programs.
+func (s *ProgramService) ListApplicationsByProgram(ctx context.Context, actorID, programIDStr string) ([]models.ProgramApplication, error) {
+	actor, prog, err := s.loadActorAndProgram(ctx, actorID, programIDStr)
+	if err != nil {
+		return nil, err
+	}
+	if !prog.TenantID.IsZero() {
+		if err := authorize(actor, prog.TenantID, models.PermApplicationsReview); err != nil {
+			return nil, err
+		}
+	} else if !models.HasPermission(actor, models.PermApplicationsReview) || !canGovern(actor, actor.TenantID) {
+		return nil, ErrForbidden
+	}
+	all, err := s.progRepo.ListApplicationsByProgram(ctx, prog.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]models.ProgramApplication, 0, len(all))
+	for i := range all {
+		if authorize(actor, applicationOwner(prog, &all[i]), models.PermApplicationsReview) == nil {
+			out = append(out, all[i])
+		}
+	}
+	return out, nil
 }
 
 // ListApplicationsByFarmer fetches list of submissions for farmer.
@@ -271,8 +315,37 @@ func (s *ProgramService) ReviewApplication(ctx context.Context, reviewerID strin
 		return fmt.Errorf("invalid application ID: %w", err)
 	}
 
+	switch req.Status {
+	case models.ApplicationStatusSubmitted, models.ApplicationStatusUnderReview, models.ApplicationStatusApproved, models.ApplicationStatusRejected:
+	default:
+		return errors.New("invalid application status")
+	}
+
+	reviewer, err := s.userRepo.FindByID(ctx, rOID)
+	if err != nil {
+		return fmt.Errorf("fetch reviewer: %w", err)
+	}
 	app, err := s.progRepo.GetApplicationByID(ctx, aOID)
 	if err != nil {
+		return err
+	}
+	prog, progErr := s.progRepo.GetProgramByID(ctx, app.ProgramID)
+	if progErr != nil {
+		return progErr
+	}
+	owner := applicationOwner(prog, app)
+	if err := authorize(reviewer, owner, models.PermApplicationsReview); err != nil {
+		s.audit.Log(ctx, reviewer, models.AuditEntry{
+			Action:       models.AuditApplicationRev,
+			TenantID:     owner,
+			Outcome:      models.AuditOutcomeDenied,
+			TargetType:   "application",
+			TargetID:     app.ID.Hex(),
+			TargetLabel:  fmt.Sprintf("%s — %s", app.FarmerName, prog.Title),
+			Region:       app.FarmerRegion,
+			Province:     app.FarmerProvince,
+			Municipality: app.FarmerMunicipality,
+		})
 		return err
 	}
 
@@ -280,10 +353,8 @@ func (s *ProgramService) ReviewApplication(ctx context.Context, reviewerID strin
 		return err
 	}
 
-	// Fetch program to get its title
 	progTitle := "Government Assistance Program"
-	prog, progErr := s.progRepo.GetProgramByID(ctx, app.ProgramID)
-	if progErr == nil && prog.Title != "" {
+	if prog.Title != "" {
 		progTitle = prog.Title
 	}
 
@@ -294,16 +365,12 @@ func (s *ProgramService) ReviewApplication(ctx context.Context, reviewerID strin
 		TargetType:   "application",
 		TargetID:     app.ID.Hex(),
 		TargetLabel:  fmt.Sprintf("%s — %s", app.FarmerName, progTitle),
+		TenantID:     owner,
 		Region:       app.FarmerRegion,
 		Province:     app.FarmerProvince,
 		Municipality: app.FarmerMunicipality,
 		Changes:      map[string][2]string{"status": {string(app.Status), string(req.Status)}},
 		Note:         req.Remarks,
-	}
-	reviewer, err := s.userRepo.FindByID(ctx, rOID)
-	if err != nil {
-		reviewer = nil
-		auditEntry.ActorID = rOID
 	}
 	s.audit.Log(ctx, reviewer, auditEntry)
 

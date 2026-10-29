@@ -14,7 +14,10 @@ const (
 	RoleBuyer      Role = "buyer"
 	RoleSupplier   Role = "supplier"
 	RoleLGUStaff   Role = "lgu_staff"
-	RoleSuperAdmin Role = "super_admin"
+	// RoleTenantAdmin is the Municipal / City Admin of one tenant. RoleSuperAdmin is the Platform Admin; the
+	// stored value stays "super_admin" so existing accounts and tokens keep working (the UI says Platform Admin).
+	RoleTenantAdmin Role = "tenant_admin"
+	RoleSuperAdmin  Role = "super_admin"
 )
 
 // User account approval status constants.
@@ -31,6 +34,7 @@ var ValidRoles = map[Role]bool{
 	RoleBuyer:      true,
 	RoleSupplier:   true,
 	RoleLGUStaff:   true,
+	RoleTenantAdmin: true,
 	RoleSuperAdmin: true,
 }
 
@@ -65,6 +69,15 @@ type User struct {
 	BankAccountNo   string `bson:"bank_account_no,omitempty"  json:"bankAccountNo,omitempty"`
 	BankAccountName string `bson:"bank_account_name,omitempty" json:"bankAccountName,omitempty"`
 	BankQrURL       string `bson:"bank_qr_url,omitempty"       json:"bankQrUrl,omitempty"`
+
+	// Multi-tenant fields. TenantID is zero for the Platform Admin and for members not (yet) attached to a tenant.
+	TenantID        bson.ObjectID `bson:"tenant_id,omitempty"        json:"tenantId,omitzero"`
+	Permissions     []string      `bson:"permissions,omitempty"     json:"permissions,omitempty"` // LGU staff only
+	// Position is the person's job title in the LGU (for example "Municipal Agriculturist"). It is a label only:
+	// it never grants access; Permissions do. Staff and municipal admins only.
+	Position        string        `bson:"position,omitempty"        json:"position,omitempty"`
+	CreatedBy       bson.ObjectID `bson:"created_by,omitempty"       json:"-"`
+	MustSetPassword bool          `bson:"must_set_password,omitempty" json:"mustSetPassword,omitempty"` // invited, has not chosen a password yet
 
 	IsVerified bool      `bson:"is_verified"             json:"isVerified"`
 	Status     string    `bson:"status"                  json:"status"`
@@ -107,6 +120,8 @@ type UpdateProfileRequest struct {
 	Municipality *string `json:"municipality,omitempty"`
 	Barangay     *string `json:"barangay,omitempty"`
 	Address      *string `json:"address,omitempty"`
+	// Position is only applied to a Municipal/City Admin editing their own profile.
+	Position *string `json:"position,omitempty"`
 
 	// Payment receiving account updates
 	GCashNumber     *string `json:"gcashNumber,omitempty"`
@@ -138,6 +153,7 @@ type PublicUserProfile struct {
 	FirstName       string   `json:"firstName"`
 	LastName        string   `json:"lastName"`
 	Role            Role     `json:"role"`
+	Position        string   `json:"position,omitempty"`
 	Phone           string   `json:"phone,omitempty"`
 	Region          string   `json:"region,omitempty"`
 	Province        string   `json:"province,omitempty"`

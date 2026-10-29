@@ -32,8 +32,9 @@ func (h *AdminHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	provinceFilter := r.URL.Query().Get("province")
 	municipalityFilter := r.URL.Query().Get("municipality")
 	barangayFilter := r.URL.Query().Get("barangay")
+	tenantFilter := r.URL.Query().Get("tenantId")
 
-	users, err := h.adminService.ListUsers(r.Context(), userID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter)
+	users, err := h.adminService.ListUsers(r.Context(), userID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

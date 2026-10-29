@@ -186,11 +186,11 @@ func TestListUploadValidation(t *testing.T) {
 func TestListAccessControl(t *testing.T) {
 	e := newAuditEnv(t)
 	farmerA := e.approve(e.farmerA)
-	farmerA2 := e.approve(e.mk("fa2@x.com", "Fran", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay"))
+	farmerA2 := e.approve(e.place(e.mk("fa2@x.com", "Fran", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay"), e.tenantA, nil))
 	farmerOtherProv := e.approve(e.mk("fop@x.com", "Olga", models.RoleFarmer, models.StatusPending, region, "Misamis", "Malaybalay"))
 	farmerB := e.approve(e.farmerB)
-	pending := e.mk("fp@x.com", "Pia", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay")
-	buyer := e.approve(e.mk("by@x.com", "Bea", models.RoleBuyer, models.StatusPending, region, province, "Malaybalay"))
+	pending := e.place(e.mk("fp@x.com", "Pia", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay"), e.tenantA, nil)
+	buyer := e.approve(e.place(e.mk("by@x.com", "Bea", models.RoleBuyer, models.StatusPending, region, province, "Malaybalay"), e.tenantA, nil))
 
 	p := e.listProgram(e.staffA, "")
 	if _, err := e.upload(e.staffA, p, "l.pdf", pdfBytes(500)); err != nil {
@@ -268,9 +268,9 @@ func TestListAccessControl(t *testing.T) {
 func TestListNotifications(t *testing.T) {
 	e := newAuditEnv(t)
 	a1 := e.approve(e.farmerA)
-	a2 := e.approve(e.mk("fa2@x.com", "Fran", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay"))
+	a2 := e.approve(e.place(e.mk("fa2@x.com", "Fran", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay"), e.tenantA, nil))
 	b := e.approve(e.farmerB)
-	pending := e.mk("fp@x.com", "Pia", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay")
+	pending := e.place(e.mk("fp@x.com", "Pia", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay"), e.tenantA, nil)
 	otherProv := e.approve(e.mk("fop@x.com", "Olga", models.RoleFarmer, models.StatusPending, region, "Misamis", "Malaybalay"))
 
 	p := e.listProgram(e.staffA, "")

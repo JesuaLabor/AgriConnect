@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/service"
 )
 
@@ -22,8 +24,12 @@ func (h *AnalyticsHandler) GetLGUDashboard(w http.ResponseWriter, r *http.Reques
 	startDate := q.Get("startDate")
 	endDate := q.Get("endDate")
 
-	summary, err := h.analyticsService.GetLGUDashboardSummary(r.Context(), region, municipality, startDate, endDate)
+	summary, err := h.analyticsService.GetLGUDashboardSummary(r.Context(), middleware.GetUserID(r.Context()), region, municipality, startDate, endDate)
 	if err != nil {
+		if errors.Is(err, service.ErrForbidden) {
+			writeError(w, http.StatusForbidden, "unauthorized to view this dashboard")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to compute LGU dashboard metrics")
 		return
 	}

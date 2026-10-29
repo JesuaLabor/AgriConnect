@@ -61,12 +61,18 @@ func (r *ResetTokenRepository) Create(ctx context.Context, token *models.Passwor
 	return nil
 }
 
-// FindByToken looks up a valid (non-expired, non-used) token by its hash.
-func (r *ResetTokenRepository) FindByToken(ctx context.Context, tokenHash string) (*models.PasswordResetToken, error) {
+// FindByToken looks up a valid (non-expired, non-used) token by its hash. An invite token only matches
+// when invite is true and a reset token only when it is false, so one kind cannot be used as the other.
+func (r *ResetTokenRepository) FindByToken(ctx context.Context, tokenHash string, invite bool) (*models.PasswordResetToken, error) {
 	filter := bson.M{
 		"token":      tokenHash,
 		"used":       false,
 		"expires_at": bson.M{"$gt": time.Now()},
+	}
+	if invite {
+		filter["purpose"] = "invite"
+	} else {
+		filter["purpose"] = bson.M{"$ne": "invite"}
 	}
 
 	var tok models.PasswordResetToken

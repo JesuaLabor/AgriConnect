@@ -50,6 +50,8 @@ type Program struct {
 	Agency              string        `bson:"agency"                 json:"agency"` // e.g. "DA-RFO III", "Municipal Agriculture Office"
 	EligibilityCriteria []string      `bson:"eligibility_criteria"   json:"eligibilityCriteria"`
 	RequiredDocuments   []string      `bson:"required_documents"     json:"requiredDocuments"`
+	// TenantID owns the program; zero means platform-level content (published by the Platform Admin).
+	TenantID            bson.ObjectID `bson:"tenant_id,omitempty"    json:"tenantId,omitzero"`
 	Region              string        `bson:"region,omitempty"       json:"region,omitempty"`
 	Province            string        `bson:"province,omitempty"     json:"province,omitempty"`
 	Municipality        string        `bson:"municipality,omitempty" json:"municipality,omitempty"`
@@ -68,6 +70,8 @@ type ProgramApplication struct {
 	ID             bson.ObjectID     `bson:"_id,omitempty"         json:"id"`
 	ProgramID      bson.ObjectID     `bson:"program_id"            json:"programId"`
 	FarmerID       bson.ObjectID     `bson:"farmer_id"             json:"farmerId"`
+	// TenantID is the applicant's tenant at submission time; it decides which staff may review the application.
+	TenantID       bson.ObjectID     `bson:"tenant_id,omitempty"   json:"tenantId,omitzero"`
 	FarmerName     string            `bson:"farmer_name"           json:"farmerName"`
 	FarmerPhone    string            `bson:"farmer_phone"          json:"farmerPhone"`
 	FarmerRegion   string            `bson:"farmer_region"         json:"farmerRegion"`

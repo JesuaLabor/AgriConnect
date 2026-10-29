@@ -24,7 +24,7 @@ func token(t *testing.T, role string) string {
 // The audit route must reject anonymous and non-privileged callers and expose no write method.
 // Handlers are nil except the audit one: only auth/RBAC (which run before the handler) are exercised.
 func TestAuditRouteAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewAuditHandler(nil), secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewAuditHandler(nil), nil, nil, secret, t.TempDir(), "")
 
 	do := func(method, authz string) int {
 		req := httptest.NewRequest(method, "/api/audit-logs", nil)
@@ -44,7 +44,7 @@ func TestAuditRouteAccessControl(t *testing.T) {
 			t.Errorf("%s: %d, want 403", role, got)
 		}
 	}
-	for _, role := range []string{"lgu_staff", "super_admin"} {
+	for _, role := range []string{"lgu_staff", "tenant_admin", "super_admin"} {
 		for _, m := range []string{"POST", "PUT", "PATCH", "DELETE"} {
 			if got := do(m, token(t, role)); got != http.StatusMethodNotAllowed {
 				t.Errorf("%s %s: %d, want 405 (no write route)", role, m, got)
@@ -56,7 +56,7 @@ func TestAuditRouteAccessControl(t *testing.T) {
 // Beneficiary-list routes: anonymous callers are refused, and only staff/admin may change a list.
 // Handlers are nil: only auth and role checks, which run before the handler, are exercised.
 func TestProgramListRouteAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, authz string) int {
 		req := httptest.NewRequest(method, "/api/programs/507f1f77bcf86cd799439011/list", nil)
 		if authz != "" {
@@ -77,5 +77,99 @@ func TestProgramListRouteAccessControl(t *testing.T) {
 				t.Errorf("%s %s: %d, want 403", role, m, got)
 			}
 		}
+	}
+}
+
+// Platform routes are for the Platform Admin only; /api/tenant is for a tenant's own team only. Handlers are
+// nil: only auth and role checks, which run before the handler, are exercised.
+func TestTenantRoutesAccessControl(t *testing.T) {
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	do := func(method, path, authz string) int {
+		req := httptest.NewRequest(method, path, nil)
+		if authz != "" {
+			req.Header.Set("Authorization", "Bearer "+authz)
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	platform := [][2]string{
+		{"GET", "/api/platform/tenants"}, {"POST", "/api/platform/tenants"},
+		{"PUT", "/api/platform/tenants/507f1f77bcf86cd799439011/status"},
+		{"POST", "/api/platform/tenants/507f1f77bcf86cd799439011/admin"},
+	}
+	team := [][2]string{
+		{"GET", "/api/tenant/me"}, {"GET", "/api/tenant/staff"}, {"POST", "/api/tenant/staff"},
+		{"POST", "/api/tenant/invites"}, {"POST", "/api/tenant/invites/bulk"},
+	}
+	for _, e := range append(append([][2]string{}, platform...), team...) {
+		if got := do(e[0], e[1], ""); got != http.StatusUnauthorized {
+			t.Errorf("anonymous %s %s: %d, want 401", e[0], e[1], got)
+		}
+	}
+	for _, e := range platform {
+		for _, role := range []string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"} {
+			if got := do(e[0], e[1], token(t, role)); got != http.StatusForbidden {
+				t.Errorf("%s %s %s: %d, want 403", role, e[0], e[1], got)
+			}
+		}
+	}
+	for _, e := range team {
+		for _, role := range []string{"farmer", "buyer", "supplier", "super_admin"} {
+			if got := do(e[0], e[1], token(t, role)); got != http.StatusForbidden {
+				t.Errorf("%s %s %s: %d, want 403", role, e[0], e[1], got)
+			}
+		}
+	}
+}
+
+// Crop catalog and price governance: only the Platform Admin writes the catalog or decides requests, only a
+// municipality's team edits prices (the Platform Admin may only delete). Handlers are nil: only auth and role
+// checks, which run before the handler, are exercised.
+func TestCropAndPriceRoutesAccessControl(t *testing.T) {
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	do := func(method, path, authz string) int {
+		req := httptest.NewRequest(method, path, nil)
+		if authz != "" {
+			req.Header.Set("Authorization", "Bearer "+authz)
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	const id = "507f1f77bcf86cd799439011"
+	type route struct{ method, path string }
+	tests := []struct {
+		name   string
+		routes []route
+		denied []string
+	}{
+		{"catalog writes", []route{
+			{"GET", "/api/platform/crops"}, {"POST", "/api/platform/crops"}, {"PUT", "/api/platform/crops/" + id},
+			{"PUT", "/api/platform/crops/" + id + "/retire"}, {"PUT", "/api/platform/crops/" + id + "/reactivate"},
+			{"GET", "/api/platform/crops/unmatched"}, {"POST", "/api/platform/crops/unmatched/assign"},
+		}, []string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"}},
+		{"request decisions", []route{
+			{"GET", "/api/crop-requests/pending-count"}, {"PUT", "/api/crop-requests/" + id + "/approve"}, {"PUT", "/api/crop-requests/" + id + "/reject"},
+		}, []string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"}},
+		{"asking for a crop", []route{{"GET", "/api/crop-requests"}, {"POST", "/api/crop-requests"}}, []string{"farmer", "buyer", "supplier"}},
+		{"recording and editing prices", []route{{"POST", "/api/market-prices"}, {"PUT", "/api/market-prices/" + id}}, []string{"farmer", "buyer", "supplier", "super_admin"}},
+		{"deleting prices", []route{{"DELETE", "/api/market-prices/" + id}}, []string{"farmer", "buyer", "supplier"}},
+	}
+	for _, tc := range tests {
+		for _, rt := range tc.routes {
+			if got := do(rt.method, rt.path, ""); got != http.StatusUnauthorized {
+				t.Errorf("%s: anonymous %s %s: %d, want 401", tc.name, rt.method, rt.path, got)
+			}
+			for _, role := range tc.denied {
+				if got := do(rt.method, rt.path, token(t, role)); got != http.StatusForbidden {
+					t.Errorf("%s: %s %s %s: %d, want 403", tc.name, role, rt.method, rt.path, got)
+				}
+			}
+		}
+	}
+	// The catalog is public to read.
+	if got := do("GET", "/api/crops", ""); got == http.StatusUnauthorized || got == http.StatusForbidden {
+		t.Errorf("public catalog read: %d", got)
 	}
 }

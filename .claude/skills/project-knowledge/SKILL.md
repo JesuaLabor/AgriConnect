@@ -21,8 +21,22 @@ Agri marketplace/community platform: produce listings, supply, prices, financial
 - Backend: `cd backend && go run ./cmd/api/main.go`; check with `go build ./... && go vet ./...`.
 - Web: `cd web && npm run dev | build | lint` (oxlint). Mobile: `cd mobile && npm run dev | build`.
 
+## UI icons (web and mobile)
+`web/src/components/Icon.tsx` (same file in `mobile/src/components/`) maps semantic names to lucide-react icons (`size` defaults to 1em, colour inherits). Lists/maps that hold icons store elements (`icon: <Icon name="cart" />`, typed `React.ReactNode`), so renderers just print `{item.icon}`. Crop lookups keep emoji and carry a `// emoji-ok: crop` marker. `scripts/check-emoji.mjs` is the guard (CI).
+
+## Tenants (SaaS)
+- Roles: `super_admin` (Platform Admin), `tenant_admin` (Municipal/City Admin), `lgu_staff` (permissions: users.approve, users.invite, programs.manage, applications.review, prices.record, audit.view; presets in `models.PermissionPresets`), `farmer`/`buyer`/`supplier`.
+- Tenant = `tenants` collection, unique place key (region|province|municipality). Users/programs/applications/prices/audit carry `tenant_id`. Registration resolves the tenant from the chosen place; creating a tenant attaches earlier registrations.
+- `User.Position` is an optional job title for staff/admins (set by the tenant admin, or by a tenant admin on their own profile); it never grants access. `AuditEntry.ActorPosition` and `Post/Comment.AuthorPosition` snapshot it; chat participants get the current value on read.
+- Enforcement lives in `service/access.go` (`canGovern`, `authorize`) plus `AccountActive` (suspended tenant blocks its team within the 15 s cache). Invites: `InviteService` (token purpose `invite` in `password_reset_tokens`), emailed via Brevo; the link is returned to the inviter only when no email was delivered.
+- API: `/api/platform/*` (Platform Admin), `/api/tenant/*` (the tenant's team). Web pages: `/platform/tenants`, `/team`, `/accept-invite` (also in the mobile PWA).
+- Tests: `service/tenant_test.go` (cross-tenant denial, invites, lifecycle, migration); a live scenario script lived in the session scratchpad, not in the repo.
+
+## Crop catalog and price governance
+`models/crop.go` (categories fixed server-side, units, `NormalizeCropKey`), `repository/{crop,crop_request,price}_repository.go`, `service/{crop_service,crop_migration,price_service}.go`, `handler/{crop,price}_handler.go`. Collections `crops` (unique multikey index on `keys`), `crop_requests` (partial unique index: one pending per tenant+key), `market_prices` (+ `crop_id`, `edited`, soft-delete `deleted_at`). Routes: public `GET /api/crops`; Platform Admin `/api/platform/crops[...]` and `PUT /api/crop-requests/{id}/approve|reject`; staff `POST/GET /api/crop-requests`, `PUT/DELETE /api/market-prices/{id}`. Prices list/latest accept `cropId`, `tenantId`. Web: `pages/CropCatalogPage.tsx`, `components/CropPicker.tsx`, `components/crop/RequestCropModal.tsx`, `pages/ManageMarketPricesPage.tsx`; crop emoji are data (`web/src/data/cropEmoji.ts` is in the emoji guard's data list).
+
 ## Audit trail
-`models/audit.go`, `repository/audit_repository.go` (insert-only), `service/audit_service.go` (`Log`, `List`), `handler/audit_handler.go`, `middleware/auditmeta.go`. Services call `s.audit.Log(ctx, actor, entry)` after a privileged action succeeds (nil-safe, never fails the caller). Staff visibility = entries whose stored region/province/municipality match the staff profile. Web page: `web/src/pages/AuditTrailPage.tsx`.
+`models/audit.go`, `repository/audit_repository.go` (insert-only), `service/audit_service.go` (`Log`, `List`), `handler/audit_handler.go`, `middleware/auditmeta.go`. Services call `s.audit.Log(ctx, actor, entry)` after a privileged action succeeds (nil-safe, never fails the caller). Tenant staff (with `audit.view`) see only their tenant's entries (`tenant_id`; entries written before tenants are matched by the tenant's place); the Platform Admin sees all and may filter by tenant. Web page: `web/src/pages/AuditTrailPage.tsx`.
 
 ## Beneficiary-list programs
 `ProgramType` (`application` | `beneficiary_list`) on `Program`; list metadata in `Program.ListFile` (file ID and uploader are `json:"-"`). Backend: `service/program_list.go` (`UploadList`, `OpenList`, `RemoveList`, `canViewList`, notifications), GridFS methods in `repository/program_repository.go`, routes `PUT/GET/DELETE /api/programs/{id}/list`. Web: `components/ProgramListViewer.tsx` (fetches the PDF as a Blob with the login token), staff UI in `ManageGovernmentProgramsPage.tsx`, farmer UI in `GovernmentProgramsPage.tsx`. Audit actions: `program.list_upload|list_replace|list_remove`.

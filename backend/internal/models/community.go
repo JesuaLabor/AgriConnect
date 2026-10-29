@@ -44,6 +44,7 @@ type Post struct {
 	AuthorName     string               `bson:"author_name"               json:"authorName"`
 	AuthorRole     Role                 `bson:"author_role"               json:"authorRole"`
 	AuthorPhotoUrl string               `bson:"author_photo_url"          json:"authorPhotoUrl,omitempty"`
+	AuthorPosition string               `bson:"author_position,omitempty" json:"authorPosition,omitempty"` // job title when posted
 	Title          string               `bson:"title"                     json:"title"`
 	Body           string               `bson:"body"                      json:"body"`
 	Category       PostCategory         `bson:"category"                  json:"category"`
@@ -75,6 +76,7 @@ type Comment struct {
 	AuthorName     string        `bson:"author_name"      json:"authorName"`
 	AuthorRole     Role          `bson:"author_role"      json:"authorRole"`
 	AuthorPhotoUrl string        `bson:"author_photo_url" json:"authorPhotoUrl,omitempty"`
+	AuthorPosition string        `bson:"author_position,omitempty" json:"authorPosition,omitempty"` // job title when commented
 	Body           string        `bson:"body"             json:"body"`
 	IsFlagged      bool          `bson:"is_flagged"       json:"isFlagged"`
 	IsRemoved      bool          `bson:"is_removed"       json:"isRemoved"`
