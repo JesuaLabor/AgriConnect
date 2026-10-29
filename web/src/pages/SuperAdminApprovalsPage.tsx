@@ -4,7 +4,7 @@ import { useToast } from '../contexts/ToastContext';
 import { AccountDetailsModal } from '../components/AccountDetailsModal';
 import { UserAvatar } from '../components/UserAvatar';
 import type { User } from '../types/auth';
-import { getRegions, getProvinces, getMunicipalities } from '../data/philippineLocations';
+import { usePlaceLists } from '../hooks/usePlaceLists';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
 
@@ -27,13 +27,10 @@ export const SuperAdminApprovalsPage: React.FC = () => {
   const [municipalityFilter, setMunicipalityFilter] = useState(MUNICIPALITY_DEFAULT);
   const { success: toastSuccess, error: toastError } = useToast();
 
-  const regions = ['All Regions', ...getRegions()];
-  const provinces = regionFilter !== REGION_DEFAULT
-    ? [PROVINCE_DEFAULT, ...getProvinces(regionFilter)]
-    : [PROVINCE_DEFAULT];
-  const municipalities = (regionFilter !== REGION_DEFAULT && provinceFilter !== PROVINCE_DEFAULT)
-    ? [MUNICIPALITY_DEFAULT, ...getMunicipalities(regionFilter, provinceFilter)]
-    : [MUNICIPALITY_DEFAULT];
+  const lists = usePlaceLists(regionFilter !== REGION_DEFAULT ? regionFilter : undefined, provinceFilter !== PROVINCE_DEFAULT ? provinceFilter : undefined);
+  const regions = ['All Regions', ...lists.regions];
+  const provinces = [PROVINCE_DEFAULT, ...(regionFilter !== REGION_DEFAULT ? lists.provinces : [])];
+  const municipalities = [MUNICIPALITY_DEFAULT, ...(regionFilter !== REGION_DEFAULT ? lists.municipalities : [])];
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);

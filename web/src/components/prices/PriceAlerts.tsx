@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { priceWatchApi } from '../../api/priceWatch';
 import { useToast } from '../../contexts/ToastContext';
-import { getRegions } from '../../data/philippineLocations';
+import { usePlaceLists } from '../../hooks/usePlaceLists';
 import type { Crop } from '../../types/crop';
 import type { PriceWatch, WatchDirection } from '../../types/priceWatch';
 import { MAX_WATCHES, WATCH_THRESHOLDS } from '../../types/priceWatch';
@@ -10,7 +10,6 @@ import { CropGlyph } from '../CropPicker';
 import { Icon } from '../Icon';
 import { FormField, Modal } from '../tenant/TenantUi';
 
-const regions = getRegions();
 const apiError = (e: any, fallback: string): string => e?.response?.data?.error || fallback;
 const DIRECTIONS: { value: WatchDirection; label: string }[] = [
   { value: 'any', label: 'Up or down' },
@@ -28,6 +27,7 @@ const WatchDialog: React.FC<{
   onSaved: () => void;
 }> = ({ crop, watch, region, onClose, onSaved }) => {
   const { success } = useToast();
+  const regions = usePlaceLists().regions;
   const [pct, setPct] = useState(watch?.thresholdPct ?? 10);
   const [direction, setDirection] = useState<WatchDirection>(watch?.direction ?? 'any');
   const [unit, setUnit] = useState(crop?.defaultUnit ?? watch?.unit ?? 'kg');

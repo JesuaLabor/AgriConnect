@@ -11,13 +11,8 @@ import { PriceAlertsCard } from '../components/prices/PriceAlerts';
 import type { Crop } from '../types/crop';
 import type { MarketPrice } from '../types/price';
 
-import { getRegions } from '../data/philippineLocations';
+import { usePlaceLists } from '../hooks/usePlaceLists';
 import { Icon } from '../components/Icon';
-
-const philippineRegions = [
-  'All Regions',
-  ...getRegions(),
-];
 
 // Reference regional benchmark differences for comparison table
 const regionalComparisons = [
@@ -38,6 +33,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
   const location = useLocation();
 
   const userRegion = user?.region || 'Region X - Northern Mindanao';
+  const philippineRegions = ['All Regions', ...usePlaceLists().regions];
 
   // Determine active tab from URL hash, props, or path
   const [activeTab, setActiveTab] = useState<'prices' | 'trends'>(() => {

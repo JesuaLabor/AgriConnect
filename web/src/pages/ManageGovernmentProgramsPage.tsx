@@ -4,7 +4,7 @@ import { programApi, listUploadErrorMessage } from '../api/program';
 import { api, getImageUrl } from '../api';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
-import { getRegions, getProvinces, getMunicipalities } from '../data/philippineLocations';
+import { usePlaceLists } from '../hooks/usePlaceLists';
 import { ProgramCardSkeleton, TableRowSkeleton } from '../components/PageSkeletons';
 import { ProgramListViewer } from '../components/ProgramListViewer';
 import { formatBytes } from '../utils/formatBytes';
@@ -50,13 +50,10 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
   const [provinceFilter, setProvinceFilter] = useState(PROVINCE_DEFAULT);
   const [municipalityFilter, setMunicipalityFilter] = useState(isLguStaff ? assignedMunicipality : MUNICIPALITY_DEFAULT);
 
-  const regions = [REGION_DEFAULT, ...getRegions()];
-  const provinces = regionFilter !== REGION_DEFAULT
-    ? [PROVINCE_DEFAULT, ...getProvinces(regionFilter)]
-    : [PROVINCE_DEFAULT];
-  const municipalities = (regionFilter !== REGION_DEFAULT && provinceFilter !== PROVINCE_DEFAULT)
-    ? [MUNICIPALITY_DEFAULT, ...getMunicipalities(regionFilter, provinceFilter)]
-    : [MUNICIPALITY_DEFAULT];
+  const lists = usePlaceLists(regionFilter !== REGION_DEFAULT ? regionFilter : undefined, provinceFilter !== PROVINCE_DEFAULT ? provinceFilter : undefined);
+  const regions = [REGION_DEFAULT, ...lists.regions];
+  const provinces = [PROVINCE_DEFAULT, ...(regionFilter !== REGION_DEFAULT ? lists.provinces : [])];
+  const municipalities = [MUNICIPALITY_DEFAULT, ...(regionFilter !== REGION_DEFAULT ? lists.municipalities : [])];
 
   // New Program form state (Only accessible to LGU Staff)
   const [title, setTitle] = useState('');

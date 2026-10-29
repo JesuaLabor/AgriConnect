@@ -9,7 +9,7 @@ import { CropGlyph, CropPicker } from '../components/CropPicker';
 import { RequestCropModal } from '../components/crop/RequestCropModal';
 import { FormField, Modal, StatusChip } from '../components/tenant/TenantUi';
 import { Icon } from '../components/Icon';
-import { getRegions } from '../data/philippineLocations';
+import { usePlaceLists } from '../hooks/usePlaceLists';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
 import { formatDate, formatDay, localToday } from '../utils/formatDate';
 import { OutlierConfirm, PriceHint } from '../components/prices/PriceHint';
@@ -19,7 +19,6 @@ import { categoryLabel, CROP_CATEGORIES } from '../types/crop';
 import type { Crop, CropRequest } from '../types/crop';
 import type { MarketPrice } from '../types/price';
 
-const philippineRegions = getRegions();
 const ALL_REGIONS = 'All Regions (National View)';
 const today = localToday;
 const apiError = (e: any, fallback: string): string => e?.response?.data?.error || fallback;
@@ -167,6 +166,7 @@ const DeletePriceModal: React.FC<{ record: MarketPrice; byPlatform: boolean; onC
 export const ManageMarketPricesPage: React.FC = () => {
   const { user } = useAuth();
   const { success, error: toastError } = useToast();
+  const philippineRegions = usePlaceLists().regions;
   const isTeam = isLguRole(user?.role);
   const isPlatform = user?.role === 'super_admin';
   const canRecord = isTeam && hasPermission(user, PERM.pricesRecord);

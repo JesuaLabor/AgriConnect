@@ -41,6 +41,7 @@ export const RegisterPage: React.FC = () => {
   const [province, setProvince] = useState('');
   const [municipality, setMunicipality] = useState('');
   const [barangay, setBarangay] = useState('');
+  const [locationCode, setLocationCode] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [isPendingApproval, setIsPendingApproval] = useState(false);
@@ -53,8 +54,8 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    if (!region || !province || !municipality || !barangay) {
-      toastWarning('Incomplete Location', 'Please select your region, province, municipality, and barangay.');
+    if (!locationCode || !region || !municipality || !barangay) {
+      toastWarning('Incomplete Location', 'Please select your region, municipality or city, and barangay.');
       return;
     }
 
@@ -76,6 +77,7 @@ export const RegisterPage: React.FC = () => {
         province,
         municipality,
         barangay,
+        locationCode,
       });
       if (res && (res as any).token) {
         toastSuccess('Registration Successful!', 'Welcome to AgriConnect!');
@@ -336,7 +338,7 @@ export const RegisterPage: React.FC = () => {
               province={province}
               municipality={municipality}
               barangay={barangay}
-              progressive={true}
+              onCodeChange={setLocationCode}
               onChange={(r, p, m, b) => {
                 setRegion(r);
                 setProvince(p);

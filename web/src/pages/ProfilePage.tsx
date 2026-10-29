@@ -62,6 +62,7 @@ export const ProfilePage: React.FC = () => {
   const [province, setProvince] = useState(user?.province || '');
   const [municipality, setMunicipality] = useState(user?.municipality || '');
   const [barangay, setBarangay] = useState(user?.barangay || '');
+  const [locationCode, setLocationCode] = useState('');
   const [address, setAddress] = useState(user?.address || '');
   const [gcashNumber, setGcashNumber] = useState(user?.gcashNumber || '');
   const [gcashName, setGcashName] = useState(user?.gcashName || '');
@@ -204,6 +205,8 @@ export const ProfilePage: React.FC = () => {
         province,
         municipality,
         barangay,
+        // Only a place chosen from the list brings a code; names that were not changed keep their codes.
+        ...(locationCode ? { locationCode } : {}),
         address,
         gcashNumber,
         gcashName,
@@ -809,13 +812,11 @@ export const ProfilePage: React.FC = () => {
                     </div>
                   )}
                   <LocationSelector
-                    layout="grid"
-                    showNumbers={false}
-                    fontSize="16px"
                     region={region}
                     province={province}
                     municipality={municipality}
                     barangay={barangay}
+                    onCodeChange={setLocationCode}
                     onChange={(r, p, m, b) => {
                       setRegion(r);
                       setProvince(p);

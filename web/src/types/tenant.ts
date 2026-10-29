@@ -55,6 +55,8 @@ export interface CreateTenantPayload {
   region: string;
   province: string;
   municipality: string;
+  /** PSGC code of the city or municipality; the server fills the names and codes from it. */
+  locationCode?: string;
   plan?: string;
   seatLimit?: number;
   status?: 'trial' | 'active';

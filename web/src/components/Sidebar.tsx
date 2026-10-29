@@ -81,6 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isItemActive = (to: string): boolean => {
     if (to === '/platform/crops') return currentPath === '/platform/crops';
+    if (to === '/platform/places') return currentPath === '/platform/places';
     if (to === '/dashboard') return currentPath === '/dashboard';
     if (to === '/produce') return currentPath === '/produce' || currentPath === '/supply' || currentPath === '/supply/cart';
     if (to === '/produce/orders') return currentPath === '/produce/orders' || (role !== 'supplier' && currentPath === '/supply/orders');
@@ -272,6 +273,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         items: [
           { label: 'Municipalities', to: '/platform/tenants', icon: icons.tenants },
           { label: 'Crop Catalog', to: '/platform/crops', icon: icons.crops, badge: pendingCrops },
+          { label: 'Unmatched Places', to: '/platform/places', icon: icons.tenants },
           { label: 'Staff & Approvals', to: '/admin/approvals', icon: icons.approvals },
           { label: 'Audit Trail', to: '/admin/audit', icon: icons.audit },
           { label: 'LGU Monitoring', to: '/lgu/dashboard', icon: icons.lguDashboard },

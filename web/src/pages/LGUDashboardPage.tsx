@@ -4,7 +4,7 @@ import { PriceChart } from '../components/PriceChart';
 import { Skeleton } from '../components/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import type { LGUDashboardSummary } from '../types/analytics';
-import { getRegions, getProvinces, getMunicipalities } from '../data/philippineLocations';
+import { usePlaceLists } from '../hooks/usePlaceLists';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
 
@@ -36,13 +36,10 @@ export const LGUDashboardPage: React.FC = () => {
   const [data, setData] = useState<LGUDashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const regions = ['All Regions', ...getRegions()];
-  const provinces = selectedRegion !== 'All Regions'
-    ? ['All Provinces', ...getProvinces(selectedRegion)]
-    : ['All Provinces'];
-  const municipalities = (selectedRegion !== 'All Regions' && selectedProvince !== 'All Provinces')
-    ? ['All Municipalities', ...getMunicipalities(selectedRegion, selectedProvince)]
-    : ['All Municipalities'];
+  const lists = usePlaceLists(selectedRegion !== 'All Regions' ? selectedRegion : undefined, selectedProvince !== 'All Provinces' ? selectedProvince : undefined);
+  const regions = ['All Regions', ...lists.regions];
+  const provinces = ['All Provinces', ...(selectedRegion !== 'All Regions' ? lists.provinces : [])];
+  const municipalities = ['All Municipalities', ...(selectedRegion !== 'All Regions' ? lists.municipalities : [])];
 
   const fetchMetrics = useCallback(async () => {
     setLoading(true);

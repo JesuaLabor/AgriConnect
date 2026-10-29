@@ -26,6 +26,7 @@ interface CreateForm {
   region: string;
   province: string;
   municipality: string;
+  locationCode: string;
   plan: string;
   seatLimit: string;
   status: 'trial' | 'active';
@@ -40,7 +41,7 @@ interface CreateForm {
 }
 
 const emptyForm: CreateForm = {
-  name: '', type: 'municipality', region: '', province: '', municipality: '', plan: '', seatLimit: '5', status: 'trial', trialDays: '30',
+  name: '', type: 'municipality', region: '', province: '', municipality: '', locationCode: '', plan: '', seatLimit: '5', status: 'trial', trialDays: '30',
   contactName: '', contactEmail: '', contactPhone: '', adminEmail: '', adminFirst: '', adminLast: '', adminPosition: '',
 };
 
@@ -63,8 +64,8 @@ const CreateTenantModal: React.FC<{ onClose: () => void; onCreated: () => void }
     e.preventDefault();
     setProblem('');
     const name = form.name.trim() || `${form.municipality} ${form.type === 'city' ? 'City' : 'Municipality'}`.trim();
-    if (!form.region || !form.province || !form.municipality) {
-      setProblem('Choose the region, province and municipality or city.');
+    if (!form.locationCode || !form.region || !form.municipality) {
+      setProblem('Choose the region and the municipality or city.');
       return;
     }
     const adminFilled = [form.adminEmail, form.adminFirst, form.adminLast].some((v) => v.trim());
@@ -78,7 +79,7 @@ const CreateTenantModal: React.FC<{ onClose: () => void; onCreated: () => void }
       return;
     }
     const payload: CreateTenantPayload = {
-      name, type: form.type, region: form.region, province: form.province, municipality: form.municipality,
+      name, type: form.type, region: form.region, province: form.province, municipality: form.municipality, locationCode: form.locationCode,
       plan: form.plan.trim(), seatLimit: seats, status: form.status, trialDays: Number(form.trialDays) || 30,
       contact: { name: form.contactName.trim(), email: form.contactEmail.trim(), phone: form.contactPhone.trim() },
       ...(adminFilled ? { admin: { email: form.adminEmail.trim(), firstName: form.adminFirst.trim(), lastName: form.adminLast.trim(), position: form.adminPosition.trim() } } : {}),
@@ -120,7 +121,7 @@ const CreateTenantModal: React.FC<{ onClose: () => void; onCreated: () => void }
             municipality={form.municipality}
             barangay=""
             excludeBarangay
-            progressive
+            onCodeChange={(code) => set({ locationCode: code })}
             onChange={(r, p, m) => set({ region: r, province: p, municipality: m })}
           />
         </Field>

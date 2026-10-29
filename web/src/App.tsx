@@ -34,6 +34,7 @@ import { LGUAccountApprovalsPage } from './pages/LGUAccountApprovalsPage';
 import { AuditTrailPage } from './pages/AuditTrailPage';
 import { PlatformTenantsPage } from './pages/PlatformTenantsPage';
 import { CropCatalogPage } from './pages/CropCatalogPage';
+import { PlatformPlacesPage } from './pages/PlatformPlacesPage';
 import { TeamPage } from './pages/TeamPage';
 import { RequirePermission } from './components/RequirePermission';
 import { PERM } from './utils/roles';
@@ -365,6 +366,18 @@ export const App: React.FC = () => {
                 <ProtectedRoute>
                   <AppLayout>
                     <PlatformTenantsPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Platform Admin: places that could not be matched to the PSGC */}
+            <Route
+              path="/platform/places"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <PlatformPlacesPage />
                   </AppLayout>
                 </ProtectedRoute>
               }
