@@ -8,6 +8,7 @@ import type { MarketPrice } from '../types/price';
 import { DashboardPriceListSkeleton } from '../components/PageSkeletons';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { PlatformOverview } from '../components/PlatformOverview';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -492,6 +493,8 @@ export const DashboardPage: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {role === 'super_admin' && <PlatformOverview />}
 
       {/* ─── Section 1: PRIMARY ACTION CARDS ─── */}
       <section style={{ marginBottom: '28px' }}>

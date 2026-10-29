@@ -103,6 +103,14 @@ func (r *UserRepository) Update(ctx context.Context, id bson.ObjectID, update bs
 	return nil
 }
 
+// TouchLogin records a sign-in time without changing the profile's updated_at.
+func (r *UserRepository) TouchLogin(ctx context.Context, id bson.ObjectID, at time.Time) error {
+	if _, err := r.coll.UpdateByID(ctx, id, bson.M{"$set": bson.M{"last_login_at": at}}); err != nil {
+		return fmt.Errorf("record login time: %w", err)
+	}
+	return nil
+}
+
 // FindUsers returns users matching a BSON filter query, sorted by created_at descending.
 func (r *UserRepository) FindUsers(ctx context.Context, filter bson.M) ([]models.User, error) {
 	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})

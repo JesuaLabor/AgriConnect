@@ -79,6 +79,10 @@ type User struct {
 	CreatedBy       bson.ObjectID `bson:"created_by,omitempty"       json:"-"`
 	MustSetPassword bool          `bson:"must_set_password,omitempty" json:"mustSetPassword,omitempty"` // invited, has not chosen a password yet
 
+	// LastLoginAt is when the person last signed in (accounts from before it was recorded have none). Internal: only
+	// the Platform Admin's activity counts use it.
+	LastLoginAt *time.Time `bson:"last_login_at,omitempty" json:"-"`
+
 	IsVerified bool      `bson:"is_verified"             json:"isVerified"`
 	Status     string    `bson:"status"                  json:"status"`
 	CreatedAt  time.Time `bson:"created_at"              json:"createdAt"`

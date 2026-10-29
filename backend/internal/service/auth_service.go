@@ -203,6 +203,13 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 	return &models.AuthResponse{Token: token, User: *created}, nil
 }
 
+// touchLogin records the sign-in time for the Platform Admin's activity counts; a failure is only logged.
+func (s *AuthService) touchLogin(ctx context.Context, id bson.ObjectID) {
+	if err := s.repo.TouchLogin(context.WithoutCancel(ctx), id, time.Now()); err != nil {
+		log.Printf("⚠️  %v", err)
+	}
+}
+
 // Login authenticates a user and returns a JWT if approved.
 func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*models.AuthResponse, error) {
 	if req.Email == "" || req.Password == "" {
@@ -253,6 +260,7 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 		return nil, err
 	}
 
+	s.touchLogin(ctx, user.ID)
 	s.logAuth(ctx, user, models.AuditLogin, models.AuditOutcomeSuccess, "")
 	return &models.AuthResponse{Token: token, User: *user}, nil
 }
@@ -309,6 +317,7 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 	if err != nil {
 		return nil, err
 	}
+	s.touchLogin(ctx, updated.ID)
 	return &models.AuthResponse{Token: token, User: *updated}, nil
 }
 
