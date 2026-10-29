@@ -45,6 +45,9 @@ Price quality (`service/price_quality.go`, `components/prices/{PriceHint,EditedN
 ## Billing, jobs, export
 Backend: `models/{plan,invoice,job}.go`, `repository/{plan,invoice,job_run,export}_repository.go`, `service/{billing_quote,billing_service,billing_reminders,jobs,tenant_export}.go`, `handler/{billing,jobs,export}_handler.go`. Web: `api/billing.ts`, `pages/{PlatformBillingPage,BillingPage,InvoicePage}.tsx`, `components/billing/{BillingUi,SubscriptionPanel}.tsx` (the panel sits in the tenant dialog of `PlatformTenantsPage`), `utils/money.ts`. Scheduler: `.github/workflows/jobs.yml`. Env: see `backend/.env.example` (BILLING_*, SELLER_*, JOBS_SECRET).
 
+## AI assistant
+Backend: `internal/{secret,netguard}`, `internal/ai/{types,provider,anthropic,openai,gemini,sse,errors,loop,help}.go` (+ `help/platform.md`, `testdata/`), `models/ai.go`, `repository/ai_repository.go`, `service/{ai_settings_service,ai_service,ai_prompt,ai_tools}.go`, `handler/ai_handler.go`. Web: `api/ai.ts` (settings, SSE client), `components/ai/{AiSettingsSection,AssistantDrawer,Markdown,AiPlatformPanel,useAiStatus}.tsx` (the drawer is opened from `HeaderBar`, rendered in a portal), `types/ai.ts`. E2E: `e2e/fake-ai.mjs` (a fake OpenAI-compatible provider run as its own process by `run-stack.mjs`; it must not run inside run-stack, whose event loop `spawnSync` blocks), `e2e/tests/13-ai.spec.ts`.
+
 ## Audit trail
 `models/audit.go`, `repository/audit_repository.go` (insert-only), `service/audit_service.go` (`Log`, `List`), `handler/audit_handler.go`, `middleware/auditmeta.go`. Services call `s.audit.Log(ctx, actor, entry)` after a privileged action succeeds (nil-safe, never fails the caller). Tenant staff (with `audit.view`) see only their tenant's entries (`tenant_id`; entries written before tenants are matched by the tenant's place); the Platform Admin sees all and may filter by tenant. Web page: `web/src/pages/AuditTrailPage.tsx`.
 
