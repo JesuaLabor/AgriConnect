@@ -2,11 +2,14 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/service"
+	"github.com/go-chi/chi/v5"
 )
 
 type PriceHandler struct {
@@ -38,14 +41,12 @@ func (h *PriceHandler) CreateRecord(w http.ResponseWriter, r *http.Request) {
 
 // ListHistory handles GET /api/market-prices (Public / Auth).
 func (h *PriceHandler) ListHistory(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	cropName := q.Get("cropName")
-	region := q.Get("region")
-	startDate := q.Get("startDate")
-	endDate := q.Get("endDate")
-
-	prices, err := h.priceService.ListPriceHistory(r.Context(), cropName, region, startDate, endDate)
+	prices, err := h.priceService.ListPriceHistory(r.Context(), priceQuery(r))
 	if err != nil {
+		if strings.HasPrefix(err.Error(), "invalid ") {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to fetch market price history")
 		return
 	}
@@ -55,15 +56,62 @@ func (h *PriceHandler) ListHistory(w http.ResponseWriter, r *http.Request) {
 
 // GetLatestPrice handles GET /api/market-prices/latest (Public / Auth).
 func (h *PriceHandler) GetLatestPrice(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	cropName := q.Get("cropName")
-	region := q.Get("region")
-
-	price, err := h.priceService.GetLatestPrice(r.Context(), cropName, region)
+	price, err := h.priceService.GetLatestPrice(r.Context(), priceQuery(r))
 	if err != nil {
 		writeError(w, http.StatusNotFound, "latest price not found for specified crop")
 		return
 	}
 
 	writeJSON(w, http.StatusOK, price)
+}
+
+func priceQuery(r *http.Request) service.PriceQuery {
+	q := r.URL.Query()
+	return service.PriceQuery{
+		CropID: q.Get("cropId"), CropName: q.Get("cropName"), TenantID: q.Get("tenantId"), Region: q.Get("region"),
+		Start: q.Get("startDate"), End: q.Get("endDate"),
+	}
+}
+
+func writePriceError(w http.ResponseWriter, err error) {
+	if errors.Is(err, service.ErrPriceNotFound) {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeError(w, http.StatusBadRequest, err.Error())
+}
+
+// UpdateRecord handles PUT /api/market-prices/{id} (the team that recorded it).
+func (h *PriceHandler) UpdateRecord(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	var req models.UpdateMarketPriceRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	price, err := h.priceService.UpdatePriceRecord(r.Context(), id, chi.URLParam(r, "id"), req)
+	if err != nil {
+		writePriceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, price)
+}
+
+// DeleteRecord handles DELETE /api/market-prices/{id} (the team that recorded it, or the Platform Admin).
+func (h *PriceHandler) DeleteRecord(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	var req models.DeleteMarketPriceRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if err := h.priceService.DeletePriceRecord(r.Context(), id, chi.URLParam(r, "id"), req); err != nil {
+		writePriceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -15,7 +16,9 @@ import (
 var ErrPriceNotFound = errors.New("market price record not found")
 
 type PriceFilter struct {
-	CropName  string
+	CropID    bson.ObjectID // preferred: the catalog crop
+	CropName  string        // legacy substring match on the stored name
+	TenantID  bson.ObjectID // only records recorded by this tenant
 	Region    string
 	StartDate *time.Time
 	EndDate   *time.Time
@@ -38,6 +41,8 @@ func (r *PriceRepository) ensureIndexes() {
 	defer cancel()
 
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "crop_id", Value: 1}, {Key: "region", Value: 1}, {Key: "recorded_at", Value: -1}}},
+		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "recorded_at", Value: -1}}},
 		{Keys: bson.D{{Key: "crop_name", Value: 1}}},
 		{Keys: bson.D{{Key: "region", Value: 1}}},
 		{Keys: bson.D{{Key: "recorded_at", Value: -1}}},
@@ -62,13 +67,19 @@ func (r *PriceRepository) Create(ctx context.Context, price *models.MarketPrice)
 
 // ListPriceHistory retrieves price records matching filters sorted chronologically.
 func (r *PriceRepository) ListPriceHistory(ctx context.Context, filter PriceFilter) ([]models.MarketPrice, error) {
-	query := bson.M{}
+	query := bson.M{"deleted_at": bson.M{"$exists": false}} // hidden records never show up
 
-	if filter.CropName != "" {
-		query["crop_name"] = bson.M{"$regex": filter.CropName, "$options": "i"}
+	// Names are escaped: they are user input and must match as text, not as a pattern.
+	if !filter.CropID.IsZero() {
+		query["crop_id"] = filter.CropID
+	} else if filter.CropName != "" {
+		query["crop_name"] = bson.M{"$regex": regexp.QuoteMeta(filter.CropName), "$options": "i"}
+	}
+	if !filter.TenantID.IsZero() {
+		query["tenant_id"] = filter.TenantID
 	}
 	if filter.Region != "" {
-		query["region"] = bson.M{"$regex": filter.Region, "$options": "i"}
+		query["region"] = bson.M{"$regex": regexp.QuoteMeta(filter.Region), "$options": "i"}
 	}
 
 	if filter.StartDate != nil || filter.EndDate != nil {
@@ -100,12 +111,15 @@ func (r *PriceRepository) ListPriceHistory(ctx context.Context, filter PriceFilt
 }
 
 // GetLatestPrice returns the single most recent price entry for a crop in a region.
-func (r *PriceRepository) GetLatestPrice(ctx context.Context, cropName string, region string) (*models.MarketPrice, error) {
-	query := bson.M{
-		"crop_name": bson.M{"$regex": "^" + cropName + "$", "$options": "i"},
+func (r *PriceRepository) GetLatestPrice(ctx context.Context, cropID bson.ObjectID, cropName string, region string) (*models.MarketPrice, error) {
+	query := bson.M{"deleted_at": bson.M{"$exists": false}}
+	if !cropID.IsZero() {
+		query["crop_id"] = cropID
+	} else {
+		query["crop_name"] = bson.M{"$regex": "^" + regexp.QuoteMeta(cropName) + "$", "$options": "i"}
 	}
 	if region != "" {
-		query["region"] = bson.M{"$regex": region, "$options": "i"}
+		query["region"] = bson.M{"$regex": regexp.QuoteMeta(region), "$options": "i"}
 	}
 
 	opts := options.FindOne().SetSort(bson.D{{Key: "recorded_at", Value: -1}})
@@ -118,4 +132,104 @@ func (r *PriceRepository) GetLatestPrice(ctx context.Context, cropName string, r
 		return nil, fmt.Errorf("get latest price: %w", err)
 	}
 	return &price, nil
+}
+
+// BackfillTenant files price records recorded by recorderID that have no tenant under tenantID (one-off migration).
+func (r *PriceRepository) BackfillTenant(ctx context.Context, recorderID, tenantID bson.ObjectID) (int64, error) {
+	res, err := r.coll.UpdateMany(ctx,
+		bson.M{"recorded_by": recorderID, "tenant_id": bson.M{"$exists": false}},
+		bson.M{"$set": bson.M{"tenant_id": tenantID}})
+	if err != nil {
+		return 0, fmt.Errorf("backfill price tenant: %w", err)
+	}
+	return res.ModifiedCount, nil
+}
+
+// ErrPriceDeleted is returned when an edit or delete targets a record that is already hidden.
+var ErrPriceDeleted = errors.New("market price record not found")
+
+// FindByID returns a record by ID. A hidden (deleted) record is reported as not found.
+func (r *PriceRepository) FindByID(ctx context.Context, id bson.ObjectID) (*models.MarketPrice, error) {
+	var price models.MarketPrice
+	if err := r.coll.FindOne(ctx, bson.M{"_id": id, "deleted_at": bson.M{"$exists": false}}).Decode(&price); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, ErrPriceNotFound
+		}
+		return nil, fmt.Errorf("find market price: %w", err)
+	}
+	return &price, nil
+}
+
+// Update applies a partial update to a visible record.
+func (r *PriceRepository) Update(ctx context.Context, id bson.ObjectID, set bson.M) error {
+	set["updated_at"] = time.Now()
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "deleted_at": bson.M{"$exists": false}}, bson.M{"$set": set})
+	if err != nil {
+		return fmt.Errorf("update market price: %w", err)
+	}
+	if res.MatchedCount == 0 {
+		return ErrPriceDeleted
+	}
+	return nil
+}
+
+// SoftDelete hides a record. It is a no-op error for a record that is already hidden.
+func (r *PriceRepository) SoftDelete(ctx context.Context, id, by bson.ObjectID, reason string) error {
+	now := time.Now()
+	return r.Update(ctx, id, bson.M{"deleted_at": now, "deleted_by": by, "delete_reason": reason})
+}
+
+// CountByCrop counts visible price records of a crop.
+func (r *PriceRepository) CountByCrop(ctx context.Context, cropID bson.ObjectID) (int64, error) {
+	n, err := r.coll.CountDocuments(ctx, bson.M{"crop_id": cropID, "deleted_at": bson.M{"$exists": false}})
+	if err != nil {
+		return 0, fmt.Errorf("count prices by crop: %w", err)
+	}
+	return n, nil
+}
+
+// RenameCrop refreshes the stored crop name and category of every record of a crop after the crop was edited.
+func (r *PriceRepository) RenameCrop(ctx context.Context, cropID bson.ObjectID, name, category string) error {
+	if _, err := r.coll.UpdateMany(ctx, bson.M{"crop_id": cropID}, bson.M{"$set": bson.M{"crop_name": name, "category": category}}); err != nil {
+		return fmt.Errorf("rename crop on prices: %w", err)
+	}
+	return nil
+}
+
+// UnmatchedNames lists crop names on visible records that are not linked to a catalog crop, with record counts.
+func (r *PriceRepository) UnmatchedNames(ctx context.Context) ([]models.UnmatchedPriceName, error) {
+	cur, err := r.coll.Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$match", Value: bson.M{"crop_id": bson.M{"$exists": false}, "deleted_at": bson.M{"$exists": false}}}},
+		{{Key: "$group", Value: bson.M{"_id": "$crop_name", "count": bson.M{"$sum": 1}}}},
+		{{Key: "$sort", Value: bson.D{{Key: "count", Value: -1}, {Key: "_id", Value: 1}}}},
+		{{Key: "$limit", Value: 500}},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("unmatched price names: %w", err)
+	}
+	defer cur.Close(ctx)
+	var rows []struct {
+		Name  string `bson:"_id"`
+		Count int64  `bson:"count"`
+	}
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("decode unmatched names: %w", err)
+	}
+	out := make([]models.UnmatchedPriceName, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, models.UnmatchedPriceName{Name: row.Name, Count: row.Count})
+	}
+	return out, nil
+}
+
+// AssignCrop links every unlinked visible record whose stored crop name equals name (ignoring case) to crop.
+func (r *PriceRepository) AssignCrop(ctx context.Context, name string, crop *models.Crop) (int64, error) {
+	res, err := r.coll.UpdateMany(ctx,
+		bson.M{"crop_id": bson.M{"$exists": false}, "deleted_at": bson.M{"$exists": false},
+			"crop_name": bson.M{"$regex": "^" + regexp.QuoteMeta(name) + "$", "$options": "i"}},
+		bson.M{"$set": bson.M{"crop_id": crop.ID, "crop_name": crop.Name, "category": crop.Category.Label()}})
+	if err != nil {
+		return 0, fmt.Errorf("assign crop to prices: %w", err)
+	}
+	return res.ModifiedCount, nil
 }
