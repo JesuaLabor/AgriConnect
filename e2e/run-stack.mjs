@@ -16,6 +16,7 @@ const dbName = `e2e_${Date.now()}`;
 const mongo = process.env.MONGO_URI ?? 'mongodb://localhost:27017';
 const work = mkdtempSync(join(tmpdir(), 'agri-e2e-'));
 const children = [];
+const AI_PORT = Number(process.env.E2E_AI_PORT ?? 8099);
 
 const run = (cmd, args, opts) => {
   const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts });
@@ -48,6 +49,10 @@ try {
   run('go', ['build', '-o', join(work, 'api'), './cmd/api/main.go'], { cwd: join(root, 'backend') });
   run('npx', ['vite', 'build', '--outDir', join(work, 'web'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'web'), env: { ...process.env, VITE_API_URL: apiUrl } });
 
+  // A fake AI provider in its own process (spawnSync below blocks this one while the tests run).
+  children.push(spawn('node', [join(dirname(fileURLToPath(import.meta.url)), 'fake-ai.mjs'), String(AI_PORT)], { stdio: 'ignore' }));
+  await waitFor(`http://127.0.0.1:${AI_PORT}/__last`, 'the fake AI provider');
+
   const api = spawn(join(work, 'api'), [], {
     cwd: join(root, 'backend'),
     stdio: process.env.E2E_VERBOSE ? 'inherit' : 'ignore', // the request log is noise (set E2E_VERBOSE=1 to see it)
@@ -56,6 +61,7 @@ try {
       JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-1234', APP_BASE_URL: webUrl, CORS_ORIGINS: webUrl,
       SEED_ADMIN_EMAIL: 'e2e-admin@agriconnect.local', SEED_ADMIN_PASSWORD: 'E2e-Admin-Pass-1', BREVO_API_KEY: '',
       BILLING_PRICES_CONFIRMED: 'true', JOBS_SECRET: 'e2e-jobs-secret',
+      AI_KEY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), AI_ALLOW_PRIVATE_URLS: 'true', // the fake provider is on localhost
     },
   });
   children.push(api);

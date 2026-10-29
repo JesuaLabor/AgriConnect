@@ -31,3 +31,6 @@ export interface State {
 }
 
 export type Role = 'super' | 'adminA' | 'staffA' | 'viewerA' | 'farmerA' | 'adminB' | 'staffB';
+
+/** The API key the fake AI provider (fake-ai.mjs) accepts. */
+export const FAKE_KEY = 'e2e-ai-key-1234567890';
