@@ -14,6 +14,7 @@ import { SupplyStoreScreen } from './screens/SupplyStoreScreen';
 import { FinancialTrackerScreen } from './screens/FinancialTrackerScreen';
 import { ProduceOrdersScreen } from './screens/ProduceOrdersScreen';
 import { AcceptInviteScreen } from './screens/AcceptInviteScreen';
+import { PricesScreen } from './screens/PricesScreen';
 import { Icon } from './components/Icon';
 
 const AppRoutes: React.FC = () => {
@@ -53,6 +54,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/supply" element={<SupplyStoreScreen />} />
           <Route path="/profile" element={<ProfileScreen />} />
           <Route path="/financial" element={<FinancialTrackerScreen />} />
+          <Route path="/prices" element={<PricesScreen />} />
           <Route path="/accept-invite" element={<AcceptInviteScreen />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

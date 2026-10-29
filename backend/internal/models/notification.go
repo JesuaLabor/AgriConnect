@@ -14,6 +14,7 @@ const (
 	NotifTypeProduceInquiry NotificationType = "produce_inquiry"
 	NotifTypeCommunityReply NotificationType = "community_reply"
 	NotifTypeSystem         NotificationType = "system"
+	NotifTypePriceAlert     NotificationType = "price_alert"
 )
 
 // Notification represents an in-app notification sent to a user.

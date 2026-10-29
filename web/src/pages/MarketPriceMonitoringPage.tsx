@@ -6,6 +6,8 @@ import { PriceChart } from '../components/PriceChart';
 import { Skeleton } from '../components/Skeleton';
 import { cropApi } from '../api/crop';
 import { CropGlyph } from '../components/CropPicker';
+import { EditedNote } from '../components/prices/EditedNote';
+import { PriceAlertsCard } from '../components/prices/PriceAlerts';
 import type { Crop } from '../types/crop';
 import type { MarketPrice } from '../types/price';
 
@@ -69,7 +71,9 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
   useEffect(() => {
     cropApi.list().then((list) => {
       setCrops(list);
-      setSelectedCropId((cur) => cur || list[0]?.id || '');
+      // A price alert links here with ?crop=<id>.
+      const wanted = new URLSearchParams(window.location.search).get('crop');
+      setSelectedCropId((cur) => cur || list.find((c) => c.id === wanted)?.id || list[0]?.id || '');
     }).catch((err) => console.error('Failed to load crops:', err)).finally(() => setCropsLoaded(true));
   }, []);
   const catalogCrop = crops.find((c) => c.id === selectedCropId);
@@ -338,6 +342,9 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
       ══════════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'prices' && (
         <div>
+          {(user?.role === 'farmer' || user?.role === 'buyer' || user?.role === 'supplier') && (
+            <PriceAlertsCard crop={catalogCrop} region={user?.region} />
+          )}
           {/* Price Overview 3-Card Grid */}
           <div
             className="price-summary-grid"
@@ -389,6 +396,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
                 <div style={{ color: '#94A3B8', fontSize: '12px', marginTop: '2px' }}>
                   <Icon name="calendar" /> Verified on {latestRecord?.recordedAt ? new Date(latestRecord.recordedAt).toLocaleDateString() : 'Today'}
                 </div>
+                {latestRecord?.edited && <div style={{ marginTop: '6px' }}><EditedNote record={latestRecord} /></div>}
               </div>
             </div>
 

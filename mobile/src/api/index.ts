@@ -1,6 +1,6 @@
 import axios from 'axios';
 import type { AuthResponse, LoginPayload, RegisterPayload, UpdateProfilePayload, User } from '../types/auth';
-import type { CreateSupplyOrderPayload, SupplyOrder, UpdatePaymentStatusPayload } from '../types/app';
+import type { CatalogCrop, CreateSupplyOrderPayload, MarketPriceRecord, PriceWatch, SupplyOrder, UpdatePaymentStatusPayload, WatchDirection } from '../types/app';
 
 // API_URL is set via VITE_API_URL env variable (written to .env by launch script).
 // Falls back to the LAN IP if not configured.
@@ -136,14 +136,34 @@ export const api = {
     const res = await apiClient.post(`/api/community/posts/${postId}/upvote`);
     return res.data;
   },
+  /** The latest recorded price of each crop (newest first), optionally for one region. */
   listPrices: async (region?: string) => {
-    const url = region && region !== 'All Regions' ? `/api/prices?region=${encodeURIComponent(region)}` : '/api/prices';
-    const res = await apiClient.get(url);
-    return res.data;
+    const url = region && region !== 'All Regions' ? `/api/market-prices?region=${encodeURIComponent(region)}` : '/api/market-prices';
+    const res = await apiClient.get<MarketPriceRecord[]>(url);
+    const newest = new Map<string, MarketPriceRecord>();
+    for (const p of res.data) {
+      const key = p.cropId || p.cropName;
+      const seen = newest.get(key);
+      if (!seen || p.recordedAt >= seen.recordedAt) newest.set(key, p);
+    }
+    return [...newest.values()]
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))
+      .map((p) => ({ id: p.id, commodity: p.cropName, price: p.price, unit: p.unit, region: p.region }));
   },
-  createPriceRecord: async (payload: { commodity: string; category: string; region: string; price: number; unit: string; source?: string }) => {
-    const res = await apiClient.post('/api/prices', payload);
-    return res.data;
+  listCrops: async (): Promise<CatalogCrop[]> => (await apiClient.get<CatalogCrop[]>('/api/crops')).data,
+  listMarketPrices: async (cropId: string, region?: string): Promise<MarketPriceRecord[]> => {
+    const params = new URLSearchParams({ cropId });
+    if (region) params.set('region', region);
+    return (await apiClient.get<MarketPriceRecord[]>(`/api/market-prices?${params.toString()}`)).data;
+  },
+  listPriceWatches: async (): Promise<PriceWatch[]> => (await apiClient.get<PriceWatch[]>('/api/price-watches')).data,
+  followCrop: async (payload: { cropId: string; unit?: string; region?: string; thresholdPct?: number; direction?: WatchDirection }): Promise<PriceWatch> =>
+    (await apiClient.post<PriceWatch>('/api/price-watches', payload)).data,
+  updatePriceWatch: async (id: string, patch: { thresholdPct?: number; direction?: WatchDirection }): Promise<void> => {
+    await apiClient.put(`/api/price-watches/${id}`, patch);
+  },
+  unfollowCrop: async (id: string): Promise<void> => {
+    await apiClient.delete(`/api/price-watches/${id}`);
   },
   listPrograms: async () => {
     const res = await apiClient.get('/api/programs');

@@ -4,7 +4,8 @@ export type NotificationType =
   | 'produce_inquiry'
   | 'community_reply'
   | 'program_status'
-  | 'system';
+  | 'system'
+  | 'price_alert';
 
 export interface NotificationItem {
   id: string;

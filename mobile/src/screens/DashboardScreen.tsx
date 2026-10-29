@@ -93,6 +93,11 @@ export const DashboardScreen: React.FC = () => {
             <div className="quick-title">Supplies</div>
             <div className="quick-sub">Seeds & Tools</div>
           </button>
+          <button className="quick-card" onClick={() => navigate('/prices')}>
+            <div className="quick-icon-wrap" style={{ background: '#fef3c7' }}><Icon name="trend" /></div>
+            <div className="quick-title">Prices</div>
+            <div className="quick-sub">Rates & Alerts</div>
+          </button>
           <button className="quick-card" onClick={() => navigate('/financial')}>
             <div className="quick-icon-wrap" style={{ background: '#dbeafe' }}><Icon name="ledger" /></div>
             <div className="quick-title">Finances</div>
@@ -105,7 +110,7 @@ export const DashboardScreen: React.FC = () => {
       <div className="section">
         <div className="section-header">
           <div className="section-title">Regional Market Rates</div>
-          <button className="see-all" onClick={() => navigate('/marketplace')}>View All ›</button>
+          <button className="see-all" onClick={() => navigate('/prices')}>View All ›</button>
         </div>
 
         {loadingData ? (

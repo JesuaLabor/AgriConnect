@@ -17,10 +17,10 @@ export const BottomTabBar: React.FC = () => {
   return (
     <nav className="bottom-tab-bar">
       {tabs.map((t) => {
-        // Financial tracker is a sub-route off dashboard; keep 'Home' active
+        // Financial tracker and prices are sub-routes off dashboard; keep 'Home' active
         const isActive =
           location.pathname === t.key ||
-          (t.key === '/dashboard' && location.pathname === '/financial');
+          (t.key === '/dashboard' && (location.pathname === '/financial' || location.pathname === '/prices'));
 
         return (
           <button

@@ -12,6 +12,7 @@ const notifIcons: Record<NotificationType, React.ReactNode> = {
   produce_inquiry: <Icon name="crop" />,
   community_reply: <Icon name="message" />,
   system: <Icon name="megaphone" />,
+  price_alert: <Icon name="trend" />,
 };
 
 export const NotificationBell: React.FC = () => {

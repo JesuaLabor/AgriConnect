@@ -103,15 +103,47 @@ export interface UpdatePaymentStatusPayload {
   paymentNote?: string;
 }
 
-export interface PriceRecord {
+/** A price record as the API returns it (one crop, one market, one day). */
+export interface MarketPriceRecord {
   id: string;
-  commodity: string;
+  cropId?: string;
+  cropName: string;
   category: string;
-  region: string;
-  price: number;
   unit: string;
-  change: string;
-  updatedAt: string;
+  price: number;
+  region: string;
+  marketLocation: string;
+  recordedAt: string;
+  edited?: boolean;
+  originalPrice?: number;
+  originalUnit?: string;
+  editCount?: number;
+}
+
+/** A crop of the platform catalog. */
+export interface CatalogCrop {
+  id: string;
+  name: string;
+  localNames: string[];
+  defaultUnit: string;
+  units: string[];
+  emoji?: string;
+}
+
+export type WatchDirection = 'any' | 'up' | 'down';
+
+export interface PriceWatch {
+  id: string;
+  cropId: string;
+  cropName: string;
+  cropEmoji?: string;
+  unit: string;
+  region: string;
+  thresholdPct: number;
+  direction: WatchDirection;
+  baselinePrice?: number;
+  lastAlertAt?: string;
+  currentPrice?: number;
 }
 
 export interface FinancialEntry {
@@ -128,7 +160,8 @@ export type NotificationType =
   | 'payment_status'
   | 'produce_inquiry'
   | 'community_reply'
-  | 'system';
+  | 'system'
+  | 'price_alert';
 
 export interface NotificationItem {
   id: string;
