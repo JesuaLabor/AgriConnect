@@ -19,7 +19,11 @@ type PriceService struct {
 	cropRepo  *repository.CropRepository
 	cache     *cache.Cache
 	audit     *AuditService
+	alerts    *PriceAlertService // optional; told after prices change so followers can be notified
 }
+
+// SetAlerts connects the price alert service.
+func (s *PriceService) SetAlerts(a *PriceAlertService) { s.alerts = a }
 
 func NewPriceService(priceRepo *repository.PriceRepository, userRepo *repository.UserRepository, cropRepo *repository.CropRepository, audit *AuditService) *PriceService {
 	return &PriceService{
@@ -80,11 +84,10 @@ func (s *PriceService) loadStaff(ctx context.Context, id string) (*models.User, 
 	return u, nil
 }
 
-// CreatePriceRecord handles adding price entries by a tenant's team. The recorder needs the prices.record
-// permission; the record is filed under their tenant and region (a municipality records its own market) and must
-// name an active crop of the catalog.
-func (s *PriceService) CreatePriceRecord(ctx context.Context, recorderID string, req models.CreateMarketPriceRequest) (*models.MarketPrice, error) {
-	recorder, err := s.loadStaff(ctx, recorderID)
+// recorder loads the acting user and checks they may record prices (an approved staff member with the prices.record
+// permission). Refused staff attempts are audited; label says what they tried to record.
+func (s *PriceService) recorder(ctx context.Context, id, label string) (*models.User, error) {
+	recorder, err := s.loadStaff(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -94,22 +97,36 @@ func (s *PriceService) CreatePriceRecord(ctx context.Context, recorderID string,
 	if err := authorize(recorder, recorder.TenantID, models.PermPricesRecord); err != nil {
 		s.audit.Log(ctx, recorder, models.AuditEntry{
 			Action: models.AuditPriceRecord, Outcome: models.AuditOutcomeDenied, TargetType: "price",
-			TargetLabel: req.CropName, Region: recorder.Region, Province: recorder.Province, Municipality: recorder.Municipality,
+			TargetLabel: label, Region: recorder.Region, Province: recorder.Province, Municipality: recorder.Municipality,
 		})
 		return nil, err
 	}
-	cid, err := bson.ObjectIDFromHex(req.CropID)
+	return recorder, nil
+}
+
+// priceInput is one price to record; the date, market and source are already known for a bulk row.
+type priceInput struct {
+	CropID, Unit, RecordedAt, MarketLocation, Source string
+	Price                                            float64
+	ConfirmOutlier                                   bool
+}
+
+// buildPrice validates one price and returns the record to store (not yet saved) and the audit note for a
+// confirmed outlier. Tenant and region come from the recorder, name/category from the catalog. A price far from the
+// usual one returns *OutlierError unless the input confirms it.
+func (s *PriceService) buildPrice(ctx context.Context, recorder *models.User, in priceInput) (*models.MarketPrice, string, error) {
+	cid, err := bson.ObjectIDFromHex(in.CropID)
 	if err != nil {
-		return nil, errors.New("choose a crop from the catalog")
+		return nil, "", errors.New("choose a crop from the catalog")
 	}
 	crop, err := s.cropRepo.FindByID(ctx, cid)
 	if err != nil {
-		return nil, errors.New("choose a crop from the catalog")
+		return nil, "", errors.New("choose a crop from the catalog")
 	}
 	if !crop.Active {
-		return nil, errors.New("this crop is retired and can no longer be priced")
+		return nil, "", errors.New("this crop is retired and can no longer be priced")
 	}
-	unit := strings.ToLower(strings.TrimSpace(req.Unit))
+	unit := strings.ToLower(strings.TrimSpace(in.Unit))
 	if unit == "" {
 		unit = crop.DefaultUnit
 	}
@@ -118,50 +135,75 @@ func (s *PriceService) CreatePriceRecord(ctx context.Context, recorderID string,
 		allowed = allowed || u == unit
 	}
 	if !allowed {
-		return nil, fmt.Errorf("%s cannot be priced per %s (use %s)", crop.Name, unit, strings.Join(crop.Units, ", "))
+		return nil, "", fmt.Errorf("%s cannot be priced per %s (use %s)", crop.Name, unit, strings.Join(crop.Units, ", "))
 	}
-	if err := validPrice(req.Price); err != nil {
-		return nil, err
+	if err := validPrice(in.Price); err != nil {
+		return nil, "", err
 	}
 	if recorder.Region == "" {
-		return nil, errors.New("region is required")
+		return nil, "", errors.New("region is required")
 	}
 	recTime := time.Now().UTC().Truncate(24 * time.Hour) // dates are stored as midnight UTC
-	if strings.TrimSpace(req.RecordedAt) != "" {
-		if recTime, err = parseRecordedAt(req.RecordedAt); err != nil {
-			return nil, err
+	if strings.TrimSpace(in.RecordedAt) != "" {
+		if recTime, err = parseRecordedAt(in.RecordedAt); err != nil {
+			return nil, "", err
 		}
 	}
-
-	price := &models.MarketPrice{
-		CropID:         crop.ID,
-		CropName:       crop.Name,
-		Category:       crop.Category.Label(),
-		Unit:           unit,
-		Price:          req.Price,
-		Region:         recorder.Region,
-		MarketLocation: clean(req.MarketLocation, maxLocationLen),
-		RecordedAt:     recTime,
-		Source:         clean(req.Source, maxSourceLen),
-		RecordedBy:     recorder.ID,
-		TenantID:       recorder.TenantID,
+	flagged, note, err := s.checkOutlier(ctx, crop.ID, unit, recorder.Region, in.Price, recTime, in.ConfirmOutlier, bson.ObjectID{})
+	if err != nil {
+		return nil, "", err
 	}
-	if err := s.priceRepo.Create(ctx, price); err != nil {
-		return nil, err
-	}
-	s.cache.Clear()
+	return &models.MarketPrice{
+		CropID:           crop.ID,
+		CropName:         crop.Name,
+		Category:         crop.Category.Label(),
+		Unit:             unit,
+		Price:            in.Price,
+		Region:           recorder.Region,
+		MarketLocation:   clean(in.MarketLocation, maxLocationLen),
+		RecordedAt:       recTime,
+		Source:           clean(in.Source, maxSourceLen),
+		RecordedBy:       recorder.ID,
+		TenantID:         recorder.TenantID,
+		OutlierConfirmed: flagged,
+	}, note, nil
+}
 
-	// Price events belong to the recorder's jurisdiction (a price record only carries a region).
+// recordEntry is the audit entry of a newly recorded price. Price events belong to the recorder's jurisdiction.
+func recordEntry(price *models.MarketPrice, recorder *models.User, note string) models.AuditEntry {
 	entry := models.AuditEntry{
 		Action:      models.AuditPriceRecord,
 		TargetType:  "price",
 		TargetID:    price.ID.Hex(),
 		TargetLabel: priceLabel(price),
+		Note:        note,
 	}
 	entry.TenantID = recorder.TenantID
 	entry.Region, entry.Province, entry.Municipality = recorder.Region, recorder.Province, recorder.Municipality
-	s.audit.Log(ctx, recorder, entry)
+	return entry
+}
 
+// CreatePriceRecord handles adding price entries by a tenant's team. The recorder needs the prices.record
+// permission; the record is filed under their tenant and region (a municipality records its own market) and must
+// name an active crop of the catalog.
+func (s *PriceService) CreatePriceRecord(ctx context.Context, recorderID string, req models.CreateMarketPriceRequest) (*models.MarketPrice, error) {
+	recorder, err := s.recorder(ctx, recorderID, req.CropName)
+	if err != nil {
+		return nil, err
+	}
+	price, note, err := s.buildPrice(ctx, recorder, priceInput{
+		CropID: req.CropID, Unit: req.Unit, Price: req.Price, RecordedAt: req.RecordedAt,
+		MarketLocation: req.MarketLocation, Source: req.Source, ConfirmOutlier: req.ConfirmOutlier,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.priceRepo.Create(ctx, price); err != nil {
+		return nil, err
+	}
+	s.cache.Clear()
+	s.audit.Log(ctx, recorder, recordEntry(price, recorder, note))
+	s.alerts.OnPricesRecorded(price)
 	return price, nil
 }
 
@@ -251,9 +293,35 @@ func (s *PriceService) UpdatePriceRecord(ctx context.Context, actorID, id string
 	if len(changes) == 0 {
 		return nil, errors.New("nothing to update")
 	}
+	// A changed price, unit or date is judged against the usual price like a new record (the record itself excluded).
+	_, hasPrice := set["price"]
+	_, hasUnit := set["unit"]
+	_, hasDate := set["recorded_at"]
+	var outlierNote string
+	if (hasPrice || hasUnit || hasDate) && !p.CropID.IsZero() {
+		newPrice, newUnit, newDate := p.Price, p.Unit, p.RecordedAt
+		if v, ok := set["price"].(float64); ok {
+			newPrice = v
+		}
+		if v, ok := set["unit"].(string); ok {
+			newUnit = v
+		}
+		if v, ok := set["recorded_at"].(time.Time); ok {
+			newDate = v
+		}
+		flagged, note, err := s.checkOutlier(ctx, p.CropID, newUnit, p.Region, newPrice, newDate, req.ConfirmOutlier, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		set["outlier_confirmed"], outlierNote = flagged, note
+	}
 	now := time.Now()
 	set["edited"], set["last_edited_by"], set["last_edited_at"] = true, actor.ID, now
-	if err := s.priceRepo.Update(ctx, oid, set); err != nil {
+	// The first edit keeps what the record looked like when it was published; every effective edit is counted.
+	if p.OriginalPrice == nil && !p.Edited {
+		set["original_price"], set["original_unit"] = p.Price, p.Unit
+	}
+	if err := s.priceRepo.UpdateWith(ctx, oid, set, bson.M{"edit_count": 1}); err != nil {
 		if errors.Is(err, repository.ErrPriceDeleted) {
 			return nil, ErrPriceNotFound
 		}
@@ -262,8 +330,13 @@ func (s *PriceService) UpdatePriceRecord(ctx context.Context, actorID, id string
 	s.cache.Clear()
 	entry := priceEntry(models.AuditPriceUpdate, p, actor)
 	entry.Changes = changes
+	entry.Note = outlierNote
 	s.audit.Log(ctx, actor, entry)
-	return s.priceRepo.FindByID(ctx, oid)
+	updated, err := s.priceRepo.FindByID(ctx, oid)
+	if err == nil && (hasPrice || hasUnit || hasDate) {
+		s.alerts.OnPricesRecorded(p, updated) // the market the record left (if its unit changed) and the one it is in
+	}
+	return updated, err
 }
 
 // DeletePriceRecord hides a record with a reason (soft delete; the row stays in the database). The recording team

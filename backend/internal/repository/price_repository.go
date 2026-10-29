@@ -162,8 +162,17 @@ func (r *PriceRepository) FindByID(ctx context.Context, id bson.ObjectID) (*mode
 
 // Update applies a partial update to a visible record.
 func (r *PriceRepository) Update(ctx context.Context, id bson.ObjectID, set bson.M) error {
+	return r.UpdateWith(ctx, id, set, nil)
+}
+
+// UpdateWith is Update plus atomic increments (for example the edit count).
+func (r *PriceRepository) UpdateWith(ctx context.Context, id bson.ObjectID, set bson.M, inc bson.M) error {
 	set["updated_at"] = time.Now()
-	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "deleted_at": bson.M{"$exists": false}}, bson.M{"$set": set})
+	update := bson.M{"$set": set}
+	if len(inc) > 0 {
+		update["$inc"] = inc
+	}
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "deleted_at": bson.M{"$exists": false}}, update)
 	if err != nil {
 		return fmt.Errorf("update market price: %w", err)
 	}
@@ -232,4 +241,105 @@ func (r *PriceRepository) AssignCrop(ctx context.Context, name string, crop *mod
 		return 0, fmt.Errorf("assign crop to prices: %w", err)
 	}
 	return res.ModifiedCount, nil
+}
+
+// RecentPrices returns the prices of visible records of a crop in a unit and region recorded since the given time,
+// newest first, at most limit of them. excludeID (if set) leaves one record out, so an edited record is not
+// compared with itself.
+func (r *PriceRepository) RecentPrices(ctx context.Context, cropID bson.ObjectID, unit, region string, since time.Time, excludeID bson.ObjectID, limit int64) ([]float64, error) {
+	q := bson.M{
+		"crop_id": cropID, "unit": unit, "region": region,
+		"recorded_at": bson.M{"$gte": since}, "deleted_at": bson.M{"$exists": false},
+	}
+	if !excludeID.IsZero() {
+		q["_id"] = bson.M{"$ne": excludeID}
+	}
+	cur, err := r.coll.Find(ctx, q, options.Find().SetProjection(bson.M{"price": 1}).SetSort(bson.D{{Key: "recorded_at", Value: -1}}).SetLimit(limit))
+	if err != nil {
+		return nil, fmt.Errorf("find recent prices: %w", err)
+	}
+	defer cur.Close(ctx)
+	var rows []struct {
+		Price float64 `bson:"price"`
+	}
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("decode recent prices: %w", err)
+	}
+	out := make([]float64, len(rows))
+	for i, row := range rows {
+		out[i] = row.Price
+	}
+	return out, nil
+}
+
+// CreateMany inserts several records at once and sets their IDs.
+func (r *PriceRepository) CreateMany(ctx context.Context, prices []*models.MarketPrice) error {
+	if len(prices) == 0 {
+		return nil
+	}
+	now := time.Now()
+	docs := make([]interface{}, len(prices))
+	for i, p := range prices {
+		p.CreatedAt, p.UpdatedAt = now, now
+		docs[i] = p
+	}
+	res, err := r.coll.InsertMany(ctx, docs)
+	if err != nil {
+		return fmt.Errorf("insert price records: %w", err)
+	}
+	for i, id := range res.InsertedIDs {
+		if oid, ok := id.(bson.ObjectID); ok {
+			prices[i].ID = oid
+		}
+	}
+	return nil
+}
+
+// ExistsSameDay reports whether the tenant already recorded this crop in this unit at this market on this day
+// (the market name is compared ignoring case).
+func (r *PriceRepository) ExistsSameDay(ctx context.Context, tenantID, cropID bson.ObjectID, unit string, day time.Time, market string) (bool, error) {
+	n, err := r.coll.CountDocuments(ctx, bson.M{
+		"tenant_id": tenantID, "crop_id": cropID, "unit": unit,
+		"recorded_at":     bson.M{"$gte": day, "$lt": day.Add(24 * time.Hour)},
+		"market_location": bson.M{"$regex": "^" + regexp.QuoteMeta(market) + "$", "$options": "i"},
+		"deleted_at":      bson.M{"$exists": false},
+	}, options.Count().SetLimit(1))
+	if err != nil {
+		return false, fmt.Errorf("check duplicate price: %w", err)
+	}
+	return n > 0, nil
+}
+
+// LatestDayPrices returns the prices of visible records of a crop in a unit and region on the most recent day that has
+// any, with that day. Records the recorder confirmed as outliers are left out: they are flagged as unusual.
+func (r *PriceRepository) LatestDayPrices(ctx context.Context, cropID bson.ObjectID, unit, region string) ([]float64, time.Time, error) {
+	base := bson.M{"crop_id": cropID, "unit": unit, "region": region, "deleted_at": bson.M{"$exists": false}, "outlier_confirmed": bson.M{"$ne": true}}
+	var latest struct {
+		RecordedAt time.Time `bson:"recorded_at"`
+	}
+	err := r.coll.FindOne(ctx, base, options.FindOne().SetSort(bson.D{{Key: "recorded_at", Value: -1}}).SetProjection(bson.M{"recorded_at": 1})).Decode(&latest)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, time.Time{}, nil
+	}
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("find latest price day: %w", err)
+	}
+	day := latest.RecordedAt.UTC().Truncate(24 * time.Hour)
+	base["recorded_at"] = bson.M{"$gte": day, "$lt": day.Add(24 * time.Hour)}
+	cur, err := r.coll.Find(ctx, base, options.Find().SetProjection(bson.M{"price": 1}).SetLimit(500))
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("find prices of the day: %w", err)
+	}
+	defer cur.Close(ctx)
+	var rows []struct {
+		Price float64 `bson:"price"`
+	}
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, time.Time{}, fmt.Errorf("decode prices of the day: %w", err)
+	}
+	out := make([]float64, len(rows))
+	for i, row := range rows {
+		out[i] = row.Price
+	}
+	return out, day, nil
 }

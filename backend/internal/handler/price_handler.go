@@ -32,7 +32,7 @@ func (h *PriceHandler) CreateRecord(w http.ResponseWriter, r *http.Request) {
 
 	price, err := h.priceService.CreatePriceRecord(r.Context(), recorderID, req)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writePriceError(w, err)
 		return
 	}
 
@@ -74,6 +74,14 @@ func priceQuery(r *http.Request) service.PriceQuery {
 }
 
 func writePriceError(w http.ResponseWriter, err error) {
+	var outlier *service.OutlierError
+	if errors.As(err, &outlier) {
+		// 409 with the numbers, so a client can ask the person to confirm and resend with confirmOutlier.
+		writeJSON(w, http.StatusConflict, map[string]interface{}{
+			"error": err.Error(), "code": "price_outlier", "median": outlier.Median, "count": outlier.Count, "unit": outlier.Unit,
+		})
+		return
+	}
 	if errors.Is(err, service.ErrPriceNotFound) {
 		writeError(w, http.StatusNotFound, err.Error())
 		return
@@ -114,4 +122,37 @@ func (h *PriceHandler) DeleteRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Reference handles GET /api/market-prices/reference: the usual price of a crop in a region (Public).
+func (h *PriceHandler) Reference(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	ref, err := h.priceService.Reference(r.Context(), q.Get("cropId"), q.Get("unit"), q.Get("region"))
+	if err != nil {
+		if strings.HasPrefix(err.Error(), "invalid ") {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "failed to compute the usual price")
+		return
+	}
+	writeJSON(w, http.StatusOK, ref)
+}
+
+// CreateBulk handles POST /api/market-prices/bulk (staff who may record prices).
+func (h *PriceHandler) CreateBulk(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	var req models.BulkPriceRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	results, err := h.priceService.CreatePriceRecordsBulk(r.Context(), id, req)
+	if err != nil {
+		writePriceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{"results": results})
 }

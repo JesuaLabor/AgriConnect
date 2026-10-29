@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { priceApi } from '../api/price';
+import { outlierOf, priceApi } from '../api/price';
+import type { OutlierInfo } from '../api/price';
 import { cropApi } from '../api/crop';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -10,15 +11,17 @@ import { FormField, Modal, StatusChip } from '../components/tenant/TenantUi';
 import { Icon } from '../components/Icon';
 import { getRegions } from '../data/philippineLocations';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
-import { formatDate, formatDay } from '../utils/formatDate';
+import { formatDate, formatDay, localToday } from '../utils/formatDate';
+import { OutlierConfirm, PriceHint } from '../components/prices/PriceHint';
+import { EditedNote } from '../components/prices/EditedNote';
+import { BulkPriceEntry } from '../components/prices/BulkPriceEntry';
 import { categoryLabel, CROP_CATEGORIES } from '../types/crop';
 import type { Crop, CropRequest } from '../types/crop';
 import type { MarketPrice } from '../types/price';
 
 const philippineRegions = getRegions();
 const ALL_REGIONS = 'All Regions (National View)';
-// The user's own calendar day (toISOString would give the UTC day, which differs for part of the day in Manila).
-const today = (): string => new Date().toLocaleDateString('en-CA');
+const today = localToday;
 const apiError = (e: any, fallback: string): string => e?.response?.data?.error || fallback;
 
 const REQUEST_CHIP: Record<string, { status: string; label: string }> = {
@@ -37,12 +40,13 @@ const EditPriceModal: React.FC<{ record: MarketPrice; crop?: Crop; onClose: () =
   const [source, setSource] = useState(record.source);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [outlier, setOutlier] = useState<OutlierInfo | null>(null);
 
   const units = crop?.units?.length ? crop.units : [record.unit];
   const dirty = Number(price) !== record.price || unit !== record.unit || date !== record.recordedAt.slice(0, 10) || location !== record.marketLocation || source !== record.source;
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (e: React.FormEvent | null, confirmOutlier = false) => {
+    e?.preventDefault();
     const n = Number(price);
     if (!(n > 0)) {
       setProblem('Enter a price greater than zero.');
@@ -52,13 +56,15 @@ const EditPriceModal: React.FC<{ record: MarketPrice; crop?: Crop; onClose: () =
     setProblem('');
     try {
       await priceApi.updateRecord(record.id, {
-        price: n, unit, marketLocation: location, source, recordedAt: date,
+        price: n, unit, marketLocation: location, source, recordedAt: date, confirmOutlier,
       });
       success('Price updated', `${record.cropName} is now ₱${n.toFixed(2)} per ${unit}. The change is in the audit trail.`);
       onSaved();
       onClose();
     } catch (err: any) {
-      setProblem(apiError(err, 'Could not save the change.'));
+      const far = outlierOf(err);
+      if (far) setOutlier(far);
+      else setProblem(apiError(err, 'Could not save the change.'));
     } finally {
       setBusy(false);
     }
@@ -81,14 +87,15 @@ const EditPriceModal: React.FC<{ record: MarketPrice; crop?: Crop; onClose: () =
       <form id="edit-price-form" onSubmit={submit} noValidate>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
           <FormField label="Price (₱)" htmlFor="ep-price" required>
-            <input id="ep-price" className="form-input" type="number" step="0.01" min="0.01" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} autoFocus />
+            <input id="ep-price" className="form-input" type="number" step="0.01" min="0.01" inputMode="decimal" value={price} onChange={(e) => { setPrice(e.target.value); setOutlier(null); }} autoFocus />
           </FormField>
           <FormField label="Unit" htmlFor="ep-unit" required>
-            <select id="ep-unit" className="form-input" value={unit} onChange={(e) => setUnit(e.target.value)} disabled={units.length < 2}>
+            <select id="ep-unit" className="form-input" value={unit} onChange={(e) => { setUnit(e.target.value); setOutlier(null); }} disabled={units.length < 2}>
               {units.map((u) => <option key={u} value={u}>{u}</option>)}
             </select>
           </FormField>
         </div>
+        <PriceHint cropId={record.cropId} unit={unit} region={record.region} price={Number(price)} />
         <FormField label="Date recorded" htmlFor="ep-date" required>
           <input id="ep-date" className="form-input" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
         </FormField>
@@ -98,6 +105,7 @@ const EditPriceModal: React.FC<{ record: MarketPrice; crop?: Crop; onClose: () =
         <FormField label="Data source" htmlFor="ep-src">
           <input id="ep-src" className="form-input" value={source} maxLength={120} onChange={(e) => setSource(e.target.value)} />
         </FormField>
+        {outlier && <OutlierConfirm info={outlier} busy={busy} onConfirm={() => submit(null, true)} onChange={() => { setOutlier(null); document.getElementById('ep-price')?.focus(); }} />}
         {problem && <div role="alert" style={{ padding: '10px 12px', borderRadius: '10px', background: '#FEF2F2', color: '#991B1B', fontSize: '13px', fontWeight: 600 }}>{problem}</div>}
       </form>
     </Modal>
@@ -178,7 +186,9 @@ export const ManageMarketPricesPage: React.FC = () => {
   const [recordedAt, setRecordedAt] = useState(today());
   const [source, setSource] = useState('DA-AMAS / Municipal Agriculture Office');
   const [formError, setFormError] = useState('');
+  const [outlier, setOutlier] = useState<OutlierInfo | null>(null);
   const [saving, setSaving] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   // Directory
   const [directoryRegion, setDirectoryRegion] = useState(isTeam && user?.region ? user.region : ALL_REGIONS);
@@ -232,6 +242,7 @@ export const ManageMarketPricesPage: React.FC = () => {
     setCropId(c.id);
     setUnit(c.defaultUnit);
     setFormError('');
+    setOutlier(null);
   };
 
   const prefillFrom = (rec: MarketPrice) => {
@@ -249,8 +260,8 @@ export const ManageMarketPricesPage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (e: React.FormEvent | null, confirmOutlier = false) => {
+    e?.preventDefault();
     const n = Number(price);
     if (!selectedCrop) return setFormError('Choose a crop from the list. Not there? Request it.');
     if (!(n > 0)) return setFormError('Enter a price greater than zero.');
@@ -258,12 +269,15 @@ export const ManageMarketPricesPage: React.FC = () => {
     setSaving(true);
     setFormError('');
     try {
-      await priceApi.createRecord({ cropId, unit, price: n, marketLocation: marketLocation.trim(), recordedAt, source: source.trim() });
+      await priceApi.createRecord({ cropId, unit, price: n, marketLocation: marketLocation.trim(), recordedAt, source: source.trim(), confirmOutlier });
       success('Price recorded', `${selectedCrop.name}: ₱${n.toFixed(2)} per ${unit}.`);
       setPrice('');
+      setOutlier(null);
       loadRecords();
     } catch (err: any) {
-      setFormError(apiError(err, 'Could not save the price.'));
+      const far = outlierOf(err);
+      if (far) setOutlier(far);
+      else setFormError(apiError(err, 'Could not save the price.'));
     } finally {
       setSaving(false);
     }
@@ -335,7 +349,10 @@ export const ManageMarketPricesPage: React.FC = () => {
         <div style={{ display: 'grid', gap: '20px', minWidth: 0 }}>
           {canRecord ? (
             <div className="mp-card">
-              <h2 style={{ fontSize: '17px', fontWeight: 800, margin: '0 0 14px 0' }}>Record a price</h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, margin: '0 0 14px 0' }}>
+                <h2 style={{ fontSize: '17px', fontWeight: 800, margin: 0 }}>Record a price</h2>
+                <button type="button" className="btn btn-secondary mp-mini" onClick={() => setBulkOpen(true)}><Icon name="list" /> Record many</button>
+              </div>
               <form onSubmit={submit} noValidate>
                 <FormField label="Crop" htmlFor="mp-crop" required hint={cropsLoading ? 'Loading the crop list…' : undefined}>
                   <CropPicker id="mp-crop" crops={crops} value={cropId} onChange={pickCrop} onRequest={(typed) => setRequestFor(typed)} disabled={cropsLoading} />
@@ -348,14 +365,15 @@ export const ManageMarketPricesPage: React.FC = () => {
                 )}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
                   <FormField label="Price (₱)" htmlFor="mp-price" required>
-                    <input id="mp-price" className="form-input" type="number" step="0.01" min="0.01" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+                    <input id="mp-price" className="form-input" type="number" step="0.01" min="0.01" inputMode="decimal" value={price} onChange={(e) => { setPrice(e.target.value); setOutlier(null); }} />
                   </FormField>
                   <FormField label="Per unit" htmlFor="mp-unit" required>
-                    <select id="mp-unit" className="form-input" value={unit} onChange={(e) => setUnit(e.target.value)} disabled={!selectedCrop}>
+                    <select id="mp-unit" className="form-input" value={unit} onChange={(e) => { setUnit(e.target.value); setOutlier(null); }} disabled={!selectedCrop}>
                       {(selectedCrop?.units ?? [unit]).map((u) => <option key={u} value={u}>{u}</option>)}
                     </select>
                   </FormField>
                 </div>
+                <PriceHint cropId={cropId || undefined} unit={unit} region={user?.region} price={Number(price)} />
                 <FormField label="Date" htmlFor="mp-date" required>
                   <input id="mp-date" className="form-input" type="date" max={today()} value={recordedAt} onChange={(e) => setRecordedAt(e.target.value)} />
                 </FormField>
@@ -365,6 +383,7 @@ export const ManageMarketPricesPage: React.FC = () => {
                 <FormField label="Data source" htmlFor="mp-src" hint="Recorded under your municipality’s area automatically.">
                   <input id="mp-src" className="form-input" value={source} maxLength={120} onChange={(e) => setSource(e.target.value)} />
                 </FormField>
+                {outlier && <OutlierConfirm info={outlier} busy={saving} onConfirm={() => submit(null, true)} onChange={() => { setOutlier(null); document.getElementById('mp-price')?.focus(); }} />}
                 {formError && <div role="alert" style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '10px', background: '#FEF2F2', color: '#991B1B', fontSize: '13px', fontWeight: 600 }}>{formError}</div>}
                 <button type="submit" className="btn btn-primary btn-full" disabled={saving}>{saving ? 'Publishing…' : 'Publish price'}</button>
               </form>
@@ -447,18 +466,18 @@ export const ManageMarketPricesPage: React.FC = () => {
               {shown.map((rec) => {
                 const crop = rec.cropId ? cropById.get(rec.cropId) : undefined;
                 return (
-                  <div key={rec.id} className="mp-row">
+                  <div key={rec.id} className="mp-row" data-testid="price-row">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 220px' }}>
                       <div className="mp-glyph"><CropGlyph crop={crop} /></div>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <strong style={{ fontSize: 14 }}>{rec.cropName}</strong>
                           <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 6, background: 'rgba(100,116,139,0.15)' }}>{rec.category}</span>
-                          {rec.edited && <span title={rec.lastEditedAt ? `Edited ${formatDate(rec.lastEditedAt)}` : 'Edited'} style={{ fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: '#FEF3C7', color: '#92400E' }}>Edited</span>}
-                        </div>
+                                                  </div>
                         <div style={{ fontSize: 12, color: 'var(--color-text-secondary, #64748B)', marginTop: 2 }}>
                           <Icon name="location" /> {rec.marketLocation || 'No market'} · {rec.region ? rec.region.split(' - ')[0] : 'Region'} · {formatDay(rec.recordedAt)}
                         </div>
+                        {rec.edited && <div style={{ marginTop: 3 }}><EditedNote record={rec} /></div>}
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -487,6 +506,19 @@ export const ManageMarketPricesPage: React.FC = () => {
         </div>
       </div>
 
+      {bulkOpen && (
+        <BulkPriceEntry
+          crops={crops}
+          region={user?.region}
+          tenantId={user?.tenantId}
+          userId={user?.id}
+          defaultMarket={defaultLocation}
+          defaultSource={source}
+          records={records}
+          onClose={() => setBulkOpen(false)}
+          onSaved={loadRecords}
+        />
+      )}
       {requestFor !== null && <RequestCropModal initialName={requestFor} onClose={() => setRequestFor(null)} onSent={loadRequests} />}
       {editing && <EditPriceModal record={editing} crop={editing.cropId ? cropById.get(editing.cropId) : undefined} onClose={() => setEditing(null)} onSaved={loadRecords} />}
       {deleting && <DeletePriceModal record={deleting} byPlatform={isPlatform} onClose={() => setDeleting(null)} onDeleted={loadRecords} />}
