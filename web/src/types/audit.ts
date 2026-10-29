@@ -25,6 +25,8 @@ export interface AuditEntry {
 export interface AuditPage {
   items: AuditEntry[];
   nextCursor: string;
+  /** How many days entries are kept before they expire; 0 means forever. */
+  retentionDays?: number;
 }
 
 export interface AuditQuery {

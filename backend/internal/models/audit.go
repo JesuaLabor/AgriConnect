@@ -43,6 +43,7 @@ const (
 	AuditUserInvite     = "user.invite"
 	AuditInviteAccept   = "invite.accept"
 	AuditRoleAssign     = "role.assign"
+	AuditExport         = "audit.export"
 )
 
 // Audit outcomes.
@@ -81,6 +82,8 @@ type AuditEntry struct {
 type AuditPage struct {
 	Items      []AuditEntry `json:"items"`
 	NextCursor string       `json:"nextCursor"`
+	// RetentionDays is how long entries are kept before they expire; 0 means forever.
+	RetentionDays int `json:"retentionDays"`
 }
 
 // AuditQuery holds the optional filters of GET /api/audit-logs.

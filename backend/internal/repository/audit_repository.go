@@ -13,12 +13,13 @@ import (
 
 // AuditRepository is insert-only on purpose: there is no update or delete method.
 type AuditRepository struct {
-	coll *mongo.Collection
+	coll          *mongo.Collection
+	retentionDays int
 }
 
 // NewAuditRepository creates the repository and its indexes. retentionDays > 0 adds a TTL index.
 func NewAuditRepository(db *mongo.Database, retentionDays int) *AuditRepository {
-	r := &AuditRepository{coll: db.Collection("audit_logs")}
+	r := &AuditRepository{coll: db.Collection("audit_logs"), retentionDays: retentionDays}
 	r.ensureIndexes(retentionDays)
 	return r
 }
@@ -33,12 +34,43 @@ func (r *AuditRepository) ensureIndexes(retentionDays int) {
 		{Keys: bson.D{{Key: "actor_id", Value: 1}, {Key: "ts", Value: -1}}},
 		{Keys: bson.D{{Key: "action", Value: 1}, {Key: "ts", Value: -1}}},
 	})
-	if retentionDays > 0 {
-		// shortcut: changing AUDIT_RETENTION_DAYS later conflicts with this index and the error is ignored; drop the index by hand to apply a new value.
+	r.applyRetention(ctx, retentionDays)
+}
+
+// RetentionDays is how long entries are kept (0 = forever).
+func (r *AuditRepository) RetentionDays() int { return r.retentionDays }
+
+const ttlIndexName = "ts_ttl"
+
+// applyRetention makes the TTL index match AUDIT_RETENTION_DAYS: created when missing, changed in place with collMod
+// when the value differs, removed when set to 0 (keep forever). This only changes when old entries expire; entries are
+// never edited or deleted by the application.
+func (r *AuditRepository) applyRetention(ctx context.Context, days int) {
+	specs, err := r.coll.Indexes().ListSpecifications(ctx)
+	if err != nil {
+		return
+	}
+	var current *int32
+	exists := false
+	for _, sp := range specs {
+		if sp.Name == ttlIndexName {
+			exists, current = true, sp.ExpireAfterSeconds
+		}
+	}
+	want := int32(days) * 86400
+	switch {
+	case days <= 0 && exists:
+		_ = r.coll.Indexes().DropOne(ctx, ttlIndexName)
+	case days > 0 && !exists:
 		_, _ = r.coll.Indexes().CreateOne(ctx, mongo.IndexModel{
 			Keys:    bson.D{{Key: "ts", Value: 1}},
-			Options: options.Index().SetName("ts_ttl").SetExpireAfterSeconds(int32(retentionDays) * 86400),
+			Options: options.Index().SetName(ttlIndexName).SetExpireAfterSeconds(want),
 		})
+	case days > 0 && (current == nil || *current != want):
+		_ = r.coll.Database().RunCommand(ctx, bson.D{
+			{Key: "collMod", Value: r.coll.Name()},
+			{Key: "index", Value: bson.D{{Key: "name", Value: ttlIndexName}, {Key: "expireAfterSeconds", Value: want}}},
+		}).Err()
 	}
 }
 
@@ -64,4 +96,34 @@ func (r *AuditRepository) Find(ctx context.Context, filter bson.M, limit int) ([
 		return nil, fmt.Errorf("decode audit entries: %w", err)
 	}
 	return items, nil
+}
+
+// Stream calls fn for every entry matching filter, oldest first, reading the cursor instead of loading everything.
+// It stops after limit entries or when fn returns an error.
+func (r *AuditRepository) Stream(ctx context.Context, filter bson.M, limit int, fn func(models.AuditEntry) error) error {
+	opts := options.Find().SetSort(bson.D{{Key: "ts", Value: 1}, {Key: "_id", Value: 1}}).SetLimit(int64(limit))
+	cur, err := r.coll.Find(ctx, filter, opts)
+	if err != nil {
+		return fmt.Errorf("stream audit entries: %w", err)
+	}
+	defer cur.Close(ctx)
+	for cur.Next(ctx) {
+		var e models.AuditEntry
+		if err := cur.Decode(&e); err != nil {
+			return fmt.Errorf("decode audit entry: %w", err)
+		}
+		if err := fn(e); err != nil {
+			return err
+		}
+	}
+	return cur.Err()
+}
+
+// Count returns how many entries match filter, counting at most limit.
+func (r *AuditRepository) Count(ctx context.Context, filter bson.M, limit int64) (int64, error) {
+	n, err := r.coll.CountDocuments(ctx, filter, options.Count().SetLimit(limit))
+	if err != nil {
+		return 0, fmt.Errorf("count audit entries: %w", err)
+	}
+	return n, nil
 }

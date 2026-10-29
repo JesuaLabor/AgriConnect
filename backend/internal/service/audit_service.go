@@ -86,107 +86,16 @@ func (s *AuditService) Log(ctx context.Context, actor *models.User, e models.Aud
 // List returns one page of audit entries visible to the requester.
 // Visibility is derived from the requester's stored profile, never from request parameters.
 func (s *AuditService) List(ctx context.Context, requesterID string, q models.AuditQuery) (*models.AuditPage, error) {
-	rOID, err := bson.ObjectIDFromHex(requesterID)
+	requester, err := s.requester(ctx, requesterID)
 	if err != nil {
-		return nil, errors.New("invalid requester ID")
+		return nil, err
 	}
-	requester, err := s.userRepo.FindByID(ctx, rOID)
+	conds, empty, err := s.filterConds(ctx, requester, q)
 	if err != nil {
-		return nil, fmt.Errorf("requester not found: %w", err)
+		return nil, err
 	}
-
-	empty := &models.AuditPage{Items: []models.AuditEntry{}}
-	conds := []bson.M{}
-
-	switch requester.Role {
-	case models.RoleSuperAdmin:
-		if m := strings.TrimSpace(q.Municipality); m != "" && !strings.EqualFold(m, "all") {
-			conds = append(conds, bson.M{"municipality": ciEq(m)})
-		}
-		if t := strings.TrimSpace(q.TenantID); t == "none" {
-			conds = append(conds, bson.M{"tenant_id": bson.M{"$exists": false}})
-		} else if t != "" && t != "all" {
-			tid, err := bson.ObjectIDFromHex(t)
-			if err != nil {
-				return nil, errors.New("invalid tenant ID")
-			}
-			conds = append(conds, bson.M{"tenant_id": tid})
-		}
-	case models.RoleTenantAdmin, models.RoleLGUStaff:
-		if !models.HasPermission(requester, models.PermAuditView) {
-			return nil, ErrAuditForbidden
-		}
-		if requester.Status != models.StatusApproved || requester.TenantID.IsZero() {
-			return empty, nil // no tenant: fail closed
-		}
-		// Own tenant only; the tenant comes from the stored profile, never from the request.
-		scope := []bson.M{{"tenant_id": requester.TenantID}}
-		if s.tenants != nil {
-			// Entries written before tenants existed carry no tenant ID (the trail is insert-only, so they
-			// cannot be backfilled); match them by the tenant's place instead.
-			if t, err := s.tenants.FindByID(ctx, requester.TenantID); err == nil {
-				legacy := bson.M{"tenant_id": bson.M{"$exists": false}, "region": ciEq(strings.TrimSpace(t.Region)), "municipality": ciEq(strings.TrimSpace(t.Municipality))}
-				if p := strings.TrimSpace(t.Province); p != "" {
-					legacy["province"] = ciEq(p)
-				}
-				scope = append(scope, legacy)
-			}
-		}
-		conds = append(conds, bson.M{"$or": scope})
-	default:
-		return nil, ErrAuditForbidden
-	}
-
-	if a := strings.TrimSpace(q.Action); a != "" && a != "all" {
-		if !auditActionRe.MatchString(a) {
-			return nil, errors.New("invalid action filter")
-		}
-		if strings.HasSuffix(a, ".*") {
-			conds = append(conds, bson.M{"action": bson.M{"$regex": "^" + regexp.QuoteMeta(strings.TrimSuffix(a, "*"))}})
-		} else {
-			conds = append(conds, bson.M{"action": a})
-		}
-	}
-	if q.ActorID != "" {
-		oid, err := bson.ObjectIDFromHex(q.ActorID)
-		if err != nil {
-			return nil, errors.New("invalid actor ID")
-		}
-		conds = append(conds, bson.M{"actor_id": oid})
-	}
-	if q.Role != "" && q.Role != "all" {
-		conds = append(conds, bson.M{"actor_role": q.Role})
-	}
-	if q.Outcome != "" && q.Outcome != "all" {
-		if !auditOutcomes[q.Outcome] {
-			return nil, errors.New("invalid outcome filter")
-		}
-		conds = append(conds, bson.M{"outcome": q.Outcome})
-	}
-
-	tsRange := bson.M{}
-	if q.From != "" {
-		t, err := time.ParseInLocation("2006-01-02", q.From, phtZone)
-		if err != nil {
-			return nil, errors.New("invalid from date (use YYYY-MM-DD)")
-		}
-		tsRange["$gte"] = t.UTC()
-	}
-	if q.To != "" {
-		t, err := time.ParseInLocation("2006-01-02", q.To, phtZone)
-		if err != nil {
-			return nil, errors.New("invalid to date (use YYYY-MM-DD)")
-		}
-		tsRange["$lt"] = t.AddDate(0, 0, 1).UTC() // "to" is inclusive
-	}
-	if len(tsRange) > 0 {
-		conds = append(conds, bson.M{"ts": tsRange})
-	}
-
-	if text := strings.TrimSpace(q.Q); text != "" {
-		text = clip(text, 100)
-		re := bson.M{"$regex": regexp.QuoteMeta(text), "$options": "i"}
-		conds = append(conds, bson.M{"$or": []bson.M{{"actor_name": re}, {"target_label": re}}})
+	if empty {
+		return &models.AuditPage{Items: []models.AuditEntry{}, RetentionDays: s.repo.RetentionDays()}, nil
 	}
 
 	if q.Cursor != "" {
@@ -217,13 +126,124 @@ func (s *AuditService) List(ctx context.Context, requesterID string, q models.Au
 		return nil, err
 	}
 
-	page := &models.AuditPage{Items: items}
+	page := &models.AuditPage{Items: items, RetentionDays: s.repo.RetentionDays()}
 	if len(items) > limit {
 		page.Items = items[:limit]
 		last := page.Items[limit-1]
 		page.NextCursor = encodeAuditCursor(last.Timestamp, last.ID)
 	}
 	return page, nil
+}
+
+func (s *AuditService) requester(ctx context.Context, requesterID string) (*models.User, error) {
+	rOID, err := bson.ObjectIDFromHex(requesterID)
+	if err != nil {
+		return nil, errors.New("invalid requester ID")
+	}
+	requester, err := s.userRepo.FindByID(ctx, rOID)
+	if err != nil {
+		return nil, fmt.Errorf("requester not found: %w", err)
+	}
+	return requester, nil
+}
+
+// filterConds builds the conditions every read of the trail shares (list and export): what the requester may see,
+// then the optional filters. empty is true when the requester may see nothing (fail closed).
+func (s *AuditService) filterConds(ctx context.Context, requester *models.User, q models.AuditQuery) (conds []bson.M, empty bool, err error) {
+	conds = []bson.M{}
+
+	switch requester.Role {
+	case models.RoleSuperAdmin:
+		if m := strings.TrimSpace(q.Municipality); m != "" && !strings.EqualFold(m, "all") {
+			conds = append(conds, bson.M{"municipality": ciEq(m)})
+		}
+		if t := strings.TrimSpace(q.TenantID); t == "none" {
+			conds = append(conds, bson.M{"tenant_id": bson.M{"$exists": false}})
+		} else if t != "" && t != "all" {
+			tid, err := bson.ObjectIDFromHex(t)
+			if err != nil {
+				return nil, false, errors.New("invalid tenant ID")
+			}
+			conds = append(conds, bson.M{"tenant_id": tid})
+		}
+	case models.RoleTenantAdmin, models.RoleLGUStaff:
+		if !models.HasPermission(requester, models.PermAuditView) {
+			return nil, false, ErrAuditForbidden
+		}
+		if requester.Status != models.StatusApproved || requester.TenantID.IsZero() {
+			return nil, true, nil // no tenant: fail closed
+		}
+		// Own tenant only; the tenant comes from the stored profile, never from the request.
+		scope := []bson.M{{"tenant_id": requester.TenantID}}
+		if s.tenants != nil {
+			// Entries written before tenants existed carry no tenant ID (the trail is insert-only, so they
+			// cannot be backfilled); match them by the tenant's place instead.
+			if t, err := s.tenants.FindByID(ctx, requester.TenantID); err == nil {
+				legacy := bson.M{"tenant_id": bson.M{"$exists": false}, "region": ciEq(strings.TrimSpace(t.Region)), "municipality": ciEq(strings.TrimSpace(t.Municipality))}
+				if p := strings.TrimSpace(t.Province); p != "" {
+					legacy["province"] = ciEq(p)
+				}
+				scope = append(scope, legacy)
+			}
+		}
+		conds = append(conds, bson.M{"$or": scope})
+	default:
+		return nil, false, ErrAuditForbidden
+	}
+
+	if a := strings.TrimSpace(q.Action); a != "" && a != "all" {
+		if !auditActionRe.MatchString(a) {
+			return nil, false, errors.New("invalid action filter")
+		}
+		if strings.HasSuffix(a, ".*") {
+			conds = append(conds, bson.M{"action": bson.M{"$regex": "^" + regexp.QuoteMeta(strings.TrimSuffix(a, "*"))}})
+		} else {
+			conds = append(conds, bson.M{"action": a})
+		}
+	}
+	if q.ActorID != "" {
+		oid, err := bson.ObjectIDFromHex(q.ActorID)
+		if err != nil {
+			return nil, false, errors.New("invalid actor ID")
+		}
+		conds = append(conds, bson.M{"actor_id": oid})
+	}
+	if q.Role != "" && q.Role != "all" {
+		conds = append(conds, bson.M{"actor_role": q.Role})
+	}
+	if q.Outcome != "" && q.Outcome != "all" {
+		if !auditOutcomes[q.Outcome] {
+			return nil, false, errors.New("invalid outcome filter")
+		}
+		conds = append(conds, bson.M{"outcome": q.Outcome})
+	}
+
+	tsRange := bson.M{}
+	if q.From != "" {
+		t, err := time.ParseInLocation("2006-01-02", q.From, phtZone)
+		if err != nil {
+			return nil, false, errors.New("invalid from date (use YYYY-MM-DD)")
+		}
+		tsRange["$gte"] = t.UTC()
+	}
+	if q.To != "" {
+		t, err := time.ParseInLocation("2006-01-02", q.To, phtZone)
+		if err != nil {
+			return nil, false, errors.New("invalid to date (use YYYY-MM-DD)")
+		}
+		tsRange["$lt"] = t.AddDate(0, 0, 1).UTC() // "to" is inclusive
+	}
+	if len(tsRange) > 0 {
+		conds = append(conds, bson.M{"ts": tsRange})
+	}
+
+	if text := strings.TrimSpace(q.Q); text != "" {
+		text = clip(text, 100)
+		re := bson.M{"$regex": regexp.QuoteMeta(text), "$options": "i"}
+		conds = append(conds, bson.M{"$or": []bson.M{{"actor_name": re}, {"target_label": re}}})
+	}
+
+	return conds, false, nil
 }
 
 func encodeAuditCursor(ts time.Time, id bson.ObjectID) string {

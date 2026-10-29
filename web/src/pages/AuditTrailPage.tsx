@@ -228,7 +228,7 @@ const DetailDrawer: React.FC<{ entry: AuditEntry; onClose: () => void }> = ({ en
 
 export const AuditTrailPage: React.FC = () => {
   const { user } = useAuth();
-  const { error: toastError } = useToast();
+  const { success, error: toastError } = useToast();
 
   const isSuperAdmin = user?.role === 'super_admin';
   // A municipality's team needs the audit.view permission; the server enforces it and shows only its own tenant.
@@ -252,6 +252,8 @@ export const AuditTrailPage: React.FC = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<AuditEntry | null>(null);
+  const [retentionDays, setRetentionDays] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [reloadKey, setReloadKey] = useState(0); // bumped by the retry button to refetch with the same filters
   const requestSeq = useRef(0);
 
@@ -289,6 +291,7 @@ export const AuditTrailPage: React.FC = () => {
         if (seq !== requestSeq.current) return;
         setItems(page.items || []);
         setNextCursor(page.nextCursor || '');
+        setRetentionDays(page.retentionDays ?? null);
       })
       .catch((e: any) => {
         if (seq !== requestSeq.current) return;
@@ -326,6 +329,28 @@ export const AuditTrailPage: React.FC = () => {
   const scope = isSuperAdmin
     ? 'All jurisdictions'
     : `${user.municipality || 'Your municipality'}${user.province ? `, ${user.province}` : ''}`;
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const { limit: _limit, cursor: _cursor, ...filters } = buildParams();
+      const { blob, filename, rows, truncated } = await auditApi.exportCsv(filters);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      if (truncated) toastError('Export is incomplete', `Only the first ${rows.toLocaleString()} entries were exported. Choose a shorter date range.`);
+      else success('Export ready', `${rows.toLocaleString()} entries saved to ${filename}.`);
+    } catch (e: any) {
+      toastError('Could not export', e?.message || 'Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const hasFilters = group !== 'all' || outcome !== 'all' || role !== 'all' || from || to || qInput || muniInput || tenantId !== 'all';
 
   return (
@@ -371,6 +396,7 @@ export const AuditTrailPage: React.FC = () => {
         <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-dark-green, #0E4A27)', margin: '4px 0', lineHeight: 1.2 }}>Audit Trail</h1>
         <p style={{ fontSize: '14px', color: '#64748B', margin: 0 }}>
           A read-only record of who approved, suspended, reviewed or published what, and when. Entries cannot be edited or deleted.
+          {retentionDays !== null && (retentionDays > 0 ? ` Entries are kept for ${retentionDays} days.` : ' Entries are kept indefinitely.')}
         </p>
       </div>
 
@@ -443,6 +469,15 @@ export const AuditTrailPage: React.FC = () => {
           onChange={(e) => setQInput(e.target.value)}
           style={{ ...controlStyle, flex: 1, minWidth: '200px' }}
         />
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={!from || !to || exporting}
+          title={!from || !to ? 'Choose a From and To date to export' : 'Download the entries in this date range as a CSV file'}
+          style={{ ...controlStyle, cursor: !from || !to || exporting ? 'not-allowed' : 'pointer', opacity: !from || !to ? 0.6 : 1, color: '#176B3A', fontWeight: 700 }}
+        >
+          {exporting ? 'Preparing…' : 'Export CSV'}
+        </button>
         {hasFilters && (
           <button
             type="button"
