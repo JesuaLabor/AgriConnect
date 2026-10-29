@@ -1,8 +1,9 @@
 package handler
 
 import (
-	"strings"
 	"encoding/json"
+	"errors"
+	"strings"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -30,6 +31,9 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.authService.Register(r.Context(), req)
 	if err != nil {
 		status := http.StatusInternalServerError
+		if errors.Is(err, service.ErrBadLocation) {
+			status = http.StatusBadRequest
+		}
 		switch err.Error() {
 		case "email is required",
 			"invalid email address",

@@ -31,6 +31,8 @@ func New(
 	cropHandler *handler.CropHandler,
 	priceWatchHandler *handler.PriceWatchHandler,
 	overviewHandler *handler.OverviewHandler,
+	locationHandler *handler.LocationHandler,
+	placeHandler *handler.PlaceHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -68,6 +70,8 @@ func New(
 		r.Use(middleware.RequireRole(models.RoleSuperAdmin))
 
 		r.Get("/overview", overviewHandler.Get)
+		r.Get("/places/unmatched", placeHandler.ListUnmatched)
+		r.Post("/places/assign", placeHandler.Assign)
 		r.Get("/tenants", tenantHandler.ListTenants)
 		r.Post("/tenants", tenantHandler.CreateTenant)
 		r.Get("/tenants/{id}", tenantHandler.GetTenant)
@@ -192,6 +196,15 @@ func New(
 			r.Put("/orders/{id}/payment-ref", supplyHandler.SubmitPaymentRef)
 			r.Post("/orders/{id}/quote-decision", supplyHandler.RespondToQuote)
 		})
+	})
+
+	// Philippine Standard Geographic Code (public read; cacheable by dataset version).
+	r.Route("/api/locations", func(r chi.Router) {
+		r.Use(middleware.RateLimit(240, time.Minute))
+		r.Get("/", locationHandler.Children)
+		r.Get("/version", locationHandler.Version)
+		r.Get("/search", locationHandler.Search)
+		r.Get("/{code}", locationHandler.Get)
 	})
 
 	// Crop catalog (public read) and crop requests from municipalities.

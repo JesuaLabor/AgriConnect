@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -116,6 +117,11 @@ func (s *PriceAlertService) Follow(ctx context.Context, userID string, req model
 	}
 
 	w := &models.PriceWatch{UserID: u.ID, CropID: crop.ID, Unit: unit, Region: region, ThresholdPct: pct, Direction: dir}
+	if region == u.Region {
+		w.RegionCode = u.RegionCode
+	} else {
+		w.RegionCode = psgc.MustDefault().Match(region, "", "", "").RegionCode
+	}
 	cur, err := s.currentPrice(ctx, crop.ID, unit, region)
 	if err != nil {
 		return nil, err

@@ -173,7 +173,7 @@ func TestOverviewAdoptionTable(t *testing.T) {
 	}
 	idle := e.mkTenant("Idle Town", "Idleville")
 	e.setTenant(idle, bson.M{"created_at": now.Add(-60 * 24 * time.Hour)})
-	e.mkTenant("New Town", "Newville") // created just now, nothing yet: not quiet
+	e.mkTenant("New Town", "Newville")                  // created just now, nothing yet: not quiet
 	old := e.mkTenant("Old Suspended Town", "Oldville") // suspended long ago: its silence is expected, not "quiet"
 	e.setTenant(old, bson.M{"status": models.TenantSuspended, "created_at": now.Add(-90 * 24 * time.Hour)})
 

@@ -169,10 +169,23 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 		Status:       status,
 		IsVerified:   isVerified,
 	}
+	// A place chosen from the PSGC list brings its official names and codes.
+	if req.LocationCode != "" {
+		loc, err := locate(req.LocationCode)
+		if err != nil {
+			return nil, err
+		}
+		applyLocation(user, loc)
+	}
 	// Attach the account to the subscribing municipality of the place they chose (if there is one), so its
-	// staff can approve them. Accounts for places with no tenant wait in the Platform Admin's queue.
+	// staff can approve them. Accounts for places with no tenant wait in the Platform Admin's queue. The code finds
+	// the tenant whatever its name is spelled like; names are the fallback for older tenants and clients.
 	if s.tenants != nil {
-		if t, err := s.tenants.FindByLocation(ctx, req.Region, req.Province, req.Municipality); err == nil {
+		t, err := s.tenants.FindByMunicipalityCode(ctx, user.MunicipalityCode)
+		if err != nil {
+			t, err = s.tenants.FindByLocation(ctx, user.Region, user.Province, user.Municipality)
+		}
+		if err == nil {
 			user.TenantID = t.ID
 		}
 	}

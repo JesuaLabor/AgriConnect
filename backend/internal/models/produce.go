@@ -46,15 +46,15 @@ type ProduceListing struct {
 
 // CreateProduceListingRequest is the JSON payload to create a produce listing.
 type CreateProduceListingRequest struct {
-	CropName     string    `json:"cropName"`
-	Category     string    `json:"category"`
-	Quantity     float64   `json:"quantity"`
-	Unit         string    `json:"unit"`
-	PricePerUnit float64   `json:"pricePerUnit"`
-	HarvestDate  string    `json:"harvestDate"` // YYYY-MM-DD
-	Location     string    `json:"location"`
-	Photos       []string  `json:"photos,omitempty"`
-	Description  string    `json:"description,omitempty"`
+	CropName     string   `json:"cropName"`
+	Category     string   `json:"category"`
+	Quantity     float64  `json:"quantity"`
+	Unit         string   `json:"unit"`
+	PricePerUnit float64  `json:"pricePerUnit"`
+	HarvestDate  string   `json:"harvestDate"` // YYYY-MM-DD
+	Location     string   `json:"location"`
+	Photos       []string `json:"photos,omitempty"`
+	Description  string   `json:"description,omitempty"`
 }
 
 // UpdateProduceListingRequest is the JSON payload to update a produce listing.
@@ -73,29 +73,29 @@ type UpdateProduceListingRequest struct {
 
 // ProduceTransaction represents a purchase order for produce.
 type ProduceTransaction struct {
-	ID             bson.ObjectID     `bson:"_id,omitempty"       json:"id"`
-	ListingID      bson.ObjectID     `bson:"listing_id"          json:"listingId"`
-	CropName       string            `bson:"crop_name"           json:"cropName"`
-	CropPhoto      string            `bson:"crop_photo,omitempty" json:"cropPhoto,omitempty"`
-	BuyerID        bson.ObjectID     `bson:"buyer_id"            json:"buyerId"`
-	BuyerName      string            `bson:"buyer_name"          json:"buyerName"`
-	FarmerID       bson.ObjectID     `bson:"farmer_id"           json:"farmerId"`
-	FarmerName     string            `bson:"farmer_name"         json:"farmerName"`
-	Quantity       float64           `bson:"quantity"            json:"quantity"`
-	UnitPrice      float64           `bson:"unit_price"          json:"unitPrice"`
-	Subtotal       float64           `bson:"subtotal"            json:"subtotal"`
-	ShippingFee    float64           `bson:"shipping_fee"        json:"shippingFee"`
-	TotalPrice     float64           `bson:"total_price"         json:"totalPrice"`
-	DeliveryMethod string            `bson:"delivery_method,omitempty" json:"deliveryMethod,omitempty"`
-	DeliveryAddress string           `bson:"delivery_address,omitempty" json:"deliveryAddress,omitempty"`
-	ContactMessage string            `bson:"contact_message,omitempty" json:"contactMessage,omitempty"`
-	PaymentMethod  string            `bson:"payment_method,omitempty"   json:"paymentMethod,omitempty"`
-	PaymentStatus  string            `bson:"payment_status,omitempty"   json:"paymentStatus,omitempty"`
-	PaymentRefNo   string            `bson:"payment_ref_no,omitempty"   json:"paymentRefNo,omitempty"`
-	PaymentProofURL string           `bson:"payment_proof_url,omitempty" json:"paymentProofUrl,omitempty"`
-	Status         TransactionStatus `bson:"status"              json:"status"`
-	CreatedAt      time.Time         `bson:"created_at"          json:"createdAt"`
-	UpdatedAt      time.Time         `bson:"updated_at"          json:"updatedAt"`
+	ID              bson.ObjectID     `bson:"_id,omitempty"       json:"id"`
+	ListingID       bson.ObjectID     `bson:"listing_id"          json:"listingId"`
+	CropName        string            `bson:"crop_name"           json:"cropName"`
+	CropPhoto       string            `bson:"crop_photo,omitempty" json:"cropPhoto,omitempty"`
+	BuyerID         bson.ObjectID     `bson:"buyer_id"            json:"buyerId"`
+	BuyerName       string            `bson:"buyer_name"          json:"buyerName"`
+	FarmerID        bson.ObjectID     `bson:"farmer_id"           json:"farmerId"`
+	FarmerName      string            `bson:"farmer_name"         json:"farmerName"`
+	Quantity        float64           `bson:"quantity"            json:"quantity"`
+	UnitPrice       float64           `bson:"unit_price"          json:"unitPrice"`
+	Subtotal        float64           `bson:"subtotal"            json:"subtotal"`
+	ShippingFee     float64           `bson:"shipping_fee"        json:"shippingFee"`
+	TotalPrice      float64           `bson:"total_price"         json:"totalPrice"`
+	DeliveryMethod  string            `bson:"delivery_method,omitempty" json:"deliveryMethod,omitempty"`
+	DeliveryAddress string            `bson:"delivery_address,omitempty" json:"deliveryAddress,omitempty"`
+	ContactMessage  string            `bson:"contact_message,omitempty" json:"contactMessage,omitempty"`
+	PaymentMethod   string            `bson:"payment_method,omitempty"   json:"paymentMethod,omitempty"`
+	PaymentStatus   string            `bson:"payment_status,omitempty"   json:"paymentStatus,omitempty"`
+	PaymentRefNo    string            `bson:"payment_ref_no,omitempty"   json:"paymentRefNo,omitempty"`
+	PaymentProofURL string            `bson:"payment_proof_url,omitempty" json:"paymentProofUrl,omitempty"`
+	Status          TransactionStatus `bson:"status"              json:"status"`
+	CreatedAt       time.Time         `bson:"created_at"          json:"createdAt"`
+	UpdatedAt       time.Time         `bson:"updated_at"          json:"updatedAt"`
 }
 
 // CreateProduceTransactionRequest is the JSON body to initiate a purchase request.

@@ -110,7 +110,20 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 	// data leaks. Barangay is cleared for them since their jurisdiction covers the entire Municipality.
 	if models.IsStaffRole(existingUser.Role) {
 		update["barangay"] = "" // LGU Staff represents the entire Municipality, no specific barangay
+	} else if !isLocationLocked && req.LocationCode != nil && strings.TrimSpace(*req.LocationCode) != "" {
+		loc, err := locate(*req.LocationCode)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range locationUpdate(loc) {
+			update[k] = v
+		}
 	} else if !isLocationLocked {
+		if req.Region != nil || req.Province != nil || req.Municipality != nil || req.Barangay != nil {
+			for k, v := range staleCodes() {
+				update[k] = v
+			}
+		}
 		if req.Region != nil {
 			update["region"] = *req.Region
 		}

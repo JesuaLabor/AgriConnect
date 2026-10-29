@@ -44,6 +44,7 @@ const (
 	AuditInviteAccept   = "invite.accept"
 	AuditRoleAssign     = "role.assign"
 	AuditExport         = "audit.export"
+	AuditPlaceAssign    = "place.assign"
 )
 
 // Audit outcomes.

@@ -42,6 +42,9 @@ type Tenant struct {
 	Region       string        `bson:"region"                 json:"region"`
 	Province     string        `bson:"province,omitempty"     json:"province,omitempty"`
 	Municipality string        `bson:"municipality"           json:"municipality"`
+	// PlaceCodes identify the place in the PSGC; one tenant may exist per municipality or city code.
+	PlaceCodes  `bson:",inline"`
+	PlaceLegacy *LegacyPlace `bson:"place_legacy,omitempty" json:"-"`
 	// Key is the lower-cased region|province|municipality tuple; a unique index keeps one tenant per place.
 	Key         string        `bson:"key"                    json:"-"`
 	Status      string        `bson:"status"                 json:"status"`
@@ -91,6 +94,7 @@ type CreateTenantRequest struct {
 	Region       string            `json:"region"`
 	Province     string            `json:"province"`
 	Municipality string            `json:"municipality"`
+	LocationCode string            `json:"locationCode,omitempty"` // PSGC code of the city or municipality; fills the names
 	Plan         string            `json:"plan"`
 	SeatLimit    int               `json:"seatLimit"`
 	Status       string            `json:"status"`    // "trial" (default) or "active"

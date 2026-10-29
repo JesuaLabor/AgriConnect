@@ -138,13 +138,13 @@ type SupplyOrder struct {
 	DeliveryAddress string            `bson:"delivery_address,omitempty" json:"deliveryAddress,omitempty"`
 	Status          SupplyOrderStatus `bson:"status"               json:"status"`
 	// Payment fields
-	PaymentMethod  PaymentMethod `bson:"payment_method"         json:"paymentMethod"`
-	PaymentStatus  PaymentStatus `bson:"payment_status"         json:"paymentStatus"`
-	PaymentNote    string        `bson:"payment_note,omitempty" json:"paymentNote,omitempty"`
-	PaymentRefNo   string        `bson:"payment_ref_no,omitempty" json:"paymentRefNo,omitempty"`
-	PaymentProofURL string       `bson:"payment_proof_url,omitempty" json:"paymentProofUrl,omitempty"`
-	CreatedAt      time.Time     `bson:"created_at"             json:"createdAt"`
-	UpdatedAt      time.Time     `bson:"updated_at"             json:"updatedAt"`
+	PaymentMethod   PaymentMethod `bson:"payment_method"         json:"paymentMethod"`
+	PaymentStatus   PaymentStatus `bson:"payment_status"         json:"paymentStatus"`
+	PaymentNote     string        `bson:"payment_note,omitempty" json:"paymentNote,omitempty"`
+	PaymentRefNo    string        `bson:"payment_ref_no,omitempty" json:"paymentRefNo,omitempty"`
+	PaymentProofURL string        `bson:"payment_proof_url,omitempty" json:"paymentProofUrl,omitempty"`
+	CreatedAt       time.Time     `bson:"created_at"             json:"createdAt"`
+	UpdatedAt       time.Time     `bson:"updated_at"             json:"updatedAt"`
 }
 
 // CreateOrderItemRequest represents an item entry during checkout.
@@ -181,4 +181,3 @@ type SubmitPaymentRefRequest struct {
 	PaymentRefNo    string `json:"paymentRefNo"`
 	PaymentProofURL string `json:"paymentProofUrl,omitempty"`
 }
-

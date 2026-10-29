@@ -71,6 +71,7 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 	region := req.Region
 	province := req.Province
 	municipality := req.Municipality
+	var codes models.PlaceCodes
 
 	// A tenant's team needs the programs.manage permission and is strictly scoped to its own tenant (and the
 	// place the tenant covers). Only the Platform Admin publishes platform-level programs (no tenant).
@@ -83,12 +84,24 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		municipality = creator.Municipality
 		province = creator.Province
 		region = creator.Region
+		codes = creator.PlaceCodes
+		codes.BarangayCode = ""
 	} else if creator.Role != models.RoleSuperAdmin {
 		return nil, ErrForbidden
+	} else if req.LocationCode != "" {
+		loc, err := locate(req.LocationCode)
+		if err != nil {
+			return nil, err
+		}
+		region, province, municipality = loc.Region, loc.Province, loc.Municipality
+		codes = codesOf(loc)
+		codes.BarangayCode = ""
 	} else if municipality == "" && creator.Municipality != "" {
 		municipality = creator.Municipality
 		province = creator.Province
 		region = creator.Region
+		codes = creator.PlaceCodes
+		codes.BarangayCode = ""
 	}
 
 	prog := &models.Program{
@@ -99,6 +112,7 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		Region:              region,
 		Province:            province,
 		Municipality:        municipality,
+		PlaceCodes:          codes,
 		EligibilityCriteria: req.EligibilityCriteria,
 		RequiredDocuments:   req.RequiredDocuments,
 		Deadline:            deadline,

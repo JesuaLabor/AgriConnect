@@ -33,6 +33,9 @@ func NewTenantRepository(db *mongo.Database) *TenantRepository {
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "key", Value: 1}}, Options: options.Index().SetUnique(true)},
 		{Keys: bson.D{{Key: "status", Value: 1}}},
+		// One tenant per PSGC municipality or city, whatever its name is spelled like (tenants without a code are exempt).
+		{Keys: bson.D{{Key: "municipality_code", Value: 1}}, Options: options.Index().SetUnique(true).
+			SetPartialFilterExpression(bson.M{"municipality_code": bson.M{"$gt": ""}})},
 	})
 	return r
 }
@@ -130,4 +133,19 @@ func (r *TenantRepository) Update(ctx context.Context, id bson.ObjectID, set bso
 		return ErrTenantNotFound
 	}
 	return nil
+}
+
+// FindByMunicipalityCode looks a tenant up by the PSGC code of its city or municipality.
+func (r *TenantRepository) FindByMunicipalityCode(ctx context.Context, code string) (*models.Tenant, error) {
+	if code == "" {
+		return nil, ErrTenantNotFound
+	}
+	var t models.Tenant
+	if err := r.coll.FindOne(ctx, bson.M{"municipality_code": code}).Decode(&t); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, ErrTenantNotFound
+		}
+		return nil, fmt.Errorf("find tenant by municipality code: %w", err)
+	}
+	return &t, nil
 }

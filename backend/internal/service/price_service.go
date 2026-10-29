@@ -160,6 +160,7 @@ func (s *PriceService) buildPrice(ctx context.Context, recorder *models.User, in
 		Unit:             unit,
 		Price:            in.Price,
 		Region:           recorder.Region,
+		RegionCode:       recorder.RegionCode,
 		MarketLocation:   clean(in.MarketLocation, maxLocationLen),
 		RecordedAt:       recTime,
 		Source:           clean(in.Source, maxSourceLen),

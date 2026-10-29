@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -150,6 +151,23 @@ func (s *TenantService) CreateTenant(ctx context.Context, actorID string, req mo
 
 	name := clean(req.Name, 120)
 	region, province, muni := clean(req.Region, 100), clean(req.Province, 100), clean(req.Municipality, 100)
+	var codes models.PlaceCodes
+	if req.LocationCode != "" {
+		// A place chosen from the PSGC list: official names and codes, one tenant per city or municipality code.
+		loc, err := locate(req.LocationCode)
+		if err != nil {
+			return nil, err
+		}
+		if loc.MunicipalityCode == "" {
+			return nil, errors.New("choose the city or municipality, not only the region or province")
+		}
+		region, province, muni = loc.Region, loc.Province, loc.Municipality
+		codes = models.PlaceCodes{RegionCode: loc.RegionCode, ProvinceCode: loc.ProvinceCode, MunicipalityCode: loc.MunicipalityCode}
+	} else if m := psgc.MustDefault().Match(region, province, muni, ""); m.MunicipalityCode != "" {
+		// Names typed by hand that match one PSGC place still get its code, so the same place cannot be added twice
+		// under two spellings.
+		codes = models.PlaceCodes{RegionCode: m.RegionCode, ProvinceCode: m.ProvinceCode, MunicipalityCode: m.MunicipalityCode}
+	}
 	if name == "" {
 		return nil, errors.New("tenant name is required")
 	}
@@ -180,7 +198,7 @@ func (s *TenantService) CreateTenant(ctx context.Context, actorID string, req mo
 
 	now := time.Now()
 	t := &models.Tenant{
-		Name: name, Type: typ, Region: region, Province: province, Municipality: muni,
+		Name: name, Type: typ, Region: region, Province: province, Municipality: muni, PlaceCodes: codes,
 		Status: status, Plan: clean(req.Plan, 60), SeatLimit: seats,
 		Contact:   models.TenantContact{Name: clean(req.Contact.Name, 100), Email: strings.TrimSpace(req.Contact.Email), Phone: clean(req.Contact.Phone, 40)},
 		CreatedBy: actor.ID,

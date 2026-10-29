@@ -184,6 +184,15 @@ func (s *AuditService) filterConds(ctx context.Context, requester *models.User, 
 					legacy["province"] = ciEq(p)
 				}
 				scope = append(scope, legacy)
+				// A tenant whose place was matched to the PSGC has official names now; entries written before
+				// that carry the names the place had then.
+				if pl := t.PlaceLegacy; pl != nil && strings.TrimSpace(pl.Municipality) != "" {
+					old := bson.M{"tenant_id": bson.M{"$exists": false}, "region": ciEq(strings.TrimSpace(pl.Region)), "municipality": ciEq(strings.TrimSpace(pl.Municipality))}
+					if p := strings.TrimSpace(pl.Province); p != "" {
+						old["province"] = ciEq(p)
+					}
+					scope = append(scope, old)
+				}
 			}
 		}
 		conds = append(conds, bson.M{"$or": scope})

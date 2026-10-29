@@ -37,6 +37,7 @@ type PriceWatch struct {
 	CropID        bson.ObjectID `bson:"crop_id"              json:"cropId"`
 	Unit          string        `bson:"unit"                 json:"unit"`
 	Region        string        `bson:"region"               json:"region"`
+	RegionCode    string        `bson:"region_code,omitempty" json:"regionCode,omitempty"`
 	ThresholdPct  int           `bson:"threshold_pct"        json:"thresholdPct"`
 	Direction     string        `bson:"direction"            json:"direction"`
 	BaselinePrice *float64      `bson:"baseline_price,omitempty" json:"baselinePrice,omitempty"`

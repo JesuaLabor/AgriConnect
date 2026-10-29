@@ -68,17 +68,17 @@ type ProductCard struct {
 
 // ChatMessage represents a single message inside a conversation.
 type ChatMessage struct {
-	ID             bson.ObjectID  `bson:"_id,omitempty"          json:"id"`
-	ConversationID bson.ObjectID  `bson:"conversation_id"        json:"conversationId"`
-	SenderID       bson.ObjectID  `bson:"sender_id"              json:"senderId"`
-	SenderName     string         `bson:"sender_name"            json:"senderName"`
-	SenderRole     Role           `bson:"sender_role"            json:"senderRole"`
-	SenderPhoto    string         `bson:"sender_photo,omitempty" json:"senderPhoto,omitempty"`
-	RecipientID    bson.ObjectID  `bson:"recipient_id"          json:"recipientId"`
-	Content        string         `bson:"content"                json:"content"`
-	ProductCard    *ProductCard   `bson:"product_card,omitempty" json:"productCard,omitempty"`
-	IsRead         bool           `bson:"is_read"                json:"isRead"`
-	CreatedAt      time.Time      `bson:"created_at"             json:"createdAt"`
+	ID             bson.ObjectID `bson:"_id,omitempty"          json:"id"`
+	ConversationID bson.ObjectID `bson:"conversation_id"        json:"conversationId"`
+	SenderID       bson.ObjectID `bson:"sender_id"              json:"senderId"`
+	SenderName     string        `bson:"sender_name"            json:"senderName"`
+	SenderRole     Role          `bson:"sender_role"            json:"senderRole"`
+	SenderPhoto    string        `bson:"sender_photo,omitempty" json:"senderPhoto,omitempty"`
+	RecipientID    bson.ObjectID `bson:"recipient_id"          json:"recipientId"`
+	Content        string        `bson:"content"                json:"content"`
+	ProductCard    *ProductCard  `bson:"product_card,omitempty" json:"productCard,omitempty"`
+	IsRead         bool          `bson:"is_read"                json:"isRead"`
+	CreatedAt      time.Time     `bson:"created_at"             json:"createdAt"`
 }
 
 // CreateConversationRequest is the request payload to initiate or find a chat.

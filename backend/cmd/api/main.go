@@ -9,11 +9,12 @@ import (
 	"github.com/agriconnect/backend/internal/config"
 	"github.com/agriconnect/backend/internal/database"
 	"github.com/agriconnect/backend/internal/handler"
+	"github.com/agriconnect/backend/internal/middleware"
+	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/router"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/agriconnect/backend/internal/storage"
-	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/joho/godotenv"
 )
 
@@ -92,6 +93,7 @@ func main() {
 	priceWatchRepo := repository.NewPriceWatchRepository(db)
 	priceAlertService := service.NewPriceAlertService(priceWatchRepo, priceRepo, cropRepo, userRepo, notifRepo)
 	priceService.SetAlerts(priceAlertService)
+	placeService := service.NewPlaceService(repository.NewPlaceRepository(db), userRepo, auditService)
 	overviewService := service.NewOverviewService(repository.NewOverviewRepository(db), tenantRepo, userRepo, cropRequestRepo, priceRepo)
 	cropService := service.NewCropService(cropRepo, priceRepo, cropRequestRepo, userRepo, tenantRepo, notifRepo, auditService)
 	notifService := service.NewNotificationService(notifRepo)
@@ -106,6 +108,12 @@ func main() {
 	// locked out until this has run, so it happens before the server accepts requests.
 	if _, err := tenantService.MigrateToTenants(context.Background()); err != nil {
 		log.Printf("❌ Tenant migration failed: %v\n", err)
+	}
+
+	// Give existing places their PSGC codes and official names (idempotent; what cannot be matched is listed for the
+	// Platform Admin). After the tenant migration, which still matches places by their old names.
+	if _, err := placeService.MigratePlaces(context.Background()); err != nil {
+		log.Printf("❌ Places migration failed: %v\n", err)
 	}
 
 	// Seed the crop catalog and link older price records to it (idempotent).
@@ -136,6 +144,8 @@ func main() {
 	cropHandler := handler.NewCropHandler(cropService)
 	priceWatchHandler := handler.NewPriceWatchHandler(priceAlertService)
 	overviewHandler := handler.NewOverviewHandler(overviewService)
+	locationHandler := handler.NewLocationHandler(psgc.MustDefault())
+	placeHandler := handler.NewPlaceHandler(placeService)
 
 	// Build router
 	r := router.New(
@@ -157,6 +167,8 @@ func main() {
 		cropHandler,
 		priceWatchHandler,
 		overviewHandler,
+		locationHandler,
+		placeHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

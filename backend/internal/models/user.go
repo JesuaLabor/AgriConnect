@@ -10,10 +10,10 @@ import (
 type Role string
 
 const (
-	RoleFarmer     Role = "farmer"
-	RoleBuyer      Role = "buyer"
-	RoleSupplier   Role = "supplier"
-	RoleLGUStaff   Role = "lgu_staff"
+	RoleFarmer   Role = "farmer"
+	RoleBuyer    Role = "buyer"
+	RoleSupplier Role = "supplier"
+	RoleLGUStaff Role = "lgu_staff"
 	// RoleTenantAdmin is the Municipal / City Admin of one tenant. RoleSuperAdmin is the Platform Admin; the
 	// stored value stays "super_admin" so existing accounts and tokens keep working (the UI says Platform Admin).
 	RoleTenantAdmin Role = "tenant_admin"
@@ -30,12 +30,12 @@ const (
 
 // ValidRoles is the set of all accepted role values.
 var ValidRoles = map[Role]bool{
-	RoleFarmer:     true,
-	RoleBuyer:      true,
-	RoleSupplier:   true,
-	RoleLGUStaff:   true,
+	RoleFarmer:      true,
+	RoleBuyer:       true,
+	RoleSupplier:    true,
+	RoleLGUStaff:    true,
 	RoleTenantAdmin: true,
-	RoleSuperAdmin: true,
+	RoleSuperAdmin:  true,
 }
 
 // IsValidRole checks whether a given role string is valid.
@@ -56,8 +56,11 @@ type User struct {
 	Province     string        `bson:"province,omitempty"     json:"province,omitempty"`
 	Municipality string        `bson:"municipality,omitempty" json:"municipality,omitempty"`
 	Barangay     string        `bson:"barangay,omitempty"     json:"barangay,omitempty"`
-	Address      string        `bson:"address,omitempty"      json:"address,omitempty"`
-	PhotoURL     string        `bson:"photo_url,omitempty"     json:"photoUrl,omitempty"`
+	// PlaceCodes are the PSGC codes of the place above; PlaceLegacy holds the names before they were matched.
+	PlaceCodes  `bson:",inline"`
+	PlaceLegacy *LegacyPlace `bson:"place_legacy,omitempty" json:"-"`
+	Address     string       `bson:"address,omitempty"      json:"address,omitempty"`
+	PhotoURL    string       `bson:"photo_url,omitempty"     json:"photoUrl,omitempty"`
 	// Payment & Payout receiving accounts
 	GCashNumber     string `bson:"gcash_number,omitempty"     json:"gcashNumber,omitempty"`
 	GCashName       string `bson:"gcash_name,omitempty"       json:"gcashName,omitempty"`
@@ -71,8 +74,8 @@ type User struct {
 	BankQrURL       string `bson:"bank_qr_url,omitempty"       json:"bankQrUrl,omitempty"`
 
 	// Multi-tenant fields. TenantID is zero for the Platform Admin and for members not (yet) attached to a tenant.
-	TenantID        bson.ObjectID `bson:"tenant_id,omitempty"        json:"tenantId,omitzero"`
-	Permissions     []string      `bson:"permissions,omitempty"     json:"permissions,omitempty"` // LGU staff only
+	TenantID    bson.ObjectID `bson:"tenant_id,omitempty"        json:"tenantId,omitzero"`
+	Permissions []string      `bson:"permissions,omitempty"     json:"permissions,omitempty"` // LGU staff only
 	// Position is the person's job title in the LGU (for example "Municipal Agriculturist"). It is a label only:
 	// it never grants access; Permissions do. Staff and municipal admins only.
 	Position        string        `bson:"position,omitempty"        json:"position,omitempty"`
@@ -100,6 +103,9 @@ type RegisterRequest struct {
 	Province     string `json:"province,omitempty"`
 	Municipality string `json:"municipality,omitempty"`
 	Barangay     string `json:"barangay,omitempty"`
+	// LocationCode is the PSGC code of the most specific place chosen; when set, the server fills the names and
+	// codes of every level from it and ignores the names above.
+	LocationCode string `json:"locationCode,omitempty"`
 }
 
 // LoginRequest is the JSON body for POST /api/auth/login.
@@ -123,6 +129,7 @@ type UpdateProfileRequest struct {
 	Province     *string `json:"province,omitempty"`
 	Municipality *string `json:"municipality,omitempty"`
 	Barangay     *string `json:"barangay,omitempty"`
+	LocationCode *string `json:"locationCode,omitempty"` // see RegisterRequest
 	Address      *string `json:"address,omitempty"`
 	// Position is only applied to a Municipal/City Admin editing their own profile.
 	Position *string `json:"position,omitempty"`
@@ -153,26 +160,25 @@ type ErrorResponse struct {
 
 // PublicUserProfile contains non-sensitive public seller/farmer details and payment accounts.
 type PublicUserProfile struct {
-	ID              string   `json:"id"`
-	FirstName       string   `json:"firstName"`
-	LastName        string   `json:"lastName"`
-	Role            Role     `json:"role"`
-	Position        string   `json:"position,omitempty"`
-	Phone           string   `json:"phone,omitempty"`
-	Region          string   `json:"region,omitempty"`
-	Province        string   `json:"province,omitempty"`
-	Municipality    string   `json:"municipality,omitempty"`
-	Barangay        string   `json:"barangay,omitempty"`
-	Address         string   `json:"address,omitempty"`
-	GCashNumber     string   `json:"gcashNumber,omitempty"`
-	GCashName       string   `json:"gcashName,omitempty"`
-	GCashQrURL      string   `json:"gcashQrUrl,omitempty"`
-	MayaNumber      string   `json:"mayaNumber,omitempty"`
-	MayaName        string   `json:"mayaName,omitempty"`
-	MayaQrURL       string   `json:"mayaQrUrl,omitempty"`
-	BankName        string   `json:"bankName,omitempty"`
-	BankAccountNo   string   `json:"bankAccountNo,omitempty"`
-	BankAccountName string   `json:"bankAccountName,omitempty"`
-	BankQrURL       string   `json:"bankQrUrl,omitempty"`
+	ID              string `json:"id"`
+	FirstName       string `json:"firstName"`
+	LastName        string `json:"lastName"`
+	Role            Role   `json:"role"`
+	Position        string `json:"position,omitempty"`
+	Phone           string `json:"phone,omitempty"`
+	Region          string `json:"region,omitempty"`
+	Province        string `json:"province,omitempty"`
+	Municipality    string `json:"municipality,omitempty"`
+	Barangay        string `json:"barangay,omitempty"`
+	Address         string `json:"address,omitempty"`
+	GCashNumber     string `json:"gcashNumber,omitempty"`
+	GCashName       string `json:"gcashName,omitempty"`
+	GCashQrURL      string `json:"gcashQrUrl,omitempty"`
+	MayaNumber      string `json:"mayaNumber,omitempty"`
+	MayaName        string `json:"mayaName,omitempty"`
+	MayaQrURL       string `json:"mayaQrUrl,omitempty"`
+	BankName        string `json:"bankName,omitempty"`
+	BankAccountNo   string `json:"bankAccountNo,omitempty"`
+	BankAccountName string `json:"bankAccountName,omitempty"`
+	BankQrURL       string `json:"bankQrUrl,omitempty"`
 }
-

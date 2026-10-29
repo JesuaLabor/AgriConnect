@@ -14,7 +14,8 @@ type MarketPrice struct {
 	Unit           string        `bson:"unit"                json:"unit"` // e.g. "kg", "ton", "bag"
 	Price          float64       `bson:"price"               json:"price"`
 	Region         string        `bson:"region"              json:"region"`
-	MarketLocation string        `bson:"market_location"     json:"marketLocation"` // e.g. "Baguio Trading Post"
+	RegionCode     string        `bson:"region_code,omitempty" json:"regionCode,omitempty"` // PSGC code of the region
+	MarketLocation string        `bson:"market_location"     json:"marketLocation"`         // e.g. "Baguio Trading Post"
 	RecordedAt     time.Time     `bson:"recorded_at"         json:"recordedAt"`
 	Source         string        `bson:"source"              json:"source"` // e.g. "DA-AMAS", "LGU Agri Office"
 	RecordedBy     bson.ObjectID `bson:"recorded_by"         json:"recordedBy,omitempty"`
