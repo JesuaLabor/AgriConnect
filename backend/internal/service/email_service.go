@@ -64,6 +64,25 @@ func (s *EmailService) SendInviteEmail(toEmail, toName, tenantName, roleLabel, l
 	return s.send(toEmail, toName, "Your AgriConnect account is ready", htmlBody)
 }
 
+// SendNotice sends a plain notice (billing and subscription reminders). Without an API key it only logs. It is nil-safe.
+func (s *EmailService) SendNotice(toEmail, toName, subject, heading, message string) error {
+	if !s.Configured() {
+		log.Println("⚠️  BREVO_API_KEY not set — notice", subject, "to", toEmail, "not sent")
+		return nil
+	}
+	display := toName
+	if display == "" {
+		display = "there"
+	}
+	htmlBody := fmt.Sprintf(`<div style="font-family:Segoe UI,Roboto,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111827">
+<h2 style="color:#14532D;margin:0 0 16px">%s</h2>
+<p>Hi %s,</p>
+<p>%s</p>
+<p style="font-size:12px;color:#9CA3AF">This is a billing statement notice, not an official receipt.</p>
+</div>`, html.EscapeString(heading), html.EscapeString(display), html.EscapeString(message))
+	return s.send(toEmail, toName, subject, htmlBody)
+}
+
 // send posts one transactional email to Brevo.
 func (s *EmailService) send(toEmail, toName, subject, htmlBody string) error {
 	payload := brevoPayload{

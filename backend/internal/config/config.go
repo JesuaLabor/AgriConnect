@@ -43,6 +43,18 @@ type Config struct {
 	// mobile PWA). Empty means the same as APP_BASE_URL.
 	MemberAppURL string
 
+	// Billing. Prices are placeholders until BillingPricesConfirmed; invoices cannot be issued before. BillingVATPercent
+	// stays 0 while the platform is not VAT registered; the seller details print on every billing statement.
+	BillingPricesConfirmed bool
+	BillingVATPercent      float64
+	SellerName             string
+	SellerAddress          string
+	SellerTIN              string
+	PaymentInstructions    string
+
+	// JobsSecret protects POST /api/internal/jobs/run; empty disables the route.
+	JobsSecret string
+
 	// Optional bootstrap Super Admin; seeding is skipped unless both are set.
 	SeedAdminEmail    string
 	SeedAdminPassword string
@@ -71,8 +83,18 @@ func Load() *Config {
 		CORSOrigins:       getEnv("CORS_ORIGINS", ""),
 		AuditRetentionDays: getEnvInt("AUDIT_RETENTION_DAYS", 0),
 		ProgramListMaxMB:   getEnvInt("PROGRAM_LIST_MAX_MB", 10),
+		BillingPricesConfirmed: getEnv("BILLING_PRICES_CONFIRMED", "") == "true",
+		BillingVATPercent:      getEnvFloat("BILLING_VAT_PERCENT", 0),
+		SellerName:             getEnv("SELLER_NAME", "AgriConnect"),
+		SellerAddress:          getEnv("SELLER_ADDRESS", ""),
+		SellerTIN:              getEnv("SELLER_TIN", ""),
+		PaymentInstructions:    getEnv("PAYMENT_INSTRUCTIONS", ""),
+		JobsSecret:             getEnv("JOBS_SECRET", ""),
 		SeedAdminEmail:    getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword: getEnv("SEED_ADMIN_PASSWORD", ""),
+	}
+	if cfg.BillingVATPercent < 0 || cfg.BillingVATPercent > 100 {
+		cfg.BillingVATPercent = 0
 	}
 	if cfg.ProgramListMaxMB < 1 || cfg.ProgramListMaxMB > 100 {
 		cfg.ProgramListMaxMB = 10
@@ -91,6 +113,15 @@ func getEnvInt(key string, fallback int) int {
 	if v := os.Getenv(key); v != "" {
 		if i, err := strconv.Atoi(v); err == nil {
 			return i
+		}
+	}
+	return fallback
+}
+
+func getEnvFloat(key string, fallback float64) float64 {
+	if v := os.Getenv(key); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f
 		}
 	}
 	return fallback

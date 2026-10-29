@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"math"
 	"net/http"
 	"os"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/agriconnect/backend/internal/database"
 	"github.com/agriconnect/backend/internal/handler"
 	"github.com/agriconnect/backend/internal/middleware"
+	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/router"
@@ -99,6 +101,19 @@ func main() {
 	notifService := service.NewNotificationService(notifRepo)
 	chatService := service.NewChatService(chatRepo, userRepo, notifRepo)
 
+	// Billing: plans, subscriptions, invoices (billing statements, not official receipts) and the daily jobs.
+	planRepo := repository.NewPlanRepository(db)
+	invoiceRepo := repository.NewInvoiceRepository(db)
+	billingService := service.NewBillingService(planRepo, invoiceRepo, tenantRepo, userRepo, auditService, tenantService, notifService, emailService, service.BillingConfig{
+		PricesConfirmed: cfg.BillingPricesConfirmed,
+		VATBps:          int(math.Round(cfg.BillingVATPercent * 100)),
+		Seller:          models.InvoiceSeller{Name: cfg.SellerName, Address: cfg.SellerAddress, TIN: cfg.SellerTIN, PaymentInstructions: cfg.PaymentInstructions},
+	})
+	jobRunRepo := repository.NewJobRunRepository(db)
+	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService))
+	overviewService.SetBilling(planRepo, invoiceRepo, jobsService)
+	exportService := service.NewExportService(tenantService, repository.NewExportRepository(db), invoiceRepo, auditService)
+
 	// Seed Super Admin user if not exists
 	if err := authService.SeedSuperAdmin(context.Background(), cfg.SeedAdminEmail, cfg.SeedAdminPassword); err != nil {
 		log.Printf("⚠️ Warning: Failed to seed Super Admin: %v\n", err)
@@ -108,6 +123,17 @@ func main() {
 	// locked out until this has run, so it happens before the server accepts requests.
 	if _, err := tenantService.MigrateToTenants(context.Background()); err != nil {
 		log.Printf("❌ Tenant migration failed: %v\n", err)
+	}
+
+	// Fill the plan catalog with the placeholder plans (only if it is empty) and give legacy tenants their plan code.
+	if _, err := billingService.SeedPlans(context.Background()); err != nil {
+		log.Printf("❌ Plan seeding failed: %v\n", err)
+	}
+	if _, err := billingService.MigrateTenantPlans(context.Background()); err != nil {
+		log.Printf("❌ Tenant plan migration failed: %v\n", err)
+	}
+	if !cfg.BillingPricesConfirmed {
+		log.Println("ℹ️  Plan prices are placeholders: invoices cannot be issued until BILLING_PRICES_CONFIRMED=true")
 	}
 
 	// Give existing places their PSGC codes and official names (idempotent; what cannot be matched is listed for the
@@ -146,6 +172,9 @@ func main() {
 	overviewHandler := handler.NewOverviewHandler(overviewService)
 	locationHandler := handler.NewLocationHandler(psgc.MustDefault())
 	placeHandler := handler.NewPlaceHandler(placeService)
+	billingHandler := handler.NewBillingHandler(billingService)
+	exportHandler := handler.NewExportHandler(exportService)
+	jobsHandler := handler.NewJobsHandler(jobsService, cfg.JobsSecret)
 
 	// Build router
 	r := router.New(
@@ -169,6 +198,9 @@ func main() {
 		overviewHandler,
 		locationHandler,
 		placeHandler,
+		billingHandler,
+		exportHandler,
+		jobsHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

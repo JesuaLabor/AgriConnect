@@ -97,7 +97,7 @@ func (s *TenantService) staffSeats(ctx context.Context, tenantID bson.ObjectID) 
 }
 
 func (s *TenantService) summary(ctx context.Context, t *models.Tenant) (models.TenantSummary, error) {
-	sum := models.TenantSummary{Tenant: *t, EffectiveStatus: t.EffectiveStatus(time.Now())}
+	sum := models.TenantSummary{Tenant: *t, EffectiveStatus: t.EffectiveStatus(time.Now()), Subscription: t.Subscription}
 	var err error
 	if sum.StaffCount, err = s.staffSeats(ctx, t.ID); err != nil {
 		return sum, err
@@ -306,6 +306,9 @@ func (s *TenantService) UpdateTenant(ctx context.Context, actorID, id string, re
 		set["name"], changes["name"] = n, [2]string{t.Name, n}
 	}
 	if req.Plan != nil {
+		if t.PlanCode != "" {
+			return nil, errors.New("this tenant's plan is changed in its subscription")
+		}
 		p := clean(*req.Plan, 60)
 		set["plan"], changes["plan"] = p, [2]string{t.Plan, p}
 	}
@@ -517,7 +520,7 @@ func (s *TenantService) Me(ctx context.Context, actorID string) (*models.TenantM
 	}
 	perms := actor.Permissions
 	if actor.Role == models.RoleTenantAdmin {
-		perms = append(append([]string{}, models.StaffPermissions...), models.PermStaffManage)
+		perms = append(append([]string{}, models.StaffPermissions...), models.PermStaffManage, models.PermBillingView, models.PermDataExport)
 	}
 	if perms == nil {
 		perms = []string{}

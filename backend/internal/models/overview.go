@@ -10,6 +10,8 @@ type PlatformOverview struct {
 	Prices      PriceOverview    `json:"prices"`
 	Adoption    []TenantAdoption `json:"adoption"`
 	Queues      QueueOverview    `json:"queues"`
+	Billing     BillingOverview  `json:"billing"`
+	Jobs        JobsOverview     `json:"jobs"`
 }
 
 // TenantOverview counts tenants by the status that is enforced (an ended trial counts as suspended).

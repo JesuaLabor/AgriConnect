@@ -45,6 +45,16 @@ const (
 	AuditRoleAssign     = "role.assign"
 	AuditExport         = "audit.export"
 	AuditPlaceAssign    = "place.assign"
+	AuditPlanCreate     = "plan.create"
+	AuditPlanUpdate     = "plan.update"
+	AuditPlanAssign     = "tenant.plan_assign"
+	AuditPilotConvert   = "tenant.pilot_convert"
+	AuditInvoiceCreate  = "invoice.create"
+	AuditInvoiceIssue   = "invoice.issue"
+	AuditInvoicePay     = "invoice.pay"
+	AuditInvoiceVoid    = "invoice.void"
+	AuditBillingRemind  = "billing.reminder"
+	AuditTenantExport   = "tenant.export"
 )
 
 // Audit outcomes.

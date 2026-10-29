@@ -33,6 +33,9 @@ func New(
 	overviewHandler *handler.OverviewHandler,
 	locationHandler *handler.LocationHandler,
 	placeHandler *handler.PlaceHandler,
+	billingHandler *handler.BillingHandler,
+	exportHandler *handler.ExportHandler,
+	jobsHandler *handler.JobsHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -81,6 +84,22 @@ func New(
 		r.Post("/tenants/{id}/admin", tenantHandler.CreateTenantAdmin)
 		r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
 
+		// Plans, subscriptions and invoices (billing statements).
+		r.Get("/billing/settings", billingHandler.Settings)
+		r.Get("/plans", billingHandler.ListPlans)
+		r.Post("/plans", billingHandler.CreatePlan)
+		r.Put("/plans/{code}", billingHandler.UpdatePlan)
+		r.Get("/tenants/{id}/quote", billingHandler.Quote)
+		r.Put("/tenants/{id}/subscription", billingHandler.UpdateSubscription)
+		r.Post("/tenants/{id}/convert-pilot", billingHandler.ConvertPilot)
+		r.Post("/tenants/{id}/invoices", billingHandler.CreateInvoice)
+		r.With(middleware.RateLimit(10, time.Hour)).Get("/tenants/{id}/export", exportHandler.ByTenant)
+		r.Get("/invoices", billingHandler.ListInvoices)
+		r.Get("/invoices/{id}", billingHandler.GetInvoice)
+		r.Post("/invoices/{id}/issue", billingHandler.IssueInvoice)
+		r.Post("/invoices/{id}/pay", billingHandler.PayInvoice)
+		r.Post("/invoices/{id}/void", billingHandler.VoidInvoice)
+
 		// The crop catalog: only the Platform Admin writes it.
 		r.Get("/crops", cropHandler.ListAll)
 		r.Post("/crops", cropHandler.Create)
@@ -97,6 +116,7 @@ func New(
 		r.Use(middleware.RequireRole(models.RoleTenantAdmin, models.RoleLGUStaff))
 
 		r.Get("/me", tenantHandler.Me)
+		r.With(middleware.RateLimit(4, time.Hour)).Get("/export", exportHandler.Own) // the service lets only the tenant admin through
 		r.Get("/staff", tenantHandler.ListStaff)
 		r.Post("/staff", tenantHandler.CreateStaff)
 		r.Put("/staff/{id}", tenantHandler.UpdateStaff)
@@ -108,6 +128,18 @@ func New(
 			r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
 		})
 	})
+
+	// A Municipal/City Admin's own subscription and invoices (read only; staff never see billing).
+	r.Route("/api/billing", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleTenantAdmin))
+
+		r.Get("/", billingHandler.MyBilling)
+		r.Get("/invoices/{id}", billingHandler.GetInvoice)
+	})
+
+	// Scheduled jobs: called by the scheduler with a shared secret; the route answers 404 unless JOBS_SECRET is set.
+	r.With(middleware.RateLimit(5, time.Minute)).Post("/api/internal/jobs/run", jobsHandler.Run)
 
 	// Admin / LGU account management routes
 	r.Route("/api/admin", func(r chi.Router) {

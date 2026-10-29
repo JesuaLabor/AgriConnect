@@ -11,6 +11,8 @@ const (
 	PermPricesRecord       = "prices.record"
 	PermAuditView          = "audit.view"
 	PermStaffManage        = "staff.manage" // tenant admin only, never assignable to staff
+	PermBillingView        = "billing.view" // tenant admin only: the tenant's own subscription and invoices
+	PermDataExport         = "data.export"  // tenant admin only: download the tenant's data
 )
 
 // StaffPermissions are the permissions that may be given to an LGU staff account.

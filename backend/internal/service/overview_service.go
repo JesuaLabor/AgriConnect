@@ -28,6 +28,15 @@ type OverviewService struct {
 	prices   *repository.PriceRepository
 	cache    *cache.Cache
 	now      func() time.Time // replaceable in tests
+
+	plans    *repository.PlanRepository // optional; the revenue and jobs tiles need them (SetBilling)
+	invoices *repository.InvoiceRepository
+	jobs     *JobsService
+}
+
+// SetBilling lets the overview show revenue and the last scheduled job run.
+func (s *OverviewService) SetBilling(plans *repository.PlanRepository, invoices *repository.InvoiceRepository, jobs *JobsService) {
+	s.plans, s.invoices, s.jobs = plans, invoices, jobs
 }
 
 // NewOverviewService creates an OverviewService.
@@ -172,6 +181,10 @@ func (s *OverviewService) build(ctx context.Context) (*models.PlatformOverview, 
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
 
+	if err := s.billing(ctx, o, tenants, staff, now); err != nil {
+		return nil, err
+	}
+
 	for i := 0; i < overviewActiveDays; i++ {
 		day := firstDay.AddDate(0, 0, i).Format("2006-01-02")
 		o.Prices.PerDay = append(o.Prices.PerDay, models.DayCount{Date: day, Count: perDay[day]})
@@ -179,4 +192,60 @@ func (s *OverviewService) build(ctx context.Context) (*models.PlatformOverview, 
 	}
 	o.Prices.Today = o.Prices.PerDay[len(o.Prices.PerDay)-1].Count
 	return o, nil
+}
+
+// billing fills the revenue and jobs tiles. Revenue counts active tenants on a paid plan: their price from the plan,
+// cycle, seats, negotiated price and discount (the same Quote the invoices use, without tax), per month.
+func (s *OverviewService) billing(ctx context.Context, o *models.PlatformOverview, tenants []models.Tenant, staff map[bson.ObjectID]repository.StaffCounts, now time.Time) error {
+	if s.plans == nil || s.invoices == nil {
+		return nil
+	}
+	plans, err := s.plans.List(ctx)
+	if err != nil {
+		return err
+	}
+	byCode := map[string]*models.Plan{}
+	for i := range plans {
+		byCode[plans[i].Code] = &plans[i]
+	}
+	for _, t := range tenants {
+		status := t.EffectiveStatus(now)
+		if status != models.TenantActive && status != models.TenantTrial {
+			continue
+		}
+		p := byCode[t.PlanCode]
+		switch {
+		case t.PlanCode == "":
+			o.Billing.WithoutPlan++
+		case t.IsPilot():
+			o.Billing.Pilots++
+		case p != nil && status == models.TenantActive && p.Code != models.PlanLegacy:
+			cycle := t.BillingCycle
+			if cycle == "" {
+				cycle = models.CycleMonthly
+			}
+			b, err := Quote(p, QuoteOptions{Cycle: cycle, Seats: int(staff[t.ID].Staff), PriceOverride: t.PriceOverrideCentavos, DiscountPercent: t.DiscountPercent, DiscountNote: t.DiscountNote})
+			if err == nil {
+				o.Billing.MRRCentavos += b.MonthlyEquiv
+				o.Billing.Paying++
+			}
+		}
+	}
+	open, err := s.invoices.List(ctx, bson.M{"status": models.InvoiceIssued}, 5000)
+	if err != nil {
+		return err
+	}
+	for _, inv := range open {
+		o.Billing.OutstandingCentavos += inv.Subtotal
+		if inv.DueAt != nil && now.After(*inv.DueAt) {
+			o.Billing.OverdueCentavos += inv.Subtotal
+			o.Billing.OverdueCount++
+		}
+	}
+	if s.jobs != nil {
+		if o.Jobs, err = s.jobs.Overview(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }

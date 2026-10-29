@@ -24,7 +24,7 @@ func token(t *testing.T, role string) string {
 // The audit route must reject anonymous and non-privileged callers and expose no write method.
 // Handlers are nil except the audit one: only auth/RBAC (which run before the handler) are exercised.
 func TestAuditRouteAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewAuditHandler(nil), nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewAuditHandler(nil), nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 
 	do := func(method, authz string) int {
 		req := httptest.NewRequest(method, "/api/audit-logs", nil)
@@ -56,7 +56,7 @@ func TestAuditRouteAccessControl(t *testing.T) {
 // Beneficiary-list routes: anonymous callers are refused, and only staff/admin may change a list.
 // Handlers are nil: only auth and role checks, which run before the handler, are exercised.
 func TestProgramListRouteAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, authz string) int {
 		req := httptest.NewRequest(method, "/api/programs/507f1f77bcf86cd799439011/list", nil)
 		if authz != "" {
@@ -83,7 +83,7 @@ func TestProgramListRouteAccessControl(t *testing.T) {
 // Platform routes are for the Platform Admin only; /api/tenant is for a tenant's own team only. Handlers are
 // nil: only auth and role checks, which run before the handler, are exercised.
 func TestTenantRoutesAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, path, authz string) int {
 		req := httptest.NewRequest(method, path, nil)
 		if authz != "" {
@@ -127,7 +127,7 @@ func TestTenantRoutesAccessControl(t *testing.T) {
 // municipality's team edits prices (the Platform Admin may only delete). Handlers are nil: only auth and role
 // checks, which run before the handler, are exercised.
 func TestCropAndPriceRoutesAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, path, authz string) int {
 		req := httptest.NewRequest(method, path, nil)
 		if authz != "" {
@@ -160,6 +160,16 @@ func TestCropAndPriceRoutesAccessControl(t *testing.T) {
 		{"unmatched places", []route{{"GET", "/api/platform/places/unmatched"}, {"POST", "/api/platform/places/assign"}}, []string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"}},
 		{"audit export", []route{{"GET", "/api/audit-logs/export"}}, []string{"farmer", "buyer", "supplier"}},
 		{"bulk price entry", []route{{"POST", "/api/market-prices/bulk"}}, []string{"farmer", "buyer", "supplier", "super_admin"}},
+		{"plans, subscriptions and invoices", []route{
+			{"GET", "/api/platform/billing/settings"}, {"GET", "/api/platform/plans"}, {"POST", "/api/platform/plans"}, {"PUT", "/api/platform/plans/gold"},
+			{"GET", "/api/platform/tenants/" + id + "/quote"}, {"PUT", "/api/platform/tenants/" + id + "/subscription"},
+			{"POST", "/api/platform/tenants/" + id + "/convert-pilot"}, {"POST", "/api/platform/tenants/" + id + "/invoices"},
+			{"GET", "/api/platform/tenants/" + id + "/export"},
+			{"GET", "/api/platform/invoices"}, {"GET", "/api/platform/invoices/" + id}, {"POST", "/api/platform/invoices/" + id + "/issue"},
+			{"POST", "/api/platform/invoices/" + id + "/pay"}, {"POST", "/api/platform/invoices/" + id + "/void"},
+		}, []string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"}},
+		{"a tenant admin's billing (staff never see it)", []route{{"GET", "/api/billing"}, {"GET", "/api/billing/invoices/" + id}}, []string{"farmer", "buyer", "supplier", "lgu_staff", "super_admin"}},
+		{"tenant data export", []route{{"GET", "/api/tenant/export"}}, []string{"farmer", "buyer", "supplier", "super_admin"}},
 	}
 	for _, tc := range tests {
 		for _, rt := range tc.routes {
@@ -184,5 +194,37 @@ func TestCropAndPriceRoutesAccessControl(t *testing.T) {
 	// The catalog is public to read.
 	if got := do("GET", "/api/crops", ""); got == http.StatusUnauthorized || got == http.StatusForbidden {
 		t.Errorf("public catalog read: %d", got)
+	}
+}
+
+// The jobs route is for the scheduler only: it does not exist without JOBS_SECRET and needs the secret otherwise.
+func TestJobsRouteNeedsTheSecret(t *testing.T) {
+	call := func(secretSet, header string) int {
+		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, secretSet), secret, t.TempDir(), "")
+		req := httptest.NewRequest("POST", "/api/internal/jobs/run", nil)
+		if header != "" {
+			req.Header.Set("X-Jobs-Secret", header)
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if got := call("", "anything"); got != http.StatusNotFound {
+		t.Errorf("secret unset: %d, want 404", got)
+	}
+	for _, h := range []string{"", "wrong", "s3cret ", "S3CRET"} {
+		if got := call("s3cret", h); got != http.StatusUnauthorized {
+			t.Errorf("header %q: %d, want 401", h, got)
+		}
+	}
+	for _, role := range []string{"super_admin", "tenant_admin"} { // a user token is not the scheduler's secret
+		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, "s3cret"), secret, t.TempDir(), "")
+		req := httptest.NewRequest("POST", "/api/internal/jobs/run", nil)
+		req.Header.Set("Authorization", "Bearer "+token(t, role))
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s token: %d, want 401", role, rec.Code)
+		}
 	}
 }

@@ -149,3 +149,30 @@ func (r *TenantRepository) FindByMunicipalityCode(ctx context.Context, code stri
 	}
 	return &t, nil
 }
+
+// Apply runs a raw update document ($set, $unset...) on one tenant; use it when Update's $set is not enough.
+func (r *TenantRepository) Apply(ctx context.Context, id bson.ObjectID, update bson.M) error {
+	if set, ok := update["$set"].(bson.M); ok {
+		set["updated_at"] = time.Now()
+	} else {
+		update["$set"] = bson.M{"updated_at": time.Now()}
+	}
+	res, err := r.coll.UpdateByID(ctx, id, update)
+	if err != nil {
+		return fmt.Errorf("update tenant: %w", err)
+	}
+	if res.MatchedCount == 0 {
+		return ErrTenantNotFound
+	}
+	return nil
+}
+
+// MarkReminder records that a reminder was sent; it reports false when it was already recorded.
+func (r *TenantRepository) MarkReminder(ctx context.Context, id bson.ObjectID, key string, now time.Time) (bool, error) {
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "reminders_sent." + key: bson.M{"$exists": false}},
+		bson.M{"$set": bson.M{"reminders_sent." + key: now}})
+	if err != nil {
+		return false, fmt.Errorf("mark reminder: %w", err)
+	}
+	return res.ModifiedCount > 0, nil
+}

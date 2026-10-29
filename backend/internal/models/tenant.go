@@ -48,16 +48,40 @@ type Tenant struct {
 	// Key is the lower-cased region|province|municipality tuple; a unique index keeps one tenant per place.
 	Key         string        `bson:"key"                    json:"-"`
 	Status      string        `bson:"status"                 json:"status"`
-	Plan        string        `bson:"plan,omitempty"         json:"plan,omitempty"`
-	SeatLimit   int           `bson:"seat_limit"             json:"seatLimit"` // staff seats incl. the tenant admin; 0 = unlimited
+	Plan        string        `bson:"plan,omitempty"         json:"plan,omitempty"` // display label; the plan itself is Subscription.PlanCode
+	SeatLimit   int           `bson:"seat_limit"             json:"seatLimit"`      // staff seats incl. the tenant admin; 0 = unlimited
 	TrialEndsAt *time.Time    `bson:"trial_ends_at,omitempty" json:"trialEndsAt,omitempty"`
 	ActivatedAt *time.Time    `bson:"activated_at,omitempty" json:"activatedAt,omitempty"`
 	SuspendedAt *time.Time    `bson:"suspended_at,omitempty" json:"suspendedAt,omitempty"`
 	Contact     TenantContact `bson:"contact"                json:"contact"`
-	CreatedBy   bson.ObjectID `bson:"created_by,omitempty"   json:"createdBy,omitempty"`
-	CreatedAt   time.Time     `bson:"created_at"             json:"createdAt"`
-	UpdatedAt   time.Time     `bson:"updated_at"             json:"updatedAt"`
+	// Subscription is billing data; it never reaches the tenant's staff (the Platform Admin and the tenant admin read it
+	// through the billing endpoints).
+	Subscription `bson:",inline" json:"-"`
+	CreatedBy    bson.ObjectID `bson:"created_by,omitempty"   json:"createdBy,omitempty"`
+	CreatedAt    time.Time     `bson:"created_at"             json:"createdAt"`
+	UpdatedAt    time.Time     `bson:"updated_at"             json:"updatedAt"`
 }
+
+// Subscription is a tenant's billing arrangement. PlanCode empty means no plan has been assigned yet.
+type Subscription struct {
+	PlanCode         string     `bson:"plan_code,omitempty"          json:"planCode,omitempty"`
+	BillingCycle     string     `bson:"billing_cycle,omitempty"      json:"billingCycle,omitempty"`
+	CurrentPeriodEnd *time.Time `bson:"current_period_end,omitempty" json:"currentPeriodEnd,omitempty"`
+	// PaymentTermsDays is how long after issue an invoice is due (default 30).
+	PaymentTermsDays int    `bson:"payment_terms_days,omitempty" json:"paymentTermsDays,omitempty"`
+	BillingEmail     string `bson:"billing_email,omitempty"      json:"billingEmail,omitempty"`
+	// PriceOverrideCentavos replaces the plan's base price for this tenant (a negotiated price); nil = the plan's.
+	PriceOverrideCentavos *int64 `bson:"price_override_centavos,omitempty" json:"priceOverrideCentavos,omitempty"`
+	DiscountPercent       int    `bson:"discount_percent,omitempty"        json:"discountPercent,omitempty"`
+	DiscountNote          string `bson:"discount_note,omitempty"           json:"discountNote,omitempty"`
+	// IntendedPlanCode is the plan a pilot tenant is shown a price for.
+	IntendedPlanCode string `bson:"intended_plan_code,omitempty" json:"intendedPlanCode,omitempty"`
+	// RemindersSent records the trial reminders already sent (keyed by kind and trial end date).
+	RemindersSent map[string]time.Time `bson:"reminders_sent,omitempty" json:"-"`
+}
+
+// IsPilot reports whether the tenant is on the free pilot.
+func (s Subscription) IsPilot() bool { return s.PlanCode == PlanPilot }
 
 // TenantKey builds the unique place key for a tenant (case and surrounding spaces are ignored).
 func TenantKey(region, province, municipality string) string {
@@ -126,6 +150,8 @@ type TenantSummary struct {
 	MemberCount     int64  `json:"memberCount"` // farmers, buyers, suppliers
 	PendingCount    int64  `json:"pendingCount"`
 	AdminEmail      string `json:"adminEmail,omitempty"`
+	// Subscription is shown to the Platform Admin only (TenantMe never carries it).
+	Subscription Subscription `json:"subscription"`
 }
 
 // TenantMe is what a tenant user sees about their own tenant (GET /api/tenant/me).
