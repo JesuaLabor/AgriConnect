@@ -593,8 +593,9 @@ export const ProfilePage: React.FC = () => {
           <form onSubmit={handleUpdateProfile}>
             <div className="profile-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', marginBottom: '20px' }}>
               <div className="form-group">
-                <label className="form-label">First Name</label>
+                <label className="form-label" htmlFor="prof-first-name">First Name</label>
                 <input
+                  id="prof-first-name"
                   className="form-input profile-form-input"
                   type="text"
                   required
@@ -605,8 +606,9 @@ export const ProfilePage: React.FC = () => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Last Name</label>
+                <label className="form-label" htmlFor="prof-last-name">Last Name</label>
                 <input
+                  id="prof-last-name"
                   className="form-input profile-form-input"
                   type="text"
                   required

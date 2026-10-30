@@ -158,4 +158,4 @@ Production migration dry run, backups and monitoring, billing prices and VAT, le
 - **2 Seed: done.** `backend/cmd/seed` (HTTP, local only), with e2e spec 23.
 - **3 Mobile community: done** (M0 to M5). Not included: attaching a video from the phone, and marketplace parity.
 - **4 AgriBot confirm-to-write: done for ONE action, record a price.** Deviation from D5: the second action ("save a program as a draft") is not built because a program has no draft status (open or closed only), and adding one touches every program list, application and notification. The generic pending-action core makes a second tool small once a draft status exists.
-- **5 Accessibility: not started in this round.**
+- **5 Accessibility: done except the manual screen-reader pass.** axe over 16 pages, both themes, desktop and phone (64 checks) plus two keyboard tests; fixed missing labels, a keyboard-unreachable scroll region, zoom disabled by the viewport meta, about 60 contrast failures across light and dark mode, and the shared dialog's focus handling. `ACCESSIBILITY_CHECKLIST.md` is the prepared manual pass.

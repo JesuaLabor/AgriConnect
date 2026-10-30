@@ -154,7 +154,7 @@ export const NotificationBell: React.FC = () => {
     <div ref={popoverRef} className="notif-bell-wrapper" style={{ position: 'relative' }}>
       <button
         onClick={() => setIsOpen((prev) => !prev)}
-        aria-label="Notifications"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount > 99 ? '99+' : unreadCount} unread` : 'Notifications'}
         className={`notif-bell-btn ${unreadCount > 0 ? 'has-unread' : ''}`}
         style={{
           position: 'relative',

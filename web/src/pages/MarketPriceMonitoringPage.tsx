@@ -272,6 +272,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
             <select
               value={selectedRegion}
               onChange={(e) => setSelectedRegion(e.target.value)}
+              aria-label="Regional market"
               className="price-region-select"
               style={{
                 padding: '6px 12px',
@@ -686,7 +687,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
               </button>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Price history table (scrolls sideways)">
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ background: '#F8FAFC', borderBottom: '1.5px solid #E2E8F0' }}>

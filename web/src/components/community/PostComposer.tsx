@@ -374,6 +374,7 @@ export const PostComposer: React.FC<{ expanded: boolean; setExpanded: (v: boolea
                   setComposerCategory(e.target.value as PostCategory);
                   setComposerExpanded(true);
                 }}
+                aria-label="Post topic"
                 className="community-composer-category-select"
                 style={{
                   padding: '8px 12px',

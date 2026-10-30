@@ -16,6 +16,7 @@ test('a second farmer of the same municipality, with a post', async () => {
   const s = readState();
   const first = `Mobi${s.run}`;
   const inv = await call('POST', '/tenant/invites', { email: `mobile.other.${s.run}@e2e.test`, firstName: first, lastName: 'Neighbor', role: 'farmer' }, s.tokens.adminA);
+  expect(inv.status, JSON.stringify(inv.body)).toBeLessThan(300); // say why when an invitation is refused
   const acc = await call('POST', '/auth/accept-invite', { token: new URL(inv.body.inviteLink).searchParams.get('token'), password: PASSWORD });
   other = { token: acc.body.token, id: acc.body.user.id, name: `${first} Neighbor` };
   expect((await call('POST', '/community/posts', { body: 'Neighbor tip about mulching', category: 'crop_advice' }, other.token)).status).toBe(201);

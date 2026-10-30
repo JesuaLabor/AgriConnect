@@ -56,8 +56,10 @@ export const AgriBotLauncher: React.FC = () => {
     <>
       <style>{LAUNCHER_CSS}</style>
       {!open && (
-        <button type="button" className="agribot-launcher" onClick={() => setOpen(true)} aria-label="Open AgriBot" title="AgriBot">
+        <button type="button" className="agribot-launcher" onClick={() => setOpen(true)} title="AgriBot">
           <span style={{ fontSize: 20, display: 'inline-flex' }}><Icon name="sparkles" /></span>
+          {/* the name is built from the visible text (WCAG 2.5.3), with a visually hidden verb in front */}
+          <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>Open </span>
           <span className="agribot-label">AgriBot</span>
         </button>
       )}

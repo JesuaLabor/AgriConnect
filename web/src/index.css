@@ -194,7 +194,7 @@ select {
 }
 
 .breadcrumb-trail-separator {
-  color: #94A3B8;
+  color: #5b6b82;
   font-weight: 600;
   font-size: 13px;
   display: inline-flex;
@@ -2861,7 +2861,7 @@ details[open] .help-faq-summary::after {
   background-color: #F8FAFC;
   border: 1px solid #F1F5F9;
   font-size: 11px;
-  color: #64748B;
+  color: #526075;
   font-weight: 500;
 }
 
@@ -3072,7 +3072,7 @@ details[open] .help-faq-summary::after {
 
 .marketplace-card-desc {
   font-size: 13px;
-  color: #64748B;
+  color: #526075;
   line-height: 19px;
   min-height: 19px;
   max-height: 38px;
@@ -3300,7 +3300,7 @@ details[open] .help-faq-summary::after {
   background-color: #F8FAFC;
   border-radius: 10px;
   font-weight: 700;
-  color: #64748B;
+  color: #526075;
   font-size: 13.5px;
   border: 1.5px solid #E2E8F0;
 }
@@ -3326,7 +3326,7 @@ details[open] .help-faq-summary::after {
   border-radius: 24px;
   border: 2px solid #E2E8F0;
   background-color: #FFFFFF;
-  color: #64748B;
+  color: #526075;
   font-weight: 700;
   font-size: 15px;
   cursor: pointer;
@@ -3383,7 +3383,7 @@ details[open] .help-faq-summary::after {
 
 .marketplace-header-subtitle {
   font-size: 15px;
-  color: #64748B;
+  color: #526075;
   margin-top: 6px;
   margin: 6px 0 0 0;
 }
@@ -3415,7 +3415,7 @@ details[open] .help-faq-summary::after {
   position: absolute;
   left: 14px;
   font-size: 15px;
-  color: #94A3B8;
+  color: #5b6b82;
   pointer-events: none;
 }
 
@@ -3505,7 +3505,7 @@ details[open] .help-faq-summary::after {
     font-size: 12.5px !important;
     font-weight: 700 !important;
     background: transparent !important;
-    color: #64748B !important;
+    color: #526075 !important;
     justify-content: center !important;
     text-align: center !important;
     gap: 5px !important;
@@ -3805,7 +3805,7 @@ details[open] .help-faq-summary::after {
     font-size: 11.5px !important;
     font-weight: 700 !important;
     background: transparent !important;
-    color: #64748B !important;
+    color: #526075 !important;
     justify-content: center !important;
     text-align: center !important;
     gap: 4px !important;
@@ -4452,7 +4452,7 @@ details[open] .help-faq-summary::after {
     align-self: start !important;
     padding: 2px 4px !important;
     font-size: 16px !important;
-    color: #94a3b8 !important;
+    color: #5b6b82 !important;
   }
 
   .cart-item-actions {
@@ -5700,7 +5700,7 @@ details[open] .help-faq-summary::after {
     font-weight: 700 !important;
     border-radius: 9px !important;
     background: #FEF2F2 !important;
-    color: #DC2626 !important;
+    color: #b91c1c !important;
     border: 1.5px solid #FECACA !important;
     cursor: pointer !important;
     flex-shrink: 0 !important;
@@ -5916,7 +5916,7 @@ details[open] .help-faq-summary::after {
     border-radius: 12px !important;
     background: #FEF2F2 !important;
     border: 1.5px solid #FECACA !important;
-    color: #DC2626 !important;
+    color: #b91c1c !important;
     font-size: 14px !important;
     font-weight: 700 !important;
     cursor: pointer !important;
@@ -6200,7 +6200,7 @@ details[open] .help-faq-summary::after {
   font-weight: 700;
   border-radius: 10px;
   background: #FEF2F2;
-  color: #DC2626;
+  color: #b91c1c;
   border: 1.5px solid #FECACA;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -6220,7 +6220,7 @@ details[open] .help-faq-summary::after {
   padding: 12px 20px;
   border-radius: 12px;
   background: #FEF2F2;
-  color: #DC2626;
+  color: #b91c1c;
   border: 1.5px solid #FECACA;
   font-size: 15px;
   font-weight: 700;
@@ -6619,7 +6619,7 @@ details[open] .help-faq-summary::after {
   gap: 6px;
   font-size: 11.5px;
   font-weight: 700;
-  color: #16A34A;
+  color: #15803d;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -6793,7 +6793,7 @@ details[open] .help-faq-summary::after {
   height: 34px;
   border-radius: 8px;
   background: #DCFCE7;
-  color: #16A34A;
+  color: #15803d;
   font-size: 16px;
   flex-shrink: 0;
 }
@@ -7681,3 +7681,140 @@ details[open] .help-faq-summary::after {
 .guides-category-chip.active { border-color: #0E4A27; background: #EAF6EE; color: #0E4A27; }
 .guide-editor { max-width: 760px; margin: 0 auto; }
 .guide-editor .repeat-row { display: grid; gap: 8px; padding: 12px; border: 1.5px solid var(--color-border, #E2E8F0); border-radius: 12px; margin-bottom: 10px; }
+
+/* ─── Accessibility: text colors that fell just under 4.5:1 on the light backgrounds ──────────────────────────────────────────
+   Inline styles are matched by their serialized value (" color: rgb(...)" so background-color and border-color are left alone) and
+   only in light mode, so the dark-mode rules that match the same inline values keep working. */
+:root:not([data-theme='dark']) [style*=" color: rgb(100, 116, 139)"], :root:not([data-theme='dark']) [style^="color: rgb(100, 116, 139)"] { color: #526075 !important; }
+:root:not([data-theme='dark']) [style*=" color: rgb(148, 163, 184)"], :root:not([data-theme='dark']) [style^="color: rgb(148, 163, 184)"] { color: #5b6b82 !important; }
+:root:not([data-theme='dark']) [style*=" color: rgb(22, 163, 74)"], :root:not([data-theme='dark']) [style^="color: rgb(22, 163, 74)"] { color: #15803d !important; }
+:root:not([data-theme='dark']) [style*=" color: rgb(220, 38, 38)"], :root:not([data-theme='dark']) [style^="color: rgb(220, 38, 38)"] { color: #b91c1c !important; }
+
+/* ─── Accessibility: dark mode ──────────────────────────────────────────────────────────────────────────────────────────────
+   Inline text colors that were chosen for light surfaces, on any element (the older rules above only cover div, span and p), and
+   tinted chips and notices whose light background stayed light while their text was turned light. Generated from a short table of
+   colors; the end-to-end accessibility spec (tests/25-accessibility.spec.ts) checks the result in both themes. */
+[data-theme='dark'] .btn-primary { background-color: #15803d; color: #ffffff; }
+[data-theme='dark'] .btn-primary:hover:not(:disabled) { background-color: #166534; }
+
+[data-theme='dark'] [style*=" color: rgb(100, 116, 139)"],
+[data-theme='dark'] [style^="color: rgb(100, 116, 139)"],
+[data-theme='dark'] [style*=" color: rgb(107, 114, 128)"],
+[data-theme='dark'] [style^="color: rgb(107, 114, 128)"],
+[data-theme='dark'] [style*=" color: rgb(82, 84, 80)"],
+[data-theme='dark'] [style^="color: rgb(82, 84, 80)"],
+[data-theme='dark'] [style*=" color: rgb(111, 113, 108)"],
+[data-theme='dark'] [style^="color: rgb(111, 113, 108)"] { color: #94A3B8 !important; }
+
+[data-theme='dark'] [style*=" color: rgb(71, 85, 105)"],
+[data-theme='dark'] [style^="color: rgb(71, 85, 105)"],
+[data-theme='dark'] [style*=" color: rgb(55, 65, 81)"],
+[data-theme='dark'] [style^="color: rgb(55, 65, 81)"],
+[data-theme='dark'] [style*=" color: rgb(75, 85, 99)"],
+[data-theme='dark'] [style^="color: rgb(75, 85, 99)"] { color: #CBD5E1 !important; }
+
+[data-theme='dark'] [style*=" color: rgb(51, 65, 85)"],
+[data-theme='dark'] [style^="color: rgb(51, 65, 85)"],
+[data-theme='dark'] [style*=" color: rgb(30, 41, 59)"],
+[data-theme='dark'] [style^="color: rgb(30, 41, 59)"],
+[data-theme='dark'] [style*=" color: rgb(15, 23, 42)"],
+[data-theme='dark'] [style^="color: rgb(15, 23, 42)"],
+[data-theme='dark'] [style*=" color: rgb(26, 28, 26)"],
+[data-theme='dark'] [style^="color: rgb(26, 28, 26)"] { color: #E2E8F0 !important; }
+
+[data-theme='dark'] [style*=" color: rgb(22, 101, 52)"],
+[data-theme='dark'] [style^="color: rgb(22, 101, 52)"],
+[data-theme='dark'] [style*=" color: rgb(20, 83, 45)"],
+[data-theme='dark'] [style^="color: rgb(20, 83, 45)"],
+[data-theme='dark'] [style*=" color: rgb(21, 128, 61)"],
+[data-theme='dark'] [style^="color: rgb(21, 128, 61)"],
+[data-theme='dark'] [style*=" color: rgb(14, 74, 39)"],
+[data-theme='dark'] [style^="color: rgb(14, 74, 39)"],
+[data-theme='dark'] [style*=" color: rgb(23, 107, 58)"],
+[data-theme='dark'] [style^="color: rgb(23, 107, 58)"],
+[data-theme='dark'] [style*=" color: rgb(22, 163, 74)"],
+[data-theme='dark'] [style^="color: rgb(22, 163, 74)"] { color: #4ADE80 !important; }
+
+[data-theme='dark'] [style*=" color: rgb(185, 28, 28)"],
+[data-theme='dark'] [style^="color: rgb(185, 28, 28)"],
+[data-theme='dark'] [style*=" color: rgb(153, 27, 27)"],
+[data-theme='dark'] [style^="color: rgb(153, 27, 27)"],
+[data-theme='dark'] [style*=" color: rgb(220, 38, 38)"],
+[data-theme='dark'] [style^="color: rgb(220, 38, 38)"],
+[data-theme='dark'] [style*=" color: rgb(186, 60, 60)"],
+[data-theme='dark'] [style^="color: rgb(186, 60, 60)"],
+[data-theme='dark'] [style*=" color: rgb(127, 29, 29)"],
+[data-theme='dark'] [style^="color: rgb(127, 29, 29)"] { color: #FCA5A5 !important; }
+
+[data-theme='dark'] [style*=" color: rgb(146, 64, 14)"],
+[data-theme='dark'] [style^="color: rgb(146, 64, 14)"],
+[data-theme='dark'] [style*=" color: rgb(133, 77, 14)"],
+[data-theme='dark'] [style^="color: rgb(133, 77, 14)"],
+[data-theme='dark'] [style*=" color: rgb(180, 83, 9)"],
+[data-theme='dark'] [style^="color: rgb(180, 83, 9)"],
+[data-theme='dark'] [style*=" color: rgb(161, 98, 7)"],
+[data-theme='dark'] [style^="color: rgb(161, 98, 7)"],
+[data-theme='dark'] [style*=" color: rgb(202, 138, 4)"],
+[data-theme='dark'] [style^="color: rgb(202, 138, 4)"],
+[data-theme='dark'] [style*=" color: rgb(120, 53, 15)"],
+[data-theme='dark'] [style^="color: rgb(120, 53, 15)"] { color: #FCD34D !important; }
+
+[data-theme='dark'] [style*=" color: rgb(29, 78, 216)"],
+[data-theme='dark'] [style^="color: rgb(29, 78, 216)"],
+[data-theme='dark'] [style*=" color: rgb(30, 64, 175)"],
+[data-theme='dark'] [style^="color: rgb(30, 64, 175)"],
+[data-theme='dark'] [style*=" color: rgb(3, 105, 161)"],
+[data-theme='dark'] [style^="color: rgb(3, 105, 161)"],
+[data-theme='dark'] [style*=" color: rgb(37, 99, 235)"],
+[data-theme='dark'] [style^="color: rgb(37, 99, 235)"],
+[data-theme='dark'] [style*=" color: rgb(0, 92, 230)"],
+[data-theme='dark'] [style^="color: rgb(0, 92, 230)"] { color: #93C5FD !important; }
+
+[data-theme='dark'] [style*=" color: rgb(124, 58, 237)"],
+[data-theme='dark'] [style^="color: rgb(124, 58, 237)"],
+[data-theme='dark'] [style*=" color: rgb(109, 40, 217)"],
+[data-theme='dark'] [style^="color: rgb(109, 40, 217)"],
+[data-theme='dark'] [style*=" color: rgb(91, 33, 182)"],
+[data-theme='dark'] [style^="color: rgb(91, 33, 182)"] { color: #C4B5FD !important; }
+
+[data-theme='dark'] [style*="background: rgb(220, 252, 231)"],
+[data-theme='dark'] [style*="background-color: rgb(220, 252, 231)"],
+[data-theme='dark'] [style*="background: rgb(240, 253, 244)"],
+[data-theme='dark'] [style*="background-color: rgb(240, 253, 244)"],
+[data-theme='dark'] [style*="background: rgb(209, 250, 229)"],
+[data-theme='dark'] [style*="background-color: rgb(209, 250, 229)"],
+[data-theme='dark'] [style*="background: rgb(239, 253, 245)"],
+[data-theme='dark'] [style*="background-color: rgb(239, 253, 245)"] { background-color: #172D1E !important; }
+
+[data-theme='dark'] [style*="background: rgb(254, 242, 242)"],
+[data-theme='dark'] [style*="background-color: rgb(254, 242, 242)"],
+[data-theme='dark'] [style*="background: rgb(254, 226, 226)"],
+[data-theme='dark'] [style*="background-color: rgb(254, 226, 226)"] { background-color: #2B1515 !important; }
+
+[data-theme='dark'] [style*="background: rgb(254, 243, 199)"],
+[data-theme='dark'] [style*="background-color: rgb(254, 243, 199)"],
+[data-theme='dark'] [style*="background: rgb(255, 251, 235)"],
+[data-theme='dark'] [style*="background-color: rgb(255, 251, 235)"],
+[data-theme='dark'] [style*="background: rgb(254, 249, 195)"],
+[data-theme='dark'] [style*="background-color: rgb(254, 249, 195)"] { background-color: #2E2410 !important; }
+
+[data-theme='dark'] [style*="background: rgb(245, 243, 255)"],
+[data-theme='dark'] [style*="background-color: rgb(245, 243, 255)"],
+[data-theme='dark'] [style*="background: rgb(237, 233, 254)"],
+[data-theme='dark'] [style*="background-color: rgb(237, 233, 254)"],
+[data-theme='dark'] [style*="background: rgb(219, 234, 254)"],
+[data-theme='dark'] [style*="background-color: rgb(219, 234, 254)"],
+[data-theme='dark'] [style*="background: rgb(224, 242, 254)"],
+[data-theme='dark'] [style*="background-color: rgb(224, 242, 254)"],
+[data-theme='dark'] [style*="background: rgb(239, 246, 255)"],
+[data-theme='dark'] [style*="background-color: rgb(239, 246, 255)"],
+[data-theme='dark'] [style*="background: rgb(240, 249, 255)"],
+[data-theme='dark'] [style*="background-color: rgb(240, 249, 255)"] { background-color: #14233B !important; }
+
+[data-theme='dark'] [style*="background: rgb(241, 245, 249)"],
+[data-theme='dark'] [style*="background-color: rgb(241, 245, 249)"],
+[data-theme='dark'] [style*="background: rgb(248, 250, 252)"],
+[data-theme='dark'] [style*="background-color: rgb(248, 250, 252)"],
+[data-theme='dark'] [style*="background: rgb(226, 232, 240)"],
+[data-theme='dark'] [style*="background-color: rgb(226, 232, 240)"] { background-color: #1E2721 !important; }
+

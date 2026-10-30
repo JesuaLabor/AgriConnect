@@ -22,6 +22,41 @@ export const Modal: React.FC<{
   const askId = useId();
   const [asking, setAsking] = useState(false); // the "Discard changes?" prompt is open
   const returnFocus = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const askRef = useRef<HTMLDivElement>(null);
+
+  // Keyboard and screen-reader behavior of a dialog: focus moves into it when it opens, Tab stays inside it (inside the "Discard?"
+  // prompt while that is open), and focus goes back to what opened it when it closes.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.contains(document.activeElement)) {
+      const first = dialog.querySelector<HTMLElement>('.tui-body input:not([type=hidden]), .tui-body select, .tui-body textarea');
+      (first ?? dialog).focus();
+    }
+    return () => {
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const layer = asking ? askRef.current : dialogRef.current;
+      if (!layer) return;
+      const items = Array.from(layer.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+        .filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (items.length === 0) { e.preventDefault(); layer.focus(); return; }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (!layer.contains(active)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && (active === first || active === layer)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', trap);
+    return () => document.removeEventListener('keydown', trap);
+  }, [asking]);
 
   const requestClose = useCallback(() => {
     if (!confirmClose) {
@@ -75,7 +110,7 @@ export const Modal: React.FC<{
           .tui-ask-actions > button { width: 100%; }
         }
       `}</style>
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="tui-dialog" style={{ width: `min(${width}px, 100%)` }} inert={asking}>
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="tui-dialog" style={{ width: `min(${width}px, 100%)`, outline: 'none' }} inert={asking}>
         <div className="tui-head">
           <div style={{ minWidth: 0 }}>
             <h2 id={titleId} style={{ fontSize: '18px', fontWeight: 800, margin: 0, overflowWrap: 'anywhere' }}>{title}</h2>
@@ -89,7 +124,7 @@ export const Modal: React.FC<{
 
       {asking && (
         <div className="tui-ask-backdrop" onMouseDown={(e) => e.target === e.currentTarget && keepEditing()}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby={`${askId}-t`} aria-describedby={`${askId}-d`} className="tui-ask">
+          <div ref={askRef} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby={`${askId}-t`} aria-describedby={`${askId}-d`} className="tui-ask">
             <h3 id={`${askId}-t`} style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Discard your changes?</h3>
             <p id={`${askId}-d`} style={{ margin: '8px 0 0 0', fontSize: '14px', lineHeight: 1.5, color: 'var(--color-text-secondary, #64748B)' }}>
               You haven’t saved yet. If you close now, what you typed will be lost.
