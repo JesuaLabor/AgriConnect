@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	ErrProductNotFound = errors.New("supply product not found")
-	ErrOrderNotFound   = errors.New("supply order not found")
+	ErrProductNotFound   = errors.New("supply product not found")
+	ErrOrderNotFound     = errors.New("supply order not found")
 	ErrInsufficientStock = errors.New("insufficient stock for product")
 )
 
@@ -329,4 +329,3 @@ func (r *SupplyRepository) SubmitPaymentRef(ctx context.Context, orderID bson.Ob
 	}
 	return nil
 }
-

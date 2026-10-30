@@ -584,5 +584,3 @@ func (s *CommunityService) ListMyPosts(ctx context.Context, authorIDStr string) 
 	s.liveAuthors(ctx, posts)
 	return posts, nil
 }
-
-

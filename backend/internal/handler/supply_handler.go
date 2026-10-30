@@ -224,4 +224,3 @@ func (h *SupplyHandler) SubmitPaymentRef(w http.ResponseWriter, r *http.Request)
 
 	writeJSON(w, http.StatusOK, order)
 }
-

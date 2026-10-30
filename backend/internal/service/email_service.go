@@ -12,8 +12,8 @@ import (
 
 // EmailService sends transactional emails via the Brevo (Sendinblue) API.
 type EmailService struct {
-	apiKey     string
-	senderName string
+	apiKey      string
+	senderName  string
 	senderEmail string
 }
 

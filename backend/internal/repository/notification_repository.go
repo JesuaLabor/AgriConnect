@@ -13,7 +13,7 @@ import (
 )
 
 type NotificationRepository struct {
-	db    *mongo.Database
+	db   *mongo.Database
 	coll *mongo.Collection
 }
 

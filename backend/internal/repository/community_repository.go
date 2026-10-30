@@ -395,4 +395,3 @@ func (r *CommunityRepository) ListPostsByAuthor(ctx context.Context, authorID bs
 	}
 	return posts, nil
 }
-

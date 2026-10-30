@@ -42,7 +42,7 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 		Municipality:                municipality,
 		TopCrops:                    []models.CropStat{},
 		ProgramApplicationsByStatus: []models.StatusStat{},
-		RecentMarketPrices:         []models.MarketPrice{},
+		RecentMarketPrices:          []models.MarketPrice{},
 		MonthlyTrends:               []models.MonthlyTrend{},
 	}
 

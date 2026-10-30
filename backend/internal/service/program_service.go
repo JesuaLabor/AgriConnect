@@ -250,19 +250,19 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 	}
 
 	app := &models.ProgramApplication{
-		ProgramID:        pOID,
-		TenantID:         user.TenantID,
-		FarmerID:         fOID,
-		FarmerName:       user.FirstName + " " + user.LastName,
+		ProgramID:          pOID,
+		TenantID:           user.TenantID,
+		FarmerID:           fOID,
+		FarmerName:         user.FirstName + " " + user.LastName,
 		FarmerPhone:        user.Phone,
 		FarmerRegion:       user.Region,
 		FarmerProvince:     user.Province,
 		FarmerMunicipality: user.Municipality,
 		FarmSizeHectares:   req.FarmSizeHectares,
-		CropsGrown:       req.CropsGrown,
-		RSBSANumber:      req.RSBSANumber,
-		SubmittedDocs:    req.SubmittedDocs,
-		Status:           models.ApplicationStatusSubmitted,
+		CropsGrown:         req.CropsGrown,
+		RSBSANumber:        req.RSBSANumber,
+		SubmittedDocs:      req.SubmittedDocs,
+		Status:             models.ApplicationStatusSubmitted,
 	}
 
 	if err := s.progRepo.CreateApplication(ctx, app); err != nil {

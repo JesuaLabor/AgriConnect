@@ -2,8 +2,8 @@ package handler
 
 import (
 	"bytes"
-	"io"
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
