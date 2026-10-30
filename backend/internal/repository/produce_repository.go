@@ -32,6 +32,15 @@ type ProduceRepository struct {
 	transactionsColl *mongo.Collection
 }
 
+// ClearListingPhones removes the old copy of the seller's phone from every listing and returns how many listings had one.
+func (r *ProduceRepository) ClearListingPhones(ctx context.Context) (int64, error) {
+	res, err := r.listingsColl.UpdateMany(ctx, bson.M{"farmer_phone": bson.M{"$exists": true}}, bson.M{"$unset": bson.M{"farmer_phone": ""}})
+	if err != nil {
+		return 0, fmt.Errorf("clear listing phones: %w", err)
+	}
+	return res.ModifiedCount, nil
+}
+
 // HasTransactionBetween reports whether a and b are the two sides of any produce transaction (either way round).
 func (r *ProduceRepository) HasTransactionBetween(ctx context.Context, a, b bson.ObjectID) (bool, error) {
 	n, err := r.transactionsColl.CountDocuments(ctx, bson.M{"$or": []bson.M{{"buyer_id": a, "farmer_id": b}, {"buyer_id": b, "farmer_id": a}}}, options.Count().SetLimit(1))

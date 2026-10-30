@@ -2,7 +2,6 @@ export interface ProduceListing {
   id: string;
   farmerId: string;
   farmerName: string;
-  farmerPhone?: string;
   cropName: string;
   category: string;
   quantity: number;

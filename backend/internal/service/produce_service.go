@@ -59,7 +59,6 @@ func (s *ProduceService) CreateListing(ctx context.Context, farmerID string, req
 	listing := &models.ProduceListing{
 		FarmerID:     farmer.ID,
 		FarmerName:   fmt.Sprintf("%s %s", farmer.FirstName, farmer.LastName),
-		FarmerPhone:  farmer.Phone,
 		CropName:     req.CropName,
 		Category:     req.Category,
 		Quantity:     req.Quantity,
@@ -81,6 +80,12 @@ func (s *ProduceService) CreateListing(ctx context.Context, farmerID string, req
 	}
 
 	return listing, nil
+}
+
+// MigrateListingPhones removes the seller's phone number that older listings carried (idempotent). Contact details now reach a buyer only
+// through an order.
+func (s *ProduceService) MigrateListingPhones(ctx context.Context) (int64, error) {
+	return s.produceRepo.ClearListingPhones(ctx)
 }
 
 // ListListings retrieves crop listings with filtering.

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { call, PASSWORD } from '../helpers/api';
+import { API, call, PASSWORD } from '../helpers/api';
 import { readState } from '../helpers/state';
 
 // A seller's phone, address and payment details go to the seller and to the other side of an order only.
@@ -30,6 +30,16 @@ test('a shopper without an order learns only which methods are accepted', async 
   expect(r.body).toMatchObject({ hasGcash: true, hasMaya: false, hasBank: false, firstName: 'Farmer' });
   const raw = JSON.stringify(r.body);
   for (const secret of [PHONE, GCASH, 'Seller Street']) expect(raw).not.toContain(secret);
+});
+
+test('a crop listing carries no phone number, for anyone, signed in or not', async () => {
+  const s = readState();
+  const anonymous = await (await fetch(`${API}/api/produce/listings`)).text();
+  expect(anonymous).toContain('Pay Corn');
+  expect(anonymous).not.toContain(PHONE);
+  expect(anonymous.toLowerCase()).not.toContain('phone');
+  expect(JSON.stringify((await call('GET', `/produce/listings/${listingId}`, undefined, buyerToken)).body).toLowerCase()).not.toContain('phone');
+  expect(JSON.stringify((await call('GET', '/produce/listings', undefined, s.tokens.adminB)).body)).not.toContain(PHONE);
 });
 
 test('staff and the Platform Admin cannot read anyone\'s payment details', async () => {

@@ -169,6 +169,13 @@ func main() {
 		log.Printf("❌ Crop catalog migration failed: %v\n", err)
 	}
 
+	// Older crop listings carried the seller's phone number; contact details now reach a buyer only through an order.
+	if n, err := produceService.MigrateListingPhones(context.Background()); err != nil {
+		log.Printf("❌ Listing phone clean-up failed: %v\n", err)
+	} else if n > 0 {
+		log.Printf("Removed the seller phone number from %d crop listings\n", n)
+	}
+
 	// Reject tokens of users who are no longer approved (suspended, rejected, deleted) and, for a tenant's
 	// team, tokens of a tenant whose subscription is not active.
 	middleware.SetAccountActive(authService.AccountActive)

@@ -26,10 +26,12 @@ const (
 
 // ProduceListing represents a farmer's crop listing.
 type ProduceListing struct {
-	ID           bson.ObjectID `bson:"_id,omitempty"       json:"id"`
-	FarmerID     bson.ObjectID `bson:"farmer_id"           json:"farmerId"`
-	FarmerName   string        `bson:"farmer_name"         json:"farmerName"`
-	FarmerPhone  string        `bson:"farmer_phone"        json:"farmerPhone,omitempty"`
+	ID         bson.ObjectID `bson:"_id,omitempty"       json:"id"`
+	FarmerID   bson.ObjectID `bson:"farmer_id"           json:"farmerId"`
+	FarmerName string        `bson:"farmer_name"         json:"farmerName"`
+	// FarmerPhone is a legacy copy of the seller's phone, never sent to clients and no longer written; a startup migration removes it.
+	// A buyer gets the seller's phone only through an order (see UserService.GetPublicProfile).
+	FarmerPhone  string        `bson:"farmer_phone,omitempty" json:"-"`
 	CropName     string        `bson:"crop_name"           json:"cropName"`
 	Category     string        `bson:"category"            json:"category"`
 	Quantity     float64       `bson:"quantity"            json:"quantity"`
