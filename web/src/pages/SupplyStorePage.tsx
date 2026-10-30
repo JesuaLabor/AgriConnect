@@ -10,7 +10,9 @@ import { SUPPLY_CATEGORIES } from '../types/supply';
 import { MarketplaceGridSkeleton } from '../components/PageSkeletons';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { ListingGallery } from '../components/produce/ListingGallery';
 
+import { CloseButton } from '../components/CloseButton';
 const categories: { key: string; label: string; icon: React.ReactNode }[] = [
   { key: 'all', label: 'All Inputs', icon: <Icon name="store" /> },
   { key: 'fertilizer', label: 'Fertilizers', icon: <Icon name="seedling" /> },
@@ -105,7 +107,7 @@ export const SupplyStorePage: React.FC = () => {
   const [prodName, setProdName] = useState('');
 
   // Purchasing privilege check: Only Farmers and Buyers (and admin) can buy supplies
-  const isPurchaser = user?.role === 'farmer' || user?.role === 'buyer' || user?.role === 'super_admin';
+  const isPurchaser = user?.role === 'farmer' || user?.role === 'buyer';
   const [prodCategory, setProdCategory] = useState('fertilizer');
   const [prodPrice, setProdPrice] = useState<number | ''>('');
   const [prodUnit, setProdUnit] = useState('sack (50kg)');
@@ -280,7 +282,7 @@ export const SupplyStorePage: React.FC = () => {
   const handleDirectAddToCart = (item: SupplyProduct, qty: number = 1, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (!isPurchaser) {
-      toastError('Purchasing Restricted', 'Suppliers cannot make purchases. Shopping cart is reserved for Farmers and Buyers.');
+      toastError('Purchasing Restricted', 'Only Farmers and Buyers can shop. Shopping cart is reserved for Farmers and Buyers.');
       return;
     }
     if (item.stockQuantity <= 0) return;
@@ -328,7 +330,7 @@ export const SupplyStorePage: React.FC = () => {
   const handleOpenSupplyBuyNow = (item: SupplyProduct, qty: number = 1, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (!isPurchaser) {
-      toastError('Purchasing Restricted', 'Suppliers cannot make purchases. Direct ordering is reserved for Farmers and Buyers.');
+      toastError('Purchasing Restricted', 'Only Farmers and Buyers can shop. Direct ordering is reserved for Farmers and Buyers.');
       return;
     }
     if (item.stockQuantity <= 0) return;
@@ -449,14 +451,7 @@ export const SupplyStorePage: React.FC = () => {
             className="form-input marketplace-search-input"
           />
           {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="marketplace-search-clear"
-              aria-label="Clear search text"
-            >
-              <Icon name="close" />
-            </button>
+            <CloseButton onClick={() => setSearch('')} label="Clear search text" size="xs" variant="plain" style={{ position: 'absolute', right: '12px' }} />
           )}
         </div>
 
@@ -725,34 +720,7 @@ export const SupplyStorePage: React.FC = () => {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  color: '#64748b',
-                  fontSize: '16px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'all 0.15s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#f1f5f9';
-                  e.currentTarget.style.color = '#0f172a';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = '#f8fafc';
-                  e.currentTarget.style.color = '#64748b';
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setShowAddModal(false)} label="Close" />
             </div>
 
             {/* Scrollable Form Body */}
@@ -1148,218 +1116,162 @@ export const SupplyStorePage: React.FC = () => {
         </div>
       )}
 
-      {/* ─── Product Quick-View Details Modal ─── */}
-      {viewProduct && (
-        <div className="modal-backdrop" onClick={() => setViewProduct(null)}>
-          <div
-            className="modal-content"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto', padding: '28px' }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-              <div>
-                <span className="badge badge-info" style={{ fontSize: '13px', marginBottom: '6px', display: 'inline-block' }}>
-                  {categories.find((c) => c.key === viewProduct.category)?.label || 'Agri-Supply'}
-                </span>
-                <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27' }}>
-                  {viewProduct.name}
-                </h2>
-                <div style={{ fontSize: '15px', color: '#525450', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span>Supplied by <strong>{viewProduct.supplierName}</strong></span>
-                  <span style={{ color: '#166534', fontWeight: 600 }}>• <Icon name="location" /> {viewProduct.location || 'Northern Mindanao'}</span>
-                </div>
-              </div>
-              <button
-                onClick={() => setViewProduct(null)}
-                style={{
-                  background: '#F8F7F3',
-                  border: 'none',
-                  fontSize: '22px',
-                  cursor: 'pointer',
-                  color: '#525450',
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="close" />
-              </button>
-            </div>
-
-            <div style={{ height: '240px', background: '#EAF6EE', borderRadius: '16px', overflow: 'hidden', marginBottom: '20px' }}>
-              <img
-                src={getImageUrl(viewProduct.images?.[0], categoryImages[viewProduct.category] ?? 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=600&q=80')}
-                alt={viewProduct.name}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-              <div>
-                <div style={{ fontSize: '32px', fontWeight: 800, color: '#0E4A27' }}>
-                  ₱{viewProduct.price.toLocaleString()} <span style={{ fontSize: '17px', color: '#525450', fontWeight: 600 }}>/ {viewProduct.unit}</span>
-                </div>
-                <div style={{ fontSize: '15px', color: viewProduct.stockQuantity > 0 ? '#1E7E45' : '#BA3C3C', fontWeight: 700, marginTop: '2px' }}>
-                  {viewProduct.stockQuantity > 0 ? `✓ ${viewProduct.stockQuantity} available in stock` : <><Icon name="close" /> Currently Out of Stock</>}
-                </div>
-              </div>
-              <span className="badge badge-verified" style={{ fontSize: '14px' }}>
-                ✓ Certified Product
-              </span>
-            </div>
-
-            <div style={{ padding: '16px', borderRadius: '14px', background: '#F8F7F3', border: '1.5px solid #E4E2DC', marginBottom: '22px' }}>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: '#1A1C1A', marginBottom: '4px' }}>
-                Product Description:
-              </div>
-              <div style={{ fontSize: '15px', color: '#525450', lineHeight: 1.5 }}>
-                {viewProduct.description || 'Certified agricultural supply input suitable for regional farming conditions in Northern Mindanao.'}
-              </div>
-            </div>
-
-            {/* Purchase Controls vs Catalog Notice */}
-            {!isPurchaser ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{
-                  padding: '14px 18px',
-                  borderRadius: '12px',
-                  backgroundColor: '#f8fafc',
-                  border: '1.5px solid #e2e8f0',
-                  color: '#475569',
-                  fontWeight: 700,
-                  fontSize: '14px',
-                  textAlign: 'center',
-                  lineHeight: 1.5,
-                }}>
-                  <Icon name="info" /> Ordering supplies and shopping cart are available for registered Farmers and Buyers.
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setViewProduct(null)}
-                  className="btn btn-secondary btn-large"
-                  style={{ minHeight: '48px', fontSize: '15px', fontWeight: 800 }}
-                >
-                  Close
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Quantity Selector */}
-                <div style={{ marginBottom: '24px' }}>
-                  <label style={{ fontSize: '16px', fontWeight: 800, color: '#1A1C1A', display: 'block', marginBottom: '8px' }}>
-                    Select Quantity:
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setViewQuantity((prev) => Math.max(1, prev - 1))}
-                      style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: '12px',
-                        border: '2px solid #D8D6CF',
-                        background: '#FFFFFF',
-                        fontSize: '22px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      -
-                    </button>
-                    <input
-                      type="number"
-                      value={viewQuantity}
-                      onChange={(e) => setViewQuantity(Math.max(1, Math.min(viewProduct.stockQuantity, Number(e.target.value) || 1)))}
-                      min="1"
-                      max={viewProduct.stockQuantity}
-                      className="form-input"
-                      style={{
-                        fontSize: '20px',
-                        fontWeight: 800,
-                        textAlign: 'center',
-                        maxWidth: '120px',
-                        minHeight: '48px',
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setViewQuantity((prev) => Math.min(viewProduct.stockQuantity, prev + 1))}
-                      style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: '12px',
-                        border: '2px solid #D8D6CF',
-                        background: '#FFFFFF',
-                        fontSize: '22px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      +
-                    </button>
-                    <div style={{ flex: 1, textAlign: 'right' }}>
-                      <div style={{ fontSize: '13px', color: '#525450', fontWeight: 700 }}>Total Subtotal:</div>
-                      <div style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27' }}>
-                        ₱{(viewQuantity * viewProduct.price).toLocaleString()}
-                      </div>
+      {/* ─── Product Details Modal (same layout as the Farm Produce modal) ─── */}
+      {viewProduct && (() => {
+        const inStock = viewProduct.stockQuantity > 0;
+        const total = viewQuantity * viewProduct.price;
+        const stepBtn: React.CSSProperties = {
+          width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid var(--color-border, #CBD5E1)',
+          background: 'var(--color-surface, #FFFFFF)', color: 'var(--color-text, #0F172A)', fontSize: '18px', fontWeight: 800,
+          cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+        };
+        return (
+          <div className="modal-backdrop" onClick={() => setViewProduct(null)}>
+            <div className="produce-buy-modal-container" role="dialog" aria-modal="true" aria-label={viewProduct.name} style={{ maxHeight: 'min(92vh, 760px)' }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, overflow: 'hidden' }}>
+                <div className="produce-buy-modal-header">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <h2 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-text, #0F172A)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {viewProduct.name}
+                      </h2>
+                      <span className="badge badge-verified" style={{ fontSize: '10px', padding: '1px 6px' }}>✓ Certified</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <span style={{ color: '#16A34A', fontWeight: 800 }}>₱{viewProduct.price.toLocaleString()} / {viewProduct.unit}</span>
+                      <span>•</span>
+                      <span><Icon name="user" /> {viewProduct.supplierName || 'Supplier'}</span>
+                      <span>•</span>
+                      <span><Icon name="location" /> {viewProduct.location || 'Northern Mindanao'}</span>
                     </div>
                   </div>
+                  <CloseButton onClick={() => setViewProduct(null)} label="Close modal" />
                 </div>
 
-                {/* Multi CTA Buttons (Shopee style) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr 1fr', gap: '12px' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleChatWithSupplier(viewProduct);
-                      setViewProduct(null);
-                    }}
-                    className="btn btn-secondary btn-large"
-                    style={{
-                      minHeight: '52px',
-                      fontSize: '15px',
-                      fontWeight: 800,
-                      padding: '0 16px',
-                      borderColor: '#176B3A',
-                      color: '#0E4A27',
-                      background: '#EFFDF5',
-                    }}
-                    title={`Chat with ${viewProduct.supplierName || 'Supplier'}`}
-                  >
-                    <Icon name="message" /> Chat Supplier
-                  </button>
+                <div className="produce-buy-modal-body">
+                  <ListingGallery
+                    key={viewProduct.id}
+                    photos={(viewProduct.images ?? []).filter(Boolean).map((img) => getImageUrl(img))}
+                    alt={viewProduct.name}
+                    fallback={categoryImages[viewProduct.category] ?? 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=600&q=80'}
+                    badge={inStock ? `${viewProduct.stockQuantity} ${viewProduct.unit} in stock` : 'Out of stock'}
+                  />
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleDirectAddToCart(viewProduct, viewQuantity);
-                      setViewProduct(null);
-                    }}
-                    disabled={viewProduct.stockQuantity <= 0}
-                    className="btn btn-secondary btn-large"
-                    style={{ minHeight: '52px', fontSize: '15px', fontWeight: 800 }}
-                  >
-                    <Icon name="cart" /> Add to Cart
-                  </button>
+                  <div className="produce-buy-step-card">
+                    <div className="produce-buy-step-header">
+                      <div className="produce-buy-step-title">
+                        <span>{categories.find((c) => c.key === viewProduct.category)?.label || 'Agri-Supply'}</span>
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--color-text, #0F172A)', marginBottom: '2px' }}>Product description</div>
+                    <div style={{ fontSize: '13.5px', color: 'var(--color-text-secondary, #475569)', lineHeight: 1.5 }}>
+                      {viewProduct.description || 'Certified agricultural supply input suitable for regional farming conditions in Northern Mindanao.'}
+                    </div>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenSupplyBuyNow(viewProduct, viewQuantity)}
-                    disabled={viewProduct.stockQuantity <= 0}
-                    className="btn btn-primary btn-large"
-                    style={{ minHeight: '52px', fontSize: '15px', fontWeight: 800 }}
-                  >
-                    <Icon name="bag" /> Buy Now
-                  </button>
+                  {!isPurchaser ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '2px 0' }}>
+                      <div style={{
+                        padding: '14px 18px', borderRadius: '12px', backgroundColor: 'var(--color-background, #F8FAFC)',
+                        border: '1.5px solid var(--color-border, #E2E8F0)', color: 'var(--color-text-secondary, #475569)',
+                        fontWeight: 700, fontSize: '13.5px', textAlign: 'center', lineHeight: 1.5,
+                      }}>
+                        <Icon name="info" /> Only registered Farmers and Buyers can order supplies or use the cart. Platform, municipality and supplier accounts can browse but not buy or chat about a listing.
+                      </div>
+                      <button type="button" onClick={() => setViewProduct(null)} className="btn btn-secondary btn-large" style={{ minHeight: '42px', fontSize: '14px', fontWeight: 800 }}>
+                        Close Details
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="produce-buy-step-card">
+                      <div className="produce-buy-step-header">
+                        <div className="produce-buy-step-title">
+                          <span className="produce-buy-step-badge">1</span>
+                          <span>Quantity ({viewProduct.unit})</span>
+                        </div>
+                        <span style={{ fontSize: '15px', fontWeight: 800, color: '#16A34A' }}>₱{viewProduct.price.toLocaleString()} <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--color-text-secondary, #64748B)' }}>/ {viewProduct.unit}</span></span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <button type="button" aria-label="Decrease quantity" disabled={!inStock} onClick={() => setViewQuantity((prev) => Math.max(1, prev - 1))} style={stepBtn}>−</button>
+                        <input
+                          type="number"
+                          aria-label="Quantity"
+                          value={viewQuantity}
+                          disabled={!inStock}
+                          onChange={(e) => setViewQuantity(Math.max(1, Math.min(viewProduct.stockQuantity, Number(e.target.value) || 1)))}
+                          min="1"
+                          max={viewProduct.stockQuantity}
+                          className="form-input"
+                          style={{ fontSize: '16px', fontWeight: 800, textAlign: 'center', height: '36px', minHeight: '36px', maxWidth: '100px' }}
+                        />
+                        <button type="button" aria-label="Increase quantity" disabled={!inStock} onClick={() => setViewQuantity((prev) => Math.min(viewProduct.stockQuantity, prev + 1))} style={stepBtn}>+</button>
+                        <span style={{ fontSize: '11.5px', fontWeight: 700, color: inStock ? '#16A34A' : '#DC2626', marginLeft: 'auto' }}>
+                          <Icon name="package" /> {inStock ? `${viewProduct.stockQuantity} available` : 'Out of stock'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </>
-            )}
+
+                {isPurchaser && (
+                  <div className="produce-buy-modal-footer">
+                    <div className="produce-buy-footer-summary">
+                      <div>
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-secondary, #64748B)', fontWeight: 600 }}>Total Payable:</div>
+                        {inStock ? (
+                          <div style={{ fontSize: '20px', fontWeight: 800, color: '#16A34A', letterSpacing: '-0.2px', lineHeight: 1.1 }}>
+                            ₱{total.toLocaleString()}
+                            <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--color-text-secondary, #64748B)', marginLeft: '4px' }}>
+                              ({viewQuantity} {viewProduct.unit})
+                            </span>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#DC2626', lineHeight: 1.3 }}>Currently out of stock</div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleChatWithSupplier(viewProduct);
+                          setViewProduct(null);
+                        }}
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 12px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        title={`Chat with ${viewProduct.supplierName || 'Supplier'}`}
+                      >
+                        <Icon name="message" /> Chat Supplier
+                      </button>
+                    </div>
+                    <div className="produce-buy-actions-row">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleDirectAddToCart(viewProduct, viewQuantity);
+                          setViewProduct(null);
+                        }}
+                        disabled={!inStock}
+                        className="btn btn-secondary btn-large"
+                        style={{ minHeight: '42px', fontSize: '13.5px', fontWeight: 800, borderRadius: '10px' }}
+                      >
+                        <Icon name="cart" /> Add to Cart
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSupplyBuyNow(viewProduct, viewQuantity)}
+                        disabled={!inStock}
+                        className="btn btn-primary btn-large"
+                        style={{ minHeight: '42px', fontSize: '14px', fontWeight: 800, borderRadius: '10px' }}
+                      >
+                        <Icon name="bag" /> Buy Now{inStock ? ` (₱${total.toLocaleString()})` : ''}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ─── Supply Express Checkout Modal (Buy Now) ─── */}
       {buyNowProduct && (
@@ -1503,24 +1415,7 @@ export const SupplyStorePage: React.FC = () => {
                       Supplier: <strong>{buyNowProduct.supplierName}</strong>
                     </div>
                   </div>
-                  <button
-                    onClick={() => setBuyNowProduct(null)}
-                    style={{
-                      background: '#F8F7F3',
-                      border: 'none',
-                      fontSize: '22px',
-                      cursor: 'pointer',
-                      color: '#525450',
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Icon name="close" />
-                  </button>
+                  <CloseButton onClick={() => setBuyNowProduct(null)} label="Close" size="lg" />
                 </div>
 
                 {/* 1. Quantity & Subtotal */}

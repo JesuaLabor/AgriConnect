@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getImageUrl } from '../api';
+import { ListingGallery } from '../components/produce/ListingGallery';
 import { produceApi } from '../api/produce';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -11,6 +12,9 @@ import gcashLogo from '../assets/gcash.png';
 import mayaLogo from '../assets/maya.webp';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+
+import { CloseButton } from '../components/CloseButton';
+const PRODUCE_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80';
 
 const categories = [
   { label: 'All Products', icon: <Icon name="seedling" /> },
@@ -169,7 +173,7 @@ export const ProduceMarketplacePage: React.FC = () => {
   const [placedOrder, setPlacedOrder] = useState<any | null>(null);
 
   // Purchasing privilege: Farmers and Buyers can purchase produce; suppliers sell supplies only
-  const isPurchaser = user?.role === 'buyer' || user?.role === 'farmer' || user?.role === 'super_admin';
+  const isPurchaser = user?.role === 'buyer' || user?.role === 'farmer';
 
   const updateProduceCartMap = () => {
     try {
@@ -204,7 +208,7 @@ export const ProduceMarketplacePage: React.FC = () => {
   const handleAddProduceToCart = (item: any, qty: number = 5, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (!isPurchaser) {
-      toastError('Purchasing Restricted', 'Suppliers cannot make purchases. Shopping cart is reserved for Farmers and Buyers.');
+      toastError('Purchasing Restricted', 'Only Farmers and Buyers can shop. Shopping cart is reserved for Farmers and Buyers.');
       return;
     }
     const raw = localStorage.getItem('agriconnect_produce_cart');
@@ -297,7 +301,7 @@ export const ProduceMarketplacePage: React.FC = () => {
   const handleBuyNow = async () => {
     if (!selectedListing) return;
     if (!isPurchaser) {
-      toastError('Purchasing Restricted', 'Suppliers cannot make purchases. Ordering is reserved for Farmers and Buyers.');
+      toastError('Purchasing Restricted', 'Only Farmers and Buyers can shop. Ordering is reserved for Farmers and Buyers.');
       return;
     }
     if (user && ((selectedListing as any).farmerId === user.id || selectedListing.farmerName?.toLowerCase() === `${user.firstName} ${user.lastName}`.toLowerCase())) {
@@ -431,14 +435,7 @@ export const ProduceMarketplacePage: React.FC = () => {
             className="form-input marketplace-search-input"
           />
           {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="marketplace-search-clear"
-              aria-label="Clear search text"
-            >
-              <Icon name="close" />
-            </button>
+            <CloseButton onClick={() => setSearch('')} label="Clear search text" size="xs" variant="plain" style={{ position: 'absolute', right: '12px' }} />
           )}
         </div>
 
@@ -636,13 +633,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                     <span style={{ fontSize: '20px' }}><Icon name="celebrate" /></span>
                     <span style={{ fontSize: '16px', fontWeight: 800, color: '#16A34A' }}>Order Confirmed</span>
                   </div>
-                  <button
-                    onClick={() => setSelectedListing(null)}
-                    className="produce-buy-modal-close-btn"
-                    aria-label="Close modal"
-                  >
-                    <Icon name="close" />
-                  </button>
+                  <CloseButton onClick={() => setSelectedListing(null)} label="Close modal" size="sm" />
                 </div>
 
                 <div className="produce-buy-modal-body" style={{ textAlign: 'center', padding: '16px' }}>
@@ -770,11 +761,6 @@ export const ProduceMarketplacePage: React.FC = () => {
                 {/* Fixed Sticky Header */}
                 <div className="produce-buy-modal-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                    <img
-                      src={getImageUrl(selectedListing.photos?.[0] || selectedListing.imageUrl, 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80')}
-                      alt={selectedListing.cropName}
-                      style={{ width: '42px', height: '42px', borderRadius: '10px', objectFit: 'cover', flexShrink: 0, border: '1px solid var(--color-border, #E2E8F0)' }}
-                    />
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <h2 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-text, #0F172A)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -794,19 +780,20 @@ export const ProduceMarketplacePage: React.FC = () => {
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => setSelectedListing(null)}
-                    className="produce-buy-modal-close-btn"
-                    aria-label="Close modal"
-                  >
-                    <Icon name="close" />
-                  </button>
+                  <CloseButton onClick={() => setSelectedListing(null)} label="Close modal" size="sm" />
                 </div>
 
                 {/* Scrollable Modal Body */}
                 <div className="produce-buy-modal-body">
+                  <ListingGallery
+                    key={selectedListing.id}
+                    photos={(selectedListing.photos?.length ? selectedListing.photos : selectedListing.imageUrl ? [selectedListing.imageUrl] : []).map((p: string) => getImageUrl(p))}
+                    alt={selectedListing.cropName}
+                    fallback={PRODUCE_FALLBACK_IMAGE}
+                    badge={(selectedListing.quantity || 0) > 0 ? `${selectedListing.quantity} ${selectedListing.unit || 'kg'} available` : 'Sold out'}
+                  />
                   {!isPurchaser ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px 0' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '2px 0' }}>
                       <div style={{
                         padding: '14px 18px',
                         borderRadius: '12px',
@@ -818,7 +805,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                         textAlign: 'center',
                         lineHeight: 1.5,
                       }}>
-                        <Icon name="info" /> Purchasing fresh produce is reserved for registered Buyers and Farmers. Suppliers manage and sell supplies on AgriConnect.
+                        <Icon name="info" /> Only registered Buyers and Farmers can order produce. Platform, municipality and supplier accounts can browse it but not buy or chat about a listing.
                       </div>
                       <button
                         type="button"
