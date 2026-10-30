@@ -67,6 +67,8 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: npm ci
+        working-directory: mobile
+      - run: npm ci
         working-directory: e2e
       - run: npx playwright install --with-deps chromium
         working-directory: e2e

@@ -164,6 +164,11 @@ export const ProfileScreen: React.FC = () => {
         </div>
       </div>
 
+      <button className="quick-card" type="button" style={{ width: 'calc(100% - 32px)', margin: '0 16px 16px', textAlign: 'left' }} onClick={() => navigate('/people/me')}>
+        <div className="quick-title"><Icon name="user" /> My community profile</div>
+        <div className="quick-sub">Your posts, followers and what others see</div>
+      </button>
+
       {/* ── My Purchases Section (Shopee/Lazada style for Mobile) ── */}
       {(user.role === 'farmer' || user.role === 'buyer') && (
         <div className="form-card" style={{ marginBottom: 16 }}>

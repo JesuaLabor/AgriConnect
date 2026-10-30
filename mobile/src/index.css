@@ -1278,3 +1278,39 @@ a {
 .mp-muted { font-size: 13px; color: var(--color-text-muted); margin-top: 3px; }
 .mp-section { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--color-text-muted); margin-bottom: 6px; }
 .mp-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--gray-100); font-size: 13px; font-weight: 700; margin: 0 6px 6px 0; }
+
+/* ─── Community: feed, posts, comments, profile actions ─────────────────────── */
+.feed-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.segmented { display: inline-flex; background: var(--gray-100); border-radius: 999px; padding: 3px; }
+.segmented button { border: none; background: transparent; padding: 8px 14px; min-height: 40px; border-radius: 999px; font-weight: 700; font-size: 13px; color: var(--gray-600); cursor: pointer; }
+.segmented button.active { background: var(--color-surface); color: var(--color-text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.feed-link { width: auto; flex: 1 1 130px; min-height: 40px; padding: 8px 12px; font-size: 13px; }
+.notice-bar { margin: 8px 16px 0; padding: 10px 14px; border-radius: 12px; background: var(--green-50); color: var(--green-700); font-weight: 700; font-size: 13px; }
+.scroll-content .notice-bar { margin: 0 0 12px; }
+.post-photo { width: 100%; max-height: 320px; object-fit: cover; border-radius: 12px; margin-top: 8px; }
+.shared-post { border: 1.5px solid var(--color-border); border-radius: 12px; padding: 10px; margin-top: 8px; }
+.post-actions { flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+.post-actions .upvote-btn { min-height: 40px; padding: 8px 9px; font-size: 12px; }
+.reaction-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.menu-list { display: grid; gap: 10px; }
+.composer-photo { margin-bottom: 12px; }
+.composer-photo img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-bottom: 8px; }
+.composer-actions { display: flex; gap: 10px; }
+.composer-actions .btn { flex: 1; }
+.comment-list { display: grid; gap: 12px; margin-bottom: 12px; max-height: 45vh; overflow-y: auto; }
+.comment-row { display: flex; gap: 8px; align-items: flex-start; }
+.comment-who { border: none; background: none; padding: 0; cursor: pointer; }
+.comment-bubble { background: var(--gray-100); border-radius: 12px; padding: 8px 12px; flex: 1; min-width: 0; }
+.comment-form { display: flex; gap: 8px; align-items: center; }
+.comment-form .btn { width: auto; padding: 0 16px; }
+.profile-actions { display: flex; gap: 8px; margin-top: 12px; }
+.profile-actions .btn { flex: 1; }
+.person-row { display: flex; gap: 12px; align-items: center; width: 100%; border: 1.5px solid var(--color-border); cursor: pointer; }
+.edit-pictures { display: flex; gap: 8px; margin-bottom: 12px; }
+.edit-pictures .btn { flex: 1; font-size: 13px; }
+.check-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; font-size: 14px; font-weight: 600; }
+.blocked-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--gray-100); }
+.blocked-row .btn { width: auto; padding: 0 14px; min-height: 40px; }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border: 1.5px solid var(--color-border); gap: 6px; }
+.btn-secondary:hover:not(:disabled) { background: var(--gray-100); }
+.profile-actions .btn-primary { margin-top: 0; }

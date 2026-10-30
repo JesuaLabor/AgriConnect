@@ -14,20 +14,68 @@ export interface ProduceListing {
   createdAt: string;
 }
 
+export type ReactionType = 'like' | 'celebrate' | 'support' | 'love' | 'insight' | 'funny';
+
 export interface Post {
   id: string;
   authorId: string;
   authorName: string;
   authorRole: string;
+  authorPhotoUrl?: string;
+  /** Job title of a municipality's staff author, as of when they posted. */
+  authorPosition?: string;
   isExpert?: boolean;
   category: string;
   title: string;
   body: string;
   imageUrl?: string;
+  videoUrl?: string;
   upvotes: number;
+  totalReactions?: number;
+  reactionCounts?: Partial<Record<ReactionType, number>>;
+  myReaction?: ReactionType;
   commentsCount: number;
   isUpvotedByMe?: boolean;
   createdAt: string;
+  sharedPost?: Post;
+}
+
+export interface PostComment {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  authorPhotoUrl?: string;
+  authorPosition?: string;
+  body: string;
+  createdAt: string;
+}
+
+/** What the owner edits on their community profile (sent to the owner only). */
+export interface ProfileSettings {
+  headline: string;
+  bio: string;
+  crops: string[];
+  showBarangay: boolean;
+  visibility: 'members' | 'municipality';
+  coverUrl: string;
+  openTo: string[];
+}
+
+export interface PersonResult {
+  id: string;
+  name: string;
+  role: string;
+  photoUrl?: string;
+  municipality?: string;
+  headline?: string;
+}
+
+export interface BlockedPerson {
+  id: string;
+  name: string;
+  photoUrl?: string;
 }
 
 export type CommunityPost = Post;
@@ -53,6 +101,12 @@ export interface MemberProfile {
   openTo?: string[];
   followers: number;
   following: number;
+  isFollowing?: boolean;
+  /** You blocked this person. */
+  isBlocked?: boolean;
+  /** Which "open to" chips your role may switch on (yours only). */
+  openToChoices?: string[];
+  settings?: ProfileSettings;
 }
 
 export interface SupplyProduct {

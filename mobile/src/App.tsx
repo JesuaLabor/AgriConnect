@@ -11,6 +11,7 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { MarketplaceScreen } from './screens/MarketplaceScreen';
 import { CommunityScreen } from './screens/CommunityScreen';
 import { MemberProfileScreen } from './screens/MemberProfileScreen';
+import { PeopleScreen } from './screens/PeopleScreen';
 import { SupplyStoreScreen } from './screens/SupplyStoreScreen';
 import { FinancialTrackerScreen } from './screens/FinancialTrackerScreen';
 import { ProduceOrdersScreen } from './screens/ProduceOrdersScreen';
@@ -53,6 +54,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/produce/orders" element={<ProduceOrdersScreen />} />
           <Route path="/produce/transactions" element={<ProduceOrdersScreen />} />
           <Route path="/community" element={<CommunityScreen />} />
+          <Route path="/people" element={<PeopleScreen />} />
           <Route path="/people/:id" element={<MemberProfileScreen />} />
           <Route path="/supply" element={<SupplyStoreScreen />} />
           <Route path="/profile" element={<ProfileScreen />} />

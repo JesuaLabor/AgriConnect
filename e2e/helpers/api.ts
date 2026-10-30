@@ -1,5 +1,6 @@
 export const API = process.env.E2E_API_URL ?? 'http://localhost:8091';
 export const WEB = process.env.E2E_WEB_URL ?? 'http://localhost:4181';
+export const MOBILE = process.env.E2E_MOBILE_URL ?? 'http://localhost:4182';
 export const PASSWORD = 'e2e-Password-1';
 
 export interface Reply<T = any> {

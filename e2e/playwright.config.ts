@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const web = process.env.E2E_WEB_URL ?? 'http://localhost:4181';
+const mobile = process.env.E2E_MOBILE_URL ?? 'http://localhost:4182';
 
 export default defineConfig({
   testDir: './tests',
@@ -12,6 +13,11 @@ export default defineConfig({
   timeout: 40_000,
   expect: { timeout: 8_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // Two apps, one API: the web app on a desktop screen, the mobile PWA on a phone screen (tests/mobile/). They run one after the other.
+  projects: [
+    { name: 'web', testIgnore: '**/mobile/**' },
+    { name: 'mobile', testMatch: '**/mobile/**/*.spec.ts', use: { baseURL: mobile, viewport: { width: 390, height: 844 }, hasTouch: true } },
+  ],
   use: {
     baseURL: web,
     viewport: { width: 1280, height: 900 },

@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { API, call, PASSWORD, place, WEB } from './helpers/api';
+import { API, call, MOBILE, PASSWORD, place, WEB } from './helpers/api';
 import type { Role, State } from './helpers/api';
 import { AUTH_DIR, statePath } from './helpers/state';
 
@@ -59,11 +59,12 @@ export default async function globalSetup() {
   tokens.farmerA = await acceptInvite(farmerInvite.body.inviteLink);
   emails.farmerA = email('farmerA');
 
-  const origin = new URL(WEB).origin;
+  // The same token signs a person in to the web app and to the mobile PWA (both keep it under the same key).
+  const origins = [WEB, MOBILE].map((u) => new URL(u).origin);
   for (const [role, token] of Object.entries(tokens)) {
     writeFileSync(statePath(role), JSON.stringify({
       cookies: [],
-      origins: [{ origin, localStorage: [{ name: 'agriconnect_token', value: token }] }],
+      origins: origins.map((origin) => ({ origin, localStorage: [{ name: 'agriconnect_token', value: token }] })),
     }));
   }
   const state: State = { run, tokens: tokens as State['tokens'], emails: emails as State['emails'], tenants: { A, B } };

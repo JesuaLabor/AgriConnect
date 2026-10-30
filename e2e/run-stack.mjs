@@ -1,4 +1,4 @@
-// Starts a throwaway stack (API on its own database, built web app) and runs the Playwright tests against it.
+// Starts a throwaway stack (API on its own database, built web and mobile apps) and runs the Playwright tests against it.
 //   npm test                      uses MONGO_URI (default mongodb://localhost:27017)
 //   E2E_CHANNEL=chrome npm test   uses the installed Chrome instead of the downloaded Chromium
 import { spawn, spawnSync } from 'node:child_process';
@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const API_PORT = process.env.E2E_API_PORT ?? '8091';
 const WEB_PORT = process.env.E2E_WEB_PORT ?? '4181';
+const MOBILE_PORT = process.env.E2E_MOBILE_PORT ?? '4182';
 const apiUrl = `http://localhost:${API_PORT}`;
 const webUrl = `http://localhost:${WEB_PORT}`;
+const mobileUrl = `http://localhost:${MOBILE_PORT}`;
 const dbName = `e2e_${Date.now()}`;
 const mongo = process.env.MONGO_URI ?? 'mongodb://localhost:27017';
 const work = mkdtempSync(join(tmpdir(), 'agri-e2e-'));
@@ -45,7 +47,7 @@ const stop = () => {
 
 let code = 1;
 try {
-  console.log('building the API and the web app...');
+  console.log('building the API, the web app and the mobile app...');
   run('go', ['build', '-o', join(work, 'api'), './cmd/api/main.go'], { cwd: join(root, 'backend') });
   run('npx', ['vite', 'build', '--outDir', join(work, 'web'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'web'), env: { ...process.env, VITE_API_URL: apiUrl } });
 
@@ -58,7 +60,7 @@ try {
     stdio: process.env.E2E_VERBOSE ? 'inherit' : 'ignore', // the request log is noise (set E2E_VERBOSE=1 to see it)
     env: {
       ...process.env, MONGO_URI: mongo, DB_NAME: dbName, PORT: API_PORT, UPLOAD_DIR: join(work, 'uploads'),
-      JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-1234', APP_BASE_URL: webUrl, CORS_ORIGINS: webUrl,
+      JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-1234', APP_BASE_URL: webUrl, CORS_ORIGINS: `${webUrl},${mobileUrl}`,
       SEED_ADMIN_EMAIL: 'e2e-admin@agriconnect.local', SEED_ADMIN_PASSWORD: 'E2e-Admin-Pass-1', BREVO_API_KEY: '',
       BILLING_PRICES_CONFIRMED: 'true', JOBS_SECRET: 'e2e-jobs-secret',
       AI_KEY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), AI_ALLOW_PRIVATE_URLS: 'true', // the fake provider is on localhost
@@ -71,10 +73,14 @@ try {
   children.push(preview);
   await waitFor(webUrl, 'the web app');
 
+  run('npx', ['vite', 'build', '--outDir', join(work, 'mobile'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'mobile'), env: { ...process.env, VITE_API_URL: apiUrl } });
+  children.push(spawn('npx', ['vite', 'preview', '--outDir', join(work, 'mobile'), '--port', MOBILE_PORT, '--strictPort'], { cwd: join(root, 'mobile'), stdio: 'ignore' }));
+  await waitFor(mobileUrl, 'the mobile app');
+
   const test = spawnSync('npx', ['playwright', 'test', ...process.argv.slice(2)], {
     cwd: dirname(fileURLToPath(import.meta.url)),
     stdio: 'inherit',
-    env: { ...process.env, E2E_API_URL: apiUrl, E2E_WEB_URL: webUrl },
+    env: { ...process.env, E2E_API_URL: apiUrl, E2E_WEB_URL: webUrl, E2E_MOBILE_URL: mobileUrl },
   });
   code = test.status ?? 1;
 } catch (e) {

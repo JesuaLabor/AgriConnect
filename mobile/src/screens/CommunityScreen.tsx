@@ -1,224 +1,110 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../api';
-import type { CommunityPost } from '../types/app';
-import { Spinner } from '../components/Spinner';
+import { communityApi, TOPICS } from '../api/community';
+import { ComposerSheet } from '../components/community/ComposerSheet';
+import { PostCard } from '../components/community/PostCard';
+import { useNotice } from '../components/community/useNotice';
 import { Icon } from '../components/Icon';
+import { Spinner } from '../components/Spinner';
+import { useOffline } from '../contexts/OfflineContext';
+import type { Post } from '../types/app';
 
-const topics = [
-  { key: 'all', label: 'All Discussions' },
-  { key: 'pest_control', label: 'Pest & Disease' },
-  { key: 'soil_fertilizer', label: 'Soil & Fertilizer' },
-  { key: 'crop_technique', label: 'Farming Tech' },
-  { key: 'weather_advisory', label: 'Weather' },
-  { key: 'general', label: 'General' },
-];
+const cacheKey = (topic: string, following: boolean) => `agri_feed:${topic}:${following ? 'following' : 'everyone'}`;
+const readCache = (key: string): Post[] | null => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as Post[]) : null;
+  } catch {
+    return null;
+  }
+};
 
 export const CommunityScreen: React.FC = () => {
   const navigate = useNavigate();
-  const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const { isOnline } = useOffline();
+  const notice = useNotice();
+  const [topic, setTopic] = useState('all');
+  const [following, setFollowing] = useState(false);
+  const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedTopic, setSelectedTopic] = useState('all');
+  const [saved, setSaved] = useState(false); // the list on screen is the saved copy, not fresh
+  const [composing, setComposing] = useState(false);
 
-  // New post modal
-  const [showModal, setShowModal] = useState(false);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [category, setCategory] = useState('pest_control');
-  const [creating, setCreating] = useState(false);
-  const [err, setErr] = useState('');
-
-  const fetchPosts = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    const key = cacheKey(topic, following);
     try {
-      const data = await api.listCommunityPosts(selectedTopic);
-      setPosts(data);
-    } catch (e) {
-      console.error('Failed to load community posts:', e);
+      const fresh = await communityApi.listPosts(topic, following);
+      setPosts(fresh);
+      setSaved(false);
+      try { localStorage.setItem(key, JSON.stringify(fresh.slice(0, 30))); } catch { /* storage full or blocked: the feed still works */ }
+    } catch {
+      const old = readCache(key);
+      setPosts(old ?? []);
+      setSaved(!!old);
+      if (!old) notice.show('The feed could not be loaded.');
     } finally {
       setLoading(false);
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topic, following]);
 
-  useEffect(() => {
-    fetchPosts();
-  }, [selectedTopic]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (isOnline && saved) load(); }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleUpvote = async (postId: string) => {
-    try {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === postId
-            ? {
-                ...p,
-                isUpvotedByMe: !p.isUpvotedByMe,
-                upvotes: p.isUpvotedByMe ? p.upvotes - 1 : p.upvotes + 1,
-              }
-            : p
-        )
-      );
-      await api.toggleUpvotePost(postId);
-    } catch {
-      fetchPosts();
-    }
-  };
+  const replace = (p: Post) => setPosts((cur) => cur.map((x) => (x.id === p.id ? { ...x, ...p } : x)));
+  const hideAuthor = (authorId: string) => setPosts((cur) => cur.filter((x) => x.authorId !== authorId));
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title || !body) {
-      setErr('Please fill in both title and body.');
-      return;
-    }
-    setCreating(true);
-    setErr('');
-    try {
-      await api.createCommunityPost({ title, body, category });
-      setShowModal(false);
-      setTitle('');
-      setBody('');
-      fetchPosts();
-    } catch (e: any) {
-      setErr(e.response?.data?.error || 'Failed to publish post.');
-    } finally {
-      setCreating(false);
-    }
+  const startPost = () => {
+    if (!isOnline) { notice.show('You are offline. Connect to the internet to post.'); return; }
+    setComposing(true);
   };
 
   return (
     <div>
-      {/* ── Top Bar ──────────────────────────────────────────── */}
       <div className="top-bar">
-        <button className="back-btn" onClick={() => navigate('/dashboard')}>
-          <span>←</span> Back
-        </button>
-        <div className="top-bar-title">Community Forum</div>
-        <button className="btn-action" onClick={() => setShowModal(true)}>
-          + Post
-        </button>
+        <button className="back-btn" onClick={() => navigate('/dashboard')}><span>←</span> Back</button>
+        <div className="top-bar-title">Community</div>
+        <button className="btn-action" onClick={startPost}>+ Post</button>
       </div>
+      {notice.node}
 
-      {/* ── Topic Chips ───────────────────────────────────────── */}
       <div className="chips-wrapper">
         <div className="chips-scroll">
-          {topics.map((t) => (
-            <button
-              key={t.key}
-              className={`chip ${selectedTopic === t.key ? 'active' : ''}`}
-              onClick={() => setSelectedTopic(t.key)}
-            >
-              {t.label}
-            </button>
+          {TOPICS.map((t) => (
+            <button key={t.key} className={`chip ${topic === t.key ? 'active' : ''}`} aria-pressed={topic === t.key} onClick={() => setTopic(t.key)}>{t.label}</button>
           ))}
         </div>
       </div>
 
-      {/* ── Forum Posts List ──────────────────────────────────── */}
       <div className="scroll-content">
-        <button className="quick-card" style={{ width: '100%', marginBottom: 12, textAlign: 'left' }} onClick={() => navigate('/guides')}>
-          <div className="quick-title"><Icon name="book" /> Learn & Field Guides</div>
-          <div className="quick-sub">Step-by-step farming guides</div>
-        </button>
+        <div className="feed-tools">
+          <div className="segmented" role="group" aria-label="Whose posts">
+            <button type="button" aria-pressed={!following} className={!following ? 'active' : ''} onClick={() => setFollowing(false)}>Everyone</button>
+            <button type="button" aria-pressed={following} className={following ? 'active' : ''} onClick={() => setFollowing(true)}>Following</button>
+          </div>
+          <button className="btn btn-secondary feed-link" type="button" onClick={() => navigate('/people')}><Icon name="search" /> Find people</button>
+          <button className="btn btn-secondary feed-link" type="button" onClick={() => navigate('/guides')}><Icon name="book" /> Field guides</button>
+        </div>
+
+        {saved && <div className="notice-bar" role="status">You are offline. Showing the posts saved on this phone.</div>}
+
         {loading ? (
           <Spinner />
         ) : posts.length === 0 ? (
           <div className="empty-card">
             <div className="empty-icon"><Icon name="message" /></div>
-            <div className="empty-title">No discussions yet</div>
-            <div className="empty-desc">Be the first to start a topic for this category.</div>
+            <div className="empty-title">{following ? 'Nothing from the people you follow yet' : 'No discussions yet'}</div>
+            <div className="empty-desc">{following ? 'Follow people from their profile to see their posts here.' : 'Be the first to start a topic.'}</div>
           </div>
         ) : (
-          posts.map((post) => (
-            <div key={post.id} className="community-card">
-              <div className="section-header" style={{ marginBottom: 8 }}>
-                <div className="author-row" role="link" tabIndex={0} aria-label={`View ${post.authorName}'s profile`} style={{ cursor: 'pointer' }}
-                  onClick={() => post.authorId && navigate(`/people/${post.authorId}`)}
-                  onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && post.authorId) { e.preventDefault(); navigate(`/people/${post.authorId}`); } }}>
-                  <div className="author-avatar">
-                    {post.authorName?.[0]?.toUpperCase() || 'U'}
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="author-name">{post.authorName}</span>
-                      {post.isExpert && <span className="expert-badge"><Icon name="graduation" /> Expert</span>}
-                    </div>
-                    <div className="author-role">{post.authorRole}</div>
-                  </div>
-                </div>
-                <span className="category-tag">{post.category.replace('_', ' ')}</span>
-              </div>
-
-              <div className="post-title">{post.title}</div>
-              <div className="post-body">{post.body}</div>
-
-              <div className="card-footer">
-                <button
-                  className={`upvote-btn ${post.isUpvotedByMe ? 'active' : ''}`}
-                  onClick={() => handleUpvote(post.id)}
-                >
-                  ▲ {post.upvotes} Upvotes
-                </button>
-                <span className="comments-count"><Icon name="message" /> {post.commentsCount} Comments</span>
-              </div>
-            </div>
+          posts.map((p) => (
+            <PostCard key={p.id} post={p} onChange={replace} onRemove={(id) => setPosts((cur) => cur.filter((x) => x.id !== id))} onNotice={notice.show} onGone={() => hideAuthor(p.authorId)} />
           ))
         )}
       </div>
 
-      {/* ── New Post Modal ────────────────────────────────────── */}
-      {showModal && (
-        <div className="modal-backdrop" onClick={() => setShowModal(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div className="modal-title">Start a Discussion</div>
-              <button className="modal-close" onClick={() => setShowModal(false)}><Icon name="close" /></button>
-            </div>
-
-            <form onSubmit={handleCreate}>
-              {err && <div className="error-box">{err}</div>}
-
-              <div className="field">
-                <label className="label">Topic Category</label>
-                <select
-                  className="input"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                >
-                  {topics.filter(t => t.key !== 'all').map(t => (
-                    <option key={t.key} value={t.key}>{t.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="field">
-                <label className="label">Title</label>
-                <input
-                  className="input"
-                  placeholder="e.g. Best fertilizer for yellow corn?"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="field">
-                <label className="label">Details / Body</label>
-                <textarea
-                  className="input input-textarea"
-                  placeholder="Describe your issue or question..."
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  rows={3}
-                  required
-                />
-              </div>
-
-              <button className="btn btn-primary" type="submit" disabled={creating}>
-                {creating ? <Spinner size={20} /> : 'Publish Post'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+      {composing && <ComposerSheet onClose={() => setComposing(false)} onSaved={(p) => { setComposing(false); setPosts((cur) => [p, ...cur]); }} />}
     </div>
   );
 };

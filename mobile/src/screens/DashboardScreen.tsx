@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../api';
+import { communityApi } from '../api/community';
 import type { Role } from '../types/auth';
 import { Spinner } from '../components/Spinner';
 import { NotificationBell } from '../components/NotificationBell';
@@ -19,7 +20,7 @@ export const DashboardScreen: React.FC = () => {
       try {
         const [pData, cData] = await Promise.all([
           api.listPrices().catch(() => []),
-          api.listCommunityPosts('all').catch(() => []),
+          communityApi.listPosts('all').catch(() => []),
         ]);
         setPrices((pData as typeof prices).slice(0, 3));
         setPosts((cData as typeof posts).slice(0, 2));

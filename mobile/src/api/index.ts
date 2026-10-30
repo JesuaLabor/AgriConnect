@@ -123,29 +123,8 @@ export const api = {
     const res = await apiClient.put<SupplyOrder>(`/api/supply/orders/${orderId}/payment-status`, payload);
     return res.data;
   },
-  listCommunityPosts: async (category?: string) => {
-    const url = category && category !== 'all' ? `/api/community/posts?category=${encodeURIComponent(category)}` : '/api/community/posts';
-    const res = await apiClient.get(url);
-    return res.data;
-  },
   listGuides: async () => {
     const res = await apiClient.get<import('../types/app').FieldGuide[]>('/api/guides');
-    return res.data;
-  },
-  getMemberProfile: async (id: string) => {
-    const res = await apiClient.get<import('../types/app').MemberProfile>(`/api/community/profiles/${id}`);
-    return res.data;
-  },
-  listMemberPosts: async (id: string, before?: string) => {
-    const res = await apiClient.get<import('../types/app').Post[]>(`/api/community/profiles/${id}/posts?limit=10${before ? `&before=${before}` : ''}`);
-    return res.data;
-  },
-  createCommunityPost: async (payload: { title: string; body: string; category: string }) => {
-    const res = await apiClient.post('/api/community/posts', payload);
-    return res.data;
-  },
-  toggleUpvotePost: async (postId: string) => {
-    const res = await apiClient.post(`/api/community/posts/${postId}/upvote`);
     return res.data;
   },
   /** The latest recorded price of each crop (newest first), optionally for one region. */
