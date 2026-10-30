@@ -4,7 +4,7 @@ AgriConnect connects a municipality or city (an LGU) with its farmers, buyers an
 
 ## People and roles
 - **Municipal / City Admin**: the municipality's first account, created by the Platform Admin. Creates staff, invites people, sees billing, exports data, and connects the AI assistant in Settings.
-- **LGU staff**: created by the admin with a set of permissions: approve accounts, invite people, manage programs, review applications, record prices, view the audit trail, use the AI assistant. A staff member only sees the tools their permissions allow.
+- **LGU staff**: created by the admin with a set of permissions: approve accounts, invite people, manage programs, review applications, record prices, view the audit trail, publish field guides, use the AI assistant. A staff member only sees the tools their permissions allow.
 - **Farmers, buyers, suppliers**: invited by the municipality or register themselves. A farmer who registers for the municipality's place waits for approval.
 - The **Platform Admin** runs the platform (municipalities, crop catalog, plans). Staff never see the platform's pages.
 
@@ -14,6 +14,7 @@ AgriConnect connects a municipality or city (an LGU) with its farmers, buyers an
 - **Programs**: Manage Programs. A program is either an application program (farmers apply, staff review in the same screen) or a beneficiary-list program (staff attach a PDF of the beneficiaries; no applications). The PDF is private: only approved farmers of the municipality, staff of the municipality and the Platform Admin can open it.
 - **Market prices**: Record Market Prices. Choose the crop from the catalog, enter price and unit. A price far from the usual one (about a third to three times the recent median) asks for confirmation. Bulk entry saves up to 50 rows at once. Prices can be edited or deleted (with a reason) by the municipality; edits are kept in the audit trail. If a crop is missing, ask for it with "Request a crop"; the Platform Admin decides.
 - **Price alerts**: farmers, buyers and suppliers can follow a crop and are notified when its regional price moves by 5, 10, 20 or 30 percent.
+- **Learn & Field Guides**: the Community Hub tab. Everyone signed in can read the platform's guides and their own municipality's published guides. The admin, and staff with the "Publish field guides" permission (the "Guide editor" preset), use "Write a guide" to publish step-by-step guides for their municipality's members; drafts stay private, a guide can be archived, and every publish, edit and archive is in the audit trail. Another municipality's guides are never visible.
 - **Audit trail**: Audit Trail (needs the "view audit trail" permission). Every privileged action is recorded: who, what, when. It can be filtered and exported as a CSV file for official reviews (a date range is required).
 - **Billing and plan** (admin only): Billing & Plan shows the plan, staff seats, what you pay and your billing statements. A billing statement is not an official receipt. A free pilot has no end date and is not billed.
 - **Export your data** (admin only): Billing & Plan, "Export my data" downloads a zip of spreadsheet files.

@@ -60,6 +60,9 @@ const (
 	AuditAIDisconnect   = "ai.disconnect"
 	AuditAITest         = "ai.test"
 	AuditAISwitch       = "ai.platform_switch"
+	AuditGuidePublish   = "guide.publish"
+	AuditGuideUpdate    = "guide.update"
+	AuditGuideArchive   = "guide.archive"
 )
 
 // Audit outcomes.

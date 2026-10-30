@@ -114,6 +114,10 @@ export const CommunityScreen: React.FC = () => {
 
       {/* ── Forum Posts List ──────────────────────────────────── */}
       <div className="scroll-content">
+        <button className="quick-card" style={{ width: '100%', marginBottom: 12, textAlign: 'left' }} onClick={() => navigate('/guides')}>
+          <div className="quick-title"><Icon name="book" /> Learn & Field Guides</div>
+          <div className="quick-sub">Step-by-step farming guides</div>
+        </button>
         {loading ? (
           <Spinner />
         ) : posts.length === 0 ? (

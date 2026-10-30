@@ -395,7 +395,7 @@ func TestGuidesAreOfferedOnlyForWhatThePersonCanDo(t *testing.T) {
 		u    *models.User
 		want string
 	}{
-		"admin":    {admin, "invite_person,approve_accounts,create_program,record_price,read_audit,connect_agribot"},
+		"admin":    {admin, "invite_person,approve_accounts,create_program,record_price,read_audit,publish_guide,connect_agribot"},
 		"inviter":  {inviter, "invite_person"},
 		"no perms": {nobody, ""},
 		"farmer":   {farmer, "apply_program,follow_price"},

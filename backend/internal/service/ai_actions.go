@@ -295,6 +295,7 @@ var aiGuides = []aiGuide{
 	{"create_program", "Post a government program", staffCan(models.PermProgramsManage)},
 	{"record_price", "Record a market price", staffCan(models.PermPricesRecord)},
 	{"read_audit", "Read the audit trail", staffCan(models.PermAuditView)},
+	{"publish_guide", "Publish a field guide", staffCan(models.PermGuidesManage)},
 	{"connect_agribot", "Connect your AI provider to AgriBot", func(u *models.User) bool { return u.Role == models.RoleTenantAdmin || u.Role == models.RoleSuperAdmin }},
 	{"apply_program", "Apply for a government program", isRole(models.RoleFarmer)},
 	{"follow_price", "Follow a crop's price", isMember},

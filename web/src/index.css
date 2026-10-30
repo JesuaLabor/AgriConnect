@@ -7671,3 +7671,13 @@ details[open] .help-faq-summary::after {
 [data-theme='dark'] .pf-avatar-badge { background: #141B15; color: #F1F5F9; border-color: #2E3E31; }
 [data-theme='dark'] .pf-round-btn:not(.pf-avatar-badge) { background: rgba(20, 27, 21, 0.92); color: #F1F5F9; }
 [data-theme='dark'] .pf-section-tab[aria-selected="true"] { color: #86EFAC; border-bottom-color: #22C55E; }
+
+/* ─── Learn & Field Guides ─── */
+.guides-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.guides-category-chip {
+  padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--color-border, #CBD5E1); background: var(--color-surface, #fff);
+  color: var(--color-text-secondary, #475569); font-weight: 700; font-size: 14px; cursor: pointer;
+}
+.guides-category-chip.active { border-color: #0E4A27; background: #EAF6EE; color: #0E4A27; }
+.guide-editor { max-width: 760px; margin: 0 auto; }
+.guide-editor .repeat-row { display: grid; gap: 8px; padding: 12px; border: 1.5px solid var(--color-border, #E2E8F0); border-radius: 12px; margin-bottom: 10px; }

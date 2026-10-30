@@ -47,6 +47,7 @@ func New(
 	jobsHandler *handler.JobsHandler,
 	aiHandler *handler.AIHandler,
 	profileHandler *handler.ProfileHandler,
+	guideHandler *handler.GuideHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -352,6 +353,17 @@ func New(
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Get("/{id}/applications", programHandler.ListApplicationsByProgram)
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Put("/applications/{appId}/status", programHandler.ReviewApplication)
 		})
+	})
+
+	// Learn & Field Guides: signed-in, approved accounts; the service decides who may read or write which guide.
+	r.Route("/api/guides", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Get("/", guideHandler.List)
+		r.Get("/{id}", guideHandler.Get)
+		r.With(middleware.RateLimit(30, time.Minute)).Post("/", guideHandler.Create)
+		r.With(middleware.RateLimit(60, time.Minute)).Put("/{id}", guideHandler.Update)
+		r.With(middleware.RateLimit(30, time.Minute)).Post("/{id}/publish", guideHandler.Publish)
+		r.With(middleware.RateLimit(30, time.Minute)).Post("/{id}/archive", guideHandler.Archive)
 	})
 
 	// Community Hub routes

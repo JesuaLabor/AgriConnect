@@ -215,6 +215,14 @@ func main() {
 	chatService.SetSocial(socialRepo)
 	overviewService.SetReports(profileService.OpenReports)
 	profileHandler := handler.NewProfileHandler(profileService)
+	guideService := service.NewGuideService(repository.NewGuideRepository(db), userRepo, tenantRepo, auditService)
+	guideService.SetImagePrefixes("/uploads/", cfg.R2PublicURL, cloudinaryPrefix(cfg.CloudinaryCloudName))
+	if n, err := guideService.SeedStarterGuides(context.Background()); err != nil {
+		log.Printf("❌ Starter guides failed: %v\n", err)
+	} else if n > 0 {
+		log.Printf("Added %d starter guides\n", n)
+	}
+	guideHandler := handler.NewGuideHandler(guideService)
 
 	// Build router
 	r := router.New(
@@ -243,6 +251,7 @@ func main() {
 		jobsHandler,
 		aiHandler,
 		profileHandler,
+		guideHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

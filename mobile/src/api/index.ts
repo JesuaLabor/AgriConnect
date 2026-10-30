@@ -128,6 +128,10 @@ export const api = {
     const res = await apiClient.get(url);
     return res.data;
   },
+  listGuides: async () => {
+    const res = await apiClient.get<import('../types/app').FieldGuide[]>('/api/guides');
+    return res.data;
+  },
   getMemberProfile: async (id: string) => {
     const res = await apiClient.get<import('../types/app').MemberProfile>(`/api/community/profiles/${id}`);
     return res.data;

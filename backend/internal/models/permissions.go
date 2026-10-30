@@ -10,20 +10,21 @@ const (
 	PermApplicationsReview = "applications.review"
 	PermPricesRecord       = "prices.record"
 	PermAuditView          = "audit.view"
-	PermAIUse              = "ai.use" // staff may use the AI assistant only when the admin grants it; never part of a preset
-	PermStaffManage        = "staff.manage" // tenant admin only, never assignable to staff
-	PermBillingView        = "billing.view" // tenant admin only: the tenant's own subscription and invoices
-	PermDataExport         = "data.export"  // tenant admin only: download the tenant's data
+	PermGuidesManage       = "guides.manage" // write, edit, publish and archive the municipality's field guides
+	PermAIUse              = "ai.use"        // staff may use the AI assistant only when the admin grants it; never part of a preset
+	PermStaffManage        = "staff.manage"  // tenant admin only, never assignable to staff
+	PermBillingView        = "billing.view"  // tenant admin only: the tenant's own subscription and invoices
+	PermDataExport         = "data.export"   // tenant admin only: download the tenant's data
 )
 
 // StaffPermissions are the permissions that may be given to an LGU staff account.
 var StaffPermissions = []string{
-	PermUsersApprove, PermUsersInvite, PermProgramsManage, PermApplicationsReview, PermPricesRecord, PermAuditView, PermAIUse,
+	PermUsersApprove, PermUsersInvite, PermProgramsManage, PermApplicationsReview, PermPricesRecord, PermAuditView, PermGuidesManage, PermAIUse,
 }
 
 // presetPermissions are the day-to-day staff permissions: StaffPermissions without the AI assistant, which an admin
 // grants one person at a time.
-var presetPermissions = []string{PermUsersApprove, PermUsersInvite, PermProgramsManage, PermApplicationsReview, PermPricesRecord, PermAuditView}
+var presetPermissions = []string{PermUsersApprove, PermUsersInvite, PermProgramsManage, PermApplicationsReview, PermPricesRecord, PermAuditView, PermGuidesManage}
 
 // PermissionPresets are named bundles shown in the UI; adding one never needs a data migration.
 var PermissionPresets = map[string][]string{
@@ -31,6 +32,7 @@ var PermissionPresets = map[string][]string{
 	"program_officer": {PermProgramsManage, PermApplicationsReview},
 	"price_encoder":   {PermPricesRecord},
 	"viewer":          {PermAuditView},
+	"guide_editor":    {PermGuidesManage},
 	"full":            presetPermissions,
 }
 

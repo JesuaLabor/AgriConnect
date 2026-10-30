@@ -27,6 +27,7 @@ import { FarmFinancialTrackerPage } from './pages/FarmFinancialTrackerPage';
 import { GovernmentProgramsPage } from './pages/GovernmentProgramsPage';
 import { ManageGovernmentProgramsPage } from './pages/ManageGovernmentProgramsPage';
 import { CommunityHubPage } from './pages/CommunityHubPage';
+import { GuideEditorPage } from './pages/GuideEditorPage';
 import { CommunityProfilePage } from './pages/CommunityProfilePage';
 import { PlatformReportsPage } from './pages/PlatformReportsPage';
 import { CommunityPostDetailPage } from './pages/CommunityPostDetailPage';
@@ -301,6 +302,26 @@ export const App: React.FC = () => {
                 <ProtectedRoute>
                   <AppLayout>
                     <CommunityHubPage initialTab="guides" />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/community/guides/new"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <GuideEditorPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/community/guides/:id/edit"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <GuideEditorPage />
                   </AppLayout>
                 </ProtectedRoute>
               }

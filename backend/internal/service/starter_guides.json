@@ -1,0 +1,114 @@
+[
+  {
+    "seedKey": "starter-1",
+    "topic": "pest",
+    "title": "Fall Armyworm (Spodoptera frugiperda) Management in Corn",
+    "summary": "A field handbook for early scout detection, mechanical trap installation, biological wasp release, and organic repellent spraying.",
+    "overview": "Fall Armyworm can devastate up to 80% of corn yield if not addressed before the 3rd larval instar stage. Integrated Pest Management (IPM) balances biological prevention with timely bio-pesticides.",
+    "materials": [
+      "Trichogramma biocontrol cards (free from local DA-BAR or MAO office)",
+      "Neem seed kernel extract or Neem oil (cold pressed)",
+      "Handheld knapsack sprayer with cone nozzle",
+      "Yellow sticky traps for monitoring adult moths"
+    ],
+    "steps": [
+      {
+        "title": "Early Scouting & Egg Cluster Removal",
+        "details": "Inspect 20 consecutive plants in 5 different quadrants of your field. Look under lower leaves for felt-like, cream-colored egg masses and crush them manually."
+      },
+      {
+        "title": "Biocontrol Deployment",
+        "details": "Attach Trichogramma cards to the underside of middle leaves spaced 10 meters apart across the field when plants are knee-high."
+      },
+      {
+        "title": "Targeted Botanical Spraying",
+        "details": "If whorl infestation exceeds 10%, spray Neem extract (50ml/16L knapsack) at 4:30 PM to 6:00 PM so UV sunlight does not degrade the active Azadirachtin compound."
+      }
+    ],
+    "warning": "Avoid spraying broad-spectrum pyrethroid chemicals that kill beneficial ladybugs, spiders, and parasitoid wasps."
+  },
+  {
+    "seedKey": "starter-2",
+    "topic": "crop",
+    "title": "High-Yield Rainy Season Tomato Production & Drainage Guide",
+    "summary": "Best practices for raised bed preparation, nylon trellis support, mulching, and prevention of bacterial wilt in wet tropical conditions.",
+    "overview": "Wet season tomato production offers peak market prices (up to ₱80/kg), but requires rigorous field sanitation and elevated drainage beds to prevent fungal blight and bacterial wilt.",
+    "materials": [
+      "Bacterial wilt-resistant tomato seedlings (e.g. Diamante Max)",
+      "Silver-black polyethylene mulch film (1.2m width)",
+      "Bamboo poles (1.5m length) and plastic twine",
+      "Copper hydroxide fungicide for rainy day protection"
+    ],
+    "steps": [
+      {
+        "title": "Bed Preparation & Furrowing",
+        "details": "Plow and rotovate the soil twice. Construct raised planting beds 1 meter wide and 30cm high. Space beds 60cm apart for deep drainage furrows."
+      },
+      {
+        "title": "Mulch Installation & Spacing",
+        "details": "Stretch plastic mulch tightly over beds with silver side facing up. Punch holes 50cm apart in a double-row staggered layout."
+      },
+      {
+        "title": "Staking and Trellising",
+        "details": "Erect bamboo stakes 2 weeks after transplanting. Tie main stems loosely with twine using figure-8 knots to support heavy fruit clusters."
+      }
+    ],
+    "warning": "Never handle or prune wet tomato vines to prevent mechanical transmission of Xanthomonas bacterial spot."
+  },
+  {
+    "seedKey": "starter-3",
+    "topic": "soil",
+    "title": "Low-Cost Organic Foliar Fertilizer & Compost Tea Preparation",
+    "summary": "Step-by-step fermentation recipe using local banana trunks, molasses, and aged manure to provide bioavailable nitrogen and potassium.",
+    "overview": "Fermented Plant Juice (FPJ) and Fermented Fruit Juice (FFJ) provide beneficial microorganisms, plant growth hormones, and readily absorbable macronutrients at minimal input costs.",
+    "materials": [
+      "Fresh tender vegetative tips (Banana shoot, Kangkong, or Madre de Cacao)",
+      "Crude sugarcane molasses or raw muscovado sugar",
+      "Food-grade plastic bucket with airtight lid and breather hole",
+      "Cheesecloth or fine strainer"
+    ],
+    "steps": [
+      {
+        "title": "Harvesting Plant Tissues",
+        "details": "Harvest plant materials before sunrise when plant vigor and microbial counts are at their daily peak. Do not wash with chlorinated tap water."
+      },
+      {
+        "title": "Layering & Compacting",
+        "details": "Chop materials into 1-inch pieces. Layer alternately with molasses in the container. Press down firmly until container is 80% full."
+      },
+      {
+        "title": "Fermentation & Extraction",
+        "details": "Seal with porous paper or cloth. Store in cool dark room for 7 days. Strain liquid into sanitized glass or plastic bottles with loose caps."
+      }
+    ],
+    "warning": "Do not spray foliar nutrients under intense midday sun to prevent leaf scorching. Apply between 6:00 AM – 8:00 AM."
+  },
+  {
+    "seedKey": "starter-4",
+    "topic": "water",
+    "title": "Gravity-Fed Drip Irrigation for Smallholder Vegetable Plots",
+    "summary": "Design and assemble an efficient low-cost irrigation system using an elevated 200L drum and perforated drip lines.",
+    "overview": "Gravity-fed drip systems deliver uniform root-zone moisture without requiring diesel or electric water pumps, dramatically lowering production costs.",
+    "materials": [
+      "200-liter plastic drum on sturdy timber/concrete stand",
+      "1-inch PVC ball valve and threaded bulkhead fitting",
+      "120-mesh T-filter (disc or screen)",
+      "16mm Polyethylene tubing and micro-drip lateral tapes"
+    ],
+    "steps": [
+      {
+        "title": "Tank Setup and Elevation",
+        "details": "Place water reservoir on a raised platform at the highest elevation point in your garden. Cover top with fine mosquito netting."
+      },
+      {
+        "title": "Filter and Sub-main Assembly",
+        "details": "Connect ball valve and mesh filter immediately after the tank drain. Direct mainline along the head of the planting rows."
+      },
+      {
+        "title": "Laying Drip Lines",
+        "details": "Unroll lateral drip tapes with emitters facing upward. Anchor ends with plastic stakes and flush the lines before sealing the ends with figure-8 clips."
+      }
+    ],
+    "warning": "Flush lateral lines every 2 weeks by uncapping ends for 60 seconds to discharge silt and algae accumulations."
+  }
+]

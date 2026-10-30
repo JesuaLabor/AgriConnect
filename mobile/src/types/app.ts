@@ -196,3 +196,20 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+
+export interface FieldGuide {
+  id: string;
+  scope: 'municipality' | 'platform';
+  title: string;
+  summary: string;
+  topic: string;
+  overview: string;
+  materials: string[];
+  steps: { title: string; details: string }[];
+  warning?: string;
+  coverUrl?: string;
+  status: 'draft' | 'published' | 'archived';
+  authorName: string;
+  authorPosition?: string;
+  readMinutes: number;
+}

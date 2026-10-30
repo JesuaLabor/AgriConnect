@@ -66,6 +66,17 @@ export const GUIDES: Record<string, Guide> = {
       { target: '[data-guide="price-publish"]', title: 'You press Publish', text: 'Check the numbers, then press Publish price yourself. You can edit or delete it later; every change is kept in the audit trail.' },
     ],
   },
+  publish_guide: {
+    id: 'publish_guide',
+    title: 'Publish a field guide',
+    steps: [
+      { route: '/guides', target: '[data-guide="write-guide"]', title: 'Write a guide', text: 'On Learn & Field Guides, click Write a guide.', advanceOn: 'click' },
+      { route: '/community/guides/new', target: '#g-title', title: 'Title and summary', text: 'Give the guide a clear title and a one or two sentence summary. They appear on the guide card.' },
+      { target: '#g-overview', title: 'Overview', text: 'Say why the guide matters and when to use it.' },
+      { target: '[data-guide="guide-steps"]', title: 'Steps', text: 'Add each step with a short title and what to do. Use Add a step for more. Optionally add materials and a safety warning below.' },
+      { target: '[data-guide="guide-publish"]', title: 'You press Publish', text: 'Or Save as draft to finish later. A guide is visible to your municipality’s members only once you publish it; AgriBot never publishes for you.' },
+    ],
+  },
   read_audit: {
     id: 'read_audit',
     title: 'Read the audit trail',

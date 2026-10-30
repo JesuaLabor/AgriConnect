@@ -9,6 +9,7 @@ export const PERM = {
   pricesRecord: 'prices.record',
   auditView: 'audit.view',
   staffManage: 'staff.manage',
+  guidesManage: 'guides.manage',
   aiUse: 'ai.use',
   billingView: 'billing.view',
   dataExport: 'data.export',
@@ -46,6 +47,7 @@ export const STAFF_PERMISSIONS: { key: string; label: string; help: string }[] =
   { key: PERM.applicationsReview, label: 'Review applications', help: 'Approve or reject program applications' },
   { key: PERM.pricesRecord, label: 'Record market prices', help: 'Record daily crop prices' },
   { key: PERM.auditView, label: 'View audit trail', help: 'See who did what in this municipality' },
+  { key: PERM.guidesManage, label: 'Publish field guides', help: 'Write and publish Learn & Field Guides for this municipality’s members' },
   { key: PERM.aiUse, label: 'Use the AI assistant', help: 'Ask the assistant about the platform and this municipality (it never sees members’ personal data)' },
 ];
 
@@ -56,6 +58,7 @@ export const STAFF_PRESETS: { key: string; label: string; help: string; permissi
   { key: 'approver', label: 'Approver', help: 'Approves accounts and invites people', permissions: [PERM.usersApprove, PERM.usersInvite] },
   { key: 'program_officer', label: 'Program officer', help: 'Runs programs and reviews applications', permissions: [PERM.programsManage, PERM.applicationsReview] },
   { key: 'price_encoder', label: 'Price encoder', help: 'Records market prices', permissions: [PERM.pricesRecord] },
+  { key: 'guide_editor', label: 'Guide editor', help: 'Writes and publishes field guides', permissions: [PERM.guidesManage] },
   { key: 'viewer', label: 'Viewer', help: 'Can read the audit trail', permissions: [PERM.auditView] },
   { key: 'full', label: 'Full staff access', help: 'Everything except managing staff and the AI assistant', permissions: STAFF_PERMISSIONS.map((p) => p.key).filter((k) => k !== PERM.aiUse) },
 ];
