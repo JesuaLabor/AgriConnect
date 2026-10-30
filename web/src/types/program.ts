@@ -22,6 +22,9 @@ export interface GovernmentProgram {
   municipality?: string;
   province?: string;
   region?: string;
+  /** PSGC codes of the program's place (no municipality code = open to every municipality). */
+  municipalityCode?: string;
+  regionCode?: string;
   eligibilityCriteria: string[];
   requiredDocuments: string[];
   deadline: string;
@@ -60,9 +63,6 @@ export interface CreateProgramPayload {
   description: string;
   agency: string;
   imageUrl?: string;
-  municipality?: string;
-  province?: string;
-  region?: string;
   eligibilityCriteria: string[];
   requiredDocuments: string[];
   deadline?: string;

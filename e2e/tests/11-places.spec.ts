@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { call } from '../helpers/api';
+import { BUKIDNON, call } from '../helpers/api';
 import { readState, storage } from '../helpers/state';
 
 const REGION_X = 'Region X - Northern Mindanao';
@@ -38,38 +38,26 @@ test.describe('Platform Admin', () => {
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Municipality added' })).toBeVisible();
     await page.getByRole('button', { name: /Done|Close/ }).first().click().catch(() => undefined);
 
-    // the same city again, even typed by hand under another spelling, is refused by the server
+    // the same city again is refused by the server, and a place is never taken from names alone
     const s = readState();
-    const again = await call('POST', '/platform/tenants', { name: 'Maramag again', region: REGION_X, province: 'Bukidnon', municipality: 'Maramag' }, s.tokens.super);
-    expect(again.status).toBe(409);
-  });
-
-  test('settles an unmatched place', async ({ page }) => {
-    const email = `atlantis.${Date.now().toString(36)}@e2e.test`;
-    const reg = await call('POST', '/auth/register', { email, password: 'e2e-Password-1', role: 'farmer', firstName: 'Atl', lastName: 'Antis', region: REGION_X, province: 'Bukidnon', municipality: 'Atlantis City', barangay: 'Poblacion' });
-    expect(reg.status).toBe(201);
-
-    await page.goto('/platform/places');
-    const row = page.getByText('Atlantis City').first();
-    await expect(row).toBeVisible();
-    await page.getByRole('button', { name: 'Choose the real place for Atlantis City' }).click();
-    await pickPlace(page, REGION_X, 'Bukidnon', 'City of Valencia');
-    await page.getByRole('dialog').getByRole('button', { name: 'Assign' }).click();
-    await expect(page.getByText('Place assigned')).toBeVisible();
-    await expect(page.getByText('Atlantis City')).toHaveCount(0);
+    const maramag = (await call('GET', `/locations?parent=${BUKIDNON}`)).body.find((k: { name: string }) => k.name === 'Maramag').code as string;
+    expect((await call('POST', '/platform/tenants', { name: 'Maramag again', locationCode: maramag }, s.tokens.super)).status).toBe(409);
+    expect((await call('POST', '/platform/tenants', { name: 'By names', region: REGION_X, province: 'Bukidnon', municipality: 'Atlantis City' }, s.tokens.super)).status).toBe(400);
   });
 });
 
 test('registering with a place code brings the official names and the municipality', async () => {
   const s = readState();
-  const val = (await call('GET', '/locations/search?q=valencia&level=city')).body as { code: string }[];
+  const val = (await call('GET', '/locations/search?q=baungon&level=municipality')).body as { code: string }[]; // a place with no tenant, so no other spec counts this farmer
   const kids = (await call('GET', `/locations?parent=${val[0].code}`)).body as { code: string; name: string }[];
   const email = `coded.${Date.now().toString(36)}@e2e.test`;
   const reg = await call('POST', '/auth/register', { email, password: 'e2e-Password-1', role: 'farmer', firstName: 'Co', lastName: 'Ded', locationCode: kids[0].code, municipality: 'ignored' });
   expect(reg.status).toBe(201);
   expect(reg.body.user.barangayCode).toBe(kids[0].code);
   expect(reg.body.user.region).toBe(REGION_X);
-  expect(reg.body.user.municipality).toBe('City of Valencia');
+  expect(reg.body.user.municipality).toBe('Baungon');
   expect((await call('POST', '/auth/register', { email: `bad.${Date.now().toString(36)}@e2e.test`, password: 'e2e-Password-1', role: 'farmer', firstName: 'B', lastName: 'B', locationCode: '123' })).status).toBe(400);
+  // names alone are not a place
+  expect((await call('POST', '/auth/register', { email: `names.${Date.now().toString(36)}@e2e.test`, password: 'e2e-Password-1', role: 'farmer', firstName: 'N', lastName: 'N', region: REGION_X, province: 'Bukidnon', municipality: 'Atlantis City', barangay: 'Poblacion' })).status).toBe(400);
   void s;
 });

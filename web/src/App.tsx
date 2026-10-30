@@ -37,7 +37,6 @@ import { LGUAccountApprovalsPage } from './pages/LGUAccountApprovalsPage';
 import { AuditTrailPage } from './pages/AuditTrailPage';
 import { PlatformTenantsPage } from './pages/PlatformTenantsPage';
 import { CropCatalogPage } from './pages/CropCatalogPage';
-import { PlatformPlacesPage } from './pages/PlatformPlacesPage';
 import { PlatformBillingPage } from './pages/PlatformBillingPage';
 import { BillingPage } from './pages/BillingPage';
 import { InvoicePage } from './pages/InvoicePage';
@@ -454,18 +453,6 @@ export const App: React.FC = () => {
                 <ProtectedRoute>
                   <AppLayout>
                     <BillingPage />
-                  </AppLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Platform Admin: places that could not be matched to the PSGC */}
-            <Route
-              path="/platform/places"
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <PlatformPlacesPage />
                   </AppLayout>
                 </ProtectedRoute>
               }

@@ -38,10 +38,11 @@ export function listUploadErrorMessage(err: any): string {
 }
 
 export const programApi = {
-  listPrograms: async (status?: string, municipality?: string, exact?: boolean): Promise<GovernmentProgram[]> => {
+  /** `municipalityCode` is a PSGC city or municipality code. */
+  listPrograms: async (status?: string, municipalityCode?: string, exact?: boolean): Promise<GovernmentProgram[]> => {
     const params = new URLSearchParams();
     if (status) params.append('status', status);
-    if (municipality) params.append('municipality', municipality);
+    if (municipalityCode) params.append('municipalityCode', municipalityCode);
     if (exact) params.append('exact', 'true');
 
     const cacheKey = `gov_programs_${params.toString()}`;

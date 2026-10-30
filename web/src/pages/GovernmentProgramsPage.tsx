@@ -17,6 +17,7 @@ interface UnifiedProgram {
   description: string;
   imageUrl?: string;
   municipality?: string;
+  municipalityCode?: string;
   province?: string;
   region?: string;
   deadline: string;
@@ -161,6 +162,7 @@ export const GovernmentProgramsPage: React.FC = () => {
               description: p.description,
               imageUrl: p.imageUrl,
               municipality: p.municipality || 'All Municipalities',
+              municipalityCode: p.municipalityCode,
               province: p.province,
               region: p.region,
               deadline: rawDeadline ? rawDeadline.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : isList ? 'No deadline' : 'Open',
@@ -328,10 +330,8 @@ export const GovernmentProgramsPage: React.FC = () => {
 
     // 2. Municipality filter
     if (municipalityScope === 'my_municipality' && user?.municipality) {
-      const userMun = user.municipality.trim().toLowerCase();
-      const progMun = (prog.municipality || '').trim().toLowerCase();
-      const isMatch = !progMun || progMun === 'all municipalities' || progMun === 'all' || progMun === userMun;
-      if (!isMatch) return false;
+      // by PSGC code: a program without one is open to every municipality
+      if (prog.municipalityCode && prog.municipalityCode !== user.municipalityCode) return false;
     }
 
     // 3. Category filter
@@ -348,10 +348,7 @@ export const GovernmentProgramsPage: React.FC = () => {
   });
 
   const isOutOfJurisdiction = (prog: UnifiedProgram) => {
-    if (!user?.municipality || !prog.municipality) return false;
-    const userMun = user.municipality.trim().toLowerCase();
-    const progMun = prog.municipality.trim().toLowerCase();
-    return progMun !== '' && progMun !== 'all' && progMun !== 'all municipalities' && userMun !== progMun;
+    return !!prog.municipalityCode && prog.municipalityCode !== user?.municipalityCode;
   };
 
   const handleOpenDetails = (prog: UnifiedProgram) => {

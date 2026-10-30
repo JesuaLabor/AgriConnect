@@ -27,10 +27,26 @@ export interface State {
   run: string;
   tokens: Record<Role, string>;
   emails: Record<Role, string>;
-  tenants: { A: { id: string; name: string; municipality: string }; B: { id: string; name: string; municipality: string } };
+  tenants: { A: TenantInfo; B: TenantInfo };
 }
+
+/** A municipality created by global setup: its official name and the PSGC codes of its place (and of one barangay in it). */
+export interface TenantInfo { id: string; name: string; municipality: string; code: string; barangayCode: string }
 
 export type Role = 'super' | 'adminA' | 'staffA' | 'viewerA' | 'farmerA' | 'adminB' | 'staffB';
 
 /** The API key the fake AI provider (fake-ai.mjs) accepts. */
 export const FAKE_KEY = 'e2e-ai-key-1234567890';
+
+export const BUKIDNON = '1001300000'; // PSGC code of the province of Bukidnon
+
+export interface Place { name: string; code: string; barangayCode: string }
+
+/** A real city or municipality of Bukidnon from the official list (by its PSGC name), with its first barangay. */
+export async function place(name: string): Promise<Place> {
+  const kids = (await call('GET', `/locations?parent=${BUKIDNON}`)).body as { name: string; code: string }[];
+  const found = kids.find((k) => k.name === name);
+  if (!found) throw new Error(`${name} is not a place of Bukidnon in the PSGC`);
+  const brgys = (await call('GET', `/locations?parent=${found.code}`)).body as { code: string }[];
+  return { name, code: found.code, barangayCode: brgys[0].code };
+}

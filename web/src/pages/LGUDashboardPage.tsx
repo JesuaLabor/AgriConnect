@@ -41,6 +41,9 @@ export const LGUDashboardPage: React.FC = () => {
   const provinces = ['All Provinces', ...(selectedRegion !== 'All Regions' ? lists.provinces : [])];
   const municipalities = ['All Municipalities', ...(selectedRegion !== 'All Regions' ? lists.municipalities : [])];
 
+  // a municipality's team always sees its own figures (the server decides); the Platform Admin may narrow the view by place
+  const municipalityCode = isLguStaff || selectedMunicipality === 'All Municipalities' ? undefined : lists.municipalityCodeOf(selectedMunicipality);
+
   const fetchMetrics = useCallback(async () => {
     setLoading(true);
     try {
@@ -48,9 +51,7 @@ export const LGUDashboardPage: React.FC = () => {
         region: isLguStaff
           ? (user?.region || undefined)
           : (selectedRegion !== 'All Regions' ? selectedRegion : undefined),
-        municipality: isLguStaff
-          ? (user?.municipality || undefined)
-          : (selectedMunicipality !== 'All Municipalities' ? selectedMunicipality : undefined),
+        municipalityCode,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
       });
@@ -60,7 +61,7 @@ export const LGUDashboardPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [isLguStaff, user?.region, user?.municipality, selectedRegion, selectedMunicipality, startDate, endDate]);
+  }, [isLguStaff, user?.region, selectedRegion, municipalityCode, startDate, endDate]);
 
   useEffect(() => { fetchMetrics(); }, [fetchMetrics]);
 

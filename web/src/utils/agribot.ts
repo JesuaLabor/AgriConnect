@@ -27,7 +27,6 @@ export const AGRIBOT_PAGES: Record<string, string> = {
   platform_tenants: '/platform/tenants',
   platform_billing: '/platform/billing',
   crop_catalog: '/platform/crops',
-  unmatched_places: '/platform/places',
   platform_audit: '/admin/audit',
   staff_approvals: '/admin/approvals',
 };

@@ -32,15 +32,20 @@ export const SuperAdminApprovalsPage: React.FC = () => {
   const provinces = [PROVINCE_DEFAULT, ...(regionFilter !== REGION_DEFAULT ? lists.provinces : [])];
   const municipalities = [MUNICIPALITY_DEFAULT, ...(regionFilter !== REGION_DEFAULT ? lists.municipalities : [])];
 
+  // the server filters by PSGC code, never by spelling
+  const regionCode = regionFilter !== REGION_DEFAULT ? lists.regionCodeOf(regionFilter) : undefined;
+  const provinceCode = provinceFilter !== PROVINCE_DEFAULT ? lists.provinceCodeOf(provinceFilter) : undefined;
+  const municipalityCode = municipalityFilter !== MUNICIPALITY_DEFAULT ? lists.municipalityCodeOf(municipalityFilter) : undefined;
+
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const data = await adminApi.listUsers({
         role: roleFilter !== ROLE_FILTER_DEFAULT ? roleFilter : undefined,
         status: statusFilter !== STATUS_FILTER_DEFAULT ? statusFilter : undefined,
-        region: regionFilter !== REGION_DEFAULT ? regionFilter : undefined,
-        province: provinceFilter !== PROVINCE_DEFAULT ? provinceFilter : undefined,
-        municipality: municipalityFilter !== MUNICIPALITY_DEFAULT ? municipalityFilter : undefined,
+        regionCode,
+        provinceCode,
+        municipalityCode,
       });
       setUsers(data);
     } catch (e: any) {
@@ -49,7 +54,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, toastError]);
+  }, [roleFilter, statusFilter, regionCode, provinceCode, municipalityCode, toastError]);
 
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
 

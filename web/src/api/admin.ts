@@ -4,10 +4,11 @@ import type { User } from '../types/auth';
 export interface ListUsersParams {
   role?: string;
   status?: string;
-  region?: string;
-  province?: string;
-  municipality?: string;
-  barangay?: string;
+  /** PSGC codes (never names): the Platform Admin narrows the list by place. */
+  regionCode?: string;
+  provinceCode?: string;
+  municipalityCode?: string;
+  barangayCode?: string;
 }
 
 export const adminApi = {

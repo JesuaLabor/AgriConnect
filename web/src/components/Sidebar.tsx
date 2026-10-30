@@ -271,7 +271,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { label: 'Municipalities', to: '/platform/tenants', icon: icons.tenants },
           { label: 'Billing', to: '/platform/billing', icon: icons.billing },
           { label: 'Crop Catalog', to: '/platform/crops', icon: icons.crops, badge: pendingCrops },
-          { label: 'Unmatched Places', to: '/platform/places', icon: icons.tenants },
           { label: 'Member Reports', to: '/platform/reports', icon: icons.approvals, badge: openReports },
           { label: 'Staff & Approvals', to: '/admin/approvals', icon: icons.approvals },
           { label: 'Audit Trail', to: '/admin/audit', icon: icons.audit },

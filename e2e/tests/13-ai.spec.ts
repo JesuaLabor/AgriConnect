@@ -6,7 +6,6 @@ import { readState, storage } from '../helpers/state';
 // streamed answer, tenant-scoped lookups, the Platform Admin's switch and the privacy of conversations.
 
 const FAKE = `http://127.0.0.1:${process.env.E2E_AI_PORT ?? 8099}`;
-const REGION = 'Region X - Northern Mindanao';
 test.describe.configure({ mode: 'serial' });
 
 interface Ev { event: string; data: any; at: number }
@@ -157,17 +156,17 @@ test('answers stream as they are written, through the real server', async () => 
 test('lookups return this municipality\'s own figures, never another\'s, and no member details', async () => {
   const s = readState();
   await connect(s.tokens.adminB);
-  const register = async (label: string, municipality: string, n: number) => {
+  const register = async (label: string, barangayCode: string, n: number) => {
     for (let i = 0; i < n; i++) {
       const res = await call('POST', '/auth/register', {
         email: `ai.${label}${i}.${s.run}@e2e.test`, password: 'e2e-Password-1', role: 'farmer', firstName: `Secretname${label}${i}`, lastName: 'Zzyzx',
-        region: REGION, province: 'Bukidnon', municipality, barangay: 'Poblacion', phone: `0917555010${i}`,
+        locationCode: barangayCode, phone: `0917555010${i}`,
       });
       expect(res.status).toBe(201);
     }
   };
-  await register('a', s.tenants.A.municipality, 2);
-  await register('b', s.tenants.B.municipality, 3);
+  await register('a', s.tenants.A.barangayCode, 2);
+  await register('b', s.tenants.B.barangayCode, 3);
 
   const a = await chat(s.tokens.adminA, 'who is waiting for approval?');
   const b = await chat(s.tokens.adminB, 'who is waiting for approval?');

@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { API, call, PASSWORD } from '../helpers/api';
+import { API, call, PASSWORD, place } from '../helpers/api';
 import { readState, storage } from '../helpers/state';
 
 // Plans, the free pilot, billing statements and the data export. The stack runs with BILLING_PRICES_CONFIRMED=true;
 // the placeholder-price guard is covered by the Go tests.
 
-const REGION = 'Region X - Northern Mindanao';
 test.describe.configure({ mode: 'serial' });
 
 async function acceptInvite(link: string): Promise<string> {
@@ -86,7 +85,7 @@ test('the free pilot has no end date and can be stopped at any time', async () =
   const s = readState();
   const email = `pilot.${s.run}@e2e.test`;
   const created = await call('POST', '/platform/tenants', {
-    name: `Pilot Town ${s.run}`, type: 'municipality', region: REGION, province: 'Bukidnon', municipality: `Pilotville ${s.run}`, seatLimit: 3, status: 'trial',
+    name: `Pilot Town ${s.run}`, type: 'municipality', locationCode: (await place('Sumilao')).code, seatLimit: 3, status: 'trial',
     admin: { email, firstName: 'Pilot', lastName: 'Admin' },
   }, s.tokens.super);
   expect(created.status).toBe(201);
@@ -190,7 +189,7 @@ test.describe('Platform Admin in the browser', () => {
   test('shows a pilot with its badge and lets the admin stop it', async ({ page }) => {
     const s = readState();
     const name = `Second Pilot ${s.run}`;
-    const created = await call('POST', '/platform/tenants', { name, type: 'municipality', region: REGION, province: 'Bukidnon', municipality: `Pilotburg ${s.run}`, status: 'trial' }, s.tokens.super);
+    const created = await call('POST', '/platform/tenants', { name, type: 'municipality', locationCode: (await place('Libona')).code, status: 'trial' }, s.tokens.super);
     expect(created.status).toBe(201);
     expect((await call('PUT', `/platform/tenants/${created.body.tenant.id}/subscription`, { planCode: 'pilot' }, s.tokens.super)).status).toBe(200);
 

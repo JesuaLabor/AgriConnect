@@ -1,13 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { API, call, PASSWORD, WEB } from './helpers/api';
+import { API, call, PASSWORD, place, WEB } from './helpers/api';
 import type { Role, State } from './helpers/api';
 import { AUTH_DIR, statePath } from './helpers/state';
 
 // Creates two municipalities with an admin and staff each, plus a farmer, through the API, and saves a signed-in
 // browser state per role. Sign-in goes through the API once per role (the auth routes are rate limited), so only the
 // login tests use the login form.
-
-const REGION = 'Region X - Northern Mindanao';
 
 async function acceptInvite(inviteLink: string): Promise<string> {
   const token = new URL(inviteLink).searchParams.get('token')!;
@@ -33,14 +31,15 @@ export default async function globalSetup() {
 
   const tenant = async (label: 'A' | 'B', municipality: string, adminRole: Role) => {
     const adminEmail = email(`admin${label}`);
+    const where = await place(municipality); // a real city of the official list: places are chosen by PSGC code
     const created = await call('POST', '/platform/tenants', {
-      name: `${municipality} City`, type: 'city', region: REGION, province: 'Bukidnon', municipality, seatLimit: 10, status: 'active',
+      name: `${municipality} LGU`, type: 'city', locationCode: where.code, seatLimit: 10, status: 'active',
       admin: { email: adminEmail, firstName: `Admin${label}`, lastName: 'E2E' },
     }, tokens.super);
     if (created.status !== 201) throw new Error(`create tenant ${label}: ${created.status} ${JSON.stringify(created.body)}`);
     tokens[adminRole] = await acceptInvite(created.body.admin.inviteLink);
     emails[adminRole] = adminEmail;
-    return { id: created.body.tenant.id as string, name: created.body.tenant.name as string, municipality };
+    return { id: created.body.tenant.id as string, name: created.body.tenant.name as string, municipality: created.body.tenant.municipality as string, code: where.code, barangayCode: where.barangayCode };
   };
   const staff = async (adminRole: Role, role: Role, preset: string) => {
     const e = email(role);
@@ -50,8 +49,8 @@ export default async function globalSetup() {
     emails[role] = e;
   };
 
-  const A = await tenant('A', `Valencia ${run}`, 'adminA');
-  const B = await tenant('B', `Malaybalay ${run}`, 'adminB');
+  const A = await tenant('A', 'City of Valencia', 'adminA');
+  const B = await tenant('B', 'City of Malaybalay', 'adminB');
   await staff('adminA', 'staffA', 'price_encoder');
   await staff('adminA', 'viewerA', 'viewer');
   await staff('adminB', 'staffB', 'price_encoder');

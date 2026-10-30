@@ -62,7 +62,6 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [agency, setAgency] = useState('Municipal Agriculture Office');
-  const [targetMunicipality, setTargetMunicipality] = useState(assignedMunicipality || 'Malaybalay City');
   const [criteria, setCriteria] = useState('Registered in RSBSA, Smallholder farmer (< 3 hectares)');
   const [reqDocs, setReqDocs] = useState('RSBSA Card, Government ID');
   const [deadline, setDeadline] = useState(new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]);
@@ -129,7 +128,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
   const isListProgram = (p: GovernmentProgram) => p.type === 'beneficiary_list';
   // The server only lets LGU staff change lists of their own municipality (Super Admin: any).
   const canManageList = (p: GovernmentProgram) =>
-    !isLguStaff || (!!p.municipality && p.municipality.trim().toLowerCase() === assignedMunicipality.trim().toLowerCase());
+    !isLguStaff || (!!p.municipalityCode && p.municipalityCode === user?.municipalityCode);
   const isPdfFile = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
 
   const handleListFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -160,8 +159,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
   const fetchPrograms = async () => {
     setLoading(true);
     try {
-      const filterMun = isLguStaff ? assignedMunicipality : undefined;
-      const data = await programApi.listPrograms(undefined, filterMun || undefined);
+      const data = await programApi.listPrograms(undefined, isLguStaff ? user?.municipalityCode : undefined);
       setPrograms(data);
 
       if (data.length > 0) {
@@ -205,7 +203,6 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
 
   useEffect(() => {
     if (assignedMunicipality) {
-      setTargetMunicipality(assignedMunicipality);
       if (isLguStaff) setMunicipalityFilter(assignedMunicipality);
     }
   }, [assignedMunicipality, isLguStaff]);
@@ -308,15 +305,12 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
         }
       }
 
-      const munToSave = assignedMunicipality || targetMunicipality || 'Malaybalay City';
+      const munToSave = assignedMunicipality;
       const created = await programApi.createProgram({
         title,
         description,
         agency,
         imageUrl: uploadedImageUrl,
-        municipality: munToSave,
-        province: user?.province || 'Bukidnon',
-        region: user?.region || 'Region X - Northern Mindanao',
         ...(isList
           ? { type: 'beneficiary_list' as const, eligibilityCriteria: [], requiredDocuments: [] }
           : {

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { locationApi } from '../api/location';
 import type { Place } from '../api/location';
-import { getRegions } from '../data/philippineLocations';
 
 const isCity = (p: Place): boolean => p.level === 'city' || p.level === 'municipality';
 
 /**
- * The names behind the Region, Province and Municipality filters (the stored names are the PSGC ones). Provinces and
- * municipalities load when the level above is chosen; a region without provinces (the National Capital Region) lists
- * its cities as municipalities. While loading, or if the API is unreachable, the regions fall back to the bundled list
- * and the lower levels are empty.
+ * The names behind the Region, Province and Municipality filters (the stored names are the PSGC ones), and the PSGC code
+ * of a chosen region, province or municipality (`regionCodeOf`, `provinceCodeOf`, `municipalityCodeOf`), which is what the
+ * server filters by. Provinces and municipalities load
+ * when the level above is chosen; a region without provinces (the National Capital Region) lists its cities as
+ * municipalities. While loading, or if the API is unreachable, the lists are empty.
  */
 export const usePlaceLists = (regionName?: string, provinceName?: string) => {
   const [regions, setRegions] = useState<Place[]>([]);
@@ -44,8 +44,12 @@ export const usePlaceLists = (regionName?: string, provinceName?: string) => {
   }, [province?.code, region?.code, provinces]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    regions: regions.length > 0 ? regions.map((r) => r.name) : getRegions(),
+    regions: regions.map((r) => r.name),
     provinces: (provinces ?? []).map((p) => p.name),
     municipalities: municipalities.map((m) => m.name),
+    /** The PSGC codes of a region, province, municipality or city in the current lists, by name. */
+    regionCodeOf: (name?: string): string | undefined => regions.find((r) => r.name === name)?.code,
+    provinceCodeOf: (name?: string): string | undefined => provinces?.find((p) => p.name === name)?.code,
+    municipalityCodeOf: (name?: string): string | undefined => municipalities.find((m) => m.name === name)?.code,
   };
 };

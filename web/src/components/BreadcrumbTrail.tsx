@@ -37,10 +37,6 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
     return { parent: 'LGU Tools', parentPath: '/dashboard', current: 'Billing and plan' };
   }
 
-  if (pathname === '/platform/places') {
-    return { parent: 'Platform Governance', parentPath: '/dashboard', current: 'Unmatched Places' };
-  }
-
   if (pathname === '/platform/crops') {
     return { parent: 'Platform Governance', parentPath: '/dashboard', current: 'Crop Catalog' };
   }
