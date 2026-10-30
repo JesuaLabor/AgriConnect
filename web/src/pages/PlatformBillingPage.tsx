@@ -36,11 +36,15 @@ const PlanModal: React.FC<{ plan?: Plan; onClose: () => void; onSaved: () => voi
   const [f, setF] = useState<PlanForm>(formOf(plan));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [tried, setTried] = useState(false);
+  const [codeTouched, setCodeTouched] = useState(false);
   const set = (patch: Partial<PlanForm>) => setF((x) => ({ ...x, ...patch }));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProblem('');
+    setTried(true);
+    if (!f.name.trim() || (!plan && !/^[a-z0-9][a-z0-9_-]*$/.test(f.code.trim().toLowerCase()))) return;
     const monthly = toCentavos(f.monthly), annual = toCentavos(f.annual), extra = toCentavos(f.extra);
     if (monthly === null || annual === null || extra === null) {
       setProblem('Prices must be amounts in pesos, for example 5000 or 2500.50.');
@@ -66,12 +70,52 @@ const PlanModal: React.FC<{ plan?: Plan; onClose: () => void; onSaved: () => voi
     }
   };
 
+  const dirty = JSON.stringify(f) !== JSON.stringify(formOf(plan));
+  const slug = (v: string) => v.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+  const codeOk = /^[a-z0-9][a-z0-9_-]*$/.test(f.code.trim().toLowerCase());
+  const nameError = tried && !f.name.trim() ? 'Give the plan a name.' : undefined;
+  const codeError = tried && !plan && !codeOk ? 'Use lower-case letters, digits, - or _.' : undefined;
+  const pesos = (id: string, value: string, key: 'monthly' | 'annual' | 'extra') => (
+    <div style={{ position: 'relative' }}>
+      <span aria-hidden="true" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontWeight: 700, color: 'var(--color-text-secondary, #64748B)' }}>₱</span>
+      <input id={id} className="form-input" style={{ paddingLeft: 28 }} inputMode="decimal" value={value} disabled={f.pilot} onChange={(e) => set({ [key]: e.target.value })} />
+    </div>
+  );
+  const section: React.CSSProperties = { fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--color-text-secondary, #64748B)', margin: '4px 0 10px' };
+  const row: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', columnGap: 14, alignItems: 'start' };
+  const toggle = (checked: boolean, on: (v: boolean) => void, title: string, text: string) => (
+    <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '12px 14px', border: `1.5px solid ${checked ? '#22C55E' : 'var(--color-border, #E2E8F0)'}`, borderRadius: 12, cursor: 'pointer', background: checked ? 'rgba(34,197,94,0.07)' : 'transparent' }}>
+      <input type="checkbox" checked={checked} onChange={(e) => on(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2, accentColor: '#16A34A', flexShrink: 0 }} />
+      <span><span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>{title}</span><span style={{ display: 'block', fontSize: 12.5, marginTop: 2, color: 'var(--color-text-secondary, #64748B)' }}>{text}</span></span>
+    </label>
+  );
+
   return (
-    <Modal title={plan ? `Edit ${plan.name}` : 'New plan'} onClose={onClose} width={640}>
-      <form onSubmit={submit} noValidate>
-        <div style={grid}>
-          {!plan && <FormField label="Code" htmlFor="pl-code" hint="Lower-case letters, digits, - or _. Cannot be changed later."><input id="pl-code" className="form-input" value={f.code} onChange={(e) => set({ code: e.target.value })} /></FormField>}
-          <FormField label="Name" htmlFor="pl-name"><input id="pl-name" className="form-input" value={f.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} /></FormField>
+    <Modal
+      title={plan ? `Edit ${plan.name}` : 'New plan'}
+      subtitle={plan ? 'Invoices already issued keep their amounts.' : 'Set the price and what the plan includes. You can edit it later.'}
+      onClose={onClose}
+      width={680}
+      confirmClose={dirty && !busy}
+      footer={(requestClose) => (
+        <>
+          <button type="button" className="btn btn-secondary" onClick={requestClose}>Cancel</button>
+          <button type="submit" form="plan-form" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save plan'}</button>
+        </>
+      )}
+    >
+      <form id="plan-form" onSubmit={submit} noValidate>
+        <div style={section}>Plan</div>
+        <div style={row}>
+          <FormField label="Name" htmlFor="pl-name" required error={nameError}>
+            <input id="pl-name" className="form-input" value={f.name} maxLength={60} placeholder="e.g. Standard"
+              onChange={(e) => set({ name: e.target.value, ...(!plan && !codeTouched ? { code: slug(e.target.value) } : {}) })} />
+          </FormField>
+          {!plan && (
+            <FormField label="Code" htmlFor="pl-code" required error={codeError} hint="Fixed once saved.">
+              <input id="pl-code" className="form-input" value={f.code} placeholder="e.g. standard" onChange={(e) => { setCodeTouched(true); set({ code: e.target.value }); }} />
+            </FormField>
+          )}
           <FormField label="For" htmlFor="pl-for">
             <select id="pl-for" className="form-input" value={f.appliesTo} onChange={(e) => set({ appliesTo: e.target.value as Plan['appliesTo'] })}>
               <option value="any">Municipalities and cities</option>
@@ -79,25 +123,40 @@ const PlanModal: React.FC<{ plan?: Plan; onClose: () => void; onSaved: () => voi
               <option value="city">Cities only</option>
             </select>
           </FormField>
-          <FormField label="Monthly price (pesos)" htmlFor="pl-monthly"><input id="pl-monthly" className="form-input" inputMode="decimal" value={f.monthly} disabled={f.pilot} onChange={(e) => set({ monthly: e.target.value })} /></FormField>
-          <FormField label="Annual price (pesos)" htmlFor="pl-annual" hint="What an annual statement charges for the base."><input id="pl-annual" className="form-input" inputMode="decimal" value={f.annual} disabled={f.pilot} onChange={(e) => set({ annual: e.target.value })} /></FormField>
-          <FormField label="Seats included (0 = unlimited)" htmlFor="pl-seats"><input id="pl-seats" className="form-input" type="number" min={0} value={f.seats} onChange={(e) => set({ seats: e.target.value })} /></FormField>
-          <FormField label="Each extra seat per month (pesos)" htmlFor="pl-extra"><input id="pl-extra" className="form-input" inputMode="decimal" value={f.extra} disabled={f.pilot} onChange={(e) => set({ extra: e.target.value })} /></FormField>
-          <FormField label="Months charged for extra seats on an annual statement" htmlFor="pl-months"><input id="pl-months" className="form-input" type="number" min={1} max={12} value={f.months} onChange={(e) => set({ months: e.target.value })} /></FormField>
-          <FormField label="Order in lists" htmlFor="pl-sort"><input id="pl-sort" className="form-input" type="number" value={f.sort} onChange={(e) => set({ sort: e.target.value })} /></FormField>
         </div>
-        <FormField label="Description" htmlFor="pl-desc"><input id="pl-desc" className="form-input" value={f.description} maxLength={300} onChange={(e) => set({ description: e.target.value })} /></FormField>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, fontWeight: 600 }}>
-          <input type="checkbox" checked={f.active} onChange={(e) => set({ active: e.target.checked })} /> Offered to new tenants
-        </label>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, fontWeight: 600, marginTop: 8 }}>
-          <input type="checkbox" checked={f.ai} onChange={(e) => set({ ai: e.target.checked })} /> Includes the AI assistant
-        </label>
-        {problem && <div role="alert" style={{ margin: '10px 0', padding: '10px 12px', borderRadius: 10, background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', fontSize: 13, fontWeight: 600 }}>{problem}</div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save plan'}</button>
+        <FormField label="Description" htmlFor="pl-desc" hint="Shown to the Platform Admin when choosing a plan. Optional.">
+          <input id="pl-desc" className="form-input" value={f.description} maxLength={300} onChange={(e) => set({ description: e.target.value })} />
+        </FormField>
+
+        <div style={{ ...section, marginTop: 8 }}>Pricing</div>
+        {f.pilot && <div style={{ margin: '0 0 12px', padding: '10px 12px', borderRadius: 10, background: '#EFF6FF', color: '#1E40AF', border: '1px solid #BFDBFE', fontSize: 13 }}>This is the free pilot plan: it has no price and no end date, so the amounts are fixed at ₱0.</div>}
+        <div style={row}>
+          <FormField label="Monthly price (pesos)" htmlFor="pl-monthly">{pesos('pl-monthly', f.monthly, 'monthly')}</FormField>
+          <FormField label="Annual price (pesos)" htmlFor="pl-annual" hint="Base charge of an annual statement.">{pesos('pl-annual', f.annual, 'annual')}</FormField>
         </div>
+
+        <div style={{ ...section, marginTop: 8 }}>Seats</div>
+        <div style={row}>
+          <FormField label="Seats included" htmlFor="pl-seats" hint="0 means unlimited.">
+            <input id="pl-seats" className="form-input" type="number" min={0} value={f.seats} onChange={(e) => set({ seats: e.target.value })} />
+          </FormField>
+          <FormField label="Extra seat per month (pesos)" htmlFor="pl-extra" hint="Charged per seat above the included ones.">{pesos('pl-extra', f.extra, 'extra')}</FormField>
+          <FormField label="Months billed for extra seats" htmlFor="pl-months" hint="On an annual statement (1 to 12).">
+            <input id="pl-months" className="form-input" type="number" min={1} max={12} value={f.months} onChange={(e) => set({ months: e.target.value })} />
+          </FormField>
+        </div>
+
+        <div style={{ ...section, marginTop: 8 }}>Availability</div>
+        <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
+          {toggle(f.active, (v) => set({ active: v }), 'Offered to new tenants', 'Turn off to retire the plan: tenants already on it keep it.')}
+          {toggle(f.ai, (v) => set({ ai: v }), 'Includes the AI assistant', 'AgriBot is available to tenants on this plan. They still connect their own AI provider.')}
+        </div>
+        <div style={{ maxWidth: 220 }}>
+          <FormField label="Order in lists" htmlFor="pl-sort" hint="Lower numbers come first.">
+            <input id="pl-sort" className="form-input" type="number" value={f.sort} onChange={(e) => set({ sort: e.target.value })} />
+          </FormField>
+        </div>
+        {problem && <div role="alert" style={{ margin: '4px 0 0', padding: '10px 12px', borderRadius: 10, background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', fontSize: 13, fontWeight: 600 }}>{problem}</div>}
       </form>
     </Modal>
   );
