@@ -28,10 +28,11 @@ func (h *AdminHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 
 	roleFilter := r.URL.Query().Get("role")
 	statusFilter := r.URL.Query().Get("status")
-	regionFilter := r.URL.Query().Get("region")
-	provinceFilter := r.URL.Query().Get("province")
-	municipalityFilter := r.URL.Query().Get("municipality")
-	barangayFilter := r.URL.Query().Get("barangay")
+	// Places are filtered by PSGC code (never by spelling).
+	regionFilter := r.URL.Query().Get("regionCode")
+	provinceFilter := r.URL.Query().Get("provinceCode")
+	municipalityFilter := r.URL.Query().Get("municipalityCode")
+	barangayFilter := r.URL.Query().Get("barangayCode")
 	tenantFilter := r.URL.Query().Get("tenantId")
 
 	users, err := h.adminService.ListUsers(r.Context(), userID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter)

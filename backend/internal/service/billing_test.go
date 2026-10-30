@@ -201,7 +201,7 @@ func TestPlanCatalogRules(t *testing.T) {
 // the pilot is still usable long after the trial would have ended.
 func TestPilotIsNotSuspendedByTheTrialClock(t *testing.T) {
 	b := newBillingEnv(t, false)
-	res, err := b.tsvc.CreateTenant(b.ctx, b.sup(), models.CreateTenantRequest{Name: "Pilot Town", Region: region, Province: province, Municipality: "Impasug-ong", SeatLimit: 3})
+	res, err := b.tsvc.CreateTenant(b.ctx, b.sup(), models.CreateTenantRequest{Name: "Pilot Town", LocationCode: impasugongCode(b.t), SeatLimit: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -624,7 +624,7 @@ func TestInvoiceNumbersAreUniqueUnderConcurrency(t *testing.T) {
 func TestPayingEndsATrialAndTaxFollowsConfig(t *testing.T) {
 	b := newBillingEnv(t, true)
 	b.bs.cfg.VATBps = 1200
-	res, err := b.tsvc.CreateTenant(b.ctx, b.sup(), models.CreateTenantRequest{Name: "Trial Town", Region: region, Province: province, Municipality: "Sumilao"})
+	res, err := b.tsvc.CreateTenant(b.ctx, b.sup(), models.CreateTenantRequest{Name: "Trial Town", LocationCode: sumilaoCode(b.t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -868,3 +868,6 @@ func TestOverviewShowsRevenuePilotsAndJobs(t *testing.T) {
 		t.Errorf("jobs: %+v", o.Jobs)
 	}
 }
+
+func impasugongCode(t *testing.T) string { c, _ := cityCode(t, bukidnon, "Impasug-ong"); return c }
+func sumilaoCode(t *testing.T) string    { c, _ := cityCode(t, bukidnon, "Sumilao"); return c }

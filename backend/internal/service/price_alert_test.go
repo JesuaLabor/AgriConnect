@@ -54,7 +54,7 @@ func (a *alertEnv) follow(u *models.User, crop *models.Crop, pct int, dir string
 
 func (a *alertEnv) eval(crop *models.Crop) {
 	a.t.Helper()
-	if err := a.svc.Evaluate(a.ctx, crop.ID, "kg", region); err != nil {
+	if err := a.svc.Evaluate(a.ctx, crop.ID, "kg", regionCodeOf("", region)); err != nil {
 		a.t.Fatal(err)
 	}
 }
@@ -71,7 +71,7 @@ func TestFollowRules(t *testing.T) {
 		a.wantForbidden(u.Email, err)
 	}
 	v, err := a.svc.Follow(a.ctx, a.farmer.ID.Hex(), req(corn))
-	if err != nil || v.Unit != "kg" || v.Region != region || v.ThresholdPct != 10 || v.Direction != "any" || v.BaselinePrice != nil || v.CropName != "Corn" {
+	if err != nil || v.Unit != "kg" || v.Region != "Region X - Northern Mindanao" || v.RegionCode != regionCodeOf("", region) || v.ThresholdPct != 10 || v.Direction != "any" || v.BaselinePrice != nil || v.CropName != "Corn" {
 		t.Fatalf("defaults: %+v %v", v, err)
 	}
 	if _, err := a.svc.Follow(a.ctx, a.farmer.ID.Hex(), req(corn)); !errors.Is(err, repository.ErrDuplicateWatch) {
@@ -99,7 +99,7 @@ func TestFollowRules(t *testing.T) {
 		t.Error("retired crop accepted")
 	}
 	// A person without a region must say which one.
-	if _, err := a.db.Collection("users").UpdateOne(a.ctx, bson.M{"_id": a.farmer.ID}, bson.M{"$unset": bson.M{"region": ""}}); err != nil {
+	if _, err := a.db.Collection("users").UpdateOne(a.ctx, bson.M{"_id": a.farmer.ID}, bson.M{"$unset": bson.M{"region": "", "region_code": ""}}); err != nil {
 		t.Fatal(err)
 	}
 	rice := a.mkCrop("Rice")
@@ -264,7 +264,7 @@ func TestAlertEvidenceRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	// An outlier the recorder confirmed is ignored too.
-	if _, err := a.db.Collection("market_prices").InsertOne(a.ctx, bson.M{"crop_id": corn.ID, "crop_name": "Corn", "unit": "kg", "price": 900.0, "region": region, "outlier_confirmed": true,
+	if _, err := a.db.Collection("market_prices").InsertOne(a.ctx, bson.M{"crop_id": corn.ID, "crop_name": "Corn", "unit": "kg", "price": 900.0, "region": region, "region_code": regionCodeOf("", region), "outlier_confirmed": true,
 		"recorded_at": time.Now().UTC().Truncate(24 * time.Hour), "created_at": time.Now(), "updated_at": time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestAlertEvidenceRules(t *testing.T) {
 	if len(a.alerts(a.farmer)) != 0 {
 		t.Fatalf("alert from data that must not count: %+v", a.alerts(a.farmer))
 	}
-	cur, _ := a.svc.currentPrice(a.ctx, corn.ID, "kg", region)
+	cur, _ := a.svc.currentPrice(a.ctx, corn.ID, "kg", regionCodeOf("", region))
 	if cur == nil || *cur != 50 {
 		t.Errorf("current price = %v", cur)
 	}
@@ -334,7 +334,7 @@ func TestConcurrentEvaluationsSendOneAlert(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_ = a.svc.Evaluate(a.ctx, corn.ID, "kg", region)
+			_ = a.svc.Evaluate(a.ctx, corn.ID, "kg", regionCodeOf("", region))
 		}()
 	}
 	wg.Wait()

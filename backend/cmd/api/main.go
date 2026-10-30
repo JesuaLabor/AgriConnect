@@ -94,11 +94,9 @@ func main() {
 	analyticsService := service.NewAnalyticsService(analyticsRepo, userRepo)
 	inviteService := service.NewInviteService(resetTokenRepo, emailService, cfg.AppBaseURL, cfg.MemberAppURL)
 	tenantService := service.NewTenantService(tenantRepo, userRepo, inviteService, auditService)
-	tenantService.SetBackfillRepos(programRepo, priceRepo)
 	priceWatchRepo := repository.NewPriceWatchRepository(db)
 	priceAlertService := service.NewPriceAlertService(priceWatchRepo, priceRepo, cropRepo, userRepo, notifRepo)
 	priceService.SetAlerts(priceAlertService)
-	placeService := service.NewPlaceService(repository.NewPlaceRepository(db), userRepo, auditService)
 	overviewService := service.NewOverviewService(repository.NewOverviewRepository(db), tenantRepo, userRepo, cropRequestRepo, priceRepo)
 	cropService := service.NewCropService(cropRepo, priceRepo, cropRequestRepo, userRepo, tenantRepo, notifRepo, auditService)
 	notifService := service.NewNotificationService(notifRepo)
@@ -138,12 +136,6 @@ func main() {
 		log.Printf("⚠️ Warning: Failed to seed Super Admin: %v\n", err)
 	}
 
-	// Move data created before multi-tenancy into tenants (idempotent). Staff of a place with no tenant stay
-	// locked out until this has run, so it happens before the server accepts requests.
-	if _, err := tenantService.MigrateToTenants(context.Background()); err != nil {
-		log.Printf("❌ Tenant migration failed: %v\n", err)
-	}
-
 	// Fill the plan catalog with the placeholder plans (only if it is empty) and give legacy tenants their plan code.
 	if _, err := billingService.SeedPlans(context.Background()); err != nil {
 		log.Printf("❌ Plan seeding failed: %v\n", err)
@@ -156,12 +148,6 @@ func main() {
 	}
 	if !cfg.BillingPricesConfirmed {
 		log.Println("ℹ️  Plan prices are placeholders: invoices cannot be issued until BILLING_PRICES_CONFIRMED=true")
-	}
-
-	// Give existing places their PSGC codes and official names (idempotent; what cannot be matched is listed for the
-	// Platform Admin). After the tenant migration, which still matches places by their old names.
-	if _, err := placeService.MigratePlaces(context.Background()); err != nil {
-		log.Printf("❌ Places migration failed: %v\n", err)
 	}
 
 	// Seed the crop catalog and link older price records to it (idempotent).
@@ -200,7 +186,6 @@ func main() {
 	priceWatchHandler := handler.NewPriceWatchHandler(priceAlertService)
 	overviewHandler := handler.NewOverviewHandler(overviewService)
 	locationHandler := handler.NewLocationHandler(psgc.MustDefault())
-	placeHandler := handler.NewPlaceHandler(placeService)
 	billingHandler := handler.NewBillingHandler(billingService)
 	exportHandler := handler.NewExportHandler(exportService)
 	jobsHandler := handler.NewJobsHandler(jobsService, cfg.JobsSecret)
@@ -245,7 +230,6 @@ func main() {
 		priceWatchHandler,
 		overviewHandler,
 		locationHandler,
-		placeHandler,
 		billingHandler,
 		exportHandler,
 		jobsHandler,

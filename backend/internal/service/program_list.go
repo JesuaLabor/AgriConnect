@@ -49,25 +49,19 @@ func (s *ProgramService) listLimit() int64 {
 // ListLimitBytes is the effective upload limit; handlers use it to cap the request body.
 func (s *ProgramService) ListLimitBytes() int64 { return s.listLimit() }
 
-func sameText(a, b string) bool {
-	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
-}
-
-// isRegionWide reports whether a program is not tied to one municipality.
-func isRegionWide(p *models.Program) bool {
-	m := strings.TrimSpace(p.Municipality)
-	return m == "" || strings.EqualFold(m, "all") || strings.EqualFold(m, "all municipalities")
-}
+// isRegionWide reports whether a program is not tied to one municipality (by PSGC code).
+func isRegionWide(p *models.Program) bool { return p.MunicipalityCode == "" }
 
 // canViewList decides who may open a program's beneficiary list. A tenant's program is visible to that
-// tenant's team and approved farmers only. A platform-level program (no tenant) follows the old place rules
-// for farmers, is visible to staff of a tenant in the same region only when region-wide, and to the Platform Admin.
+// tenant's team and approved farmers only. A platform-level program (no tenant) follows the place rules (compared by
+// PSGC code, never by spelling) for farmers, is visible to staff of a tenant in the same region only when
+// region-wide, and to the Platform Admin.
 func canViewList(u *models.User, p *models.Program) bool {
 	if u.Status != models.StatusApproved {
 		return false
 	}
-	// A region-wide program with no region at all is nationwide.
-	regionMatches := strings.TrimSpace(p.Region) == "" || (strings.TrimSpace(u.Region) != "" && sameText(u.Region, p.Region))
+	// A program with no region at all is nationwide.
+	regionMatches := p.RegionCode == "" || (u.RegionCode != "" && u.RegionCode == p.RegionCode)
 
 	switch u.Role {
 	case models.RoleSuperAdmin:
@@ -84,11 +78,7 @@ func canViewList(u *models.User, p *models.Program) bool {
 		if isRegionWide(p) {
 			return regionMatches
 		}
-		// Municipality names repeat across provinces, so compare the province too when both are known.
-		if strings.TrimSpace(u.Municipality) == "" || !sameText(u.Municipality, p.Municipality) {
-			return false
-		}
-		return strings.TrimSpace(u.Province) == "" || strings.TrimSpace(p.Province) == "" || sameText(u.Province, p.Province)
+		return u.MunicipalityCode != "" && u.MunicipalityCode == p.MunicipalityCode
 	}
 	return false
 }
@@ -297,11 +287,11 @@ func (s *ProgramService) notifyListPosted(ctx context.Context, prog *models.Prog
 	if !prog.TenantID.IsZero() {
 		filter["tenant_id"] = prog.TenantID
 	} else {
-		if r := strings.TrimSpace(prog.Region); r != "" {
-			filter["region"] = ciEq(r)
+		if prog.RegionCode != "" {
+			filter["region_code"] = prog.RegionCode
 		}
 		if !isRegionWide(prog) {
-			filter["municipality"] = ciEq(strings.TrimSpace(prog.Municipality))
+			filter["municipality_code"] = prog.MunicipalityCode
 		}
 	}
 	farmers, err := s.userRepo.FindUsers(ctx, filter)

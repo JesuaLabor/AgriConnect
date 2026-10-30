@@ -140,8 +140,8 @@ func (s *PriceService) buildPrice(ctx context.Context, recorder *models.User, in
 	if err := validPrice(in.Price); err != nil {
 		return nil, "", err
 	}
-	if recorder.Region == "" {
-		return nil, "", errors.New("region is required")
+	if recorder.RegionCode == "" {
+		return nil, "", errors.New("your place is not set: choose it from the list in your profile first")
 	}
 	recTime := time.Now().UTC().Truncate(24 * time.Hour) // dates are stored as midnight UTC
 	if strings.TrimSpace(in.RecordedAt) != "" {
@@ -149,7 +149,7 @@ func (s *PriceService) buildPrice(ctx context.Context, recorder *models.User, in
 			return nil, "", err
 		}
 	}
-	flagged, note, err := s.checkOutlier(ctx, crop.ID, unit, recorder.Region, in.Price, recTime, in.ConfirmOutlier, bson.ObjectID{})
+	flagged, note, err := s.checkOutlier(ctx, crop.ID, unit, recorder.RegionCode, in.Price, recTime, in.ConfirmOutlier, bson.ObjectID{})
 	if err != nil {
 		return nil, "", err
 	}
@@ -310,7 +310,7 @@ func (s *PriceService) UpdatePriceRecord(ctx context.Context, actorID, id string
 		if v, ok := set["recorded_at"].(time.Time); ok {
 			newDate = v
 		}
-		flagged, note, err := s.checkOutlier(ctx, p.CropID, newUnit, p.Region, newPrice, newDate, req.ConfirmOutlier, p.ID)
+		flagged, note, err := s.checkOutlier(ctx, p.CropID, newUnit, p.RegionCode, newPrice, newDate, req.ConfirmOutlier, p.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -385,12 +385,13 @@ func withOutcome(e models.AuditEntry, outcome string) models.AuditEntry {
 
 // PriceQuery filters price history and latest-price lookups.
 type PriceQuery struct {
-	CropID, CropName, TenantID, Region string
-	Start, End                         string // YYYY-MM-DD
+	CropID, CropName, TenantID string
+	Region, RegionCode         string // a region's name or its PSGC code; either one filters by that region
+	Start, End                 string // YYYY-MM-DD
 }
 
 func (q PriceQuery) key() string {
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%s", q.CropID, q.CropName, q.TenantID, q.Region, q.Start, q.End)
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s", q.CropID, q.CropName, q.TenantID, q.Region, q.RegionCode, q.Start, q.End)
 }
 
 func oidOrZero(v string) (bson.ObjectID, error) {
@@ -427,7 +428,7 @@ func (s *PriceService) ListPriceHistory(ctx context.Context, q PriceQuery) ([]mo
 	}
 
 	res, err := s.priceRepo.ListPriceHistory(ctx, repository.PriceFilter{
-		CropID: cropID, CropName: q.CropName, TenantID: tenantID, Region: q.Region, StartDate: startDate, EndDate: endDate,
+		CropID: cropID, CropName: q.CropName, TenantID: tenantID, RegionCode: regionCodeOf(q.RegionCode, q.Region), StartDate: startDate, EndDate: endDate,
 	})
 	if err == nil {
 		s.cache.Set(cacheKey, res, 2*time.Minute)
@@ -451,7 +452,7 @@ func (s *PriceService) GetLatestPrice(ctx context.Context, q PriceQuery) (*model
 		}
 	}
 
-	price, err := s.priceRepo.GetLatestPrice(ctx, cropID, q.CropName, q.Region)
+	price, err := s.priceRepo.GetLatestPrice(ctx, cropID, q.CropName, regionCodeOf(q.RegionCode, q.Region))
 	if err != nil {
 		return nil, fmt.Errorf("fetch latest price: %w", err)
 	}

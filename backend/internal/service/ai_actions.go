@@ -71,7 +71,6 @@ var aiPages = []aiPage{
 	{"platform_tenants", "Open Municipalities", isRole(models.RoleSuperAdmin)},
 	{"platform_billing", "Open Platform Billing", isRole(models.RoleSuperAdmin)},
 	{"crop_catalog", "Open the Crop Catalog", isRole(models.RoleSuperAdmin)},
-	{"unmatched_places", "Open Unmatched Places", isRole(models.RoleSuperAdmin)},
 	{"platform_audit", "Open the platform Audit Trail", isRole(models.RoleSuperAdmin)},
 	{"staff_approvals", "Open Staff & Approvals", isRole(models.RoleSuperAdmin)},
 	{"programs", "Open government programs", isRole(models.RoleFarmer)},

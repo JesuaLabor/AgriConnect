@@ -56,17 +56,10 @@ func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFi
 			}
 			filter["tenant_id"] = tid
 		}
-		if regionFilter != "" && regionFilter != "all" {
-			filter["region"] = regionFilter
-		}
-		if provinceFilter != "" && provinceFilter != "all" {
-			filter["province"] = provinceFilter
-		}
-		if municipalityFilter != "" && municipalityFilter != "all" {
-			filter["municipality"] = municipalityFilter
-		}
-		if barangayFilter != "" && barangayFilter != "all" {
-			filter["barangay"] = barangayFilter
+		for field, code := range map[string]string{"region_code": regionFilter, "province_code": provinceFilter, "municipality_code": municipalityFilter, "barangay_code": barangayFilter} {
+			if c := placeCodeOf(code); c != "" {
+				filter[field] = c
+			}
 		}
 		// Don't list super_admin accounts in approval management
 		if roleFilter == "" || roleFilter == "all" {

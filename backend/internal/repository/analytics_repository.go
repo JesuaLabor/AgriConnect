@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"regexp"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -36,10 +35,8 @@ func NewAnalyticsRepository(db *mongo.Database) *AnalyticsRepository {
 // figures are limited to those farmers (a tenant's own farmers), even if the slice is empty; nil means the
 // platform-wide view for the Platform Admin.
 // shortcut: scoping is an $in over the tenant's farmer IDs, fine for thousands of farmers; use a stored tenant ID on transactions beyond that.
-func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region, municipality string, startDate, endDate *time.Time, farmerIDs []bson.ObjectID) (*models.LGUDashboardSummary, error) {
+func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, regionCode, municipalityCode string, startDate, endDate *time.Time, farmerIDs []bson.ObjectID) (*models.LGUDashboardSummary, error) {
 	summary := &models.LGUDashboardSummary{
-		Region:                      region,
-		Municipality:                municipality,
 		TopCrops:                    []models.CropStat{},
 		ProgramApplicationsByStatus: []models.StatusStat{},
 		RecentMarketPrices:          []models.MarketPrice{},
@@ -48,10 +45,10 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 
 	// 1. Registered Farmers count
 	userQuery := bson.M{"role": models.RoleFarmer}
-	if municipality != "" && municipality != "all" && municipality != "All Municipalities" {
-		userQuery["municipality"] = bson.M{"$regex": "^" + regexp.QuoteMeta(municipality) + "$", "$options": "i"}
-	} else if region != "" && region != "All Regions" {
-		userQuery["region"] = bson.M{"$regex": regexp.QuoteMeta(region), "$options": "i"}
+	if municipalityCode != "" {
+		userQuery["municipality_code"] = municipalityCode
+	} else if regionCode != "" {
+		userQuery["region_code"] = regionCode
 	}
 	if farmerIDs != nil {
 		summary.TotalRegisteredFarmers = int64(len(farmerIDs))
@@ -119,10 +116,10 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 	appMatch := bson.M{}
 	if farmerIDs != nil {
 		appMatch["farmer_id"] = inFarmers["farmer_id"]
-	} else if municipality != "" && municipality != "all" && municipality != "All Municipalities" {
-		appMatch["farmer_municipality"] = bson.M{"$regex": "^" + regexp.QuoteMeta(municipality) + "$", "$options": "i"}
-	} else if region != "" && region != "All Regions" {
-		appMatch["farmer_region"] = bson.M{"$regex": regexp.QuoteMeta(region), "$options": "i"}
+	} else if municipalityCode != "" {
+		appMatch["farmer_municipality_code"] = municipalityCode
+	} else if regionCode != "" {
+		appMatch["farmer_region_code"] = regionCode
 	}
 
 	appPipeline := mongo.Pipeline{}
@@ -149,7 +146,7 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 	}
 
 	// 6. Recent Market Prices
-	priceFilter := PriceFilter{Region: region}
+	priceFilter := PriceFilter{RegionCode: regionCode}
 	priceRepo := NewPriceRepository(r.priceColl.Database())
 	prices, err := priceRepo.ListPriceHistory(ctx, priceFilter)
 	if err == nil && len(prices) > 0 {

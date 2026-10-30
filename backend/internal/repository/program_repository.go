@@ -70,23 +70,22 @@ func (r *ProgramRepository) CreateProgram(ctx context.Context, prog *models.Prog
 	return nil
 }
 
-// ListPrograms retrieves all programs with optional status and municipality filter.
+// ListPrograms retrieves all programs with optional status and municipality filter (a PSGC city or municipality code).
 // If exactMunicipality is true, only programs strictly tagged with that municipality are returned.
-// Otherwise, it includes programs for that municipality as well as nationwide/open programs.
-func (r *ProgramRepository) ListPrograms(ctx context.Context, status string, municipality string, exactMunicipality bool) ([]models.Program, error) {
+// Otherwise, it includes programs for that municipality as well as nationwide/open programs (those without a code).
+func (r *ProgramRepository) ListPrograms(ctx context.Context, status string, municipalityCode string, exactMunicipality bool) ([]models.Program, error) {
 	query := bson.M{}
 	if status != "" {
 		query["status"] = status
 	}
-	if municipality != "" && municipality != "all" && municipality != "All Municipalities" {
+	if municipalityCode != "" {
 		if exactMunicipality {
-			query["municipality"] = bson.M{"$regex": "^" + municipality + "$", "$options": "i"}
+			query["municipality_code"] = municipalityCode
 		} else {
 			query["$or"] = []bson.M{
-				{"municipality": bson.M{"$regex": "^" + municipality + "$", "$options": "i"}},
-				{"municipality": ""},
-				{"municipality": bson.M{"$exists": false}},
-				{"municipality": "All Municipalities"},
+				{"municipality_code": municipalityCode},
+				{"municipality_code": ""},
+				{"municipality_code": bson.M{"$exists": false}},
 			}
 		}
 	}

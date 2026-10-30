@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/testdb"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -93,7 +94,7 @@ func (e *auditEnv) mkCrop(name string, local ...string) *models.Crop {
 func (e *auditEnv) mkTenant(name, muni string) *models.Tenant {
 	e.t.Helper()
 	now := time.Now()
-	tn := &models.Tenant{Name: name, Type: models.TenantMunicipality, Region: region, Province: province, Municipality: muni, Status: models.TenantActive, SeatLimit: 5, ActivatedAt: &now}
+	tn := &models.Tenant{Name: name, Type: models.TenantMunicipality, Region: region, Province: province, Municipality: muni, Status: models.TenantActive, SeatLimit: 5, ActivatedAt: &now, PlaceCodes: codesOf(psgc.MustDefault().Match(region, province, muni, "").Location)}
 	if err := e.tenants.Create(e.ctx, tn); err != nil {
 		e.t.Fatal(err)
 	}
@@ -131,7 +132,7 @@ func testPasswordHash() string {
 func (e *auditEnv) mk(email, first string, role models.Role, status, reg, prov, muni string) *models.User {
 	e.t.Helper()
 	hash := testPasswordHash()
-	u := &models.User{Email: email, Password: hash, FirstName: first, LastName: "T", Role: role, Status: status, Region: reg, Province: prov, Municipality: muni}
+	u := &models.User{Email: email, Password: hash, FirstName: first, LastName: "T", Role: role, Status: status, Region: reg, Province: prov, Municipality: muni, PlaceCodes: codesOf(psgc.MustDefault().Match(reg, prov, muni, "").Location)}
 	if err := e.users.Create(e.ctx, u); err != nil {
 		e.t.Fatal(err)
 	}

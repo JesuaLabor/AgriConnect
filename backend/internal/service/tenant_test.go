@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/psgc"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -35,10 +36,10 @@ func (e *auditEnv) staffWith(t *models.Tenant, email string, perms ...string) *m
 func TestCreateTenantRulesAndAttach(t *testing.T) {
 	e := newAuditEnv(t)
 	// A member who registered before the tenant existed is attached when it is created.
+	quezon, _ := cityCode(t, bukidnon, "Quezon")
 	early := e.mk("early@x.com", "Eve", models.RoleFarmer, models.StatusPending, region, province, "Quezon")
-	otherProv := e.mk("op@x.com", "Opal", models.RoleFarmer, models.StatusPending, region, "Misamis", "Quezon")
-
-	req := models.CreateTenantRequest{Name: "Quezon LGU", Region: region, Province: province, Municipality: "Quezon", Admin: &models.TenantAdminInput{Email: "Mayor@Quezon.test", FirstName: "Mia", LastName: "Mayor"}}
+	otherProv := e.mk("op@x.com", "Opal", models.RoleFarmer, models.StatusPending, region, "Misamis Oriental", "Opol") // another place
+	req := models.CreateTenantRequest{Name: "Quezon LGU", LocationCode: quezon, Admin: &models.TenantAdminInput{Email: "Mayor@Quezon.test", FirstName: "Mia", LastName: "Mayor"}}
 
 	e.wantForbidden("staff creates tenant", func() error { _, err := e.tsvc.CreateTenant(e.ctx, e.staffA.ID.Hex(), req); return err }())
 	e.wantForbidden("tenant admin creates tenant", func() error {
@@ -62,7 +63,7 @@ func TestCreateTenantRulesAndAttach(t *testing.T) {
 		t.Error("existing farmer of that town was not attached")
 	}
 	if got, _ := e.users.FindByID(e.ctx, otherProv.ID); !got.TenantID.IsZero() {
-		t.Error("same town name in another province was attached")
+		t.Error("a member of another place was attached")
 	}
 	if res.Admin == nil || res.Admin.Status != "invited" || res.Admin.InviteLink == "" {
 		t.Fatalf("admin invite: %+v", res.Admin)
@@ -80,19 +81,19 @@ func TestCreateTenantRulesAndAttach(t *testing.T) {
 	if e.count(models.AuditTenantCreate, models.AuditOutcomeSuccess) != 1 {
 		t.Error("tenant.create not audited")
 	}
-	// Duplicate place (any casing/spacing) is a conflict.
+	// A second tenant for the same city or municipality is a conflict.
 	dup := req
 	dup.Admin = nil
-	dup.Municipality = "  QUEZON "
 	if _, err := e.tsvc.CreateTenant(e.ctx, e.super.ID.Hex(), dup); err == nil {
 		t.Error("duplicate tenant accepted")
 	}
+	manolo, _ := cityCode(t, bukidnon, "Manolo Fortich")
 	for name, bad := range map[string]models.CreateTenantRequest{
-		"no name":   {Region: region, Municipality: "X"},
+		"no name":   {LocationCode: manolo},
 		"no place":  {Name: "N"},
-		"bad type":  {Name: "N", Region: region, Municipality: "X", Type: "village"},
-		"bad state": {Name: "N", Region: region, Municipality: "X", Status: "cancelled"},
-		"neg seats": {Name: "N", Region: region, Municipality: "X", SeatLimit: -1},
+		"bad type":  {Name: "N", LocationCode: manolo, Type: "village"},
+		"bad state": {Name: "N", LocationCode: manolo, Status: "cancelled"},
+		"neg seats": {Name: "N", LocationCode: manolo, SeatLimit: -1},
 	} {
 		if _, err := e.tsvc.CreateTenant(e.ctx, e.super.ID.Hex(), bad); err == nil {
 			t.Errorf("%s accepted", name)
@@ -113,7 +114,7 @@ func TestInviteAcceptFlow(t *testing.T) {
 	}
 	u, _ := e.users.FindByEmail(e.ctx, "new@x.com")
 	// The person's place is the tenant's canonical place, not what an inviter typed.
-	if u.TenantID != e.tenantA.ID || u.Municipality != "Malaybalay" || u.Province != province || u.Barangay != "Casisang" || u.Status != models.StatusApproved || !u.MustSetPassword {
+	if u.TenantID != e.tenantA.ID || u.Municipality != "Malaybalay" || u.Province != province || u.Barangay != "Casisang" || u.PlaceCodes.MunicipalityCode != e.tenantA.MunicipalityCode || u.Status != models.StatusApproved || !u.MustSetPassword {
 		t.Errorf("member: %+v", u)
 	}
 	tok := tokenOf(res.InviteLink)
@@ -252,6 +253,9 @@ func TestStaffManagement(t *testing.T) {
 		t.Fatal(err)
 	}
 	officer, _ := e.users.FindByEmail(e.ctx, "officer@x.com")
+	if officer.PlaceCodes != e.tenantA.PlaceCodes || officer.PlaceCodes.MunicipalityCode == "" {
+		t.Errorf("invited staff lost the tenant's place codes: %+v vs %+v", officer.PlaceCodes, e.tenantA.PlaceCodes) // prices and alerts are filed by region code
+	}
 	if officer.Role != models.RoleLGUStaff || officer.TenantID != e.tenantA.ID || strings.Join(officer.Permissions, ",") != "applications.review,programs.manage" || !officer.MustSetPassword {
 		t.Errorf("staff: %+v", officer)
 	}
@@ -517,40 +521,36 @@ func TestTenantStatusGatesStaffNotMembers(t *testing.T) {
 
 func TestRegisterResolvesTenantAndRejectsStaffRoles(t *testing.T) {
 	e := newAuditEnv(t)
-	reg := func(email string, role models.Role, prov, muni string) (*models.User, error) {
-		res, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: email, Password: "password1", Role: role, FirstName: "R", LastName: "R", Region: region, Province: prov, Municipality: muni})
+	reg := func(email string, role models.Role, code string) (*models.User, error) {
+		res, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: email, Password: "password1", Role: role, FirstName: "R", LastName: "R", LocationCode: code})
 		if err != nil {
 			return nil, err
 		}
 		return &res.User, nil
 	}
 	for _, role := range []models.Role{models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin} {
-		if _, err := reg("staff-"+string(role)+"@x.com", role, province, "Malaybalay"); err == nil {
+		if _, err := reg("staff-"+string(role)+"@x.com", role, e.tenantA.MunicipalityCode); err == nil {
 			t.Errorf("self-registration as %s accepted", role)
 		}
 	}
-	u, err := reg("f1@x.com", models.RoleFarmer, province, "malaybalay") // casing does not matter
+	u, err := reg("f1@x.com", models.RoleFarmer, e.tenantA.MunicipalityCode)
 	if err != nil || u.TenantID != e.tenantA.ID || u.Status != models.StatusPending {
 		t.Errorf("farmer: %v %+v", err, u)
 	}
-	u, _ = reg("b1@x.com", models.RoleBuyer, province, "Valencia")
+	u, _ = reg("b1@x.com", models.RoleBuyer, e.tenantB.MunicipalityCode)
 	if u.TenantID != e.tenantB.ID {
 		t.Errorf("buyer tenant = %v", u.TenantID)
 	}
-	u, _ = reg("f2@x.com", models.RoleFarmer, province, "Nowhere")
+	noTenant, _ := cityCode(t, bukidnon, "Manolo Fortich")
+	u, _ = reg("f2@x.com", models.RoleFarmer, noTenant)
 	if !u.TenantID.IsZero() {
-		t.Errorf("unknown place got tenant %v", u.TenantID)
-	}
-	// Old accounts without a province still resolve when the place is unambiguous.
-	u, _ = reg("f3@x.com", models.RoleFarmer, "", "Valencia")
-	if u.TenantID != e.tenantB.ID {
-		t.Errorf("province-less registration tenant = %v", u.TenantID)
+		t.Errorf("a place with no tenant got tenant %v", u.TenantID)
 	}
 	// A cancelled tenant no longer takes new members.
 	if _, err := e.tsvc.SetTenantStatus(e.ctx, e.super.ID.Hex(), e.tenantB.ID.Hex(), models.TenantStatusRequest{Status: models.TenantCancelled}); err != nil {
 		t.Fatal(err)
 	}
-	if u, _ = reg("f4@x.com", models.RoleFarmer, province, "Valencia"); !u.TenantID.IsZero() {
+	if u, _ = reg("f4@x.com", models.RoleFarmer, e.tenantB.MunicipalityCode); !u.TenantID.IsZero() {
 		t.Error("cancelled tenant took a registration")
 	}
 }
@@ -696,13 +696,6 @@ func TestAuditIsTenantScoped(t *testing.T) {
 	e.audit.Log(e.ctx, e.staffA, models.AuditEntry{Action: models.AuditProgramCreate, TargetLabel: "A"})
 	e.audit.Log(e.ctx, e.staffB, models.AuditEntry{Action: models.AuditProgramCreate, TargetLabel: "B"})
 	e.audit.Log(e.ctx, e.super, models.AuditEntry{Action: models.AuditTenantStatus, TargetLabel: "platform-level"})
-	// An entry written before tenants existed (no tenant ID) is still visible to the tenant of that place.
-	if _, err := e.db.Collection("audit_logs").InsertOne(e.ctx, bson.M{"ts": time.Now(), "actor_name": "old", "actor_role": "lgu_staff", "action": "program.create", "outcome": "success", "target_label": "legacy-A", "region": region, "province": province, "municipality": "Malaybalay"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.db.Collection("audit_logs").InsertOne(e.ctx, bson.M{"ts": time.Now(), "actor_name": "old", "actor_role": "lgu_staff", "action": "program.create", "outcome": "success", "target_label": "legacy-B", "region": region, "province": province, "municipality": "Valencia"}); err != nil {
-		t.Fatal(err)
-	}
 	labels := func(es []models.AuditEntry) map[string]bool {
 		m := map[string]bool{}
 		for _, x := range es {
@@ -712,7 +705,7 @@ func TestAuditIsTenantScoped(t *testing.T) {
 	}
 	for _, u := range []*models.User{adminA, viewer} {
 		m := labels(e.list(u, models.AuditQuery{TenantID: e.tenantB.ID.Hex(), Municipality: "Valencia"})) // parameters cannot widen
-		if !m["A"] || !m["legacy-A"] || m["B"] || m["legacy-B"] || m["platform-level"] {
+		if !m["A"] || m["B"] || m["platform-level"] {
 			t.Errorf("%s sees %v", u.Email, m)
 		}
 	}
@@ -728,7 +721,7 @@ func TestAuditIsTenantScoped(t *testing.T) {
 		t.Errorf("platform admin tenant filter: %v", m)
 	}
 	m = labels(e.list(e.super, models.AuditQuery{TenantID: "none"}))
-	if m["A"] || m["B"] || !m["legacy-A"] {
+	if m["A"] || m["B"] || !m["platform-level"] {
 		t.Errorf("platform admin 'none' filter: %v", m)
 	}
 	if _, err := e.audit.List(e.ctx, e.super.ID.Hex(), models.AuditQuery{TenantID: "zzz"}); err == nil {
@@ -833,21 +826,31 @@ func TestDashboardIsTenantScoped(t *testing.T) {
 	an := NewAnalyticsService(newAnalyticsRepo(e), e.users)
 	e.place(e.mk("fa3@x.com", "F3", models.RoleFarmer, models.StatusApproved, region, province, "Malaybalay"), e.tenantA, nil)
 
-	a, err := an.GetLGUDashboardSummary(e.ctx, e.staffA.ID.Hex(), "Region IV", "Imus", "", "")
-	if err != nil || a.TotalRegisteredFarmers != 2 || a.Municipality != "Malaybalay" { // farmerA + fa3; the request's municipality is ignored
+	a, err := an.GetLGUDashboardSummary(e.ctx, e.staffA.ID.Hex(), "Region IV", "", codesOf(psgc.MustDefault().Match("Region IV-A - CALABARZON", "Cavite", "Imus", "").Location).MunicipalityCode, "", "")
+	if err != nil || a.TotalRegisteredFarmers != 2 || a.Municipality != "City of Malaybalay" { // farmerA + fa3; the request's municipality is ignored
 		t.Errorf("tenant A dashboard: %v %+v", err, a)
 	}
-	b, _ := an.GetLGUDashboardSummary(e.ctx, e.staffB.ID.Hex(), "", "", "", "")
+	b, _ := an.GetLGUDashboardSummary(e.ctx, e.staffB.ID.Hex(), "", "", "", "", "")
 	if b.TotalRegisteredFarmers != 1 {
 		t.Errorf("tenant B dashboard farmers = %d", b.TotalRegisteredFarmers)
 	}
-	if all, err := an.GetLGUDashboardSummary(e.ctx, e.super.ID.Hex(), "", "", "", ""); err != nil || all.TotalRegisteredFarmers != 3 {
+	if all, err := an.GetLGUDashboardSummary(e.ctx, e.super.ID.Hex(), "", "", "", "", ""); err != nil || all.TotalRegisteredFarmers != 3 {
 		t.Errorf("platform dashboard: %v %+v", err, all)
 	}
-	if _, err := an.GetLGUDashboardSummary(e.ctx, e.farmerA.ID.Hex(), "", "", "", ""); err != ErrForbidden {
+	// The Platform Admin may narrow the view by place code (never by spelling); an unknown place shows nothing.
+	if byTown, err := an.GetLGUDashboardSummary(e.ctx, e.super.ID.Hex(), "", "", e.tenantA.MunicipalityCode, "", ""); err != nil || byTown.TotalRegisteredFarmers != 2 || byTown.Municipality != "City of Malaybalay" {
+		t.Errorf("platform dashboard by town: %v %+v", err, byTown)
+	}
+	if byRegion, err := an.GetLGUDashboardSummary(e.ctx, e.super.ID.Hex(), "", "1000000000", "", "", ""); err != nil || byRegion.TotalRegisteredFarmers != 3 {
+		t.Errorf("platform dashboard by region: %v %+v", err, byRegion)
+	}
+	if none, err := an.GetLGUDashboardSummary(e.ctx, e.super.ID.Hex(), "", "", "9999999999", "", ""); err != nil || none.TotalRegisteredFarmers != 0 {
+		t.Errorf("platform dashboard, unknown town: %v %+v", err, none)
+	}
+	if _, err := an.GetLGUDashboardSummary(e.ctx, e.farmerA.ID.Hex(), "", "", "", "", ""); err != ErrForbidden {
 		t.Errorf("farmer dashboard: %v", err)
 	}
-	if _, err := an.GetLGUDashboardSummary(e.ctx, e.noRegion.ID.Hex(), "", "", "", ""); err != ErrForbidden {
+	if _, err := an.GetLGUDashboardSummary(e.ctx, e.noRegion.ID.Hex(), "", "", "", "", ""); err != ErrForbidden {
 		t.Errorf("tenantless staff dashboard: %v", err)
 	}
 }
@@ -856,84 +859,20 @@ func TestProfileLocationFollowsTenantOnlyBeforeApproval(t *testing.T) {
 	e := newAuditEnv(t)
 	// Pending member corrects their town: their tenant follows.
 	m := e.place(e.mk("pm@x.com", "Pam", models.RoleBuyer, models.StatusPending, region, province, "Malaybalay"), e.tenantA, nil)
-	valencia := "Valencia"
-	got, err := e.usrs.UpdateProfile(e.ctx, m.ID.Hex(), models.UpdateProfileRequest{Municipality: &valencia})
+	valencia := e.tenantB.MunicipalityCode
+	got, err := e.usrs.UpdateProfile(e.ctx, m.ID.Hex(), models.UpdateProfileRequest{LocationCode: &valencia})
 	if err != nil || got.TenantID != e.tenantB.ID {
 		t.Fatalf("pending member move: %v tenant=%v", err, got.TenantID)
 	}
-	nowhere := "Nowhere"
-	if got, _ = e.usrs.UpdateProfile(e.ctx, m.ID.Hex(), models.UpdateProfileRequest{Municipality: &nowhere}); !got.TenantID.IsZero() {
+	noTenant, _ := cityCode(t, bukidnon, "Manolo Fortich")
+	if got, _ = e.usrs.UpdateProfile(e.ctx, m.ID.Hex(), models.UpdateProfileRequest{LocationCode: &noTenant}); !got.TenantID.IsZero() {
 		t.Error("tenant kept after moving to a place with no tenant")
 	}
 	// Approved members and staff cannot move themselves.
 	for _, u := range []*models.User{e.approve(e.farmerA), e.staffA, e.adminOf(e.tenantA, "ta@x.com")} {
-		if got, _ := e.usrs.UpdateProfile(e.ctx, u.ID.Hex(), models.UpdateProfileRequest{Municipality: &valencia}); got.Municipality == "Valencia" || got.TenantID != e.tenantA.ID {
-			t.Errorf("%s moved themselves: %s / %v", u.Email, got.Municipality, got.TenantID)
+		if got, _ := e.usrs.UpdateProfile(e.ctx, u.ID.Hex(), models.UpdateProfileRequest{LocationCode: &valencia}); got.MunicipalityCode == valencia || got.TenantID != e.tenantA.ID {
+			t.Errorf("%s moved themselves: %s / %v", u.Email, got.MunicipalityCode, got.TenantID)
 		}
-	}
-}
-
-func TestMigrateToTenants(t *testing.T) {
-	e := newAuditEnv(t)
-	// A pre-tenant world: three staff in Quezon (oldest becomes admin), a farmer, a program, an application and a price.
-	q1 := e.mk("q1@x.com", "Q1", models.RoleLGUStaff, models.StatusApproved, region, province, "Quezon")
-	time.Sleep(5 * time.Millisecond)
-	q2 := e.mk("q2@x.com", "Q2", models.RoleLGUStaff, models.StatusApproved, region, province, "Quezon")
-	q3 := e.mk("q3@x.com", "Q3", models.RoleLGUStaff, models.StatusPending, region, province, "Quezon")
-	farmer := e.mk("qf@x.com", "QF", models.RoleFarmer, models.StatusApproved, region, province, "Quezon")
-	stray := e.mk("stray@x.com", "St", models.RoleFarmer, models.StatusApproved, "Region IV", "Cavite", "Imus")
-	// Pre-tenant records: staff of an existing tenant created before; staff A / B already carry tenants.
-	prog := &models.Program{Title: "Old", Description: "d", Municipality: "Quezon", Province: province, Region: region, CreatedBy: q1.ID, Status: models.ProgramStatusOpen}
-	if _, err := e.db.Collection("government_programs").InsertOne(e.ctx, prog); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.db.Collection("program_applications").InsertOne(e.ctx, bson.M{"program_id": bson.NewObjectID(), "farmer_id": farmer.ID, "status": "submitted"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.db.Collection("market_prices").InsertOne(e.ctx, bson.M{"crop_name": "Corn", "recorded_by": q2.ID, "price": 1}); err != nil {
-		t.Fatal(err)
-	}
-	e.tsvc.SetBackfillRepos(newProgRepo(e), newPriceRepo(e))
-
-	rep, err := e.tsvc.MigrateToTenants(e.ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Three admins: Quezon's oldest staff, and the oldest staff of the env's tenants A and B, which had none.
-	if rep.TenantsCreated != 1 || rep.StaffAttached != 3 || rep.AdminsPromoted != 3 || rep.StaffPermissionsSet != 2 || rep.MembersAttached != 1 || rep.ProgramsBackfilled != 1 || rep.ApplicationsFiled != 1 || rep.PricesBackfilled != 1 {
-		t.Errorf("report: %+v", *rep)
-	}
-	if rep.UnassignedMembers != 1 { // the Imus farmer; staff A/B etc. already had tenants
-		t.Errorf("unassigned members = %d", rep.UnassignedMembers)
-	}
-	tn, err := e.tenants.FindByLocation(e.ctx, region, province, "Quezon")
-	if err != nil || tn.Status != models.TenantActive || tn.Plan != "legacy" {
-		t.Fatalf("tenant: %v %+v", err, tn)
-	}
-	get := func(u *models.User) *models.User { got, _ := e.users.FindByID(e.ctx, u.ID); return got }
-	if g := get(q1); g.Role != models.RoleTenantAdmin || g.TenantID != tn.ID || len(g.Permissions) != 0 {
-		t.Errorf("oldest staff: %+v", g)
-	}
-	if g := get(q2); g.Role != models.RoleLGUStaff || len(g.Permissions) != len(models.PermissionPresets["full"]) || containsStr(g.Permissions, models.PermAIUse) { // migrated staff get the full preset, which never includes the AI assistant
-		t.Errorf("second staff: %+v", g)
-	}
-	if g := get(q3); g.Role != models.RoleLGUStaff || g.Status != models.StatusPending || g.TenantID != tn.ID {
-		t.Errorf("pending staff should be attached but not promoted: %+v", g)
-	}
-	if g := get(farmer); g.TenantID != tn.ID {
-		t.Error("farmer not attached")
-	}
-	if g := get(stray); !g.TenantID.IsZero() {
-		t.Error("unmatched farmer was assigned")
-	}
-	// Idempotent: nothing changes the second time.
-	again, err := e.tsvc.MigrateToTenants(e.ctx)
-	if err != nil || again.changed() {
-		t.Errorf("second run changed things: %v %+v", err, *again)
-	}
-	// Staff with no place stay locked out and are reported, not guessed.
-	if again.UnassignedStaff != 1 { // noRegion from the shared env
-		t.Errorf("unassigned staff = %d", again.UnassignedStaff)
 	}
 }
 

@@ -68,7 +68,7 @@ func (h *PriceHandler) GetLatestPrice(w http.ResponseWriter, r *http.Request) {
 func priceQuery(r *http.Request) service.PriceQuery {
 	q := r.URL.Query()
 	return service.PriceQuery{
-		CropID: q.Get("cropId"), CropName: q.Get("cropName"), TenantID: q.Get("tenantId"), Region: q.Get("region"),
+		CropID: q.Get("cropId"), CropName: q.Get("cropName"), TenantID: q.Get("tenantId"), Region: q.Get("region"), RegionCode: q.Get("regionCode"),
 		Start: q.Get("startDate"), End: q.Get("endDate"),
 	}
 }
@@ -127,7 +127,7 @@ func (h *PriceHandler) DeleteRecord(w http.ResponseWriter, r *http.Request) {
 // Reference handles GET /api/market-prices/reference: the usual price of a crop in a region (Public).
 func (h *PriceHandler) Reference(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	ref, err := h.priceService.Reference(r.Context(), q.Get("cropId"), q.Get("unit"), q.Get("region"))
+	ref, err := h.priceService.Reference(r.Context(), q.Get("cropId"), q.Get("unit"), q.Get("region"), q.Get("regionCode"))
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "invalid ") {
 			writeError(w, http.StatusBadRequest, err.Error())

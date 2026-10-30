@@ -7,15 +7,6 @@ import (
 
 //Test
 
-func TestTenantKeyIgnoresCaseAndSpacing(t *testing.T) {
-	if TenantKey(" Region X ", "Bukidnon", "Malaybalay  City") != TenantKey("region x", "BUKIDNON", "malaybalay city") {
-		t.Error("keys differ by case/spacing")
-	}
-	if TenantKey("R", "P", "A") == TenantKey("R", "Q", "A") {
-		t.Error("province must be part of the key (town names repeat)")
-	}
-}
-
 func TestEffectiveStatus(t *testing.T) {
 	now := time.Now()
 	past, future := now.Add(-time.Hour), now.Add(time.Hour)

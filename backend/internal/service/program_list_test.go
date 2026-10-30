@@ -28,7 +28,11 @@ func (e *auditEnv) approve(u *models.User) *models.User {
 
 func (e *auditEnv) listProgram(creator *models.User, region string) *models.Program {
 	e.t.Helper()
-	p, err := e.prog.CreateProgram(e.ctx, creator.ID.Hex(), models.CreateProgramRequest{Title: "Rice Subsidy", Description: "d", Type: "beneficiary_list", Region: region})
+	code := ""
+	if region != "" {
+		code = regionCodeOf("", region) // a region-wide program is published for a region's PSGC code
+	}
+	p, err := e.prog.CreateProgram(e.ctx, creator.ID.Hex(), models.CreateProgramRequest{Title: "Rice Subsidy", Description: "d", Type: "beneficiary_list", LocationCode: code})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -338,5 +342,30 @@ func TestListPublicJSONHidesInternals(t *testing.T) {
 	}
 	if !strings.Contains(s, `"fileName":"l.pdf"`) || !strings.Contains(s, `"type":"beneficiary_list"`) {
 		t.Errorf("program JSON missing public fields: %s", s)
+	}
+}
+
+// A platform program aimed at one city or municipality is read by the farmers of that place (by PSGC code), not by farmers of
+// another place in the same region, and not by a tenant's staff (it is not region-wide).
+func TestPlatformTownListIsForThatTownsFarmersOnly(t *testing.T) {
+	e := newAuditEnv(t)
+	town := e.tenantA.MunicipalityCode
+	p, err := e.prog.CreateProgram(e.ctx, e.super.ID.Hex(), models.CreateProgramRequest{Title: "Town list", Description: "d", Type: "beneficiary_list", LocationCode: town})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.upload(e.super, p, "town.pdf", pdfBytes(50)); err != nil {
+		t.Fatal(err)
+	}
+	local := e.approve(e.farmerA) // tenant A's town
+	away := e.approve(e.farmerB)  // another town of the same region
+	if _, err := e.read(local, p); err != nil {
+		t.Errorf("farmer of the town refused: %v", err)
+	}
+	if _, err := e.read(away, p); err == nil {
+		t.Error("farmer of another town read a town-level list")
+	}
+	if _, err := e.read(e.staffB, p); err == nil {
+		t.Error("another town's staff read a town-level list")
 	}
 }

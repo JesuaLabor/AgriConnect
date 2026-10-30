@@ -35,7 +35,7 @@ func (e *auditEnv) seedPrices(crop *models.Crop, reg, unit string, daysAgo int, 
 	e.t.Helper()
 	for _, p := range prices {
 		doc := bson.M{
-			"crop_id": crop.ID, "crop_name": crop.Name, "category": "Other", "unit": unit, "price": p, "region": reg,
+			"crop_id": crop.ID, "crop_name": crop.Name, "category": "Other", "unit": unit, "price": p, "region": reg, "region_code": regionCodeOf("", reg),
 			"market_location": "Seed", "recorded_at": time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, -daysAgo),
 			"tenant_id": e.tenantB.ID, "created_at": time.Now(), "updated_at": time.Now(),
 		}
@@ -166,24 +166,24 @@ func TestOutlierOnEdit(t *testing.T) {
 func TestPriceReference(t *testing.T) {
 	e := newAuditEnv(t)
 	corn := e.mkCrop("Corn")
-	ref, err := e.price.Reference(e.ctx, corn.ID.Hex(), "KG", region)
+	ref, err := e.price.Reference(e.ctx, corn.ID.Hex(), "KG", region, "")
 	if err != nil || ref.Enough || ref.Count != 0 || ref.WindowDays != 30 {
 		t.Fatalf("empty reference: %+v %v", ref, err)
 	}
 	e.seedPrices(corn, region, "kg", 3, 20, 25, 30, 31)
 	e.price.cache.Clear()
-	ref, _ = e.price.Reference(e.ctx, corn.ID.Hex(), "kg", region)
+	ref, _ = e.price.Reference(e.ctx, corn.ID.Hex(), "kg", region, "")
 	if !ref.Enough || ref.Count != 4 || ref.Median != 27.5 || ref.Low != 9.17 || ref.High != 82.5 {
 		t.Errorf("reference: %+v", ref)
 	}
 	for _, bad := range [][3]string{{"zzz", "kg", region}, {corn.ID.Hex(), "", region}, {corn.ID.Hex(), "kg", " "}} {
-		if _, err := e.price.Reference(e.ctx, bad[0], bad[1], bad[2]); err == nil || !strings.HasPrefix(err.Error(), "invalid ") {
+		if _, err := e.price.Reference(e.ctx, bad[0], bad[1], bad[2], ""); err == nil || !strings.HasPrefix(err.Error(), "invalid ") {
 			t.Errorf("bad input %v: %v", bad, err)
 		}
 	}
 	// A new record changes the cached reference.
 	e.record(e.staffA, corn, 28)
-	if ref, _ = e.price.Reference(e.ctx, corn.ID.Hex(), "kg", region); ref.Count != 5 {
+	if ref, _ = e.price.Reference(e.ctx, corn.ID.Hex(), "kg", region, ""); ref.Count != 5 {
 		t.Errorf("reference served stale after a write: %+v", ref)
 	}
 }

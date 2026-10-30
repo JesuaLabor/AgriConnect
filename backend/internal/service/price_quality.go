@@ -48,9 +48,9 @@ func median(v []float64) float64 {
 }
 
 // reference computes the usual price of a crop in a unit and region from the last outlierWindowDays days.
-func (s *PriceService) reference(ctx context.Context, cropID bson.ObjectID, unit, region string, exclude bson.ObjectID) (models.PriceReference, error) {
+func (s *PriceService) reference(ctx context.Context, cropID bson.ObjectID, unit, regionCode string, exclude bson.ObjectID) (models.PriceReference, error) {
 	ref := models.PriceReference{WindowDays: outlierWindowDays}
-	prices, err := s.priceRepo.RecentPrices(ctx, cropID, unit, region, time.Now().AddDate(0, 0, -outlierWindowDays), exclude, outlierSampleCap)
+	prices, err := s.priceRepo.RecentPrices(ctx, cropID, unit, regionCode, time.Now().AddDate(0, 0, -outlierWindowDays), exclude, outlierSampleCap)
 	if err != nil {
 		return ref, err
 	}
@@ -65,22 +65,23 @@ func (s *PriceService) reference(ctx context.Context, cropID bson.ObjectID, unit
 }
 
 // Reference is the public "usual price" for the recording form's hint.
-func (s *PriceService) Reference(ctx context.Context, cropID, unit, region string) (*models.PriceReference, error) {
+func (s *PriceService) Reference(ctx context.Context, cropID, unit, region, regionCode string) (*models.PriceReference, error) {
 	cid, err := bson.ObjectIDFromHex(cropID)
 	if err != nil {
 		return nil, errors.New("invalid crop ID")
 	}
-	unit, region = strings.ToLower(strings.TrimSpace(unit)), strings.TrimSpace(region)
-	if unit == "" || region == "" {
+	unit = strings.ToLower(strings.TrimSpace(unit))
+	rc := regionCodeOf(regionCode, region)
+	if unit == "" || rc == "" || rc == noPlace {
 		return nil, errors.New("invalid unit or region")
 	}
-	key := "price_ref_" + cropID + "|" + unit + "|" + region
+	key := "price_ref_" + cropID + "|" + unit + "|" + rc
 	if v, ok := s.cache.Get(key); ok {
 		if cached, ok := v.(*models.PriceReference); ok {
 			return cached, nil
 		}
 	}
-	ref, err := s.reference(ctx, cid, unit, region, bson.ObjectID{})
+	ref, err := s.reference(ctx, cid, unit, rc, bson.ObjectID{})
 	if err != nil {
 		return nil, err
 	}
@@ -91,11 +92,11 @@ func (s *PriceService) Reference(ctx context.Context, cropID, unit, region strin
 // checkOutlier judges a price against the usual one. It returns whether a confirmed outlier is being saved (and the
 // audit note for it), or *OutlierError when it is an outlier and was not confirmed. No judgement is made without
 // enough recent records, or for a record dated before the window (back-filling old prices).
-func (s *PriceService) checkOutlier(ctx context.Context, cropID bson.ObjectID, unit, region string, price float64, recordedAt time.Time, confirm bool, exclude bson.ObjectID) (bool, string, error) {
+func (s *PriceService) checkOutlier(ctx context.Context, cropID bson.ObjectID, unit, regionCode string, price float64, recordedAt time.Time, confirm bool, exclude bson.ObjectID) (bool, string, error) {
 	if recordedAt.Before(time.Now().AddDate(0, 0, -outlierWindowDays)) {
 		return false, "", nil
 	}
-	ref, err := s.reference(ctx, cropID, unit, region, exclude)
+	ref, err := s.reference(ctx, cropID, unit, regionCode, exclude)
 	if err != nil {
 		return false, "", err
 	}

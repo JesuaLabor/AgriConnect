@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -23,7 +24,7 @@ func NewAnalyticsService(analyticsRepo *repository.AnalyticsRepository, userRepo
 // GetLGUDashboardSummary computes overview statistics for LGU offices. A tenant's team always gets its own
 // tenant's figures (the filters in the request are ignored); the Platform Admin gets the platform-wide view
 // and may filter by region or municipality.
-func (s *AnalyticsService) GetLGUDashboardSummary(ctx context.Context, actorID, region, municipality, startDateStr, endDateStr string) (*models.LGUDashboardSummary, error) {
+func (s *AnalyticsService) GetLGUDashboardSummary(ctx context.Context, actorID, region, regionCode, municipalityCode, startDateStr, endDateStr string) (*models.LGUDashboardSummary, error) {
 	oid, err := bson.ObjectIDFromHex(actorID)
 	if err != nil {
 		return nil, errors.New("invalid requester ID")
@@ -50,7 +51,8 @@ func (s *AnalyticsService) GetLGUDashboardSummary(ctx context.Context, actorID, 
 		for i := range farmers {
 			farmerIDs = append(farmerIDs, farmers[i].ID)
 		}
-		region, municipality = actor.Region, actor.Municipality
+		regionCode, municipalityCode = actor.RegionCode, actor.MunicipalityCode
+		region = ""
 	default:
 		return nil, ErrForbidden
 	}
@@ -69,5 +71,18 @@ func (s *AnalyticsService) GetLGUDashboardSummary(ctx context.Context, actorID, 
 		}
 	}
 
-	return s.analyticsRepo.GetLGUDashboardSummary(ctx, region, municipality, startDate, endDate, farmerIDs)
+	rc, mc := regionCodeOf(regionCode, region), municipalityCodeOf(municipalityCode)
+	summary, err := s.analyticsRepo.GetLGUDashboardSummary(ctx, rc, mc, startDate, endDate, farmerIDs)
+	if err != nil {
+		return nil, err
+	}
+	// The names shown with the figures come from the codes that were used.
+	if mc != "" && mc != noPlace {
+		if l, err := locate(mc); err == nil {
+			summary.Region, summary.Municipality = l.Region, l.Municipality
+		}
+	} else if rc != "" && rc != noPlace {
+		summary.Region = psgc.RegionLabel(rc)
+	}
+	return summary, nil
 }

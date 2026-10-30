@@ -56,11 +56,10 @@ type User struct {
 	Province     string        `bson:"province,omitempty"     json:"province,omitempty"`
 	Municipality string        `bson:"municipality,omitempty" json:"municipality,omitempty"`
 	Barangay     string        `bson:"barangay,omitempty"     json:"barangay,omitempty"`
-	// PlaceCodes are the PSGC codes of the place above; PlaceLegacy holds the names before they were matched.
-	PlaceCodes  `bson:",inline"`
-	PlaceLegacy *LegacyPlace `bson:"place_legacy,omitempty" json:"-"`
-	Address     string       `bson:"address,omitempty"      json:"address,omitempty"`
-	PhotoURL    string       `bson:"photo_url,omitempty"     json:"photoUrl,omitempty"`
+	// PlaceCodes are the PSGC codes of the place above.
+	PlaceCodes `bson:",inline"`
+	Address    string `bson:"address,omitempty"      json:"address,omitempty"`
+	PhotoURL   string `bson:"photo_url,omitempty"     json:"photoUrl,omitempty"`
 	// Profile is what the member wrote about themselves for the community profile page (see PublicProfile for what others see).
 	Profile *UserProfile `bson:"profile,omitempty" json:"-"`
 	// Payment & Payout receiving accounts

@@ -29,4 +29,4 @@ AgriConnect connects a municipality or city (an LGU) with its farmers, buyers an
 ## For the Platform Admin
 - The Platform Admin can also use AgriBot. Connect your own AI provider in Settings, "AgriBot" (it is separate from any municipality's connection), test it, then switch it on.
 - It can look up the platform overview (municipalities by status, trials ending, staff and member counts, price records, queues, billing totals) and the list of municipalities with their plan and counts. It does not see names, emails or phone numbers, and it never reads a municipality's own conversations.
-- Platform pages it can open or guide you to: Municipalities, Billing (plans and statements), Crop Catalog, Unmatched Places, Staff & Approvals, and the platform Audit Trail. It cannot change anything itself.
+- Platform pages it can open or guide you to: Municipalities, Billing (plans and statements), Crop Catalog, Staff & Approvals, and the platform Audit Trail. It cannot change anything itself.

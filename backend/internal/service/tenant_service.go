@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
-	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -32,9 +31,6 @@ type TenantService struct {
 	users   *repository.UserRepository
 	invites *InviteService
 	audit   *AuditService
-
-	progRepo  *repository.ProgramRepository // optional; only the startup migration needs them
-	priceRepo *repository.PriceRepository
 }
 
 // NewTenantService creates a TenantService.
@@ -118,13 +114,9 @@ func (s *TenantService) summary(ctx context.Context, t *models.Tenant) (models.T
 // attachMembers links farmers, buyers and suppliers that registered for this place before the tenant existed.
 func (s *TenantService) attachMembers(ctx context.Context, t *models.Tenant) (int64, error) {
 	filter := bson.M{
-		"tenant_id":    bson.M{"$exists": false},
-		"role":         bson.M{"$in": []models.Role{models.RoleFarmer, models.RoleBuyer, models.RoleSupplier}},
-		"region":       ciEq(strings.TrimSpace(t.Region)),
-		"municipality": ciEq(strings.TrimSpace(t.Municipality)),
-	}
-	if p := strings.TrimSpace(t.Province); p != "" {
-		filter["province"] = ciEq(p)
+		"tenant_id":         bson.M{"$exists": false},
+		"role":              bson.M{"$in": []models.Role{models.RoleFarmer, models.RoleBuyer, models.RoleSupplier}},
+		"municipality_code": t.MunicipalityCode,
 	}
 	return s.users.UpdateMany(ctx, filter, bson.M{"tenant_id": t.ID})
 }
@@ -150,29 +142,18 @@ func (s *TenantService) CreateTenant(ctx context.Context, actorID string, req mo
 	}
 
 	name := clean(req.Name, 120)
-	region, province, muni := clean(req.Region, 100), clean(req.Province, 100), clean(req.Municipality, 100)
-	var codes models.PlaceCodes
-	if req.LocationCode != "" {
-		// A place chosen from the PSGC list: official names and codes, one tenant per city or municipality code.
-		loc, err := locate(req.LocationCode)
-		if err != nil {
-			return nil, err
-		}
-		if loc.MunicipalityCode == "" {
-			return nil, errors.New("choose the city or municipality, not only the region or province")
-		}
-		region, province, muni = loc.Region, loc.Province, loc.Municipality
-		codes = models.PlaceCodes{RegionCode: loc.RegionCode, ProvinceCode: loc.ProvinceCode, MunicipalityCode: loc.MunicipalityCode}
-	} else if m := psgc.MustDefault().Match(region, province, muni, ""); m.MunicipalityCode != "" {
-		// Names typed by hand that match one PSGC place still get its code, so the same place cannot be added twice
-		// under two spellings.
-		codes = models.PlaceCodes{RegionCode: m.RegionCode, ProvinceCode: m.ProvinceCode, MunicipalityCode: m.MunicipalityCode}
+	// The place is always chosen from the PSGC list: official names and codes, one tenant per city or municipality code.
+	loc, err := locate(req.LocationCode)
+	if err != nil {
+		return nil, err
 	}
+	if loc.MunicipalityCode == "" {
+		return nil, errors.New("choose the city or municipality, not only the region or province")
+	}
+	region, province, muni := loc.Region, loc.Province, loc.Municipality
+	codes := models.PlaceCodes{RegionCode: loc.RegionCode, ProvinceCode: loc.ProvinceCode, MunicipalityCode: loc.MunicipalityCode}
 	if name == "" {
 		return nil, errors.New("tenant name is required")
-	}
-	if region == "" || muni == "" {
-		return nil, errors.New("region and municipality/city are required")
 	}
 	typ := req.Type
 	if typ == "" {
@@ -402,7 +383,8 @@ func newInvitedUser(t *models.Tenant, role models.Role, email, first, last, bara
 		FirstName: first, LastName: last, Position: position,
 		// The tenant's canonical place, so isolation never depends on how a person typed their town.
 		Region: t.Region, Province: t.Province, Municipality: t.Municipality, Barangay: barangay,
-		TenantID: t.ID, Status: models.StatusApproved, IsVerified: true, MustSetPassword: true, CreatedBy: createdBy,
+		PlaceCodes: models.PlaceCodes{RegionCode: t.RegionCode, ProvinceCode: t.ProvinceCode, MunicipalityCode: t.MunicipalityCode},
+		TenantID:   t.ID, Status: models.StatusApproved, IsVerified: true, MustSetPassword: true, CreatedBy: createdBy,
 	}
 }
 

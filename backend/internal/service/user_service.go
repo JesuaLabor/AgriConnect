@@ -134,25 +134,8 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 		for k, v := range locationUpdate(loc) {
 			update[k] = v
 		}
-	} else if !isLocationLocked {
-		if req.Region != nil || req.Province != nil || req.Municipality != nil || req.Barangay != nil {
-			for k, v := range staleCodes() {
-				update[k] = v
-			}
-		}
-		if req.Region != nil {
-			update["region"] = *req.Region
-		}
-		if req.Province != nil {
-			update["province"] = *req.Province
-		}
-		if req.Municipality != nil {
-			update["municipality"] = *req.Municipality
-		}
-		if req.Barangay != nil {
-			update["barangay"] = *req.Barangay
-		}
 	}
+	// A place is only ever changed by choosing it from the PSGC list (locationCode); free-text place fields are ignored.
 
 	if req.Address != nil {
 		update["address"] = *req.Address
@@ -198,12 +181,10 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 	}
 
 	// A pending member who corrected their place belongs to that place's tenant (or to none).
-	_, r := update["region"]
-	_, p := update["province"]
-	_, m := update["municipality"]
-	if s.tenants != nil && (r || p || m) && !models.IsStaffRole(existingUser.Role) && existingUser.Role != models.RoleSuperAdmin {
+	_, moved := update["municipality_code"]
+	if s.tenants != nil && moved && !models.IsStaffRole(existingUser.Role) && existingUser.Role != models.RoleSuperAdmin {
 		if u, err := s.repo.FindByID(ctx, oid); err == nil {
-			if t, err := s.tenants.FindByLocation(ctx, u.Region, u.Province, u.Municipality); err == nil {
+			if t, err := s.tenants.FindByMunicipalityCode(ctx, u.MunicipalityCode); err == nil {
 				_ = s.repo.Update(ctx, oid, bson.M{"tenant_id": t.ID})
 			} else if !u.TenantID.IsZero() {
 				_ = s.repo.Unset(ctx, oid, "tenant_id")

@@ -60,6 +60,7 @@ type CreatePriceWatchRequest struct {
 	CropID       string `json:"cropId"`
 	Unit         string `json:"unit"`
 	Region       string `json:"region"`
+	RegionCode   string `json:"regionCode"` // PSGC region code; wins over region (a name)
 	ThresholdPct int    `json:"thresholdPct"`
 	Direction    string `json:"direction"`
 }

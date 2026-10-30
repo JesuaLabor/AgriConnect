@@ -16,12 +16,12 @@ import (
 var ErrPriceNotFound = errors.New("market price record not found")
 
 type PriceFilter struct {
-	CropID    bson.ObjectID // preferred: the catalog crop
-	CropName  string        // legacy substring match on the stored name
-	TenantID  bson.ObjectID // only records recorded by this tenant
-	Region    string
-	StartDate *time.Time
-	EndDate   *time.Time
+	CropID     bson.ObjectID // preferred: the catalog crop
+	CropName   string        // legacy substring match on the stored name
+	TenantID   bson.ObjectID // only records recorded by this tenant
+	RegionCode string        // PSGC region code ("" = every region)
+	StartDate  *time.Time
+	EndDate    *time.Time
 }
 
 type PriceRepository struct {
@@ -41,10 +41,10 @@ func (r *PriceRepository) ensureIndexes() {
 	defer cancel()
 
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "crop_id", Value: 1}, {Key: "region", Value: 1}, {Key: "recorded_at", Value: -1}}},
+		{Keys: bson.D{{Key: "crop_id", Value: 1}, {Key: "region_code", Value: 1}, {Key: "recorded_at", Value: -1}}},
 		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "recorded_at", Value: -1}}},
 		{Keys: bson.D{{Key: "crop_name", Value: 1}}},
-		{Keys: bson.D{{Key: "region", Value: 1}}},
+		{Keys: bson.D{{Key: "region_code", Value: 1}}},
 		{Keys: bson.D{{Key: "recorded_at", Value: -1}}},
 	})
 }
@@ -78,8 +78,8 @@ func (r *PriceRepository) ListPriceHistory(ctx context.Context, filter PriceFilt
 	if !filter.TenantID.IsZero() {
 		query["tenant_id"] = filter.TenantID
 	}
-	if filter.Region != "" {
-		query["region"] = bson.M{"$regex": regexp.QuoteMeta(filter.Region), "$options": "i"}
+	if filter.RegionCode != "" {
+		query["region_code"] = filter.RegionCode
 	}
 
 	if filter.StartDate != nil || filter.EndDate != nil {
@@ -111,15 +111,15 @@ func (r *PriceRepository) ListPriceHistory(ctx context.Context, filter PriceFilt
 }
 
 // GetLatestPrice returns the single most recent price entry for a crop in a region.
-func (r *PriceRepository) GetLatestPrice(ctx context.Context, cropID bson.ObjectID, cropName string, region string) (*models.MarketPrice, error) {
+func (r *PriceRepository) GetLatestPrice(ctx context.Context, cropID bson.ObjectID, cropName string, regionCode string) (*models.MarketPrice, error) {
 	query := bson.M{"deleted_at": bson.M{"$exists": false}}
 	if !cropID.IsZero() {
 		query["crop_id"] = cropID
 	} else {
 		query["crop_name"] = bson.M{"$regex": "^" + regexp.QuoteMeta(cropName) + "$", "$options": "i"}
 	}
-	if region != "" {
-		query["region"] = bson.M{"$regex": regexp.QuoteMeta(region), "$options": "i"}
+	if regionCode != "" {
+		query["region_code"] = regionCode
 	}
 
 	opts := options.FindOne().SetSort(bson.D{{Key: "recorded_at", Value: -1}})
@@ -246,9 +246,9 @@ func (r *PriceRepository) AssignCrop(ctx context.Context, name string, crop *mod
 // RecentPrices returns the prices of visible records of a crop in a unit and region recorded since the given time,
 // newest first, at most limit of them. excludeID (if set) leaves one record out, so an edited record is not
 // compared with itself.
-func (r *PriceRepository) RecentPrices(ctx context.Context, cropID bson.ObjectID, unit, region string, since time.Time, excludeID bson.ObjectID, limit int64) ([]float64, error) {
+func (r *PriceRepository) RecentPrices(ctx context.Context, cropID bson.ObjectID, unit, regionCode string, since time.Time, excludeID bson.ObjectID, limit int64) ([]float64, error) {
 	q := bson.M{
-		"crop_id": cropID, "unit": unit, "region": region,
+		"crop_id": cropID, "unit": unit, "region_code": regionCode,
 		"recorded_at": bson.M{"$gte": since}, "deleted_at": bson.M{"$exists": false},
 	}
 	if !excludeID.IsZero() {
@@ -312,8 +312,8 @@ func (r *PriceRepository) ExistsSameDay(ctx context.Context, tenantID, cropID bs
 
 // LatestDayPrices returns the prices of visible records of a crop in a unit and region on the most recent day that has
 // any, with that day. Records the recorder confirmed as outliers are left out: they are flagged as unusual.
-func (r *PriceRepository) LatestDayPrices(ctx context.Context, cropID bson.ObjectID, unit, region string) ([]float64, time.Time, error) {
-	base := bson.M{"crop_id": cropID, "unit": unit, "region": region, "deleted_at": bson.M{"$exists": false}, "outlier_confirmed": bson.M{"$ne": true}}
+func (r *PriceRepository) LatestDayPrices(ctx context.Context, cropID bson.ObjectID, unit, regionCode string) ([]float64, time.Time, error) {
+	base := bson.M{"crop_id": cropID, "unit": unit, "region_code": regionCode, "deleted_at": bson.M{"$exists": false}, "outlier_confirmed": bson.M{"$ne": true}}
 	var latest struct {
 		RecordedAt time.Time `bson:"recorded_at"`
 	}

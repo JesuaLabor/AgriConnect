@@ -68,9 +68,9 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		}
 	}
 
-	region := req.Region
-	province := req.Province
-	municipality := req.Municipality
+	// The place is never taken from free text: a tenant's team gets its own place, the Platform Admin chooses one by
+	// PSGC code (locationCode) or publishes for everyone.
+	var region, province, municipality string
 	var codes models.PlaceCodes
 
 	// A tenant's team needs the programs.manage permission and is strictly scoped to its own tenant (and the
@@ -95,12 +95,6 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		}
 		region, province, municipality = loc.Region, loc.Province, loc.Municipality
 		codes = codesOf(loc)
-		codes.BarangayCode = ""
-	} else if municipality == "" && creator.Municipality != "" {
-		municipality = creator.Municipality
-		province = creator.Province
-		region = creator.Region
-		codes = creator.PlaceCodes
 		codes.BarangayCode = ""
 	}
 
@@ -143,9 +137,9 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 	return prog, nil
 }
 
-// ListPrograms fetches program listings with optional status, municipality filter, and exact match flag.
-func (s *ProgramService) ListPrograms(ctx context.Context, status, municipality string, exactMunicipality bool) ([]models.Program, error) {
-	return s.progRepo.ListPrograms(ctx, status, municipality, exactMunicipality)
+// ListPrograms fetches program listings with optional status, a city or municipality code, and an exact match flag.
+func (s *ProgramService) ListPrograms(ctx context.Context, status, municipalityCode string, exactMunicipality bool) ([]models.Program, error) {
+	return s.progRepo.ListPrograms(ctx, status, municipalityCodeOf(municipalityCode), exactMunicipality)
 }
 
 // GetProgramByID gets details of a program.
@@ -242,27 +236,27 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 		if user.TenantID != prog.TenantID {
 			return nil, fmt.Errorf("this program is exclusively for farmers in %s (your registered municipality is %s)", progMun, strings.TrimSpace(user.Municipality))
 		}
-	} else if progMun != "" && !strings.EqualFold(progMun, "all") && !strings.EqualFold(progMun, "all municipalities") {
-		farmerMun := strings.TrimSpace(user.Municipality)
-		if !strings.EqualFold(progMun, farmerMun) {
-			return nil, fmt.Errorf("this program is exclusively for farmers in %s (your registered municipality is %s)", progMun, farmerMun)
-		}
+	} else if prog.MunicipalityCode != "" && user.MunicipalityCode != prog.MunicipalityCode {
+		// A platform program aimed at one city or municipality is for the people of that place (by PSGC code, not by spelling).
+		return nil, fmt.Errorf("this program is exclusively for farmers in %s (your registered municipality is %s)", progMun, strings.TrimSpace(user.Municipality))
 	}
 
 	app := &models.ProgramApplication{
-		ProgramID:          pOID,
-		TenantID:           user.TenantID,
-		FarmerID:           fOID,
-		FarmerName:         user.FirstName + " " + user.LastName,
-		FarmerPhone:        user.Phone,
-		FarmerRegion:       user.Region,
-		FarmerProvince:     user.Province,
-		FarmerMunicipality: user.Municipality,
-		FarmSizeHectares:   req.FarmSizeHectares,
-		CropsGrown:         req.CropsGrown,
-		RSBSANumber:        req.RSBSANumber,
-		SubmittedDocs:      req.SubmittedDocs,
-		Status:             models.ApplicationStatusSubmitted,
+		ProgramID:              pOID,
+		TenantID:               user.TenantID,
+		FarmerID:               fOID,
+		FarmerName:             user.FirstName + " " + user.LastName,
+		FarmerPhone:            user.Phone,
+		FarmerRegion:           user.Region,
+		FarmerProvince:         user.Province,
+		FarmerMunicipality:     user.Municipality,
+		FarmerRegionCode:       user.RegionCode,
+		FarmerMunicipalityCode: user.MunicipalityCode,
+		FarmSizeHectares:       req.FarmSizeHectares,
+		CropsGrown:             req.CropsGrown,
+		RSBSANumber:            req.RSBSANumber,
+		SubmittedDocs:          req.SubmittedDocs,
+		Status:                 models.ApplicationStatusSubmitted,
 	}
 
 	if err := s.progRepo.CreateApplication(ctx, app); err != nil {

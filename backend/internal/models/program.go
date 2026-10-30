@@ -56,7 +56,6 @@ type Program struct {
 	Province     string        `bson:"province,omitempty"     json:"province,omitempty"`
 	Municipality string        `bson:"municipality,omitempty" json:"municipality,omitempty"`
 	PlaceCodes   `bson:",inline"`
-	PlaceLegacy  *LegacyPlace  `bson:"place_legacy,omitempty" json:"-"`
 	Deadline     time.Time     `bson:"deadline"               json:"deadline"`
 	ImageUrl     string        `bson:"image_url,omitempty"    json:"imageUrl,omitempty"`
 	Status       ProgramStatus `bson:"status"                 json:"status"` // "open" or "closed"
@@ -73,22 +72,25 @@ type ProgramApplication struct {
 	ProgramID bson.ObjectID `bson:"program_id"            json:"programId"`
 	FarmerID  bson.ObjectID `bson:"farmer_id"             json:"farmerId"`
 	// TenantID is the applicant's tenant at submission time; it decides which staff may review the application.
-	TenantID           bson.ObjectID     `bson:"tenant_id,omitempty"   json:"tenantId,omitzero"`
-	FarmerName         string            `bson:"farmer_name"           json:"farmerName"`
-	FarmerPhone        string            `bson:"farmer_phone"          json:"farmerPhone"`
-	FarmerRegion       string            `bson:"farmer_region"         json:"farmerRegion"`
-	FarmerProvince     string            `bson:"farmer_province,omitempty" json:"farmerProvince,omitempty"`
-	FarmerMunicipality string            `bson:"farmer_municipality,omitempty" json:"farmerMunicipality,omitempty"`
-	FarmSizeHectares   float64           `bson:"farm_size_hectares"    json:"farmSizeHectares"`
-	CropsGrown         []string          `bson:"crops_grown"           json:"cropsGrown"`
-	RSBSANumber        string            `bson:"rsbsa_number,omitempty" json:"rsbsaNumber,omitempty"`
-	SubmittedDocs      []string          `bson:"submitted_docs"        json:"submittedDocs"` // File paths or document titles
-	Status             ApplicationStatus `bson:"status"                json:"status"`        // "submitted", "under_review", "approved", "rejected"
-	Remarks            string            `bson:"remarks,omitempty"     json:"remarks,omitempty"`
-	ReviewedBy         *bson.ObjectID    `bson:"reviewed_by,omitempty" json:"reviewedBy,omitempty"`
-	SubmittedAt        time.Time         `bson:"submitted_at"          json:"submittedAt"`
-	CreatedAt          time.Time         `bson:"created_at"            json:"createdAt"`
-	UpdatedAt          time.Time         `bson:"updated_at"            json:"updatedAt"`
+	TenantID           bson.ObjectID `bson:"tenant_id,omitempty"   json:"tenantId,omitzero"`
+	FarmerName         string        `bson:"farmer_name"           json:"farmerName"`
+	FarmerPhone        string        `bson:"farmer_phone"          json:"farmerPhone"`
+	FarmerRegion       string        `bson:"farmer_region"         json:"farmerRegion"`
+	FarmerProvince     string        `bson:"farmer_province,omitempty" json:"farmerProvince,omitempty"`
+	FarmerMunicipality string        `bson:"farmer_municipality,omitempty" json:"farmerMunicipality,omitempty"`
+	// The applicant's PSGC codes at submission time (the platform dashboard filters by them).
+	FarmerRegionCode       string            `bson:"farmer_region_code,omitempty"       json:"-"`
+	FarmerMunicipalityCode string            `bson:"farmer_municipality_code,omitempty" json:"-"`
+	FarmSizeHectares       float64           `bson:"farm_size_hectares"    json:"farmSizeHectares"`
+	CropsGrown             []string          `bson:"crops_grown"           json:"cropsGrown"`
+	RSBSANumber            string            `bson:"rsbsa_number,omitempty" json:"rsbsaNumber,omitempty"`
+	SubmittedDocs          []string          `bson:"submitted_docs"        json:"submittedDocs"` // File paths or document titles
+	Status                 ApplicationStatus `bson:"status"                json:"status"`        // "submitted", "under_review", "approved", "rejected"
+	Remarks                string            `bson:"remarks,omitempty"     json:"remarks,omitempty"`
+	ReviewedBy             *bson.ObjectID    `bson:"reviewed_by,omitempty" json:"reviewedBy,omitempty"`
+	SubmittedAt            time.Time         `bson:"submitted_at"          json:"submittedAt"`
+	CreatedAt              time.Time         `bson:"created_at"            json:"createdAt"`
+	UpdatedAt              time.Time         `bson:"updated_at"            json:"updatedAt"`
 
 	// Populated program details when listing farmer applications
 	ProgramTitle string `bson:"-"                     json:"programTitle,omitempty"`

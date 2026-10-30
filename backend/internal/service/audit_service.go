@@ -174,28 +174,7 @@ func (s *AuditService) filterConds(ctx context.Context, requester *models.User, 
 			return nil, true, nil // no tenant: fail closed
 		}
 		// Own tenant only; the tenant comes from the stored profile, never from the request.
-		scope := []bson.M{{"tenant_id": requester.TenantID}}
-		if s.tenants != nil {
-			// Entries written before tenants existed carry no tenant ID (the trail is insert-only, so they
-			// cannot be backfilled); match them by the tenant's place instead.
-			if t, err := s.tenants.FindByID(ctx, requester.TenantID); err == nil {
-				legacy := bson.M{"tenant_id": bson.M{"$exists": false}, "region": ciEq(strings.TrimSpace(t.Region)), "municipality": ciEq(strings.TrimSpace(t.Municipality))}
-				if p := strings.TrimSpace(t.Province); p != "" {
-					legacy["province"] = ciEq(p)
-				}
-				scope = append(scope, legacy)
-				// A tenant whose place was matched to the PSGC has official names now; entries written before
-				// that carry the names the place had then.
-				if pl := t.PlaceLegacy; pl != nil && strings.TrimSpace(pl.Municipality) != "" {
-					old := bson.M{"tenant_id": bson.M{"$exists": false}, "region": ciEq(strings.TrimSpace(pl.Region)), "municipality": ciEq(strings.TrimSpace(pl.Municipality))}
-					if p := strings.TrimSpace(pl.Province); p != "" {
-						old["province"] = ciEq(p)
-					}
-					scope = append(scope, old)
-				}
-			}
-		}
-		conds = append(conds, bson.M{"$or": scope})
+		conds = append(conds, bson.M{"tenant_id": requester.TenantID})
 	default:
 		return nil, false, ErrAuditForbidden
 	}

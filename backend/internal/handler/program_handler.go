@@ -46,7 +46,7 @@ func (h *ProgramHandler) CreateProgram(w http.ResponseWriter, r *http.Request) {
 // ListPrograms handles GET /api/programs.
 func (h *ProgramHandler) ListPrograms(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
-	municipality := r.URL.Query().Get("municipality")
+	municipality := r.URL.Query().Get("municipalityCode") // a PSGC city or municipality code
 	exact := r.URL.Query().Get("exact") == "true"
 
 	programs, err := h.progService.ListPrograms(r.Context(), status, municipality, exact)

@@ -28,8 +28,8 @@ func NewPriceWatchRepository(db *mongo.Database) *PriceWatchRepository {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "user_id", Value: 1}, {Key: "crop_id", Value: 1}, {Key: "unit", Value: 1}, {Key: "region", Value: 1}}, Options: options.Index().SetUnique(true)},
-		{Keys: bson.D{{Key: "crop_id", Value: 1}, {Key: "region", Value: 1}, {Key: "unit", Value: 1}}},
+		{Keys: bson.D{{Key: "user_id", Value: 1}, {Key: "crop_id", Value: 1}, {Key: "unit", Value: 1}, {Key: "region_code", Value: 1}}, Options: options.Index().SetUnique(true)},
+		{Keys: bson.D{{Key: "crop_id", Value: 1}, {Key: "region_code", Value: 1}, {Key: "unit", Value: 1}}},
 	})
 	return r
 }
@@ -97,9 +97,9 @@ func (r *PriceWatchRepository) DeleteOwned(ctx context.Context, id, userID bson.
 	return nil
 }
 
-// FindForMarket returns the watches on a crop in a unit and region (at most limit).
-func (r *PriceWatchRepository) FindForMarket(ctx context.Context, cropID bson.ObjectID, unit, region string, limit int64) ([]models.PriceWatch, error) {
-	cur, err := r.coll.Find(ctx, bson.M{"crop_id": cropID, "unit": unit, "region": region}, options.Find().SetLimit(limit))
+// FindForMarket returns the watches on a crop in a unit and region, by PSGC region code (at most limit).
+func (r *PriceWatchRepository) FindForMarket(ctx context.Context, cropID bson.ObjectID, unit, regionCode string, limit int64) ([]models.PriceWatch, error) {
+	cur, err := r.coll.Find(ctx, bson.M{"crop_id": cropID, "unit": unit, "region_code": regionCode}, options.Find().SetLimit(limit))
 	if err != nil {
 		return nil, fmt.Errorf("find price watches: %w", err)
 	}

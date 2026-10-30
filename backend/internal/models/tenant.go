@@ -1,7 +1,6 @@
 package models
 
 import (
-	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -44,9 +43,6 @@ type Tenant struct {
 	Municipality string        `bson:"municipality"           json:"municipality"`
 	// PlaceCodes identify the place in the PSGC; one tenant may exist per municipality or city code.
 	PlaceCodes  `bson:",inline"`
-	PlaceLegacy *LegacyPlace `bson:"place_legacy,omitempty" json:"-"`
-	// Key is the lower-cased region|province|municipality tuple; a unique index keeps one tenant per place.
-	Key         string        `bson:"key"                    json:"-"`
 	Status      string        `bson:"status"                 json:"status"`
 	Plan        string        `bson:"plan,omitempty"         json:"plan,omitempty"` // display label; the plan itself is Subscription.PlanCode
 	SeatLimit   int           `bson:"seat_limit"             json:"seatLimit"`      // staff seats incl. the tenant admin; 0 = unlimited
@@ -85,12 +81,6 @@ type Subscription struct {
 
 // IsPilot reports whether the tenant is on the free pilot.
 func (s Subscription) IsPilot() bool { return s.PlanCode == PlanPilot }
-
-// TenantKey builds the unique place key for a tenant (case and surrounding spaces are ignored).
-func TenantKey(region, province, municipality string) string {
-	n := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
-	return n(region) + "|" + n(province) + "|" + n(municipality)
-}
 
 // EffectiveStatus is the status that is enforced: a trial that has ended counts as suspended.
 func (t *Tenant) EffectiveStatus(now time.Time) string {

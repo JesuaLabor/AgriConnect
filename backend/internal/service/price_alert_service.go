@@ -40,8 +40,8 @@ func NewPriceAlertService(watches *repository.PriceWatchRepository, prices *repo
 }
 
 // currentPrice is the regional price now: the median of the latest day's records (outlier-confirmed ones ignored).
-func (s *PriceAlertService) currentPrice(ctx context.Context, cropID bson.ObjectID, unit, region string) (*float64, error) {
-	prices, _, err := s.prices.LatestDayPrices(ctx, cropID, unit, region)
+func (s *PriceAlertService) currentPrice(ctx context.Context, cropID bson.ObjectID, unit, regionCode string) (*float64, error) {
+	prices, _, err := s.prices.LatestDayPrices(ctx, cropID, unit, regionCode)
 	if err != nil || len(prices) == 0 {
 		return nil, err
 	}
@@ -89,13 +89,17 @@ func (s *PriceAlertService) Follow(ctx context.Context, userID string, req model
 	if !allowed {
 		return nil, fmt.Errorf("%s is not priced per %s (use %s)", crop.Name, unit, strings.Join(crop.Units, ", "))
 	}
-	region := clean(req.Region, 100)
-	if region == "" {
-		region = u.Region
+	regionCode := regionCodeOf(req.RegionCode, clean(req.Region, 100))
+	if regionCode == "" {
+		regionCode = u.RegionCode
 	}
-	if region == "" {
+	if regionCode == "" {
 		return nil, errors.New("choose a region (or set yours in your profile)")
 	}
+	if regionCode == noPlace {
+		return nil, ErrBadLocation
+	}
+	region := psgc.RegionLabel(regionCode)
 	pct := req.ThresholdPct
 	if pct == 0 {
 		pct = models.DefaultWatchThreshold
@@ -116,13 +120,8 @@ func (s *PriceAlertService) Follow(ctx context.Context, userID string, req model
 		return nil, ErrWatchLimit
 	}
 
-	w := &models.PriceWatch{UserID: u.ID, CropID: crop.ID, Unit: unit, Region: region, ThresholdPct: pct, Direction: dir}
-	if region == u.Region {
-		w.RegionCode = u.RegionCode
-	} else {
-		w.RegionCode = psgc.MustDefault().Match(region, "", "", "").RegionCode
-	}
-	cur, err := s.currentPrice(ctx, crop.ID, unit, region)
+	w := &models.PriceWatch{UserID: u.ID, CropID: crop.ID, Unit: unit, Region: region, RegionCode: regionCode, ThresholdPct: pct, Direction: dir}
+	cur, err := s.currentPrice(ctx, crop.ID, unit, regionCode)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +151,7 @@ func (s *PriceAlertService) List(ctx context.Context, userID string) ([]models.P
 		if c, err := s.crops.FindByID(ctx, w.CropID); err == nil {
 			v.CropName, v.CropEmoji = c.Name, c.Emoji
 		}
-		v.CurrentPrice, _ = s.currentPrice(ctx, w.CropID, w.Unit, w.Region)
+		v.CurrentPrice, _ = s.currentPrice(ctx, w.CropID, w.Unit, w.RegionCode)
 		out = append(out, v)
 	}
 	return out, nil
@@ -208,15 +207,18 @@ func (s *PriceAlertService) OnPricesRecorded(prices ...*models.MarketPrice) {
 		return
 	}
 	type key struct {
-		crop         bson.ObjectID
-		unit, region string
+		crop             bson.ObjectID
+		unit, regionCode string
 	}
 	seen := map[key]bool{}
 	for _, p := range prices {
 		if p == nil || p.CropID.IsZero() {
 			continue
 		}
-		seen[key{p.CropID, p.Unit, p.Region}] = true
+		if p.RegionCode == "" {
+			continue
+		}
+		seen[key{p.CropID, p.Unit, p.RegionCode}] = true
 	}
 	for k := range seen {
 		go func(k key) {
@@ -227,7 +229,7 @@ func (s *PriceAlertService) OnPricesRecorded(prices ...*models.MarketPrice) {
 			}()
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			if err := s.Evaluate(ctx, k.crop, k.unit, k.region); err != nil {
+			if err := s.Evaluate(ctx, k.crop, k.unit, k.regionCode); err != nil {
 				log.Printf("price alert evaluation failed: %v", err)
 			}
 		}(k)
@@ -237,12 +239,13 @@ func (s *PriceAlertService) OnPricesRecorded(prices ...*models.MarketPrice) {
 // Evaluate compares the regional price of a crop with each follower's baseline and notifies those whose threshold is
 // reached. A follow without a baseline starts from the current price. The baseline move is a conditional update, so
 // concurrent evaluations (or two API instances) send each alert once.
-func (s *PriceAlertService) Evaluate(ctx context.Context, cropID bson.ObjectID, unit, region string) error {
-	cur, err := s.currentPrice(ctx, cropID, unit, region)
+func (s *PriceAlertService) Evaluate(ctx context.Context, cropID bson.ObjectID, unit, regionCode string) error {
+	region := psgc.RegionLabel(regionCode)
+	cur, err := s.currentPrice(ctx, cropID, unit, regionCode)
 	if err != nil || cur == nil {
 		return err
 	}
-	watches, err := s.watches.FindForMarket(ctx, cropID, unit, region, alertMaxFollowers)
+	watches, err := s.watches.FindForMarket(ctx, cropID, unit, regionCode, alertMaxFollowers)
 	if err != nil {
 		return err
 	}

@@ -41,7 +41,6 @@ func New(
 	priceWatchHandler *handler.PriceWatchHandler,
 	overviewHandler *handler.OverviewHandler,
 	locationHandler *handler.LocationHandler,
-	placeHandler *handler.PlaceHandler,
 	billingHandler *handler.BillingHandler,
 	exportHandler *handler.ExportHandler,
 	jobsHandler *handler.JobsHandler,
@@ -81,8 +80,6 @@ func New(
 		r.Get("/overview", overviewHandler.Get)
 		r.Get("/reports", profileHandler.ListReports)
 		r.Put("/reports/{id}/resolve", profileHandler.ResolveReport)
-		r.Get("/places/unmatched", placeHandler.ListUnmatched)
-		r.Post("/places/assign", placeHandler.Assign)
 		r.Get("/tenants", tenantHandler.ListTenants)
 		r.Post("/tenants", tenantHandler.CreateTenant)
 		r.Get("/tenants/{id}", tenantHandler.GetTenant)

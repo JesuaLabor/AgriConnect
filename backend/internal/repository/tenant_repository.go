@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
-	"strings"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -31,7 +29,6 @@ func NewTenantRepository(db *mongo.Database) *TenantRepository {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "key", Value: 1}}, Options: options.Index().SetUnique(true)},
 		{Keys: bson.D{{Key: "status", Value: 1}}},
 		// One tenant per PSGC municipality or city, whatever its name is spelled like (tenants without a code are exempt).
 		{Keys: bson.D{{Key: "municipality_code", Value: 1}}, Options: options.Index().SetUnique(true).
@@ -40,11 +37,10 @@ func NewTenantRepository(db *mongo.Database) *TenantRepository {
 	return r
 }
 
-// Create inserts a tenant; the unique key index rejects a second tenant for the same place.
+// Create inserts a tenant; the unique municipality-code index rejects a second tenant for the same city or municipality.
 func (r *TenantRepository) Create(ctx context.Context, t *models.Tenant) error {
 	now := time.Now()
 	t.CreatedAt, t.UpdatedAt = now, now
-	t.Key = models.TenantKey(t.Region, t.Province, t.Municipality)
 	res, err := r.coll.InsertOne(ctx, t)
 	if err != nil {
 		if mongo.IsDuplicateKeyError(err) {
@@ -68,44 +64,6 @@ func (r *TenantRepository) FindByID(ctx context.Context, id bson.ObjectID) (*mod
 		return nil, fmt.Errorf("find tenant: %w", err)
 	}
 	return &t, nil
-}
-
-// FindByLocation resolves the tenant of a place. An exact region|province|municipality match wins; when the
-// caller has no province (older accounts), a region+municipality match is accepted only if it is unambiguous.
-// Cancelled tenants are ignored.
-func (r *TenantRepository) FindByLocation(ctx context.Context, region, province, municipality string) (*models.Tenant, error) {
-	if strings.TrimSpace(region) == "" || strings.TrimSpace(municipality) == "" {
-		return nil, ErrTenantNotFound
-	}
-	live := bson.M{"status": bson.M{"$ne": models.TenantCancelled}}
-	var t models.Tenant
-	exact := bson.M{"key": models.TenantKey(region, province, municipality), "status": live["status"]}
-	err := r.coll.FindOne(ctx, exact).Decode(&t)
-	if err == nil {
-		return &t, nil
-	}
-	if !errors.Is(err, mongo.ErrNoDocuments) {
-		return nil, fmt.Errorf("find tenant by location: %w", err)
-	}
-	if strings.TrimSpace(province) != "" {
-		return nil, ErrTenantNotFound
-	}
-	prefix := models.TenantKey(region, "", municipality)
-	parts := strings.SplitN(prefix, "|", 3)
-	re := "^" + regexp.QuoteMeta(parts[0]) + `\|[^|]*\|` + regexp.QuoteMeta(parts[2]) + "$"
-	cur, err := r.coll.Find(ctx, bson.M{"key": bson.M{"$regex": re}, "status": live["status"]}, options.Find().SetLimit(2))
-	if err != nil {
-		return nil, fmt.Errorf("find tenant by location: %w", err)
-	}
-	defer cur.Close(ctx)
-	var found []models.Tenant
-	if err := cur.All(ctx, &found); err != nil {
-		return nil, fmt.Errorf("decode tenants: %w", err)
-	}
-	if len(found) != 1 {
-		return nil, ErrTenantNotFound
-	}
-	return &found[0], nil
 }
 
 // List returns every tenant ordered by name.
@@ -135,13 +93,13 @@ func (r *TenantRepository) Update(ctx context.Context, id bson.ObjectID, set bso
 	return nil
 }
 
-// FindByMunicipalityCode looks a tenant up by the PSGC code of its city or municipality.
+// FindByMunicipalityCode looks a tenant up by the PSGC code of its city or municipality. A cancelled tenant takes no new members, so it is ignored.
 func (r *TenantRepository) FindByMunicipalityCode(ctx context.Context, code string) (*models.Tenant, error) {
 	if code == "" {
 		return nil, ErrTenantNotFound
 	}
 	var t models.Tenant
-	if err := r.coll.FindOne(ctx, bson.M{"municipality_code": code}).Decode(&t); err != nil {
+	if err := r.coll.FindOne(ctx, bson.M{"municipality_code": code, "status": bson.M{"$ne": models.TenantCancelled}}).Decode(&t); err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, ErrTenantNotFound
 		}
