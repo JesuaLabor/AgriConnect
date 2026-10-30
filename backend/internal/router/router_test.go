@@ -303,3 +303,20 @@ func TestAIRoutesAccessControl(t *testing.T) {
 		}
 	}
 }
+
+// Shopping is for farmers and buyers only: the Platform Admin, the municipality's team and suppliers are refused
+// before any handler runs.
+func TestOnlyFarmersAndBuyersMayPlaceOrders(t *testing.T) {
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	for _, path := range []string{"/api/produce/transactions", "/api/supply/orders"} {
+		for _, role := range []string{"super_admin", "tenant_admin", "lgu_staff", "supplier"} {
+			req := httptest.NewRequest("POST", path, nil)
+			req.Header.Set("Authorization", "Bearer "+token(t, role))
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Errorf("%s %s: %d, want 403", role, path, rec.Code)
+			}
+		}
+	}
+}

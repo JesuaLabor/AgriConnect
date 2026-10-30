@@ -476,7 +476,7 @@ export const SupplyCartPage: React.FC = () => {
         return;
       }
 
-      if (user?.role !== 'farmer' && user?.role !== 'buyer' && user?.role !== 'super_admin') {
+      if (user?.role !== 'farmer' && user?.role !== 'buyer') {
         toastError('Restricted', 'Only registered Farmers or Buyers can place supply orders.');
         return;
       }
@@ -517,7 +517,7 @@ export const SupplyCartPage: React.FC = () => {
   const currentTotalAmount = activeTab === 'supplies' ? supplyTotalAmount : produceTotalAmount;
   const currentSelectedCount = activeTab === 'supplies' ? selectedSupplyItems.length : selectedProduceItems.length;
 
-  const isPurchaser = user?.role === 'farmer' || user?.role === 'buyer' || user?.role === 'super_admin';
+  const isPurchaser = user?.role === 'farmer' || user?.role === 'buyer';
 
   if (user && !isPurchaser) {
     return (

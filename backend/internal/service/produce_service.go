@@ -227,6 +227,9 @@ func (s *ProduceService) InitiateTransaction(ctx context.Context, buyerID string
 	if err != nil {
 		return nil, fmt.Errorf("fetch buyer: %w", err)
 	}
+	if !canBuy(buyer) {
+		return nil, ErrForbidden
+	}
 
 	listing, err := s.produceRepo.GetListingByID(ctx, lOID)
 	if err != nil {

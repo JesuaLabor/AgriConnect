@@ -39,3 +39,14 @@ func authorize(actor *models.User, tenantID bson.ObjectID, perm string) error {
 func isMemberRole(r models.Role) bool {
 	return r == models.RoleFarmer || r == models.RoleBuyer || r == models.RoleSupplier
 }
+
+// canBuy: only farmers and buyers shop in the marketplace. The Platform Admin, the municipality's team and suppliers
+// regulate or sell, so they never buy, add to cart or open a chat about a listing.
+func canBuy(u *models.User) bool {
+	return u != nil && (u.Role == models.RoleFarmer || u.Role == models.RoleBuyer)
+}
+
+// isGovernanceRole is true for the Platform Admin, a tenant admin and LGU staff.
+func isGovernanceRole(r models.Role) bool {
+	return r == models.RoleSuperAdmin || r == models.RoleTenantAdmin || r == models.RoleLGUStaff
+}

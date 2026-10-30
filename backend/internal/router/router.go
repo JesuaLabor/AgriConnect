@@ -228,7 +228,7 @@ func New(
 			r.With(middleware.RequireRole(models.RoleFarmer)).Put("/listings/{id}", produceHandler.UpdateListing)
 			r.With(middleware.RequireRole(models.RoleFarmer)).Delete("/listings/{id}", produceHandler.DeleteListing)
 
-			r.With(middleware.RequireRole(models.RoleBuyer, models.RoleFarmer, models.RoleSuperAdmin)).Post("/transactions", produceHandler.InitiateTransaction)
+			r.With(middleware.RequireRole(models.RoleBuyer, models.RoleFarmer)).Post("/transactions", produceHandler.InitiateTransaction)
 
 			r.Get("/transactions", produceHandler.ListTransactions)
 			r.Put("/transactions/{id}/status", produceHandler.UpdateTransactionStatus)
@@ -248,7 +248,7 @@ func New(
 			r.With(middleware.RequireRole(models.RoleSupplier)).Put("/products/{id}", supplyHandler.UpdateProduct)
 			r.With(middleware.RequireRole(models.RoleSupplier)).Delete("/products/{id}", supplyHandler.DeleteProduct)
 
-			r.With(middleware.RequireRole(models.RoleFarmer, models.RoleBuyer, models.RoleSuperAdmin)).Post("/orders", supplyHandler.CreateOrder)
+			r.With(middleware.RequireRole(models.RoleFarmer, models.RoleBuyer)).Post("/orders", supplyHandler.CreateOrder)
 
 			r.Get("/orders", supplyHandler.ListOrders)
 			r.Put("/orders/{id}/status", supplyHandler.UpdateOrderStatus)

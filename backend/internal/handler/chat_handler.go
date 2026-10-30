@@ -40,6 +40,10 @@ func (h *ChatHandler) CreateConversation(w http.ResponseWriter, r *http.Request)
 
 	conv, err := h.chatService.FindOrCreateConversation(r.Context(), userID, req.RecipientID, req.Context, req.InitialMessage)
 	if err != nil {
+		if errors.Is(err, service.ErrMarketChat) {
+			writeError(w, http.StatusForbidden, err.Error())
+			return
+		}
 		if errors.Is(err, service.ErrSelfChat) {
 			writeError(w, http.StatusBadRequest, "cannot chat with yourself")
 			return
@@ -136,6 +140,10 @@ func (h *ChatHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, service.ErrNotParticipant) {
 			writeError(w, http.StatusForbidden, "unauthorized")
+			return
+		}
+		if errors.Is(err, service.ErrMarketChat) {
+			writeError(w, http.StatusForbidden, err.Error())
 			return
 		}
 		writeError(w, http.StatusInternalServerError, err.Error())

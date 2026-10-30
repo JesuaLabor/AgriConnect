@@ -220,6 +220,9 @@ func (s *SupplyService) CreateOrder(ctx context.Context, buyerID string, req mod
 	if err != nil {
 		return nil, fmt.Errorf("fetch buyer: %w", err)
 	}
+	if !canBuy(buyer) {
+		return nil, ErrForbidden
+	}
 
 	if len(req.Items) == 0 {
 		return nil, errors.New("order must contain at least one item")

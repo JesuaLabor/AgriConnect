@@ -14,6 +14,8 @@ import (
 var (
 	ErrSelfChat       = errors.New("cannot chat with yourself")
 	ErrNotParticipant = errors.New("unauthorized: not a participant in this conversation")
+	// ErrMarketChat: governance accounts do not contact sellers about a listing or an order.
+	ErrMarketChat = errors.New("Platform and municipality accounts cannot start a chat about a marketplace listing")
 )
 
 type ChatService struct {
@@ -65,6 +67,10 @@ func (s *ChatService) FindOrCreateConversation(
 	recipientUser, err := s.userRepo.FindByID(ctx, recipientUID)
 	if err != nil {
 		return nil, fmt.Errorf("lookup recipient user: %w", err)
+	}
+
+	if isGovernanceRole(currentUser.Role) && chatCtx != nil && chatCtx.Type != "" && chatCtx.Type != models.ChatContextGeneral {
+		return nil, ErrMarketChat
 	}
 
 	currentUserName := strings.TrimSpace(currentUser.FirstName + " " + currentUser.LastName)
@@ -304,6 +310,10 @@ func (s *ChatService) SendMessage(
 	senderUser, err := s.userRepo.FindByID(ctx, senderUID)
 	if err != nil {
 		return nil, fmt.Errorf("find sender user: %w", err)
+	}
+
+	if productCard != nil && isGovernanceRole(senderUser.Role) {
+		return nil, ErrMarketChat
 	}
 
 	senderName := strings.TrimSpace(senderUser.FirstName + " " + senderUser.LastName)
