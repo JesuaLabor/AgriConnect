@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/middleware"
@@ -42,7 +43,11 @@ func (h *CommunityHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 	category := r.URL.Query().Get("category")
 	currentUserID := middleware.GetUserID(r.Context())
 
-	posts, err := h.commService.ListPosts(r.Context(), category, currentUserID)
+	posts, err := h.commService.ListPostsFor(r.Context(), category, currentUserID, r.URL.Query().Get("following") == "true")
+	if errors.Is(err, service.ErrSignInToFilter) {
+		writeError(w, http.StatusUnauthorized, err.Error())
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch community posts")
 		return
@@ -135,7 +140,7 @@ func (h *CommunityHandler) CreateComment(w http.ResponseWriter, r *http.Request)
 func (h *CommunityHandler) ListCommentsByPost(w http.ResponseWriter, r *http.Request) {
 	postID := chi.URLParam(r, "id")
 
-	comments, err := h.commService.ListCommentsByPost(r.Context(), postID)
+	comments, err := h.commService.ListCommentsByPostFor(r.Context(), postID, middleware.GetUserID(r.Context()))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch comments")
 		return

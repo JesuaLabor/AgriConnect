@@ -99,6 +99,36 @@ func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 	}
 }
 
+// OptionalJWTAuth identifies the caller when a valid token is sent and otherwise lets the request through as anonymous. It is for public
+// pages that show a little more to a signed-in person (their own reactions, a feed without people they blocked); a missing, expired or
+// invalid token never causes an error here.
+func OptionalJWTAuth(jwtSecret string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			parts := strings.SplitN(r.Header.Get("Authorization"), " ", 2)
+			if len(parts) == 2 && strings.EqualFold(parts[0], "bearer") {
+				token, err := jwt.Parse(parts[1], func(t *jwt.Token) (interface{}, error) {
+					if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+						return nil, jwt.ErrSignatureInvalid
+					}
+					return []byte(jwtSecret), nil
+				})
+				if err == nil && token.Valid {
+					if claims, ok := token.Claims.(jwt.MapClaims); ok {
+						userID, _ := claims["sub"].(string)
+						role, _ := claims["role"].(string)
+						if active, err := isActive(r.Context(), userID); err == nil && active && userID != "" {
+							ctx := context.WithValue(r.Context(), contextKeyUserID, userID)
+							r = r.WithContext(context.WithValue(ctx, contextKeyRole, role))
+						}
+					}
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 // GetUserID retrieves the authenticated user's ID from the request context.
 func GetUserID(ctx context.Context) string {
 	v, _ := ctx.Value(contextKeyUserID).(string)

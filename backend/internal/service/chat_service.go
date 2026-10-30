@@ -15,13 +15,33 @@ var (
 	ErrSelfChat       = errors.New("cannot chat with yourself")
 	ErrNotParticipant = errors.New("unauthorized: not a participant in this conversation")
 	// ErrMarketChat: governance accounts do not contact sellers about a listing or an order.
-	ErrMarketChat = errors.New("Platform and municipality accounts cannot start a chat about a marketplace listing")
+	// ErrBlockedChat: one of the two has blocked the other.
+	ErrBlockedChat = errors.New("you cannot message this person")
+	ErrMarketChat  = errors.New("Platform and municipality accounts cannot start a chat about a marketplace listing")
 )
 
 type ChatService struct {
 	chatRepo  *repository.ChatRepository
 	userRepo  *repository.UserRepository
 	notifRepo *repository.NotificationRepository
+	social    *repository.SocialRepository // optional; set with SetSocial
+}
+
+// SetSocial makes a block, in either direction, end messaging between the two people.
+func (s *ChatService) SetSocial(r *repository.SocialRepository) { s.social = r }
+
+func (s *ChatService) blocked(ctx context.Context, a, b bson.ObjectID) error {
+	if s.social == nil {
+		return nil
+	}
+	blocked, err := s.social.BlockedEitherWay(ctx, a, b)
+	if err != nil {
+		return err
+	}
+	if blocked {
+		return ErrBlockedChat
+	}
+	return nil
 }
 
 func NewChatService(
@@ -69,6 +89,9 @@ func (s *ChatService) FindOrCreateConversation(
 		return nil, fmt.Errorf("lookup recipient user: %w", err)
 	}
 
+	if err := s.blocked(ctx, currentUID, recipientUID); err != nil {
+		return nil, err
+	}
 	if isGovernanceRole(currentUser.Role) && chatCtx != nil && chatCtx.Type != "" && chatCtx.Type != models.ChatContextGeneral {
 		return nil, ErrMarketChat
 	}
@@ -312,6 +335,9 @@ func (s *ChatService) SendMessage(
 		return nil, fmt.Errorf("find sender user: %w", err)
 	}
 
+	if err := s.blocked(ctx, senderUID, recipientUID); err != nil {
+		return nil, err
+	}
 	if productCard != nil && isGovernanceRole(senderUser.Role) {
 		return nil, ErrMarketChat
 	}

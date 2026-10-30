@@ -128,6 +128,14 @@ export const api = {
     const res = await apiClient.get(url);
     return res.data;
   },
+  getMemberProfile: async (id: string) => {
+    const res = await apiClient.get<import('../types/app').MemberProfile>(`/api/community/profiles/${id}`);
+    return res.data;
+  },
+  listMemberPosts: async (id: string, before?: string) => {
+    const res = await apiClient.get<import('../types/app').Post[]>(`/api/community/profiles/${id}/posts?limit=10${before ? `&before=${before}` : ''}`);
+    return res.data;
+  },
   createCommunityPost: async (payload: { title: string; body: string; category: string }) => {
     const res = await apiClient.post('/api/community/posts', payload);
     return res.data;

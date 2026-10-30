@@ -13,8 +13,9 @@ import (
 
 type profEnv struct {
 	*auditEnv
-	svc  *ProfileService
-	comm *CommunityService
+	svc    *ProfileService
+	comm   *CommunityService
+	social *repository.SocialRepository
 }
 
 func newProfEnv(t *testing.T) *profEnv {
@@ -22,7 +23,14 @@ func newProfEnv(t *testing.T) *profEnv {
 	e := newAuditEnv(t)
 	posts := repository.NewCommunityRepository(e.db)
 	comm := NewCommunityService(posts, e.users, repository.NewNotificationRepository(e.db))
-	return &profEnv{auditEnv: e, comm: comm, svc: NewProfileService(e.users, comm, posts)}
+	social := repository.NewSocialRepository(e.db)
+	svc := NewProfileService(e.users, comm, posts)
+	svc.SetSocial(social)
+	svc.SetOffers(repository.NewProduceRepository(e.db), repository.NewSupplyRepository(e.db))
+	svc.SetAudit(e.audit)
+	comm.SetSocial(social)
+	e.chat.SetSocial(social)
+	return &profEnv{auditEnv: e, comm: comm, svc: svc, social: social}
 }
 
 func (p *profEnv) member(email, first string, role models.Role, tenant *models.Tenant) *models.User {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { FindPeopleModal } from '../components/community/FindPeopleModal';
 import { UserLink } from '../components/community/UserLink';
 import { communityApi } from '../api/community';
 import { getImageUrl } from '../api';
@@ -243,6 +244,8 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
   const [posts, setPosts] = useState<Post[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [forumCategory, setForumCategory] = useState<string>('all');
+  const [followingOnly, setFollowingOnly] = useState(false);
+  const [findPeopleOpen, setFindPeopleOpen] = useState(false);
 
   // Facebook-Style Composer State
   const [composerExpanded, setComposerExpanded] = useState(false);
@@ -295,14 +298,14 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
   const loadPosts = useCallback(async () => {
     setLoadingPosts(true);
     try {
-      const data = await communityApi.listPosts(forumCategory === 'all' ? undefined : forumCategory);
+      const data = await communityApi.listPosts(forumCategory === 'all' ? undefined : forumCategory, followingOnly);
       setPosts(data || []);
     } catch (err) {
       console.error('Failed to fetch community posts:', err);
     } finally {
       setLoadingPosts(false);
     }
-  }, [forumCategory]);
+  }, [forumCategory, followingOnly]);
 
   useEffect(() => {
     loadPosts();
@@ -1165,8 +1168,20 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
               ))}
             </div>
 
-            <div style={{ fontSize: '13px', fontWeight: 600, color: '#64748B' }}>
-              {posts.length} {posts.length === 1 ? 'post' : 'posts'}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              {user && (
+                <>
+                  <button type="button" className="btn btn-secondary" aria-pressed={followingOnly} onClick={() => setFollowingOnly((v) => !v)} style={{ padding: '6px 14px', fontSize: '13px', background: followingOnly ? '#0E4A27' : undefined, color: followingOnly ? '#FFFFFF' : undefined }}>
+                    <Icon name="users" /> Following
+                  </button>
+                  <button type="button" className="btn btn-secondary" onClick={() => setFindPeopleOpen(true)} style={{ padding: '6px 14px', fontSize: '13px' }}>
+                    <Icon name="search" /> Find people
+                  </button>
+                </>
+              )}
+              <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748B' }}>
+                {posts.length} {posts.length === 1 ? 'post' : 'posts'}
+              </span>
             </div>
           </div>
 
@@ -1181,7 +1196,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
             <div className="card" style={{ padding: '48px', textAlign: 'center', color: '#64748b' }}>
               <div style={{ fontSize: '40px', marginBottom: '12px' }}><Icon name="seedling" /></div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
-                No Posts in this Category Yet
+                {followingOnly ? 'Nothing from the people you follow yet' : 'No Posts in this Category Yet'}
               </div>
               <p style={{ fontSize: '16px', marginBottom: '20px' }}>
                 Be the first to share a farm photo, video update, or agricultural question!
@@ -2610,6 +2625,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
           </div>
         </div>
       )}
+    {findPeopleOpen && <FindPeopleModal onClose={() => setFindPeopleOpen(false)} />}
     </div>
   );
 };

@@ -126,7 +126,9 @@ export const CommunityScreen: React.FC = () => {
           posts.map((post) => (
             <div key={post.id} className="community-card">
               <div className="section-header" style={{ marginBottom: 8 }}>
-                <div className="author-row">
+                <div className="author-row" role="link" tabIndex={0} aria-label={`View ${post.authorName}'s profile`} style={{ cursor: 'pointer' }}
+                  onClick={() => post.authorId && navigate(`/people/${post.authorId}`)}
+                  onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && post.authorId) { e.preventDefault(); navigate(`/people/${post.authorId}`); } }}>
                   <div className="author-avatar">
                     {post.authorName?.[0]?.toUpperCase() || 'U'}
                   </div>

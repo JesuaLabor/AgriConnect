@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { profileApi } from '../../api/profile';
 import { useToast } from '../../contexts/ToastContext';
+import { OPEN_TO_LABEL } from '../../types/profile';
 import type { ProfileSettings, PublicProfile } from '../../types/profile';
 import { FormField, Modal } from '../tenant/TenantUi';
 
@@ -10,16 +11,18 @@ const parseCrops = (text: string): string[] => text.split(',').map((c) => c.trim
 /** Edit the words and choices shown on your public profile. Everything is optional. */
 export const EditProfileModal: React.FC<{ profile: PublicProfile; onClose: () => void; onSaved: (p: PublicProfile) => void }> = ({ profile, onClose, onSaved }) => {
   const { success, error: toastError } = useToast();
-  const start: ProfileSettings = profile.settings ?? { headline: '', bio: '', crops: [], showBarangay: false, visibility: 'members' };
+  const start: ProfileSettings = profile.settings ?? { headline: '', bio: '', crops: [], showBarangay: false, visibility: 'members', coverUrl: '', openTo: [] };
+  const choices = profile.openToChoices ?? [];
   const [headline, setHeadline] = useState(start.headline);
   const [bio, setBio] = useState(start.bio);
   const [crops, setCrops] = useState(start.crops.join(', '));
   const [showBarangay, setShowBarangay] = useState(start.showBarangay);
   const [visibility, setVisibility] = useState(start.visibility);
+  const [openTo, setOpenTo] = useState<string[]>(start.openTo ?? []);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
-  const dirty = headline !== start.headline || bio !== start.bio || crops !== start.crops.join(', ') || showBarangay !== start.showBarangay || visibility !== start.visibility;
+  const dirty = headline !== start.headline || bio !== start.bio || crops !== start.crops.join(', ') || showBarangay !== start.showBarangay || visibility !== start.visibility || openTo.join(',') !== (start.openTo ?? []).join(',');
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +34,7 @@ export const EditProfileModal: React.FC<{ profile: PublicProfile; onClose: () =>
     setBusy(true);
     setProblem('');
     try {
-      const saved = await profileApi.update({ headline, bio, crops: list, showBarangay, visibility });
+      const saved = await profileApi.update({ headline, bio, crops: list, showBarangay, visibility, openTo });
       success('Profile saved', 'Other members now see your changes.');
       onSaved(saved);
       onClose();
@@ -75,6 +78,20 @@ export const EditProfileModal: React.FC<{ profile: PublicProfile; onClose: () =>
         <FormField label="Crops you grow or deal in" htmlFor="pf-crops" hint="Separate with commas, up to 10. For example: Rice, Corn, Banana">
           <input id="pf-crops" className="form-input" value={crops} onChange={(e) => setCrops(e.target.value)} />
         </FormField>
+
+        {choices.length > 0 && (
+          <fieldset style={{ border: 'none', padding: 0, margin: '0 0 14px' }}>
+            <legend style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>I am open to</legend>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+              {choices.map((c) => (
+                <label key={c} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, fontWeight: 600 }}>
+                  <input type="checkbox" checked={openTo.includes(c)} onChange={(e) => setOpenTo((cur) => (e.target.checked ? [...cur, c] : cur.filter((x) => x !== c)))} style={{ width: 18, height: 18, accentColor: '#16A34A' }} />
+                  {OPEN_TO_LABEL[c] ?? c}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         <div style={{ fontSize: 13, fontWeight: 700, margin: '4px 0 8px' }}>Who can see my profile</div>
         <div style={{ display: 'grid', gap: 8, marginBottom: 14 }}>

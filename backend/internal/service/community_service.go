@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
@@ -14,6 +15,71 @@ type CommunityService struct {
 	commRepo  *repository.CommunityRepository
 	userRepo  *repository.UserRepository
 	notifRepo *repository.NotificationRepository
+	social    *repository.SocialRepository // optional; set with SetSocial
+}
+
+// SetSocial lets the feed hide posts of people with a block either way and offer a "Following" filter.
+func (s *CommunityService) SetSocial(r *repository.SocialRepository) { s.social = r }
+
+// liveAuthors shows each author's current name and photo instead of the copy stored when the post was written (the job title keeps its
+// "as of the post" rule). An author who no longer exists keeps the stored copy.
+func (s *CommunityService) liveAuthors(ctx context.Context, posts []models.Post) {
+	ids := []bson.ObjectID{}
+	seen := map[bson.ObjectID]bool{}
+	add := func(id bson.ObjectID) {
+		if !id.IsZero() && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	for i := range posts {
+		add(posts[i].AuthorID)
+		if posts[i].SharedPost != nil {
+			add(posts[i].SharedPost.AuthorID)
+		}
+	}
+	users, err := s.userRepo.FindByIDs(ctx, ids)
+	if err != nil || len(users) == 0 {
+		return
+	}
+	byID := make(map[bson.ObjectID]*models.User, len(users))
+	for i := range users {
+		byID[users[i].ID] = &users[i]
+	}
+	apply := func(p *models.Post) {
+		if u := byID[p.AuthorID]; u != nil {
+			if name := strings.TrimSpace(u.FirstName + " " + u.LastName); name != "" {
+				p.AuthorName = name
+			}
+			p.AuthorPhotoUrl = u.PhotoURL
+		}
+	}
+	for i := range posts {
+		apply(&posts[i])
+		if posts[i].SharedPost != nil {
+			apply(posts[i].SharedPost)
+		}
+	}
+}
+
+// hiddenFor returns the people whose content the viewer must not see (a block either way); nil for an anonymous viewer.
+func (s *CommunityService) hiddenFor(ctx context.Context, viewerID string) map[bson.ObjectID]bool {
+	if s.social == nil || viewerID == "" {
+		return nil
+	}
+	oid, err := bson.ObjectIDFromHex(viewerID)
+	if err != nil {
+		return nil
+	}
+	ids, err := s.social.Hidden(ctx, oid)
+	if err != nil || len(ids) == 0 {
+		return nil
+	}
+	m := make(map[bson.ObjectID]bool, len(ids))
+	for _, id := range ids {
+		m[id] = true
+	}
+	return m
 }
 
 func NewCommunityService(commRepo *repository.CommunityRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository) *CommunityService {
@@ -120,11 +186,47 @@ func (s *CommunityService) enrichSharedPosts(ctx context.Context, posts []models
 
 // ListPosts fetches posts filtered by category.
 func (s *CommunityService) ListPosts(ctx context.Context, category string, currentUserID string) ([]models.Post, error) {
-	posts, err := s.commRepo.ListPosts(ctx, category, currentUserID)
+	return s.ListPostsFor(ctx, category, currentUserID, false)
+}
+
+// ErrSignInToFilter is returned when the "Following" filter is asked for without being signed in.
+var ErrSignInToFilter = errors.New("sign in to see the people you follow")
+
+// ListPostsFor is the feed for a viewer: posts of people with a block either way are left out, and onlyFollowing keeps just the posts of
+// the people the viewer follows.
+func (s *CommunityService) ListPostsFor(ctx context.Context, category, viewerID string, onlyFollowing bool) ([]models.Post, error) {
+	var followed map[bson.ObjectID]bool
+	if onlyFollowing {
+		oid, err := bson.ObjectIDFromHex(viewerID)
+		if err != nil || s.social == nil {
+			return nil, ErrSignInToFilter
+		}
+		ids, err := s.social.FollowedBy(ctx, oid)
+		if err != nil {
+			return nil, err
+		}
+		followed = make(map[bson.ObjectID]bool, len(ids))
+		for _, id := range ids {
+			followed[id] = true
+		}
+	}
+	posts, err := s.commRepo.ListPosts(ctx, category, viewerID)
 	if err != nil {
 		return nil, err
 	}
-	return s.enrichSharedPosts(ctx, posts), nil
+	if hidden := s.hiddenFor(ctx, viewerID); hidden != nil || onlyFollowing {
+		kept := posts[:0]
+		for _, p := range posts {
+			if hidden[p.AuthorID] || (onlyFollowing && !followed[p.AuthorID]) {
+				continue
+			}
+			kept = append(kept, p)
+		}
+		posts = kept
+	}
+	posts = s.enrichSharedPosts(ctx, posts)
+	s.liveAuthors(ctx, posts)
+	return posts, nil
 }
 
 // GetPostByID fetches a single post.
@@ -141,6 +243,11 @@ func (s *CommunityService) GetPostByID(ctx context.Context, postIDStr string, cu
 		if orig, err := s.commRepo.GetPostByID(ctx, *post.SharedPostID, ""); err == nil && orig != nil {
 			post.SharedPost = orig
 		}
+	}
+	if post != nil {
+		one := []models.Post{*post}
+		s.liveAuthors(ctx, one)
+		*post = one[0]
 	}
 	return post, nil
 }
@@ -355,6 +462,11 @@ func (s *CommunityService) CreateComment(ctx context.Context, authorID string, p
 
 // ListCommentsByPost fetches comments for a post thread.
 func (s *CommunityService) ListCommentsByPost(ctx context.Context, postIDStr string) ([]models.Comment, error) {
+	return s.ListCommentsByPostFor(ctx, postIDStr, "")
+}
+
+// ListCommentsByPostFor is the thread as one viewer sees it: comments of people with a block either way are left out.
+func (s *CommunityService) ListCommentsByPostFor(ctx context.Context, postIDStr, viewerID string) ([]models.Comment, error) {
 	pOID, err := bson.ObjectIDFromHex(postIDStr)
 	if err != nil {
 		return nil, fmt.Errorf("invalid post ID: %w", err)
@@ -364,12 +476,32 @@ func (s *CommunityService) ListCommentsByPost(ctx context.Context, postIDStr str
 		return nil, err
 	}
 
-	for i := range comments {
-		if comments[i].AuthorPhotoUrl == "" || comments[i].AuthorRole == "" {
-			if u, err := s.userRepo.FindByID(ctx, comments[i].AuthorID); err == nil && u != nil {
-				if comments[i].AuthorPhotoUrl == "" {
-					comments[i].AuthorPhotoUrl = u.PhotoURL
+	if hidden := s.hiddenFor(ctx, viewerID); hidden != nil {
+		kept := comments[:0]
+		for _, c := range comments {
+			if !hidden[c.AuthorID] {
+				kept = append(kept, c)
+			}
+		}
+		comments = kept
+	}
+
+	// current name and photo of each commenter (one lookup for the whole thread)
+	ids := make([]bson.ObjectID, 0, len(comments))
+	for _, c := range comments {
+		ids = append(ids, c.AuthorID)
+	}
+	if users, err := s.userRepo.FindByIDs(ctx, ids); err == nil {
+		byID := make(map[bson.ObjectID]*models.User, len(users))
+		for i := range users {
+			byID[users[i].ID] = &users[i]
+		}
+		for i := range comments {
+			if u := byID[comments[i].AuthorID]; u != nil {
+				if name := strings.TrimSpace(u.FirstName + " " + u.LastName); name != "" {
+					comments[i].AuthorName = name
 				}
+				comments[i].AuthorPhotoUrl = u.PhotoURL
 				if comments[i].AuthorRole == "" {
 					comments[i].AuthorRole = u.Role
 				}
@@ -433,7 +565,9 @@ func (s *CommunityService) ListAuthorPosts(ctx context.Context, authorID, viewer
 	if err != nil {
 		return nil, err
 	}
-	return s.enrichSharedPosts(ctx, posts), nil
+	posts = s.enrichSharedPosts(ctx, posts)
+	s.liveAuthors(ctx, posts)
+	return posts, nil
 }
 
 // ListMyPosts fetches all posts authored by the given user.
@@ -446,7 +580,9 @@ func (s *CommunityService) ListMyPosts(ctx context.Context, authorIDStr string) 
 	if err != nil {
 		return nil, err
 	}
-	return s.enrichSharedPosts(ctx, posts), nil
+	posts = s.enrichSharedPosts(ctx, posts)
+	s.liveAuthors(ctx, posts)
+	return posts, nil
 }
 
 

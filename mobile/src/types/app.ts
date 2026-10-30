@@ -33,6 +33,29 @@ export interface Post {
 
 export type CommunityPost = Post;
 
+/** What anyone signed in may see of a member (the server never sends contact or payment details here). */
+export interface MemberProfile {
+  id: string;
+  name: string;
+  role: string;
+  position?: string;
+  photoUrl?: string;
+  isVerified: boolean;
+  headline?: string;
+  bio?: string;
+  crops?: string[];
+  province?: string;
+  municipality?: string;
+  barangay?: string;
+  memberSince: string;
+  postCount: number;
+  isMe: boolean;
+  coverUrl?: string;
+  openTo?: string[];
+  followers: number;
+  following: number;
+}
+
 export interface SupplyProduct {
   id: string;
   supplierId: string;

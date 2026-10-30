@@ -2,9 +2,10 @@ import { apiClient } from './index';
 import type { Comment, CreateCommentPayload, CreatePostPayload, UpdatePostPayload, Post, PostReaction, ReactionType } from '../types/community';
 
 export const communityApi = {
-  listPosts: async (category?: string): Promise<Post[]> => {
+  listPosts: async (category?: string, followingOnly = false): Promise<Post[]> => {
     const params = new URLSearchParams();
     if (category) params.append('category', category);
+    if (followingOnly) params.append('following', 'true');
     const res = await apiClient.get<Post[]>(`/api/community/posts?${params.toString()}`);
     return res.data;
   },

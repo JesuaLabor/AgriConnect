@@ -78,6 +78,8 @@ func New(
 		r.Use(middleware.RequireRole(models.RoleSuperAdmin))
 
 		r.Get("/overview", overviewHandler.Get)
+		r.Get("/reports", profileHandler.ListReports)
+		r.Put("/reports/{id}/resolve", profileHandler.ResolveReport)
 		r.Get("/places/unmatched", placeHandler.ListUnmatched)
 		r.Post("/places/assign", placeHandler.Assign)
 		r.Get("/tenants", tenantHandler.ListTenants)
@@ -354,8 +356,9 @@ func New(
 
 	// Community Hub routes
 	r.Route("/api/community", func(r chi.Router) {
-		r.Get("/posts", communityHandler.ListPosts)
-		r.Get("/posts/{id}/comments", communityHandler.ListCommentsByPost)
+		// Public pages, but a signed-in caller is recognised (own reactions, no blocked people, the Following filter).
+		r.With(middleware.OptionalJWTAuth(jwtSecret)).Get("/posts", communityHandler.ListPosts)
+		r.With(middleware.OptionalJWTAuth(jwtSecret)).Get("/posts/{id}/comments", communityHandler.ListCommentsByPost)
 		r.Get("/posts/{id}/reactions", communityHandler.GetPostReactions)
 
 		r.Group(func(r chi.Router) {
@@ -366,6 +369,14 @@ func New(
 			r.With(middleware.RateLimit(60, time.Minute)).Get("/profiles/{id}", profileHandler.Get)
 			r.With(middleware.RateLimit(60, time.Minute)).Get("/profiles/{id}/posts", profileHandler.Posts)
 			r.Put("/profiles/me", profileHandler.UpdateMine)
+			r.With(middleware.RateLimit(60, time.Minute)).Get("/profiles/{id}/offers", profileHandler.Offers)
+			r.With(middleware.RateLimit(60, time.Minute)).Post("/profiles/{id}/follow", profileHandler.Follow)
+			r.With(middleware.RateLimit(60, time.Minute)).Delete("/profiles/{id}/follow", profileHandler.Unfollow)
+			r.Get("/blocks", profileHandler.Blocked)
+			r.With(middleware.RateLimit(30, time.Minute)).Post("/blocks/{id}", profileHandler.Block)
+			r.With(middleware.RateLimit(30, time.Minute)).Delete("/blocks/{id}", profileHandler.Unblock)
+			r.With(middleware.RateLimit(30, time.Minute)).Get("/people", profileHandler.Search)
+			r.With(middleware.RateLimit(10, time.Hour)).Post("/reports", profileHandler.Report)
 
 			r.Get("/posts/my", communityHandler.ListMyPosts)
 			r.Get("/posts/{id}", communityHandler.GetPostByID)

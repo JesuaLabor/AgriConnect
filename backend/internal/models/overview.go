@@ -64,4 +64,5 @@ type QueueOverview struct {
 	CropRequests        int64 `json:"cropRequests"`
 	PendingApprovals    int64 `json:"pendingApprovals"`
 	UnmatchedPriceNames int   `json:"unmatchedPriceNames"`
+	OpenReports         int64 `json:"openReports"` // member reports waiting for the Platform Admin
 }

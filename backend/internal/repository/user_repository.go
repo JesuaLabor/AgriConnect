@@ -130,6 +130,46 @@ func (r *UserRepository) FindUsers(ctx context.Context, filter bson.M) ([]models
 	return users, nil
 }
 
+// SearchMembersByName finds approved members whose first or last name starts with prefix (case-insensitive), at most limit of them.
+func (r *UserRepository) SearchMembersByName(ctx context.Context, prefix string, exclude []bson.ObjectID, limit int64) ([]models.User, error) {
+	re := bson.Regex{Pattern: "^" + regexp.QuoteMeta(prefix), Options: "i"}
+	filter := bson.M{
+		"status": models.StatusApproved,
+		"role":   bson.M{"$in": []models.Role{models.RoleFarmer, models.RoleBuyer, models.RoleSupplier}},
+		"$or":    []bson.M{{"first_name": re}, {"last_name": re}},
+	}
+	if len(exclude) > 0 {
+		filter["_id"] = bson.M{"$nin": exclude}
+	}
+	cursor, err := r.coll.Find(ctx, filter, options.Find().SetSort(bson.D{{Key: "first_name", Value: 1}}).SetLimit(limit))
+	if err != nil {
+		return nil, fmt.Errorf("search members: %w", err)
+	}
+	defer cursor.Close(ctx)
+	users := []models.User{}
+	if err := cursor.All(ctx, &users); err != nil {
+		return nil, fmt.Errorf("decode users: %w", err)
+	}
+	return users, nil
+}
+
+// FindByIDs loads several users at once (unknown ids are simply missing).
+func (r *UserRepository) FindByIDs(ctx context.Context, ids []bson.ObjectID) ([]models.User, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	cursor, err := r.coll.Find(ctx, bson.M{"_id": bson.M{"$in": ids}})
+	if err != nil {
+		return nil, fmt.Errorf("find users: %w", err)
+	}
+	defer cursor.Close(ctx)
+	var users []models.User
+	if err := cursor.All(ctx, &users); err != nil {
+		return nil, fmt.Errorf("decode users: %w", err)
+	}
+	return users, nil
+}
+
 // Unset removes fields from the user document.
 func (r *UserRepository) Unset(ctx context.Context, id bson.ObjectID, fields ...string) error {
 	unset := bson.M{}

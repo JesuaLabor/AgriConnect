@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -30,11 +31,44 @@ type ProfileService struct {
 	users *repository.UserRepository
 	comm  *CommunityService
 	posts *repository.CommunityRepository
+
+	// Set after construction; nil means the feature is off (tests and tools that do not need it).
+	social   *repository.SocialRepository
+	produce  *repository.ProduceRepository
+	supply   *repository.SupplyRepository
+	audit    *AuditService
+	imagePfx []string
+	now      func() time.Time
+}
+
+// SetSocial gives the service follows, blocks and reports.
+func (s *ProfileService) SetSocial(r *repository.SocialRepository) { s.social = r }
+
+// SetOffers gives the service the listings and products shown on a profile.
+func (s *ProfileService) SetOffers(p *repository.ProduceRepository, sp *repository.SupplyRepository) {
+	s.produce, s.supply = p, sp
+}
+
+// SetAudit lets the Platform Admin's resolving of a report be recorded.
+func (s *ProfileService) SetAudit(a *AuditService) { s.audit = a }
+
+// SetImagePrefixes lists where this app's uploads live; a cover image must start with one of them (so a cover cannot point at somebody
+// else's server, which would reveal who looked at the profile).
+func (s *ProfileService) SetImagePrefixes(prefixes ...string) {
+	s.imagePfx = nil
+	for _, p := range prefixes {
+		if p = strings.TrimSpace(p); p != "" {
+			if !strings.HasSuffix(p, "/") {
+				p += "/" // so "https://cdn.example" cannot match "https://cdn.example.evil.com/x"
+			}
+			s.imagePfx = append(s.imagePfx, p)
+		}
+	}
 }
 
 // NewProfileService creates a ProfileService.
 func NewProfileService(users *repository.UserRepository, comm *CommunityService, posts *repository.CommunityRepository) *ProfileService {
-	return &ProfileService{users: users, comm: comm, posts: posts}
+	return &ProfileService{users: users, comm: comm, posts: posts, imagePfx: []string{"/uploads/"}, now: time.Now}
 }
 
 // cleanText keeps line breaks but removes control characters and runs of blank lines, trims and clips to max characters.
@@ -97,6 +131,11 @@ func (s *ProfileService) target(ctx context.Context, viewer *models.User, id str
 	if t.ID == viewer.ID {
 		return t, nil
 	}
+	if s.social != nil { // somebody who blocked you is invisible to you
+		if blocked, err := s.social.HasBlocked(ctx, t.ID, viewer.ID); err != nil || blocked {
+			return nil, ErrProfileNotFound
+		}
+	}
 	if t.Profile != nil && t.Profile.Visibility == models.ProfileVisibilityMunicipality && !isGovernance(t.Role) {
 		sameMunicipality := !t.TenantID.IsZero() && t.TenantID == viewer.TenantID
 		if !sameMunicipality && viewer.Role != models.RoleSuperAdmin {
@@ -123,6 +162,22 @@ func (s *ProfileService) Get(ctx context.Context, viewerID, id string) (*models.
 	if p.PostCount, err = s.posts.CountPostsByAuthor(ctx, t.ID); err != nil {
 		return nil, err
 	}
+	if s.social != nil {
+		if p.Followers, err = s.social.CountFollowers(ctx, t.ID); err != nil {
+			return nil, err
+		}
+		if p.Following, err = s.social.CountFollowing(ctx, t.ID); err != nil {
+			return nil, err
+		}
+		if !p.IsMe {
+			if p.IsFollowing, err = s.social.IsFollowing(ctx, v.ID, t.ID); err != nil {
+				return nil, err
+			}
+			if p.IsBlocked, err = s.social.HasBlocked(ctx, v.ID, t.ID); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if t.Role == models.RoleSuperAdmin {
 		return p, nil // the Platform Admin: name, photo and role only
 	}
@@ -133,7 +188,7 @@ func (s *ProfileService) Get(ctx context.Context, viewerID, id string) (*models.
 		return p, nil
 	}
 	if pr := t.Profile; pr != nil {
-		p.Headline, p.Bio, p.Crops = pr.Headline, pr.Bio, pr.Crops
+		p.Headline, p.Bio, p.Crops, p.CoverURL, p.OpenTo = pr.Headline, pr.Bio, pr.Crops, pr.CoverURL, pr.OpenTo
 		if pr.ShowBarangay {
 			p.Barangay = t.Barangay
 		}
@@ -147,6 +202,7 @@ func (s *ProfileService) Get(ctx context.Context, viewerID, id string) (*models.
 			}
 		}
 		p.Settings = &own
+		p.OpenToChoices = models.OpenToChoices[t.Role]
 	}
 	return p, nil
 }
@@ -211,6 +267,31 @@ func (s *ProfileService) Update(ctx context.Context, actorID string, req models.
 	if req.ShowBarangay != nil {
 		pr.ShowBarangay = *req.ShowBarangay
 	}
+	if req.CoverURL != nil {
+		cover := strings.TrimSpace(*req.CoverURL)
+		if cover != "" && !s.ownImage(cover) {
+			return nil, errors.New("choose a picture you uploaded here")
+		}
+		pr.CoverURL = cover
+	}
+	if req.OpenTo != nil {
+		allowed := map[string]bool{}
+		for _, c := range models.OpenToChoices[v.Role] {
+			allowed[c] = true
+		}
+		seen := map[string]bool{}
+		chips := []string{}
+		for _, c := range *req.OpenTo {
+			if !allowed[c] {
+				return nil, errors.New("that choice is not available for your role")
+			}
+			if !seen[c] {
+				seen[c] = true
+				chips = append(chips, c)
+			}
+		}
+		pr.OpenTo = chips
+	}
 	if req.Visibility != nil {
 		switch *req.Visibility {
 		case models.ProfileVisibilityMembers, models.ProfileVisibilityMunicipality:
@@ -223,4 +304,17 @@ func (s *ProfileService) Update(ctx context.Context, actorID string, req models.
 		return nil, err
 	}
 	return s.Get(ctx, actorID, "me")
+}
+
+// ownImage reports whether url is a picture served from this app's own storage.
+func (s *ProfileService) ownImage(url string) bool {
+	if len(url) > 500 || strings.Contains(url, "..") || strings.ContainsAny(url, " \t\r\n\\\"'<>") {
+		return false
+	}
+	for _, p := range s.imagePfx {
+		if strings.HasPrefix(url, p) && len(url) > len(p) {
+			return true
+		}
+	}
+	return false
 }

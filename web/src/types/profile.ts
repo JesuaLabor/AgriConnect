@@ -9,6 +9,8 @@ export interface ProfileSettings {
   crops: string[];
   showBarangay: boolean;
   visibility: ProfileVisibility;
+  coverUrl: string;
+  openTo: string[];
 }
 
 /** What anyone signed in may see of a person. Contact details and payment details are never part of it. */
@@ -28,7 +30,73 @@ export interface PublicProfile {
   memberSince: string;
   postCount: number;
   isMe: boolean;
+  coverUrl?: string;
+  openTo?: string[];
+  followers: number;
+  following: number;
+  isFollowing: boolean;
+  /** You blocked this person. */
+  isBlocked: boolean;
+  /** Which "open to" chips your role may switch on (yours only). */
+  openToChoices?: string[];
   settings?: ProfileSettings;
+}
+
+export const OPEN_TO_LABEL: Record<string, string> = {
+  selling_produce: 'Selling produce',
+  buying_supplies: 'Buying farm supplies',
+  buying_produce: 'Looking to buy produce',
+  selling_supplies: 'Selling supplies',
+};
+
+export interface ProfileOffer {
+  id: string;
+  kind: 'crop' | 'product';
+  name: string;
+  category?: string;
+  price: number;
+  unit: string;
+  quantity: number;
+  image?: string;
+}
+
+export interface PersonResult {
+  id: string;
+  name: string;
+  role: Role;
+  photoUrl?: string;
+  municipality?: string;
+  headline?: string;
+}
+
+export interface BlockedPerson {
+  id: string;
+  name: string;
+  photoUrl?: string;
+}
+
+export type ReportReason = 'spam' | 'harassment' | 'fake' | 'inappropriate' | 'other';
+export const REPORT_REASONS: { key: ReportReason; label: string }[] = [
+  { key: 'spam', label: 'Spam or scam' },
+  { key: 'harassment', label: 'Harassment or bullying' },
+  { key: 'fake', label: 'Fake account or false information' },
+  { key: 'inappropriate', label: 'Inappropriate content' },
+  { key: 'other', label: 'Something else' },
+];
+
+export interface MemberReport {
+  id: string;
+  reporterId: string;
+  reporterName: string;
+  targetId: string;
+  targetName: string;
+  targetRole: Role;
+  reason: ReportReason;
+  note?: string;
+  status: 'open' | 'resolved';
+  resolutionNote?: string;
+  createdAt: string;
+  resolvedAt?: string;
 }
 
 export type ProfilePayload = Partial<ProfileSettings>;

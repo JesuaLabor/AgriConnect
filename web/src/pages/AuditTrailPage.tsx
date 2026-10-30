@@ -40,6 +40,7 @@ const ACTION_LABELS: Record<string, string> = {
   'ai.disconnect': 'Removed the AI connection',
   'ai.test': 'Tested the AI connection',
   'ai.platform_switch': 'Switched the AI assistant on or off for a municipality',
+  'report.resolve': 'Resolved a member report',
   'program.create': 'Created program',
   'program.status': 'Changed program status',
   'program.list_upload': 'Posted beneficiary list',

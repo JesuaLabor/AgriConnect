@@ -16,6 +16,17 @@ type UserProfile struct {
 	Crops        []string `bson:"crops,omitempty"         json:"crops"`
 	ShowBarangay bool     `bson:"show_barangay,omitempty" json:"showBarangay"`
 	Visibility   string   `bson:"visibility,omitempty"    json:"visibility"`
+	// CoverURL is the banner image (an upload made through this app); empty means the default pattern.
+	CoverURL string `bson:"cover_url,omitempty" json:"coverUrl"`
+	// OpenTo is what the member says they are open to (see OpenToChoices).
+	OpenTo []string `bson:"open_to,omitempty" json:"openTo"`
+}
+
+// OpenToChoices are the "open to" chips a role may switch on.
+var OpenToChoices = map[Role][]string{
+	RoleFarmer:   {"selling_produce", "buying_supplies"},
+	RoleBuyer:    {"buying_produce"},
+	RoleSupplier: {"selling_supplies"},
 }
 
 // PublicProfile is the whole of what another person may see. It is a separate small struct on purpose: a field added to User later
@@ -36,6 +47,15 @@ type PublicProfile struct {
 	MemberSince  time.Time `json:"memberSince"`
 	PostCount    int64     `json:"postCount"`
 	IsMe         bool      `json:"isMe"`
+	CoverURL     string    `json:"coverUrl,omitempty"`
+	OpenTo       []string  `json:"openTo,omitempty"`
+	Followers    int64     `json:"followers"`
+	Following    int64     `json:"following"`
+	IsFollowing  bool      `json:"isFollowing"`
+	// IsBlocked: the viewer has blocked this person.
+	IsBlocked bool `json:"isBlocked"`
+	// OpenToChoices is sent to the owner only, for the edit form.
+	OpenToChoices []string `json:"openToChoices,omitempty"`
 	// Settings is sent to the owner only, for the edit form.
 	Settings *UserProfile `json:"settings,omitempty"`
 }
@@ -47,4 +67,36 @@ type UpdatePublicProfileRequest struct {
 	Crops        *[]string `json:"crops,omitempty"`
 	ShowBarangay *bool     `json:"showBarangay,omitempty"`
 	Visibility   *string   `json:"visibility,omitempty"`
+	CoverURL     *string   `json:"coverUrl,omitempty"` // "" removes the cover
+	OpenTo       *[]string `json:"openTo,omitempty"`
+}
+
+// ProfileOffer is one line of the Crops / Products tab: a farmer's available listing or a supplier's product in stock. It never carries
+// a phone number or any seller detail.
+type ProfileOffer struct {
+	ID       string  `json:"id"`
+	Kind     string  `json:"kind"` // "crop" or "product"
+	Name     string  `json:"name"`
+	Category string  `json:"category,omitempty"`
+	Price    float64 `json:"price"`
+	Unit     string  `json:"unit"`
+	Quantity float64 `json:"quantity"`
+	Image    string  `json:"image,omitempty"`
+}
+
+// PersonResult is one hit of the people search.
+type PersonResult struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Role         Role   `json:"role"`
+	PhotoURL     string `json:"photoUrl,omitempty"`
+	Municipality string `json:"municipality,omitempty"`
+	Headline     string `json:"headline,omitempty"`
+}
+
+// BlockedPerson is one row of the list of people you blocked.
+type BlockedPerson struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	PhotoURL string `json:"photoUrl,omitempty"`
 }

@@ -328,11 +328,30 @@ func TestOnlyFarmersAndBuyersMayPlaceOrders(t *testing.T) {
 // Profiles are for signed-in accounts only.
 func TestProfileRoutesNeedSignIn(t *testing.T) {
 	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
-	for _, rt := range [][2]string{{"GET", "/api/community/profiles/me"}, {"GET", "/api/community/profiles/507f1f77bcf86cd799439011"}, {"GET", "/api/community/profiles/507f1f77bcf86cd799439011/posts"}, {"PUT", "/api/community/profiles/me"}} {
+	for _, rt := range [][2]string{{"GET", "/api/community/profiles/me"}, {"GET", "/api/community/profiles/507f1f77bcf86cd799439011"}, {"GET", "/api/community/profiles/507f1f77bcf86cd799439011/posts"}, {"PUT", "/api/community/profiles/me"},
+		{"GET", "/api/community/profiles/507f1f77bcf86cd799439011/offers"}, {"POST", "/api/community/profiles/507f1f77bcf86cd799439011/follow"}, {"DELETE", "/api/community/profiles/507f1f77bcf86cd799439011/follow"},
+		{"GET", "/api/community/blocks"}, {"POST", "/api/community/blocks/507f1f77bcf86cd799439011"}, {"DELETE", "/api/community/blocks/507f1f77bcf86cd799439011"},
+		{"GET", "/api/community/people"}, {"POST", "/api/community/reports"}, {"GET", "/api/platform/reports"}, {"PUT", "/api/platform/reports/507f1f77bcf86cd799439011/resolve"}} {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(rt[0], rt[1], nil))
 		if rec.Code != http.StatusUnauthorized {
 			t.Errorf("anonymous %s %s: %d, want 401", rt[0], rt[1], rec.Code)
+		}
+	}
+}
+
+// Member reports are read and resolved by the Platform Admin only.
+func TestReportsRoutesArePlatformAdminOnly(t *testing.T) {
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	for _, rt := range [][2]string{{"GET", "/api/platform/reports"}, {"PUT", "/api/platform/reports/507f1f77bcf86cd799439011/resolve"}} {
+		for _, role := range []string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"} {
+			req := httptest.NewRequest(rt[0], rt[1], nil)
+			req.Header.Set("Authorization", "Bearer "+token(t, role))
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Errorf("%s %s %s: %d, want 403", role, rt[0], rt[1], rec.Code)
+			}
 		}
 	}
 }

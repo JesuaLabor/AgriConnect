@@ -97,6 +97,7 @@ export const PlatformOverview: React.FC = () => {
         <Tile label="No admin signed in yet" value={t.noAdminYet} hint="invitation not accepted" to="/platform/tenants" warn={t.noAdminYet > 0} />
         <Tile label="At their seat limit" value={t.atSeatLimit} to="/platform/tenants" />
         <Tile label="Unmatched price names" value={q.unmatchedPriceNames} to="/platform/crops" warn={q.unmatchedPriceNames > 0} />
+        <Tile label="Member reports" value={q.openReports} hint="waiting for you" to="/platform/reports" warn={q.openReports > 0} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 8 }}>

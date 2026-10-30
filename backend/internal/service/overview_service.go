@@ -33,7 +33,11 @@ type OverviewService struct {
 	invoices *repository.InvoiceRepository
 	jobs     *JobsService
 	ai       *AISettingsService
+	reports  func(ctx context.Context) (int64, error) // optional: open member reports
 }
+
+// SetReports lets the overview count member reports waiting for the Platform Admin.
+func (s *OverviewService) SetReports(f func(ctx context.Context) (int64, error)) { s.reports = f }
 
 // SetAI lets the overview show how many tenants use the assistant.
 func (s *OverviewService) SetAI(a *AISettingsService) { s.ai = a }
@@ -124,12 +128,19 @@ func (s *OverviewService) build(ctx context.Context) (*models.PlatformOverview, 
 		return nil, err
 	}
 
+	openReports := int64(0)
+	if s.reports != nil {
+		if openReports, err = s.reports(ctx); err != nil {
+			return nil, err
+		}
+	}
+
 	o := &models.PlatformOverview{
 		GeneratedAt: now,
 		Tenants:     models.TenantOverview{Total: len(tenants), ByStatus: map[string]int{models.TenantTrial: 0, models.TenantActive: 0, models.TenantSuspended: 0, models.TenantCancelled: 0}},
 		People:      models.PeopleOverview{Members: members, NewMembers: newMembers},
 		Adoption:    []models.TenantAdoption{},
-		Queues:      models.QueueOverview{CropRequests: cropRequests, PendingApprovals: approvals, UnmatchedPriceNames: len(unmatched)},
+		Queues:      models.QueueOverview{CropRequests: cropRequests, PendingApprovals: approvals, UnmatchedPriceNames: len(unmatched), OpenReports: openReports},
 	}
 
 	for _, t := range tenants {

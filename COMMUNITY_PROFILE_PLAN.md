@@ -1,6 +1,6 @@
 # Plan: public profile pages in the Community Hub ("My Profile")
 
-Status: Phase 1 implemented (profile page, My Profile tab, clickable authors in posts, shared posts, comments and the produce/supply detail modals, editing, `visibility`, tests). Decisions taken: all signed-in members by default; staff minimal; cover is a default pattern for now (upload in Phase 2); Follow in Phase 3; My Posts kept next to My Profile for now. Not done yet: Phase 2 and 3.
+Status: Phase 1 implemented (profile page, My Profile tab, clickable authors in posts, shared posts, comments and the produce/supply detail modals, editing, `visibility`, tests). Decisions taken: all signed-in members by default; staff minimal; cover is a default pattern for now (upload in Phase 2); Follow in Phase 3; My Posts kept next to My Profile for now. Phase 2 and 3 are implemented too: cover upload with default pattern, open-to chips, Crops/Products tab, current author names on posts, Follow with a Following filter, Block, Report (Platform Admin page, audited), people search, and a read-only mobile screen. Not done: Follow notifications, per-post reports, and editing from the mobile app.
 
 ## 1. Is it possible?
 

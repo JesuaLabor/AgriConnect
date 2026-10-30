@@ -198,7 +198,16 @@ func main() {
 	exportHandler := handler.NewExportHandler(exportService)
 	jobsHandler := handler.NewJobsHandler(jobsService, cfg.JobsSecret)
 	aiHandler := handler.NewAIHandler(aiSettingsService, aiService)
-	profileHandler := handler.NewProfileHandler(service.NewProfileService(userRepo, communityService, communityRepo))
+	socialRepo := repository.NewSocialRepository(db)
+	profileService := service.NewProfileService(userRepo, communityService, communityRepo)
+	profileService.SetSocial(socialRepo)
+	profileService.SetOffers(produceRepo, supplyRepo)
+	profileService.SetAudit(auditService)
+	profileService.SetImagePrefixes("/uploads/", cfg.R2PublicURL, cloudinaryPrefix(cfg.CloudinaryCloudName))
+	communityService.SetSocial(socialRepo)
+	chatService.SetSocial(socialRepo)
+	overviewService.SetReports(profileService.OpenReports)
+	profileHandler := handler.NewProfileHandler(profileService)
 
 	// Build router
 	r := router.New(
@@ -238,4 +247,12 @@ func main() {
 	if err := http.ListenAndServe(addr, r); err != nil {
 		log.Fatal("❌ Server failed:", err)
 	}
+}
+
+// cloudinaryPrefix is where uploads of the Cloudinary storage live ("" when it is not used).
+func cloudinaryPrefix(cloud string) string {
+	if cloud == "" {
+		return ""
+	}
+	return "https://res.cloudinary.com/" + cloud + "/"
 }

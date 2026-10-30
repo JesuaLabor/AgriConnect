@@ -28,6 +28,7 @@ import { GovernmentProgramsPage } from './pages/GovernmentProgramsPage';
 import { ManageGovernmentProgramsPage } from './pages/ManageGovernmentProgramsPage';
 import { CommunityHubPage } from './pages/CommunityHubPage';
 import { CommunityProfilePage } from './pages/CommunityProfilePage';
+import { PlatformReportsPage } from './pages/PlatformReportsPage';
 import { CommunityPostDetailPage } from './pages/CommunityPostDetailPage';
 import { LGUDashboardPage } from './pages/LGUDashboardPage';
 import { SuperAdminApprovalsPage } from './pages/SuperAdminApprovalsPage';
@@ -392,6 +393,18 @@ export const App: React.FC = () => {
                 <ProtectedRoute>
                   <AppLayout>
                     <PlatformTenantsPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Platform Admin: reports members sent about other members */}
+            <Route
+              path="/platform/reports"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <PlatformReportsPage />
                   </AppLayout>
                 </ProtectedRoute>
               }

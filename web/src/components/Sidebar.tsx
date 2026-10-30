@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import agriConnectLogo from '../assets/AgriConnect.png';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
 import { catalogApi } from '../api/crop';
+import { reportsApi } from '../api/profile';
 
 import { CloseButton } from './CloseButton';
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -239,10 +240,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Crop requests waiting for the Platform Admin; refreshed whenever the page changes.
   const [pendingCrops, setPendingCrops] = useState(0);
+  const [openReports, setOpenReports] = useState(0);
   useEffect(() => {
     if (role !== 'super_admin') return;
     let live = true;
     catalogApi.pendingCount().then((n) => live && setPendingCrops(n)).catch(() => undefined);
+    reportsApi.list('open').then((r) => live && setOpenReports(r.length)).catch(() => undefined);
     return () => { live = false; };
   }, [role, location.pathname]);
 
@@ -269,6 +272,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { label: 'Billing', to: '/platform/billing', icon: icons.billing },
           { label: 'Crop Catalog', to: '/platform/crops', icon: icons.crops, badge: pendingCrops },
           { label: 'Unmatched Places', to: '/platform/places', icon: icons.tenants },
+          { label: 'Member Reports', to: '/platform/reports', icon: icons.approvals, badge: openReports },
           { label: 'Staff & Approvals', to: '/admin/approvals', icon: icons.approvals },
           { label: 'Audit Trail', to: '/admin/audit', icon: icons.audit },
           { label: 'LGU Monitoring', to: '/lgu/dashboard', icon: icons.lguDashboard },

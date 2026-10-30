@@ -1259,3 +1259,22 @@ a {
 .loading-logo { font-size: 48px; color: #fff; }
 .loading-title { font-size: 22px; font-weight: 800; color: #fff; }
 .loading-sub { font-size: 13px; color: rgba(255,255,255,0.6); }
+
+/* ─── Member profile screen (read-only) ──────────────────────────────────────────────────────────── */
+.mp-card { background: var(--color-surface); border: 1.5px solid var(--color-border); border-radius: var(--radius-lg, 16px); overflow: hidden; margin-bottom: 12px; }
+.mp-cover { height: 110px; background-size: cover; background-position: center; background:
+    radial-gradient(circle at 12% 120%, rgba(255,255,255,0.18) 0 38%, transparent 39%),
+    radial-gradient(circle at 88% -20%, rgba(255,255,255,0.14) 0 32%, transparent 33%),
+    linear-gradient(120deg, var(--green-800), var(--green-600) 55%, var(--green-400)); }
+.mp-cover[style] { background-size: cover; background-position: center; }
+.mp-body { padding: 0 16px 16px; }
+.mp-avatar { width: 92px; height: 92px; border-radius: 50%; border: 4px solid var(--color-surface); margin-top: -46px; overflow: hidden; background: var(--green-500); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 800; position: relative; }
+.mp-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mp-name { font-size: 22px; font-weight: 800; margin: 8px 0 4px; overflow-wrap: anywhere; }
+.mp-pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.mp-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--green-50); color: var(--green-700); }
+.mp-open { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--green-400); color: var(--green-700); }
+.mp-line { font-size: 15px; margin: 2px 0; }
+.mp-muted { font-size: 13px; color: var(--color-text-muted); margin-top: 3px; }
+.mp-section { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--color-text-muted); margin-bottom: 6px; }
+.mp-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--gray-100); font-size: 13px; font-weight: 700; margin: 0 6px 6px 0; }

@@ -40,7 +40,7 @@ func (h *ChatHandler) CreateConversation(w http.ResponseWriter, r *http.Request)
 
 	conv, err := h.chatService.FindOrCreateConversation(r.Context(), userID, req.RecipientID, req.Context, req.InitialMessage)
 	if err != nil {
-		if errors.Is(err, service.ErrMarketChat) {
+		if errors.Is(err, service.ErrMarketChat) || errors.Is(err, service.ErrBlockedChat) {
 			writeError(w, http.StatusForbidden, err.Error())
 			return
 		}
@@ -142,7 +142,7 @@ func (h *ChatHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusForbidden, "unauthorized")
 			return
 		}
-		if errors.Is(err, service.ErrMarketChat) {
+		if errors.Is(err, service.ErrMarketChat) || errors.Is(err, service.ErrBlockedChat) {
 			writeError(w, http.StatusForbidden, err.Error())
 			return
 		}
