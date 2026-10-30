@@ -54,6 +54,8 @@ export interface AiUsage {
   monthMessages: number;
   monthTokens: number;
   users: { name: string; messages: number; tokens: number }[];
+  /** Writes people confirmed through AgriBot this month, by tool. */
+  actions?: Record<string, number>;
 }
 
 export interface AiStatus {
@@ -98,15 +100,32 @@ export interface AiInviteDraft {
   barangay?: string;
 }
 
-/** A button shown under an answer: open a page, or open the program form with a draft. It only navigates; it saves nothing. */
+/**
+ * A button shown under an answer: open a page, or open the program form with a draft. It only navigates; it saves nothing.
+ * A `confirm_action` is a card for a write AgriBot proposed: nothing is saved until the person presses Confirm on it.
+ */
 export interface AiAction {
-  type: 'open_page' | 'prepare_program' | 'prepare_invite' | 'start_guide';
+  type: 'open_page' | 'prepare_program' | 'prepare_invite' | 'start_guide' | 'confirm_action';
   label: string;
   page?: string;
   guide?: string;
   draft?: AiProgramDraft;
   /** Absent in a reopened conversation: invitee details are not kept. */
   invite?: AiInviteDraft;
+  /** confirm_action: the pending action the Confirm button answers (the server keeps the details), and what it will do in plain words. */
+  actionId?: string;
+  summary?: string[];
+}
+
+export type AiActionState = 'pending' | 'running' | 'done' | 'failed' | 'cancelled' | 'expired';
+
+/** Where a proposed action stands, or how it ended. */
+export interface AiActionResult {
+  status: AiActionState;
+  message?: string;
+  resultId?: string;
+  /** A page key the browser maps to a path, to look at the result. */
+  page?: string;
 }
 
 export interface AiMessage {

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { aiApi, streamChat } from '../../api/ai';
 import { useToast } from '../../contexts/ToastContext';
 import type { AiAction, AiConversation, AiMessage, AiStatus } from '../../types/ai';
+import { ConfirmActionCard } from './ConfirmActionCard';
 import { AGRIBOT_PAGES, storeInviteDraft, storeProgramDraft } from '../../utils/agribot';
 import { GUIDES, startGuide } from '../../utils/guides';
 import { Icon } from '../Icon';
@@ -254,7 +255,9 @@ export const AssistantDrawer: React.FC<{ onClose: () => void; status: AiStatus }
               {(t.actions ?? []).length > 0 && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                   {(t.actions ?? []).map((a, k) => (
-                    a.type === 'prepare_invite' && !a.invite ? (
+                    a.type === 'confirm_action' ? (
+                      <div key={k} style={{ flexBasis: '100%' }}><ConfirmActionCard action={a} onDone={() => { if (window.matchMedia('(max-width: 768px)').matches) onClose(); }} /></div>
+                    ) : a.type === 'prepare_invite' && !a.invite ? (
                       <button key={k} type="button" className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: 13 }} disabled title="Invitation details are not kept, so this button cannot be used again">Invitation form (no longer available)</button>
                     ) : (
                       <button key={k} type="button" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: 13 }} onClick={() => run(a)}>{a.label}</button>

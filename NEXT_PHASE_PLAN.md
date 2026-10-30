@@ -149,3 +149,13 @@ Each step ends with the full verification list in section 1 before I stop, and n
 ## 10. Out of scope (for this plan)
 
 Production migration dry run, backups and monitoring, billing prices and VAT, legal and privacy documents, load testing, marketplace parity on mobile, rewriting the very large web pages, new AgriBot data modes, municipality-level price comparison.
+
+
+## 11. Status (updated as the work was done)
+
+- **0 Quick wins: done.** Go suite about 9 s on an in-memory Mongo (`scripts/test-mongo.sh`; the real cause was bcrypt in every fixture and mongod's file-limit crash, not only disk speed); lint at zero warnings with `--deny-warnings` in CI; the 15 files gofmt'd.
+- **1 PSGC finish: done.** Everything compares places by code; legacy migration and the Unmatched places page removed. Found and fixed on the way: invited staff and members did not carry their tenant's codes.
+- **2 Seed: done.** `backend/cmd/seed` (HTTP, local only), with e2e spec 23.
+- **3 Mobile community: done** (M0 to M5). Not included: attaching a video from the phone, and marketplace parity.
+- **4 AgriBot confirm-to-write: done for ONE action, record a price.** Deviation from D5: the second action ("save a program as a draft") is not built because a program has no draft status (open or closed only), and adding one touches every program list, application and notification. The generic pending-action core makes a second tool small once a draft status exists.
+- **5 Accessibility: not started in this round.**

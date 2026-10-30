@@ -53,7 +53,10 @@ export function startFakeAi(port) {
       else if (t.includes('guide me')) call = ['start_guide', JSON.stringify({ guide: t.includes('apply') ? 'apply_program' : 'invite_person' })];
       else if (t.includes('invite two')) call = ['prepare_invite', JSON.stringify({ email: 'one@example.test', firstName: 'One', lastName: 'Test', role: 'farmer' }), 'prepare_invite', JSON.stringify({ email: 'two@example.test', firstName: 'Two', lastName: 'Test', role: 'farmer' })];
       else if (t.includes('invite anna')) call = ['prepare_invite', JSON.stringify({ email: 'anna.cruz@example.test', firstName: 'Anna', lastName: 'Cruz', role: 'farmer', barangay: 'Poblacion' })];
-      else if (t.includes('draft a program')) call = ['prepare_program', JSON.stringify({ title: 'Rice Seed Support', description: 'Free certified seeds for small farmers.', type: 'application', eligibility: ['Registered farmer', 'Less than 3 hectares'], requiredDocuments: ['Barangay certificate'] })];
+      else if (/propose price for (.+?) at ([0-9.]+)/.test(t)) {
+        const m = /propose price for (.+?) at ([0-9.]+)/i.exec(String(userText));
+        call = ['propose_price', JSON.stringify({ crop: m[1], price: Number(m[2]), market: 'E2E Public Market' })];
+      } else if (t.includes('draft a program')) call = ['prepare_program', JSON.stringify({ title: 'Rice Seed Support', description: 'Free certified seeds for small farmers.', type: 'application', eligibility: ['Registered farmer', 'Less than 3 hectares'], requiredDocuments: ['Barangay certificate'] })];
       else if (t.includes('waiting')) call = ['pending_approvals', '{}'];
       else if (t.includes('billing')) call = ['billing_summary', '{}'];
       else if (t.includes('programs')) call = ['open_programs', '{}'];

@@ -247,6 +247,7 @@ export const AiSettingsSection: React.FC<{ platform?: boolean }> = ({ platform =
           <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 6 }}>Usage</div>
           <p style={note}>
             Today {usage.todayTokens.toLocaleString('en-PH')} of {usage.dailyTokenCap.toLocaleString('en-PH')} tokens. This month: {usage.monthMessages} message{usage.monthMessages === 1 ? '' : 's'}, {usage.monthTokens.toLocaleString('en-PH')} tokens.
+            {(usage.actions?.record_price ?? 0) > 0 && ` Prices recorded through AgriBot after a confirmation: ${usage.actions?.record_price}.`}
           </p>
           {usage.users.length > 0 && (
             <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 6, fontSize: 13 }}>

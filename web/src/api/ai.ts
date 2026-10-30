@@ -1,6 +1,6 @@
 import { apiClient } from './index';
 import type {
-  AiConversation, AiMessage, AiPlatformState, AiSettings, AiSettingsPayload, AiStatus, AiStreamEvent, AiTestResult, AiUsage,
+  AiActionResult, AiConversation, AiMessage, AiPlatformState, AiSettings, AiSettingsPayload, AiStatus, AiStreamEvent, AiTestResult, AiUsage,
 } from '../types/ai';
 
 /** A connection to an AI provider: the Municipal/City Admin's own, or (platform = true) the Platform Admin's. */
@@ -31,6 +31,11 @@ export const aiApi = {
   remove: async (id: string): Promise<void> => {
     await apiClient.delete(`/api/ai/conversations/${id}`);
   },
+  /** Where a proposed write stands (an old answer in the history may be answered, cancelled or expired by now). */
+  actionStatus: async (id: string): Promise<AiActionResult> => (await apiClient.get<AiActionResult>(`/api/ai/actions/${id}`)).data,
+  /** The person pressed Confirm: the server runs what it stored (the browser sends only the id). */
+  confirmAction: async (id: string): Promise<AiActionResult> => (await apiClient.post<AiActionResult>(`/api/ai/actions/${id}/confirm`)).data,
+  cancelAction: async (id: string): Promise<AiActionResult> => (await apiClient.post<AiActionResult>(`/api/ai/actions/${id}/cancel`)).data,
   /** Members: accept the notice about sending their questions to the municipality's AI provider. */
   acceptConsent: async (): Promise<void> => {
     await apiClient.post('/api/ai/consent');
