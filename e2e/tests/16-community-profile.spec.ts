@@ -63,7 +63,6 @@ test.describe('another municipality looks at the farmer', () => {
     await expect(page.getByText('Profile e2e post')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Message', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Edit profile/ })).toHaveCount(0);
-    await page.getByRole('tab', { name: 'About' }).click();
     await expect(page.getByText('I grow corn in Valencia.')).toBeVisible();
     await expect(page.getByText('Rice', { exact: true })).toBeVisible();
     const text = await page.locator('main').innerText();
@@ -100,7 +99,6 @@ test.describe('the farmer', () => {
     await page.goto(`/community/profile/${admin.body.id}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: /Edit profile/ })).toHaveCount(0);
-    await page.getByRole('tab', { name: 'About' }).click();
     await expect(page.getByText('Staff profiles show only a name, photo, job title and municipality.')).toBeVisible();
   });
 });

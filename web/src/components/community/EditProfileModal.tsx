@@ -15,14 +15,14 @@ export const EditProfileModal: React.FC<{ profile: PublicProfile; onClose: () =>
   const choices = profile.openToChoices ?? [];
   const [headline, setHeadline] = useState(start.headline);
   const [bio, setBio] = useState(start.bio);
-  const [crops, setCrops] = useState(start.crops.join(', '));
+  const [crops, setCrops] = useState((start.crops ?? []).join(', '));
   const [showBarangay, setShowBarangay] = useState(start.showBarangay);
   const [visibility, setVisibility] = useState(start.visibility);
   const [openTo, setOpenTo] = useState<string[]>(start.openTo ?? []);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
-  const dirty = headline !== start.headline || bio !== start.bio || crops !== start.crops.join(', ') || showBarangay !== start.showBarangay || visibility !== start.visibility || openTo.join(',') !== (start.openTo ?? []).join(',');
+  const dirty = headline !== start.headline || bio !== start.bio || crops !== (start.crops ?? []).join(', ') || showBarangay !== start.showBarangay || visibility !== start.visibility || openTo.join(',') !== (start.openTo ?? []).join(',');
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

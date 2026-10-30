@@ -1,10 +1,10 @@
 import {
-  Ban, Banknote, Bell, BookOpen, Bookmark, Bug, Building2, Calculator, Calendar, Camera, ChartColumn, ChevronLeft, ChevronRight, Circle,
+  Archive, Ban, Banknote, Bell, BookOpen, Bookmark, Bug, Building2, Calculator, Calendar, Camera, ChartColumn, ChevronDown, ChevronLeft, ChevronRight, Circle,
   CircleCheck, CircleDollarSign, CircleHelp, CircleX, ClipboardList, Clock, CreditCard, Download, Droplets, Eye, EyeOff,
   FilePen, FileText, FlaskConical, Flag, Gift, Globe, GraduationCap, Hammer, Heart, Hourglass, House, IdCard, Image,
   Info,
   KeyRound, Landmark, Laptop, Leaf, Lightbulb, Link, Lock, LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Megaphone,
-  MessageSquare, NotebookText, Package, PartyPopper, Paperclip, Pause, Pencil, Phone, Pin, Receipt, RefreshCw,
+  MessageSquare, NotebookText, Package, PartyPopper, Paperclip, Pause, Pencil, Phone, Pin, Plus, Receipt, RefreshCw,
   Rocket, Scale, ScrollText, Search, Send, Settings, ShieldCheck, ShoppingBag, ShoppingBasket, ShoppingCart,
   Smartphone, Sparkles, Sprout, Store, Sun, Syringe, Tag, Timer, Trash2, TrendingUp, Tractor, Truck, TriangleAlert, Undo2, User,
   Users, Video, Wallet, Wheat, Wrench, X, Zap,
@@ -26,7 +26,7 @@ const ICONS = {
   rocket: Rocket, scale: Scale, scroll: ScrollText, search: Search, secure: LockKeyhole, seedling: Sprout,
   send: Send, settings: Settings, shield: ShieldCheck, sparkles: Sparkles, store: Store, sun: Sun, syringe: Syringe,
   tag: Tag, timer: Timer, tip: Lightbulb, tools: Hammer, tractor: Tractor, trash: Trash2, trend: TrendingUp,
-  previous: ChevronLeft, next: ChevronRight, expand: Maximize2,
+  previous: ChevronLeft, next: ChevronRight, down: ChevronDown, plus: Plus, archive: Archive, expand: Maximize2,
   undo: Undo2, user: User, users: Users, video: Video, view: Eye, warning: TriangleAlert, water: Droplets, wrench: Wrench,
 } as const;
 

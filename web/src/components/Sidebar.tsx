@@ -309,7 +309,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         title: 'COMMUNITY',
         items: [
           { label: 'Marketplace', to: '/produce', icon: icons.marketplace },
-          { label: 'Community Forum', to: '/community', icon: icons.community },
+          { label: 'Community Hub', to: '/community', icon: icons.community },
         ],
       },
     ];

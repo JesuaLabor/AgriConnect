@@ -55,15 +55,7 @@ func (s *ProfileService) SetAudit(a *AuditService) { s.audit = a }
 // SetImagePrefixes lists where this app's uploads live; a cover image must start with one of them (so a cover cannot point at somebody
 // else's server, which would reveal who looked at the profile).
 func (s *ProfileService) SetImagePrefixes(prefixes ...string) {
-	s.imagePfx = nil
-	for _, p := range prefixes {
-		if p = strings.TrimSpace(p); p != "" {
-			if !strings.HasSuffix(p, "/") {
-				p += "/" // so "https://cdn.example" cannot match "https://cdn.example.evil.com/x"
-			}
-			s.imagePfx = append(s.imagePfx, p)
-		}
-	}
+	s.imagePfx = normalizeImagePrefixes(prefixes)
 }
 
 // NewProfileService creates a ProfileService.
@@ -201,6 +193,12 @@ func (s *ProfileService) Get(ctx context.Context, viewerID, id string) (*models.
 				own.Visibility = models.ProfileVisibilityMembers
 			}
 		}
+		if own.Crops == nil { // the edit form reads these as lists, so a new member must get [] and not null
+			own.Crops = []string{}
+		}
+		if own.OpenTo == nil {
+			own.OpenTo = []string{}
+		}
 		p.Settings = &own
 		p.OpenToChoices = models.OpenToChoices[t.Role]
 	}
@@ -269,7 +267,7 @@ func (s *ProfileService) Update(ctx context.Context, actorID string, req models.
 	}
 	if req.CoverURL != nil {
 		cover := strings.TrimSpace(*req.CoverURL)
-		if cover != "" && !s.ownImage(cover) {
+		if cover != "" && !isOwnImage(s.imagePfx, cover) {
 			return nil, errors.New("choose a picture you uploaded here")
 		}
 		pr.CoverURL = cover
@@ -304,17 +302,4 @@ func (s *ProfileService) Update(ctx context.Context, actorID string, req models.
 		return nil, err
 	}
 	return s.Get(ctx, actorID, "me")
-}
-
-// ownImage reports whether url is a picture served from this app's own storage.
-func (s *ProfileService) ownImage(url string) bool {
-	if len(url) > 500 || strings.Contains(url, "..") || strings.ContainsAny(url, " \t\r\n\\\"'<>") {
-		return false
-	}
-	for _, p := range s.imagePfx {
-		if strings.HasPrefix(url, p) && len(url) > len(p) {
-			return true
-		}
-	}
-	return false
 }

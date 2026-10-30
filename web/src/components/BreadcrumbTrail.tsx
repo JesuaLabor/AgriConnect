@@ -121,7 +121,7 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
   }
 
   if (pathname === '/guides') {
-    return { parent: 'Community Hub', parentPath: '/community', current: 'Learn & Field Guides' };
+    return { parent: 'Community Hub', parentPath: '/community', current: 'Guides' };
   }
 
   if (pathname.startsWith('/community/posts')) {
@@ -133,7 +133,7 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
   }
 
   if (pathname.startsWith('/community')) {
-    return { parent: 'Community Hub', parentPath: '/community', current: 'Farmer Forum' };
+    return { parent: 'Community Hub', parentPath: '/community', current: 'Feed' };
   }
 
   if (pathname === '/lgu/dashboard') {
@@ -175,7 +175,7 @@ export const BreadcrumbTrail: React.FC = () => {
   const breadcrumb = getBreadcrumbs(location.pathname, user?.role);
 
   return (
-    <div className="breadcrumb-trail-wrapper">
+    <div className={`breadcrumb-trail-wrapper${breadcrumb.parent === 'Community Hub' ? ' breadcrumb-community' : ''}`}>
       <div className="breadcrumb-trail-container">
         <nav aria-label="Breadcrumb" className="breadcrumb-trail-nav">
           <Link

@@ -55,12 +55,12 @@ test.describe('another member looks at the farmer', () => {
 
     await page.getByRole('button', { name: 'Follow', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Following' }).first()).toBeVisible();
-    await expect(page.getByText(/1 follower/)).toBeVisible();
+    await expect(page.locator('.pf-stat').filter({ hasText: 'follower' })).toContainText('1');
 
     await page.goto('/community');
     await page.getByRole('button', { name: 'Following' }).click();
     await expect(page.getByText('Profile e2e post').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Following' }).click(); // back to everyone
+    await page.getByRole('button', { name: 'Everyone' }).click(); // back to everyone
 
     await page.goto(`/community/profile/${farmerId}`);
     await page.getByRole('button', { name: 'Following' }).first().click();
@@ -116,13 +116,16 @@ test.describe('block and report in the browser', () => {
 
   test('block and unblock from the profile, then report', async ({ page }) => {
     await page.goto(`/community/profile/${farmerId}`);
-    await page.getByRole('button', { name: 'Block', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Block', exact: true }).click();
     await expect(page.getByText(/You blocked Farmer E2E/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Unblock' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Unblock' }).click();
     await expect(page.getByRole('button', { name: 'Message', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Report' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Report' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('What is the problem?').selectOption('harassment');
     await dialog.getByLabel('Tell us more (optional)').fill('Sent rude messages');

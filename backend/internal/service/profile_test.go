@@ -270,3 +270,17 @@ func TestProfilePostsArePaged(t *testing.T) {
 		t.Errorf("post count: %d", p.PostCount)
 	}
 }
+
+// A member who never filled anything in gets empty lists (not null) in their own settings: the edit form reads them as lists.
+func TestOwnSettingsAreListsEvenWhenEmpty(t *testing.T) {
+	e := newProfEnv(t)
+	fresh := e.member("fresh@x.com", "Fran", models.RoleFarmer, e.tenantA)
+	p, err := e.svc.Get(e.ctx, fresh.ID.Hex(), "me")
+	if err != nil || p.Settings == nil {
+		t.Fatalf("settings: %v %+v", err, p)
+	}
+	b, _ := json.Marshal(p.Settings)
+	if !strings.Contains(string(b), `"crops":[]`) || !strings.Contains(string(b), `"openTo":[]`) {
+		t.Errorf("settings JSON: %s", b)
+	}
+}
