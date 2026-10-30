@@ -138,9 +138,26 @@ func (s *AISettingsService) load(ctx context.Context, t *models.Tenant) (*models
 	return st, err
 }
 
-// Get returns the connection as the Settings screen shows it (Municipal/City Admin only).
+// owner works out whose connection a settings call is about: the Platform Admin's own, or the signed-in Municipal/City Admin's
+// municipality. Anyone else is refused.
+func (s *AISettingsService) owner(ctx context.Context, actorID string) (*models.User, *models.Tenant, error) {
+	if actor, err := s.ts.loadActor(ctx, actorID); err == nil && actor.Role == models.RoleSuperAdmin {
+		return actor, models.PlatformAITenant(), nil
+	}
+	return s.ts.teamActor(ctx, actorID, models.PermStaffManage)
+}
+
+// aiAudit starts an audit entry for the connection of t; the Platform Admin's own has no tenant.
+func (s *AISettingsService) aiAudit(t *models.Tenant, action string) models.AuditEntry {
+	if t.ID == models.PlatformAIOwnerID {
+		return models.AuditEntry{Action: action}
+	}
+	return s.ts.tenantAudit(t, action)
+}
+
+// Get returns the connection as the Settings screen shows it (Municipal/City Admin or Platform Admin).
 func (s *AISettingsService) Get(ctx context.Context, actorID string) (*models.AISettingsView, error) {
-	_, t, err := s.ts.teamActor(ctx, actorID, models.PermStaffManage)
+	_, t, err := s.owner(ctx, actorID)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +184,7 @@ func validKey(k string) error {
 // Save creates or changes the connection (Municipal/City Admin only). Changing the provider, model or key turns the
 // assistant off until the connection has been tested; it can only be switched on after a successful test.
 func (s *AISettingsService) Save(ctx context.Context, actorID string, req models.AISettingsRequest) (*models.AISettingsView, error) {
-	actor, t, err := s.ts.teamActor(ctx, actorID, models.PermStaffManage)
+	actor, t, err := s.owner(ctx, actorID)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +274,9 @@ func (s *AISettingsService) Save(ctx context.Context, actorID string, req models
 		st.DailyTokenCap = s.cfg.MaxDailyTokens
 	}
 
+	if req.MemberRoles != nil && t.ID == models.PlatformAIOwnerID {
+		return nil, errors.New("members use their own municipality's assistant")
+	}
 	if req.MemberRoles != nil {
 		roles := []string{}
 		seen := map[string]bool{}
@@ -307,7 +327,7 @@ func (s *AISettingsService) Save(ctx context.Context, actorID string, req models
 		return nil, err
 	}
 
-	e := s.ts.tenantAudit(t, models.AuditAIUpdate)
+	e := s.aiAudit(t, models.AuditAIUpdate)
 	e.TargetType, e.TargetLabel, e.Changes = "ai", "AI assistant", changes
 	if isNew || keyReplaced {
 		e.Action = models.AuditAIConnect
@@ -348,7 +368,7 @@ func (pingTool) Run(context.Context, []byte) (string, error) { return "pong", ni
 // Test checks the connection with a tiny request that offers one tool, and records whether the model can call tools
 // (without that the assistant still answers questions about the platform, but cannot look anything up).
 func (s *AISettingsService) Test(ctx context.Context, actorID string) (*models.AITestResult, error) {
-	actor, t, err := s.ts.teamActor(ctx, actorID, models.PermStaffManage)
+	actor, t, err := s.owner(ctx, actorID)
 	if err != nil {
 		return nil, err
 	}
@@ -392,7 +412,7 @@ func (s *AISettingsService) Test(ctx context.Context, actorID string) (*models.A
 	if err := s.repo.SetTestResult(ctx, t.ID, res.OK, res.SupportsTools, res.Error, s.now()); err != nil {
 		return nil, err
 	}
-	e := s.ts.tenantAudit(t, models.AuditAITest)
+	e := s.aiAudit(t, models.AuditAITest)
 	e.TargetType, e.TargetLabel = "ai", "AI assistant"
 	e.Note = fmt.Sprintf("tools supported: %v", res.SupportsTools)
 	if !res.OK {
@@ -404,7 +424,7 @@ func (s *AISettingsService) Test(ctx context.Context, actorID string) (*models.A
 
 // Remove deletes the connection and with it the stored key (Municipal/City Admin only).
 func (s *AISettingsService) Remove(ctx context.Context, actorID string) error {
-	actor, t, err := s.ts.teamActor(ctx, actorID, models.PermStaffManage)
+	actor, t, err := s.owner(ctx, actorID)
 	if err != nil {
 		return err
 	}
@@ -414,7 +434,7 @@ func (s *AISettingsService) Remove(ctx context.Context, actorID string) error {
 	if err := s.repo.DeleteSettings(ctx, t.ID); err != nil {
 		return err
 	}
-	e := s.ts.tenantAudit(t, models.AuditAIDisconnect)
+	e := s.aiAudit(t, models.AuditAIDisconnect)
 	e.TargetType, e.TargetLabel = "ai", "AI assistant"
 	s.audit.Log(ctx, actor, e)
 	return nil
@@ -422,7 +442,7 @@ func (s *AISettingsService) Remove(ctx context.Context, actorID string) error {
 
 // Usage is the usage screen: today against the cap, this month, and per person (Municipal/City Admin only).
 func (s *AISettingsService) Usage(ctx context.Context, actorID string) (*models.AIUsageSummary, error) {
-	_, t, err := s.ts.teamActor(ctx, actorID, models.PermStaffManage)
+	_, t, err := s.owner(ctx, actorID)
 	if err != nil {
 		return nil, err
 	}
@@ -447,8 +467,9 @@ func (s *AISettingsService) Usage(ctx context.Context, actorID string) (*models.
 		u, err := s.users.FindByID(ctx, r.UserID)
 		out.MonthMessages += r.Messages
 		out.MonthTokens += r.In + r.Out
+		mine := err == nil && (u.TenantID == t.ID || (t.ID == models.PlatformAIOwnerID && u.Role == models.RoleSuperAdmin))
 		switch {
-		case err == nil && u.TenantID == t.ID && isMemberRole(u.Role):
+		case mine && isMemberRole(u.Role):
 			// members are shown as a group per role, never by name
 			label := map[models.Role]string{models.RoleFarmer: "Farmers", models.RoleBuyer: "Buyers", models.RoleSupplier: "Suppliers"}[u.Role]
 			m := members[label]
@@ -460,7 +481,7 @@ func (s *AISettingsService) Usage(ctx context.Context, actorID string) (*models.
 			m.Tokens += r.In + r.Out
 		default:
 			name := "Former user"
-			if err == nil && u.TenantID == t.ID {
+			if mine {
 				name = strings.TrimSpace(u.FirstName + " " + u.LastName)
 			}
 			out.Users = append(out.Users, models.AIUsageByUser{Name: name, Messages: r.Messages, Tokens: r.In + r.Out})

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { aiSettingsApi } from '../../api/ai';
+import { aiSettingsApiFor } from '../../api/ai';
 import { useToast } from '../../contexts/ToastContext';
 import type { AiSettings, AiTestResult, AiUsage } from '../../types/ai';
 import { formatDate } from '../../utils/formatDate';
@@ -13,7 +13,8 @@ const label: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight:
 const fieldBox: React.CSSProperties = { marginBottom: 14 };
 
 /** Settings of the Municipal/City Admin: connect their own AI provider, test it, switch it on, see what it costs in tokens. */
-export const AiSettingsSection: React.FC = () => {
+export const AiSettingsSection: React.FC<{ platform?: boolean }> = ({ platform = false }) => {
+  const aiSettingsApi = React.useMemo(() => aiSettingsApiFor(platform), [platform]);
   const { success, error: toastError } = useToast();
   const [view, setView] = useState<AiSettings | null>(null);
   const [failed, setFailed] = useState(false);
@@ -49,7 +50,7 @@ export const AiSettingsSection: React.FC = () => {
     } catch {
       setFailed(true);
     }
-  }, [adopt]);
+  }, [adopt, aiSettingsApi]);
 
   useEffect(() => {
     load();
@@ -214,16 +215,16 @@ export const AiSettingsSection: React.FC = () => {
       <div style={{ marginTop: 20, padding: '14px 16px', borderRadius: 12, background: '#EAF6EE', border: '1px solid rgba(23,107,58,0.15)' }}>
         <div style={{ fontWeight: 800, fontSize: 14, color: '#0E4A27', marginBottom: 4 }}><Icon name="shield" /> What the assistant is given</div>
         <p style={{ ...note, color: '#14532D' }}>
-          What you and your staff ask, and the answers to its lookups (counts, programs, prices, recent audit actions), are sent to the provider you chose. In this version the staff assistant is{' '}
-          <strong>never given personal data of farmers, buyers or suppliers</strong>: no names, emails or phone numbers. Members who use their own smaller assistant send only what they type, after accepting a notice. Your municipality is responsible for its agreement with the provider.
+          {platform ? <>What you ask, and the answers to its lookups (platform counts and the list of municipalities), are sent to the provider you chose. AgriBot is <strong>never given personal data</strong>: no names, emails or phone numbers, and it cannot read any municipality’s conversations. This connection is yours alone; municipalities connect their own. You are responsible for your agreement with the provider.</> : <>What you and your staff ask, and the answers to its lookups (counts, programs, prices, recent audit actions), are sent to the provider you chose. In this version the staff assistant is{' '}
+          <strong>never given personal data of farmers, buyers or suppliers</strong>: no names, emails or phone numbers. Members who use their own smaller assistant send only what they type, after accepting a notice. Your municipality is responsible for its agreement with the provider.</>}
         </p>
       </div>
 
-      <p style={{ ...note, marginTop: 14 }}>
+      {!platform && <p style={{ ...note, marginTop: 14 }}>
         <strong>Staff:</strong> give a staff member <strong>Use the AI assistant</strong> in <Link to="/team">Team &amp; Invites</Link>.
-      </p>
+      </p>}
 
-      {view.connected && view.available && (
+      {!platform && view.connected && view.available && (
         <fieldset style={{ marginTop: 14, padding: '14px 16px', border: '1.5px solid #E4E2DC', borderRadius: 12 }}>
           <legend style={{ fontSize: 14, fontWeight: 800, padding: '0 6px' }}>Farmers, buyers and suppliers</legend>
           <p style={note}>You decide which kinds of members may ask the assistant. They get a smaller assistant that knows how AgriConnect works and your open programs and market prices, and nothing about them or their accounts. Each member sees a notice and must accept it first, and has a small daily limit of their own.</p>

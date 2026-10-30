@@ -44,7 +44,7 @@ export const AgriBotLauncher: React.FC = () => {
           <div role="dialog" aria-label="Why AgriBot is not ready" className="agribot-why">
             <strong style={{ display: 'block', marginBottom: 4 }}>AgriBot is not ready yet</strong>
             <span>{status.reason}</span>
-            {user.role === 'tenant_admin' && <div style={{ marginTop: 8 }}><Link to="/settings" onClick={() => setWhy(false)}>Open Settings</Link></div>}
+            {(user.role === 'tenant_admin' || user.role === 'super_admin') && <div style={{ marginTop: 8 }}><Link to="/settings" onClick={() => setWhy(false)}>Open Settings</Link></div>}
             <button type="button" onClick={() => setWhy(false)} className="btn btn-secondary" style={{ marginTop: 8, padding: '4px 12px', fontSize: 12 }}>Close</button>
           </div>
         )}

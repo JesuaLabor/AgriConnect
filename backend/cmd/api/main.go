@@ -129,6 +129,7 @@ func main() {
 	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService))
 	overviewService.SetBilling(planRepo, invoiceRepo, jobsService)
 	overviewService.SetAI(aiSettingsService)
+	aiService.SetOverview(overviewService)
 	exportService := service.NewExportService(tenantService, repository.NewExportRepository(db), invoiceRepo, auditService)
 
 	// Seed Super Admin user if not exists

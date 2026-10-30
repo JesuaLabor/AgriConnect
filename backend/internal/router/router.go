@@ -89,6 +89,12 @@ func New(
 		r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
 
 		// Plans, subscriptions and invoices (billing statements).
+		// The Platform Admin's own AgriBot connection (same handlers as a municipality's; the service tells them apart by role).
+		r.Get("/ai/settings", aiHandler.GetSettings)
+		r.Put("/ai/settings", aiHandler.SaveSettings)
+		r.Delete("/ai/settings", aiHandler.RemoveSettings)
+		r.With(middleware.RateLimit(10, time.Minute)).Post("/ai/test", aiHandler.TestConnection)
+		r.Get("/ai/usage", aiHandler.Usage)
 		r.Get("/tenants/{id}/ai", aiHandler.PlatformState)
 		r.Put("/tenants/{id}/ai", aiHandler.PlatformSwitch)
 		r.Get("/billing/settings", billingHandler.Settings)
@@ -156,7 +162,7 @@ func New(
 	// The AI assistant: the admin, staff the admin allowed (ai.use) and members of the roles the admin switched on; the service checks which. Answers stream as server-sent events.
 	r.Route("/api/ai", func(r chi.Router) {
 		r.Use(middleware.JWTAuth(jwtSecret))
-		r.Use(middleware.RequireRole(models.RoleTenantAdmin, models.RoleLGUStaff, models.RoleFarmer, models.RoleBuyer, models.RoleSupplier))
+		r.Use(middleware.RequireRole(models.RoleSuperAdmin, models.RoleTenantAdmin, models.RoleLGUStaff, models.RoleFarmer, models.RoleBuyer, models.RoleSupplier))
 
 		r.Get("/status", aiHandler.Status)
 		r.Post("/consent", aiHandler.AcceptConsent)

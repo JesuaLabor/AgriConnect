@@ -285,9 +285,13 @@ func TestAIRoutesAccessControl(t *testing.T) {
 	}{
 		"connection": {[]route{{"GET", "/api/tenant/ai/settings"}, {"PUT", "/api/tenant/ai/settings"}, {"DELETE", "/api/tenant/ai/settings"}, {"POST", "/api/tenant/ai/test"}, {"GET", "/api/tenant/ai/usage"}},
 			[]string{"farmer", "buyer", "supplier", "lgu_staff", "super_admin"}},
-		// members are let in by the router (the service checks that the admin switched their role on); the Platform Admin never is
+		// everyone with an account is let in by the router (the service checks who may use it: the admin, allowed staff, members of a
+		// role the admin switched on, and the Platform Admin with their own connection), so only anonymous callers are refused here
 		"assistant": {[]route{{"GET", "/api/ai/status"}, {"POST", "/api/ai/chat"}, {"POST", "/api/ai/consent"}, {"DELETE", "/api/ai/consent"}, {"GET", "/api/ai/conversations"}, {"GET", "/api/ai/conversations/" + id}, {"DELETE", "/api/ai/conversations/" + id}},
-			[]string{"super_admin"}},
+			nil},
+		// the Platform Admin's own AgriBot connection
+		"platform connection": {[]route{{"GET", "/api/platform/ai/settings"}, {"PUT", "/api/platform/ai/settings"}, {"DELETE", "/api/platform/ai/settings"}, {"POST", "/api/platform/ai/test"}, {"GET", "/api/platform/ai/usage"}},
+			[]string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"}},
 		"platform switch": {[]route{{"GET", "/api/platform/tenants/" + id + "/ai"}, {"PUT", "/api/platform/tenants/" + id + "/ai"}},
 			[]string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"}},
 	} {

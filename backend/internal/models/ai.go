@@ -20,6 +20,13 @@ const AIFeature = "ai_assistant"
 // mode waits for the privacy review.
 const AIDataMinimal = "minimal"
 
+// PlatformAIOwnerID owns the Platform Admin's own AI connection and conversations. It is a fixed identifier that no tenant can
+// have (real ones start with a timestamp), so the same storage, key sealing (bound to this ID) and limits serve the platform.
+var PlatformAIOwnerID = bson.ObjectID{11: 1}
+
+// PlatformAITenant is the stand-in "tenant" the Platform Admin's assistant runs under. It has no plan and no municipality.
+func PlatformAITenant() *Tenant { return &Tenant{ID: PlatformAIOwnerID, Name: "AgriConnect Platform"} }
+
 // AISettings is a tenant's connection to its own AI provider. The key is stored encrypted and never returned.
 type AISettings struct {
 	ID       bson.ObjectID `bson:"_id,omitempty"`

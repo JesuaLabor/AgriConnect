@@ -87,10 +87,14 @@ type AIService struct {
 	prices   *PriceService
 	audit    *AuditService
 	billing  *BillingService
+	overview *OverviewService
 	limiter  *aiLimiter
 	now      func() time.Time
 	limits   ai.Limits
 }
+
+// SetOverview gives the Platform Admin's assistant the platform overview to look things up in.
+func (s *AIService) SetOverview(o *OverviewService) { s.overview = o }
 
 // NewAIService creates an AIService.
 func NewAIService(repo *repository.AIRepository, settings *AISettingsService, ts *TenantService, admin *AdminService,
@@ -112,6 +116,7 @@ type aiMode int
 const (
 	modeStaff aiMode = iota
 	modeMember
+	modePlatform // the Platform Admin: the platform's own assistant, with platform-wide counts and no member data
 )
 
 func containsRole(roles []string, r models.Role) bool {
@@ -130,6 +135,14 @@ func (s *AIService) access(ctx context.Context, actorID string) (*models.User, *
 	actor, err := s.ts.loadActor(ctx, actorID)
 	if err != nil {
 		return nil, nil, nil, 0, err
+	}
+	if actor.Role == models.RoleSuperAdmin {
+		t := models.PlatformAITenant()
+		st, err := s.settings.load(ctx, t)
+		if err != nil {
+			return nil, nil, nil, 0, err
+		}
+		return actor, t, st, modePlatform, nil
 	}
 	if actor.TenantID.IsZero() {
 		return nil, nil, nil, 0, ErrForbidden
@@ -172,6 +185,12 @@ func (s *AIService) Status(ctx context.Context, actorID string) models.AIStatus 
 	switch ok, why := s.settings.availability(ctx, t); {
 	case !ok:
 		reason = why
+	case st == nil && mode == modePlatform:
+		reason = "You have not connected an AI provider yet. Connect one in Settings (AgriBot)."
+	case mode == modePlatform && !st.LastTestOK:
+		reason = "The AI connection has not passed its test yet. Test it in Settings."
+	case mode == modePlatform && !st.Enabled:
+		reason = "AgriBot is switched off. Switch it on in Settings."
 	case st == nil:
 		reason = "Your municipality has not connected an AI provider yet. The Municipal / City Admin connects one in Settings."
 	case !st.LastTestOK:
@@ -180,7 +199,7 @@ func (s *AIService) Status(ctx context.Context, actorID string) models.AIStatus 
 		reason = "The Municipal / City Admin has not switched AgriBot on yet (Settings, then Switch on)."
 	}
 	if reason != "" {
-		if mode == modeStaff {
+		if mode != modeMember {
 			return models.AIStatus{Eligible: true, Reason: reason}
 		}
 		return models.AIStatus{}
@@ -258,7 +277,7 @@ func (s *AIService) Chat(ctx context.Context, actorID string, req models.AIChatR
 		return nil, fmt.Errorf("%w: %s", ErrAIUnavailable, why)
 	}
 	if st == nil || !st.Enabled || !st.LastTestOK {
-		return nil, fmt.Errorf("%w: your municipality has not connected it yet", ErrAIUnavailable)
+		return nil, fmt.Errorf("%w: it has not been connected and switched on yet", ErrAIUnavailable)
 	}
 	maxChars, historyN, perMinute, concurrent := aiMaxMessageChars, aiHistoryMessages, aiPerMinute, aiConcurrentStream
 	if mode == modeMember {
@@ -340,6 +359,11 @@ func (s *AIService) Chat(ctx context.Context, actorID string, req models.AIChatR
 			tools = s.memberToolsFor(actor, t)
 		}
 		system = s.memberPrompt(actor, t, st.SupportsTools, now)
+	case modePlatform:
+		if st.SupportsTools {
+			tools = s.platformToolsFor(actor)
+		}
+		system = s.platformPrompt(st.SupportsTools, now)
 	default:
 		if st.SupportsTools {
 			tools = s.toolsFor(actor, t)

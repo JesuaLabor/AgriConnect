@@ -120,7 +120,7 @@ func (r *AIRepository) ReplaceKey(ctx context.Context, tenantID bson.ObjectID, o
 
 // EnabledCount is how many tenants have the assistant switched on.
 func (r *AIRepository) EnabledCount(ctx context.Context) (int, error) {
-	n, err := r.settings.CountDocuments(ctx, bson.M{"enabled": true})
+	n, err := r.settings.CountDocuments(ctx, bson.M{"enabled": true, "tenant_id": bson.M{"$ne": models.PlatformAIOwnerID}})
 	return int(n), err
 }
 

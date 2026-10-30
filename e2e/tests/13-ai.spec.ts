@@ -78,7 +78,9 @@ test('the connection belongs to the admin; nobody else can see or change it', as
   // staff and members have no assistant
   expect((await chat(s.tokens.staffA, 'hello')).status).toBe(403);
   expect((await chat(s.tokens.farmerA, 'hello')).status).toBe(403);
-  expect((await chat(s.tokens.super, 'hello')).status).toBe(403);
+  // the Platform Admin has their own, not connected yet either
+  expect((await call('GET', '/ai/status', undefined, s.tokens.super)).body).toMatchObject({ available: false, eligible: true });
+  expect((await chat(s.tokens.super, 'hello')).status).toBe(409);
   // a private-network address is refused when it is not the test provider on this machine: a metadata address never is
   expect((await call('PUT', '/tenant/ai/settings', { preset: 'custom', baseUrl: 'ftp://169.254.169.254/', model: 'm', apiKey: 'sk-abcdefghij' }, s.tokens.adminA)).status).toBe(400);
 });
@@ -285,7 +287,8 @@ test('conversations are private to the person who had them', async () => {
     expect((await call('DELETE', `/ai/conversations/${id}`, undefined, s.tokens[role])).status).toBe(404);
     expect((await chat(s.tokens[role], 'peek', id)).status).toBe(404);
   }
-  expect((await call('GET', `/ai/conversations/${id}`, undefined, s.tokens.super)).status).toBe(403);
+  // the Platform Admin has their own assistant but cannot read a municipality's conversations
+  expect((await call('GET', `/ai/conversations/${id}`, undefined, s.tokens.super)).status).toBe(404);
   const list = (await call('GET', '/ai/conversations', undefined, s.tokens.viewerA)).body as { id: string }[];
   expect(list.map((c) => c.id)).not.toContain(id);
   expect((await call('DELETE', `/ai/conversations/${id}`, undefined, s.tokens.adminA)).status).toBe(204);
@@ -489,6 +492,45 @@ test.describe('Platform Admin in the browser', () => {
     await expect(dialog.getByText(/In use: openai_compat, model fake-model/)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Switch the assistant off for this municipality' })).toBeVisible();
     expect(await dialog.textContent()).not.toContain(FAKE_KEY);
+  });
+});
+
+test.describe('Platform Admin and their own AgriBot', () => {
+  test.use({ storageState: storage('super') });
+
+  test('connects their own provider in Settings and asks about the municipalities', async ({ page }) => {
+    const s = readState();
+    // the platform connection is the Platform Admin's alone
+    for (const path of ['/platform/ai/settings', '/platform/ai/usage']) expect((await call('GET', path, undefined, s.tokens.adminA)).status).toBe(403);
+    expect((await call('GET', '/tenant/ai/settings', undefined, s.tokens.super)).status).toBe(403);
+
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { name: 'AgriBot (AI assistant)' })).toBeVisible();
+    await expect(page.getByText('Farmers, buyers and suppliers')).toHaveCount(0); // members belong to a municipality
+    await page.getByRole('button', { name: 'AgriBot is not ready' }).click();
+    await expect(page.getByRole('dialog', { name: 'Why AgriBot is not ready' })).toContainText('You have not connected an AI provider yet');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await page.getByLabel('Provider', { exact: true }).selectOption('custom');
+    await page.getByLabel('Address (https)').fill(`${FAKE}/v1`);
+    await page.getByLabel('Model', { exact: true }).fill('fake-model');
+    await page.getByLabel('API key').fill(FAKE_KEY);
+    await page.getByRole('button', { name: 'Save and test connection' }).click();
+    await expect(page.getByText('The connection works and the model can look things up.').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Switch on' }).click();
+    await expect(page.getByText('Switched on', { exact: true })).toBeVisible();
+    expect(JSON.stringify((await call('GET', '/platform/ai/settings', undefined, s.tokens.super)).body)).not.toContain(FAKE_KEY);
+
+    await page.getByRole('button', { name: 'Open AgriBot' }).click();
+    const drawer = page.getByRole('complementary', { name: 'AgriBot' });
+    await drawer.getByLabel('Your message').fill('which municipalities do we have?');
+    await drawer.getByRole('button', { name: 'Send' }).click();
+    await expect(drawer.getByText('Looked up the municipalities')).toBeVisible();
+    await expect(drawer.getByText(new RegExp(s.tenants.A.name))).toBeVisible();
+    expect((await last()).tools).toEqual(['platform_overview', 'platform_tenants', 'open_page', 'start_guide']);
+    expect((await last()).system).toContain('Platform Admin');
+    // a person's email never reaches the model
+    expect(await drawer.textContent()).not.toMatch(/@e2e\.test/);
   });
 });
 

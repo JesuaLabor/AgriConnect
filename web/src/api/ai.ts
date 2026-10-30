@@ -3,15 +3,18 @@ import type {
   AiConversation, AiMessage, AiPlatformState, AiSettings, AiSettingsPayload, AiStatus, AiStreamEvent, AiTestResult, AiUsage,
 } from '../types/ai';
 
-/** The Municipal/City Admin's connection to their own AI provider. */
-export const aiSettingsApi = {
-  get: async (): Promise<AiSettings> => (await apiClient.get<AiSettings>('/api/tenant/ai/settings')).data,
-  save: async (payload: AiSettingsPayload): Promise<AiSettings> => (await apiClient.put<AiSettings>('/api/tenant/ai/settings', payload)).data,
-  test: async (): Promise<AiTestResult> => (await apiClient.post<AiTestResult>('/api/tenant/ai/test')).data,
-  remove: async (): Promise<void> => {
-    await apiClient.delete('/api/tenant/ai/settings');
-  },
-  usage: async (): Promise<AiUsage> => (await apiClient.get<AiUsage>('/api/tenant/ai/usage')).data,
+/** A connection to an AI provider: the Municipal/City Admin's own, or (platform = true) the Platform Admin's. */
+export const aiSettingsApiFor = (platform: boolean) => {
+  const base = platform ? '/api/platform/ai' : '/api/tenant/ai';
+  return {
+    get: async (): Promise<AiSettings> => (await apiClient.get<AiSettings>(`${base}/settings`)).data,
+    save: async (payload: AiSettingsPayload): Promise<AiSettings> => (await apiClient.put<AiSettings>(`${base}/settings`, payload)).data,
+    test: async (): Promise<AiTestResult> => (await apiClient.post<AiTestResult>(`${base}/test`)).data,
+    remove: async (): Promise<void> => {
+      await apiClient.delete(`${base}/settings`);
+    },
+    usage: async (): Promise<AiUsage> => (await apiClient.get<AiUsage>(`${base}/usage`)).data,
+  };
 };
 
 /** Platform Admin: the switch for one municipality's assistant (no key, no conversations). */

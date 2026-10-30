@@ -8,7 +8,7 @@ export const AI_STATUS_CHANGED = 'ai-status-changed';
 export const useAiStatus = (role?: string): AiStatus => {
   const [status, setStatus] = useState<AiStatus>({ available: false, supportsTools: false });
   const load = useCallback(() => {
-    if (!['tenant_admin', 'lgu_staff', 'farmer', 'buyer', 'supplier'].includes(role ?? '')) return;
+    if (!['super_admin', 'tenant_admin', 'lgu_staff', 'farmer', 'buyer', 'supplier'].includes(role ?? '')) return;
     aiApi.status().then(setStatus).catch(() => setStatus({ available: false, supportsTools: false }));
   }, [role]);
   useEffect(() => {

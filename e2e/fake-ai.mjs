@@ -49,6 +49,7 @@ export function startFakeAi(port) {
       const goto = /take me to ([a-z_]+)/.exec(t);
       if (tools.includes('ping') && t.includes('ping')) call = ['ping', '{}'];
       else if (goto) call = ['open_page', JSON.stringify({ page: goto[1] })];
+      else if (t.includes('municipalities')) call = ['platform_tenants', '{}'];
       else if (t.includes('guide me')) call = ['start_guide', JSON.stringify({ guide: t.includes('apply') ? 'apply_program' : 'invite_person' })];
       else if (t.includes('invite two')) call = ['prepare_invite', JSON.stringify({ email: 'one@example.test', firstName: 'One', lastName: 'Test', role: 'farmer' }), 'prepare_invite', JSON.stringify({ email: 'two@example.test', firstName: 'Two', lastName: 'Test', role: 'farmer' })];
       else if (t.includes('invite anna')) call = ['prepare_invite', JSON.stringify({ email: 'anna.cruz@example.test', firstName: 'Anna', lastName: 'Cruz', role: 'farmer', barangay: 'Poblacion' })];

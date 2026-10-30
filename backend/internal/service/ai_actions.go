@@ -67,7 +67,13 @@ var aiPages = []aiPage{
 		return models.IsStaffRole(u.Role) && (models.HasPermission(u, models.PermStaffManage) || models.HasPermission(u, models.PermUsersInvite))
 	}},
 	{"billing", "Open Billing & Plan", func(u *models.User) bool { return u.Role == models.RoleTenantAdmin }},
-	{"settings", "Open Settings", func(u *models.User) bool { return u.Role == models.RoleTenantAdmin }},
+	{"settings", "Open Settings", func(u *models.User) bool { return u.Role == models.RoleTenantAdmin || u.Role == models.RoleSuperAdmin }},
+	{"platform_tenants", "Open Municipalities", isRole(models.RoleSuperAdmin)},
+	{"platform_billing", "Open Platform Billing", isRole(models.RoleSuperAdmin)},
+	{"crop_catalog", "Open the Crop Catalog", isRole(models.RoleSuperAdmin)},
+	{"unmatched_places", "Open Unmatched Places", isRole(models.RoleSuperAdmin)},
+	{"platform_audit", "Open the platform Audit Trail", isRole(models.RoleSuperAdmin)},
+	{"staff_approvals", "Open Staff & Approvals", isRole(models.RoleSuperAdmin)},
 	{"programs", "Open government programs", isRole(models.RoleFarmer)},
 	{"my_listings", "Open my crop listings", isRole(models.RoleFarmer)},
 	{"farm_manager", "Open the farm manager", isRole(models.RoleFarmer)},
@@ -289,7 +295,7 @@ var aiGuides = []aiGuide{
 	{"create_program", "Post a government program", staffCan(models.PermProgramsManage)},
 	{"record_price", "Record a market price", staffCan(models.PermPricesRecord)},
 	{"read_audit", "Read the audit trail", staffCan(models.PermAuditView)},
-	{"connect_agribot", "Connect your AI provider to AgriBot", func(u *models.User) bool { return u.Role == models.RoleTenantAdmin }},
+	{"connect_agribot", "Connect your AI provider to AgriBot", func(u *models.User) bool { return u.Role == models.RoleTenantAdmin || u.Role == models.RoleSuperAdmin }},
 	{"apply_program", "Apply for a government program", isRole(models.RoleFarmer)},
 	{"follow_price", "Follow a crop's price", isMember},
 }

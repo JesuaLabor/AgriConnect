@@ -84,7 +84,7 @@ export const GUIDES: Record<string, Guide> = {
       { target: '#ai-model', title: 'The model', text: 'Type the model name from your provider’s website (for Google, from Google AI Studio’s model list).' },
       { target: '#ai-key', title: 'Your API key', text: 'Paste your API key. It is stored encrypted and never shown again. A free Google Gemini key works.' },
       { target: '[data-guide="agribot-save"]', title: 'Save and test', text: 'Press Save and test connection and wait for the result.' },
-      { target: '[data-guide="agribot-switch"]', title: 'Switch it on', text: 'When the test passes, press Switch on. Staff can use AgriBot only after you give them Use the AI assistant in Team & Invites.' },
+      { target: '[data-guide="agribot-switch"]', title: 'Switch it on', text: 'When the test passes, press Switch on. (A Municipal / City Admin also gives staff the Use the AI assistant permission in Team & Invites.)' },
     ],
   },
   apply_program: {

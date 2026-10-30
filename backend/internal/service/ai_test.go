@@ -236,7 +236,7 @@ func TestOnlyTheAdminManagesTheConnection(t *testing.T) {
 	adminB := a.adminOf(a.tenantB, "tb@x.com")
 	aiStaff := a.allowAI(a.staffA)
 	req := a.saveReq("custom", "http://127.0.0.1:9/v1", "m", aiTestKey)
-	for who, u := range map[string]*models.User{"staff": a.staffA, "staff with ai.use": aiStaff, "farmer": a.farmerA, "platform admin": a.super, "tenant-less": a.noRegion} {
+	for who, u := range map[string]*models.User{"staff": a.staffA, "staff with ai.use": aiStaff, "farmer": a.farmerA, "tenant-less": a.noRegion} { // the Platform Admin has their own connection (ai_platform_test.go)
 		id := u.ID.Hex()
 		_, err := a.set.Get(a.ctx, id)
 		a.wantForbidden(who+" get", err)
@@ -396,7 +396,7 @@ func TestWhoMayUseTheAssistant(t *testing.T) {
 	if _, _, err := a.ask(aiStaff, "", "hello"); err != nil {
 		t.Errorf("staff with ai.use: %v", err)
 	}
-	for who, u := range map[string]*models.User{"staff without ai.use": plain, "farmer": a.farmerA, "platform admin": a.super, "other tenant's staff": a.staffB, "tenant-less staff": a.noRegion} {
+	for who, u := range map[string]*models.User{"staff without ai.use": plain, "farmer": a.farmerA, "other tenant's staff": a.staffB, "tenant-less staff": a.noRegion} {
 		_, _, err := a.ask(u, "", "hello")
 		a.wantForbidden(who, err)
 		if a.chat.Status(a.ctx, u.ID.Hex()).Available {
@@ -803,8 +803,8 @@ func TestEveryToolIsScopedToTheTenantAndKeepsMemberDataOut(t *testing.T) {
 	_ = progB
 
 	tools := a.chat.toolsFor(admin, a.tenantA)
-	if len(tools) != len(toolLabels)-1 { // open_programs belongs to the member assistant
-		t.Fatalf("this test must cover every staff tool: %d offered, %d known", len(tools), len(toolLabels)-1)
+	if len(tools) != len(toolLabels)-3 { // open_programs belongs to the member assistant, the platform_ ones to the Platform Admin's
+		t.Fatalf("this test must cover every staff tool: %d offered, %d known", len(tools), len(toolLabels)-3)
 	}
 	var outputs []string
 	for _, tool := range tools {
@@ -1033,7 +1033,7 @@ func TestStatusExplainsWhyToThoseWhoMayUseIt(t *testing.T) {
 			t.Errorf("%s: %+v", who, st)
 		}
 	}
-	for who, u := range map[string]*models.User{"staff without the permission": a.staffA, "farmer": farmer, "other tenant's staff": a.staffB, "platform admin": a.super} {
+	for who, u := range map[string]*models.User{"staff without the permission": a.staffA, "farmer": farmer, "other tenant's staff": a.staffB} {
 		if st := a.chat.Status(a.ctx, u.ID.Hex()); st.Eligible || st.Reason != "" || st.Available {
 			t.Errorf("%s learned something: %+v", who, st)
 		}

@@ -24,6 +24,12 @@ export const AGRIBOT_PAGES: Record<string, string> = {
   orders: '/produce/orders',
   manage_products: '/supply/manage',
   customer_orders: '/supply/orders',
+  platform_tenants: '/platform/tenants',
+  platform_billing: '/platform/billing',
+  crop_catalog: '/platform/crops',
+  unmatched_places: '/platform/places',
+  platform_audit: '/admin/audit',
+  staff_approvals: '/admin/approvals',
 };
 
 const DRAFT_KEY = 'agribot_program_draft';

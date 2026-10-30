@@ -43,6 +43,7 @@ var toolLabels = map[string]string{
 	"my_access": "Checked your access", "team_overview": "Looked up the team", "pending_approvals": "Looked up pending approvals",
 	"programs": "Looked up programs", "prices": "Looked up recent prices", "price_history": "Looked up a price history",
 	"audit_search": "Searched the audit trail", "billing_summary": "Looked up billing", "open_programs": "Looked up open programs",
+	"platform_overview": "Looked up the platform overview", "platform_tenants": "Looked up the municipalities",
 	"open_page": "Prepared a button", "prepare_program": "Prepared a program draft", "prepare_invite": "Prepared an invitation form", "start_guide": "Prepared a step-by-step guide",
 }
 
