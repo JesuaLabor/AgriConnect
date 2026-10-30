@@ -274,7 +274,7 @@ func (s *AIService) toolPrepareInvite(actor *models.User) *aiTool {
 
 // isPrepare reports whether an action is a form draft (as opposed to a plain page button).
 func isPrepare(a models.AIAction) bool {
-	return a.Type == models.AIActionPrepareProgram || a.Type == models.AIActionPrepareInvite
+	return a.Type == models.AIActionPrepareProgram || a.Type == models.AIActionPrepareInvite || isConfirm(a)
 }
 
 // aiGuide is a step-by-step guide AgriBot may offer. The steps themselves are written in the web app (they point at real parts of the

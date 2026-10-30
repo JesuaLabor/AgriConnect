@@ -726,8 +726,8 @@ func TestToolsFollowThePersonsPermissions(t *testing.T) {
 		u    *models.User
 		want string
 	}{
-		"admin":           {admin, "my_access,team_overview,pending_approvals,programs,prices,price_history,audit_search,billing_summary,open_page,prepare_program,prepare_invite,start_guide"},
-		"prices only":     {mk("p@x.com", models.PermPricesRecord), "my_access,prices,price_history,open_page,start_guide"},
+		"admin":           {admin, "my_access,team_overview,pending_approvals,programs,prices,price_history,audit_search,billing_summary,open_page,prepare_program,prepare_invite,start_guide,propose_price"},
+		"prices only":     {mk("p@x.com", models.PermPricesRecord), "my_access,prices,price_history,open_page,start_guide,propose_price"},
 		"approver":        {mk("ap@x.com", models.PermUsersApprove), "my_access,pending_approvals,prices,price_history,open_page,start_guide"},
 		"program officer": {mk("po@x.com", models.PermProgramsManage), "my_access,programs,prices,price_history,open_page,prepare_program,start_guide"},
 		"viewer":          {mk("v@x.com", models.PermAuditView), "my_access,prices,price_history,audit_search,open_page,start_guide"},
@@ -834,6 +834,8 @@ func TestEveryToolIsScopedToTheTenantAndKeepsMemberDataOut(t *testing.T) {
 			args = `{"email":"new.person@example.test","firstName":"New","lastName":"Person","role":"farmer"}`
 		case "start_guide":
 			args = `{"guide":"invite_person"}`
+		case "propose_price":
+			args = `{"crop":"Rice","price":30,"market":"Public Market"}`
 		}
 		out, err := tool.Run(withActionSink(a.ctx, func(models.AIAction) error { return nil }), json.RawMessage(args))
 		if err != nil {

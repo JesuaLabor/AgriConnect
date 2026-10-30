@@ -27,7 +27,7 @@ func writeAIError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, service.ErrForbidden):
 		writeError(w, http.StatusForbidden, "unauthorized to perform this action")
-	case errors.Is(err, repository.ErrAINotFound), errors.Is(err, repository.ErrTenantNotFound):
+	case errors.Is(err, repository.ErrAINotFound), errors.Is(err, repository.ErrTenantNotFound), errors.Is(err, service.ErrActionGone):
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, service.ErrAIUnavailable):
 		writeError(w, http.StatusConflict, err.Error())
@@ -294,4 +294,46 @@ func (h *AIHandler) DeleteConversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ConfirmAction handles POST /api/ai/actions/{id}/confirm: runs a write AgriBot proposed, once, as the signed-in person.
+func (h *AIHandler) ConfirmAction(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	res, err := h.chat.ConfirmAction(r.Context(), id, chi.URLParam(r, "id"))
+	if err != nil {
+		writeAIError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// CancelAction handles POST /api/ai/actions/{id}/cancel.
+func (h *AIHandler) CancelAction(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	res, err := h.chat.CancelAction(r.Context(), id, chi.URLParam(r, "id"))
+	if err != nil {
+		writeAIError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// ActionStatus handles GET /api/ai/actions/{id}: where a proposed action stands.
+func (h *AIHandler) ActionStatus(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	res, err := h.chat.ActionStatus(r.Context(), id, chi.URLParam(r, "id"))
+	if err != nil {
+		writeAIError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }

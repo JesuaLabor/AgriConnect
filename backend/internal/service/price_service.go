@@ -203,9 +203,25 @@ func (s *PriceService) CreatePriceRecord(ctx context.Context, recorderID string,
 		return nil, err
 	}
 	s.cache.Clear()
-	s.audit.Log(ctx, recorder, recordEntry(price, recorder, note))
+	entry := recordEntry(price, recorder, note)
+	if via := auditVia(ctx); via != "" {
+		entry.Note = strings.TrimSpace(entry.Note + " Recorded through " + via + " (confirmed by the person).")
+	}
+	s.audit.Log(ctx, recorder, entry)
 	s.alerts.OnPricesRecorded(price)
 	return price, nil
+}
+
+type auditViaKey struct{}
+
+// withAuditVia marks a write as made through a helper (the audit note says so); the person is still the actor.
+func withAuditVia(ctx context.Context, via string) context.Context {
+	return context.WithValue(ctx, auditViaKey{}, via)
+}
+
+func auditVia(ctx context.Context) string {
+	v, _ := ctx.Value(auditViaKey{}).(string)
+	return v
 }
 
 func priceLabel(p *models.MarketPrice) string {

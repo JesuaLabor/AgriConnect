@@ -17,12 +17,12 @@ var ErrAINotFound = errors.New("not found")
 
 // AIRepository stores the AI connections, conversations and usage counters.
 type AIRepository struct {
-	settings, conversations, messages, usage *mongo.Collection
+	settings, conversations, messages, usage, actions *mongo.Collection
 }
 
 // NewAIRepository creates the repository and its indexes (conversations, messages and usage expire on their own).
 func NewAIRepository(db *mongo.Database) *AIRepository {
-	r := &AIRepository{settings: db.Collection("ai_settings"), conversations: db.Collection("ai_conversations"), messages: db.Collection("ai_messages"), usage: db.Collection("ai_usage")}
+	r := &AIRepository{settings: db.Collection("ai_settings"), conversations: db.Collection("ai_conversations"), messages: db.Collection("ai_messages"), usage: db.Collection("ai_usage"), actions: db.Collection("ai_actions")}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	ttl := options.Index().SetExpireAfterSeconds(0)
@@ -39,7 +39,99 @@ func NewAIRepository(db *mongo.Database) *AIRepository {
 		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "user_id", Value: 1}, {Key: "day", Value: 1}}, Options: options.Index().SetUnique(true)},
 		{Keys: bson.D{{Key: "expires_at", Value: 1}}, Options: ttl},
 	})
+	_, _ = r.actions.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "user_id", Value: 1}, {Key: "status", Value: 1}, {Key: "expires_at", Value: 1}}},
+		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "status", Value: 1}, {Key: "created_at", Value: -1}}},
+		{Keys: bson.D{{Key: "purge_at", Value: 1}}, Options: ttl},
+	})
 	return r
+}
+
+// ---- actions the person must confirm ----
+
+// CreateAction stores a proposed write.
+func (r *AIRepository) CreateAction(ctx context.Context, a *models.AIPendingAction) error {
+	res, err := r.actions.InsertOne(ctx, a)
+	if err != nil {
+		return fmt.Errorf("insert ai action: %w", err)
+	}
+	if id, ok := res.InsertedID.(bson.ObjectID); ok {
+		a.ID = id
+	}
+	return nil
+}
+
+// CountWaiting counts the person's actions that still wait for an answer.
+func (r *AIRepository) CountWaiting(ctx context.Context, userID bson.ObjectID, now time.Time) (int64, error) {
+	return r.actions.CountDocuments(ctx, bson.M{"user_id": userID, "status": models.AIPending, "expires_at": bson.M{"$gt": now}})
+}
+
+// Action returns one of the person's own actions (another person's, or another tenant's, is not found).
+func (r *AIRepository) Action(ctx context.Context, id, tenantID, userID bson.ObjectID) (*models.AIPendingAction, error) {
+	var a models.AIPendingAction
+	if err := r.actions.FindOne(ctx, bson.M{"_id": id, "tenant_id": tenantID, "user_id": userID}).Decode(&a); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, ErrAINotFound
+		}
+		return nil, fmt.Errorf("find ai action: %w", err)
+	}
+	return &a, nil
+}
+
+// ClaimAction moves an action from pending to running when it is the person's own and has not expired. It is a single conditional
+// update, so a double click, a replay or two tabs run it once: the second claim finds nothing.
+func (r *AIRepository) ClaimAction(ctx context.Context, id, tenantID, userID bson.ObjectID, now time.Time) (*models.AIPendingAction, error) {
+	var a models.AIPendingAction
+	err := r.actions.FindOneAndUpdate(ctx,
+		bson.M{"_id": id, "tenant_id": tenantID, "user_id": userID, "status": models.AIPending, "expires_at": bson.M{"$gt": now}},
+		bson.M{"$set": bson.M{"status": models.AIRunning}}, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&a)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, ErrAINotFound
+		}
+		return nil, fmt.Errorf("claim ai action: %w", err)
+	}
+	return &a, nil
+}
+
+// FinishAction records how a claimed action ended.
+func (r *AIRepository) FinishAction(ctx context.Context, id bson.ObjectID, status, message, resultID string) error {
+	_, err := r.actions.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"status": status, "message": message, "result_id": resultID}})
+	return err
+}
+
+// CancelAction ends a waiting action. It reports whether this call cancelled it.
+func (r *AIRepository) CancelAction(ctx context.Context, id, tenantID, userID bson.ObjectID) (bool, error) {
+	res, err := r.actions.UpdateOne(ctx, bson.M{"_id": id, "tenant_id": tenantID, "user_id": userID, "status": models.AIPending},
+		bson.M{"$set": bson.M{"status": models.AICancelled, "message": "Cancelled."}})
+	if err != nil {
+		return false, fmt.Errorf("cancel ai action: %w", err)
+	}
+	return res.ModifiedCount == 1, nil
+}
+
+// ActionsConfirmedSince counts the tenant's actions that ended as done, by tool (no names).
+func (r *AIRepository) ActionsConfirmedSince(ctx context.Context, tenantID bson.ObjectID, since time.Time) (map[string]int, error) {
+	cur, err := r.actions.Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$match", Value: bson.M{"tenant_id": tenantID, "status": models.AIDone, "created_at": bson.M{"$gte": since}}}},
+		{{Key: "$group", Value: bson.M{"_id": "$tool", "n": bson.M{"$sum": 1}}}},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("count ai actions: %w", err)
+	}
+	defer cur.Close(ctx)
+	var rows []struct {
+		Tool string `bson:"_id"`
+		N    int    `bson:"n"`
+	}
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, err
+	}
+	out := map[string]int{}
+	for _, r := range rows {
+		out[r.Tool] = r.N
+	}
+	return out, nil
 }
 
 // ---- connection ----

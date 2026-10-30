@@ -163,6 +163,8 @@ type AIUsageSummary struct {
 	MonthMessages int             `json:"monthMessages"`
 	MonthTokens   int             `json:"monthTokens"`
 	Users         []AIUsageByUser `json:"users"`
+	// Actions is how many writes people confirmed through AgriBot this month, by tool (no names).
+	Actions map[string]int `json:"actions"`
 }
 
 // AIUsageByUser is one row of the usage table.
@@ -231,6 +233,7 @@ const (
 	AIActionPrepareProgram = "prepare_program"
 	AIActionPrepareInvite  = "prepare_invite"
 	AIActionStartGuide     = "start_guide"
+	AIActionConfirm        = "confirm_action" // a proposed write waiting for the person to press Confirm
 )
 
 // AIGuide is a step-by-step guide the person may start (the steps live in the web app; the server only says who may start which).
@@ -270,4 +273,38 @@ type AIAction struct {
 	Guide  string          `bson:"guide,omitempty"  json:"guide,omitempty"`
 	Draft  *AIProgramDraft `bson:"draft,omitempty"  json:"draft,omitempty"`
 	Invite *AIInviteDraft  `bson:"invite,omitempty" json:"invite,omitempty"`
+	// ActionID and Summary belong to confirm_action: the pending action the Confirm button refers to (the browser sends only this id) and what it will do, in plain words.
+	ActionID string   `bson:"action_id,omitempty" json:"actionId,omitempty"`
+	Summary  []string `bson:"summary,omitempty"   json:"summary,omitempty"`
+}
+
+// Pending action statuses. A pending action is single use: it ends as done, failed, cancelled or expired.
+const (
+	AIPending   = "pending"
+	AIRunning   = "running"
+	AIDone      = "done"
+	AIFailed    = "failed"
+	AICancelled = "cancelled"
+	AIExpired   = "expired"
+)
+
+// AI action tools that write once the person confirms.
+const AIToolRecordPrice = "record_price"
+
+// AIPendingAction is a write AgriBot proposed and the person has not confirmed yet. The arguments were validated when it was proposed
+// and are stored here: confirming sends only the id, so nothing the model says afterwards can change what runs. It always runs as the
+// person who was asked (same permissions, same service, same audit trail as doing it by hand).
+type AIPendingAction struct {
+	ID        bson.ObjectID             `bson:"_id,omitempty"  json:"id"`
+	TenantID  bson.ObjectID             `bson:"tenant_id"      json:"-"`
+	UserID    bson.ObjectID             `bson:"user_id"        json:"-"`
+	Tool      string                    `bson:"tool"           json:"tool"`
+	Price     *CreateMarketPriceRequest `bson:"price,omitempty" json:"-"`
+	Summary   []string                  `bson:"summary"        json:"summary"`
+	Status    string                    `bson:"status"         json:"status"`
+	Message   string                    `bson:"message,omitempty" json:"message,omitempty"` // the outcome, in words
+	ResultID  string                    `bson:"result_id,omitempty" json:"resultId,omitempty"`
+	CreatedAt time.Time                 `bson:"created_at"     json:"createdAt"`
+	ExpiresAt time.Time                 `bson:"expires_at"     json:"expiresAt"`
+	PurgeAt   time.Time                 `bson:"purge_at"       json:"-"`
 }

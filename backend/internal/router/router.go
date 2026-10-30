@@ -172,6 +172,10 @@ func New(
 		r.Get("/conversations", aiHandler.Conversations)
 		r.Get("/conversations/{id}", aiHandler.Conversation)
 		r.Delete("/conversations/{id}", aiHandler.DeleteConversation)
+		// Writes AgriBot proposed: the person answers with Confirm or Cancel (the browser sends only the id).
+		r.Get("/actions/{id}", aiHandler.ActionStatus)
+		r.With(middleware.RateLimit(30, time.Minute)).Post("/actions/{id}/confirm", aiHandler.ConfirmAction)
+		r.With(middleware.RateLimit(30, time.Minute)).Post("/actions/{id}/cancel", aiHandler.CancelAction)
 	})
 
 	// Scheduled jobs: called by the scheduler with a shared secret; the route answers 404 unless JOBS_SECRET is set.

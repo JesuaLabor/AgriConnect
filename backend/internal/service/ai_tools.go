@@ -44,7 +44,7 @@ var toolLabels = map[string]string{
 	"programs": "Looked up programs", "prices": "Looked up recent prices", "price_history": "Looked up a price history",
 	"audit_search": "Searched the audit trail", "billing_summary": "Looked up billing", "open_programs": "Looked up open programs",
 	"platform_overview": "Looked up the platform overview", "platform_tenants": "Looked up the municipalities",
-	"open_page": "Prepared a button", "prepare_program": "Prepared a program draft", "prepare_invite": "Prepared an invitation form", "start_guide": "Prepared a step-by-step guide",
+	"open_page": "Prepared a button", "prepare_program": "Prepared a program draft", "prepare_invite": "Prepared an invitation form", "propose_price": "Proposed a price to record", "start_guide": "Prepared a step-by-step guide",
 }
 
 func toolLabel(name string) string {
@@ -145,7 +145,7 @@ func (s *AIService) toolsFor(actor *models.User, t *models.Tenant) []ai.Tool {
 		{def: ai.ToolDef{Name: "billing_summary", Description: "The municipality's plan, staff seats, what it pays, and its last billing statements.", Schema: schema(map[string]any{})},
 			allowed: hasPerm(models.PermBillingView), run: s.toolBilling(actor)},
 	}
-	all = append(all, s.toolOpenPage(actor), s.toolPrepareProgram(actor), s.toolPrepareInvite(actor), s.toolStartGuide(actor))
+	all = append(all, s.toolOpenPage(actor), s.toolPrepareProgram(actor), s.toolPrepareInvite(actor), s.toolStartGuide(actor), s.toolProposePrice(actor))
 	out := make([]ai.Tool, 0, len(all))
 	for _, tool := range all {
 		if tool.allowed(actor) {

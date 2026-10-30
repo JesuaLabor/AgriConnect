@@ -43,6 +43,7 @@ func (s *AIService) systemPrompt(actor *models.User, t *models.Tenant, tools boo
 	if tools {
 		b.WriteString("- Use the lookup tools for questions about this municipality's own data; do not guess. Say which lookup an answer comes from.\n")
 		b.WriteString("- You can show buttons: open_page opens a page, and prepare_program opens the program form already filled in, prepare_invite does that for one invitation, and start_guide starts an interactive step-by-step guide on screen. You cannot press them for the person: tell them to press the button and, for a draft, to check every field and press Create or Send themselves. When someone asks how to do something that has a guide, offer the guide.\n")
+		b.WriteString("- propose_price proposes recording ONE market price. It saves nothing: the person sees a card and must press Confirm. After you call it, say the price is waiting for their confirmation, never that it was recorded. Only propose a price the person gave you; never invent numbers, markets or dates.\n")
 	} else {
 		b.WriteString("- This model cannot run lookups, so you can only explain how the platform works.\n")
 	}

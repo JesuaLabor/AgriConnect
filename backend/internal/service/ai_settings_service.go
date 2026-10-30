@@ -458,6 +458,9 @@ func (s *AISettingsService) Usage(ctx context.Context, actorID string) (*models.
 	if out.TodayTokens, err = s.repo.TokensOn(ctx, t.ID, pht.Format("2006-01-02")); err != nil {
 		return nil, err
 	}
+	if out.Actions, err = s.repo.ActionsConfirmedSince(ctx, t.ID, time.Date(pht.Year(), pht.Month(), 1, 0, 0, 0, 0, phtZone)); err != nil {
+		return nil, err
+	}
 	rows, err := s.repo.UsageByUser(ctx, t.ID, pht.Format("2006-01")+"-01")
 	if err != nil {
 		return nil, err
