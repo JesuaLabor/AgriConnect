@@ -12,6 +12,7 @@ import type { PaymentMethod, PaymentStatus, SupplyOrder, SupplyOrderStatus } fro
 import type { PublicUserProfile } from '../types/auth';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 const getSupplyFallback = (name: string = ''): string => {
   const n = name.toLowerCase();
   if (n.includes('urea') || n.includes('fertilizer') || n.includes('14-14-14') || n.includes('complete') || n.includes('potash')) {
@@ -1729,25 +1730,7 @@ export const SupplyOrdersPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setOrderToSetShipping(null)}
-                style={{
-                  background: '#F1F5F9',
-                  border: 'none',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  fontSize: '16px',
-                  color: '#64748B',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setOrderToSetShipping(null)} label="Close" size="sm" />
             </div>
 
             {/* Delivery Address & Instructions Box */}
@@ -2016,25 +1999,7 @@ export const SupplyOrdersPage: React.FC = () => {
                   Submit your payment reference & attach receipt photo for faster seller verification.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setOrderToSubmitRef(null)}
-                style={{
-                  background: '#F1F5F9',
-                  border: 'none',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  fontSize: '16px',
-                  color: '#64748B',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setOrderToSubmitRef(null)} label="Close" size="sm" />
             </div>
 
             {/* Order Summary Banner */}

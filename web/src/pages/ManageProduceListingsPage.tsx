@@ -9,6 +9,7 @@ import { ManageItemSkeleton } from '../components/PageSkeletons';
 import { PRODUCE_CATEGORIES, type ProduceListing, type ListingStatus } from '../types/produce';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 export const ManageProduceListingsPage: React.FC = () => {
   const { user } = useAuth();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
@@ -512,24 +513,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                     : 'Fill out the details below to publish your harvest to local buyers.'}
                 </p>
               </div>
-              <button
-                onClick={() => setShowFormModal(false)}
-                style={{
-                  background: '#F8F7F3',
-                  border: 'none',
-                  fontSize: '20px',
-                  cursor: 'pointer',
-                  color: '#525450',
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setShowFormModal(false)} label="Close" size="lg" />
             </div>
 
             <form onSubmit={handleSaveListing}>

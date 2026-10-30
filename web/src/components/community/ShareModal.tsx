@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/ToastContext';
 import type { Post, PostCategory } from '../../types/community';
 import { Icon } from '../Icon';
 
+import { CloseButton } from '../CloseButton';
 interface ShareModalProps {
   post: Post | null;
   isOpen: boolean;
@@ -173,26 +174,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             </h3>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '20px',
-              fontWeight: 700,
-              color: '#64748B',
-              cursor: 'pointer',
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="close" />
-          </button>
+          <CloseButton onClick={onClose} label="Close" size="sm" />
         </div>
 
         {/* Tab Selection: Repost vs External Apps */}

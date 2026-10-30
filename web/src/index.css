@@ -583,11 +583,6 @@ header [role="button"] {
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35) !important;
   }
 
-  .mobile-sidebar-close-btn:hover {
-    background: #EEF2F6 !important;
-    color: #0F172A !important;
-  }
-
   .app-main-wrapper {
     margin-left: 0 !important;
     padding-bottom: var(--bottomnav-height);
@@ -1034,17 +1029,6 @@ header [role="button"] {
 }
 
 [data-theme='dark'] .app-sidebar div[style*="border-top"] button:hover {
-  background-color: #223025 !important;
-  color: #F1F5F9 !important;
-}
-
-[data-theme='dark'] .mobile-sidebar-close-btn {
-  background-color: #1A241C !important;
-  border-color: #243026 !important;
-  color: #94A3B8 !important;
-}
-
-[data-theme='dark'] .mobile-sidebar-close-btn:hover {
   background-color: #223025 !important;
   color: #F1F5F9 !important;
 }
@@ -2070,16 +2054,6 @@ div[style*="overflowX: auto"]::-webkit-scrollbar-thumb {
 
 [data-theme='dark'] .help-modal-subtitle {
   color: #94A3B8 !important;
-}
-
-[data-theme='dark'] .help-modal-close-btn {
-  background-color: #18221B !important;
-  color: #94A3B8 !important;
-}
-
-[data-theme='dark'] .help-modal-close-btn:hover {
-  background-color: #223025 !important;
-  color: #F1F5F9 !important;
 }
 
 [data-theme='dark'] .help-modal-tabs {
@@ -3452,25 +3426,6 @@ details[open] .help-faq-summary::after {
   border-radius: 12px;
   border: 1.5px solid #CBD5E1;
   width: 100%;
-}
-
-.marketplace-search-clear {
-  position: absolute;
-  right: 12px;
-  background: none;
-  border: none;
-  font-size: 14px;
-  color: #94A3B8;
-  cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.marketplace-search-clear:hover {
-  color: #334155;
 }
 
 .marketplace-categories-scroll {
@@ -6020,14 +5975,6 @@ details[open] .help-faq-summary::after {
   color: #F1F5F9 !important;
 }
 
-[data-theme='dark'] .marketplace-search-clear {
-  color: #64748B !important;
-}
-
-[data-theme='dark'] .marketplace-search-clear:hover {
-  color: #CBD5E1 !important;
-}
-
 [data-theme='dark'] .marketplace-category-chip {
   background-color: #18221B !important;
   border-color: #27382B !important;
@@ -7207,28 +7154,6 @@ details[open] .help-faq-summary::after {
   z-index: 10;
 }
 
-.produce-buy-modal-close-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--color-background, #F1F5F9);
-  border: 1px solid var(--color-border, #E2E8F0);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  color: var(--color-text-secondary, #64748B);
-  cursor: pointer;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-}
-
-.produce-buy-modal-close-btn:hover {
-  background: #E2E8F0;
-  color: var(--color-text, #0F172A);
-  transform: scale(1.05);
-}
-
 .produce-buy-modal-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -7417,17 +7342,6 @@ details[open] .help-faq-summary::after {
   border-color: #243026 !important;
 }
 
-[data-theme='dark'] .produce-buy-modal-close-btn {
-  background-color: #101611 !important;
-  border-color: #2E3E31 !important;
-  color: #94A3B8 !important;
-}
-
-[data-theme='dark'] .produce-buy-modal-close-btn:hover {
-  background-color: #1F2E23 !important;
-  color: #F1F5F9 !important;
-}
-
 [data-theme='dark'] .produce-qty-preset-chip {
   background-color: #101611 !important;
   border-color: #2E3E31 !important;
@@ -7612,3 +7526,51 @@ details[open] .help-faq-summary::after {
     background-image: none;
   }
 }
+/* ─── Close (X) button: always a circle (see components/CloseButton.tsx) ───────────────────────────
+   The global rule above gives every button a 52px minimum height; min-width/min-height: 0 and aspect-ratio keep the circle round,
+   and the ::after margin keeps the tap area at 44px or more. */
+.close-circle {
+  --cc: 36px;
+  position: relative;
+  box-sizing: border-box;
+  width: var(--cc);
+  height: var(--cc);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--color-text-secondary, #64748B);
+  background: var(--color-background, #F1F5F9);
+  border: 1px solid var(--color-border, #E2E8F0);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.close-circle--xs { --cc: 24px; font-size: 12px; }
+.close-circle--sm { --cc: 32px; font-size: 15px; }
+.close-circle--lg { --cc: 40px; font-size: 19px; }
+.close-circle::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+.close-circle--xs::after { inset: -10px; }
+.close-circle:hover { background: #E2E8F0; color: var(--color-text, #0F172A); }
+.close-circle:focus-visible { outline: 2px solid #22C55E; outline-offset: 2px; }
+.close-circle:disabled { opacity: 0.5; cursor: not-allowed; }
+.close-circle--plain { background: transparent; border-color: transparent; }
+.close-circle--plain:hover { background: rgba(100, 116, 139, 0.18); }
+.close-circle--onDark { background: rgba(255, 255, 255, 0.15); border-color: transparent; color: #FFFFFF; }
+.close-circle--onDark:hover { background: rgba(255, 255, 255, 0.3); color: #FFFFFF; }
+.close-circle--overlay { background: rgba(0, 0, 0, 0.55); border-color: transparent; color: #FFFFFF; backdrop-filter: blur(4px); }
+.close-circle--overlay:hover { background: rgba(0, 0, 0, 0.75); color: #FFFFFF; }
+[data-theme='dark'] .close-circle { background: #101611; border-color: #2E3E31; color: #94A3B8; }
+[data-theme='dark'] .close-circle:hover { background: #1F2E23; color: #F1F5F9; }
+[data-theme='dark'] .close-circle--plain { background: transparent; border-color: transparent; }
+[data-theme='dark'] .close-circle--plain:hover { background: rgba(148, 163, 184, 0.2); }
+[data-theme='dark'] .close-circle--onDark { background: rgba(255, 255, 255, 0.15); border-color: transparent; color: #FFFFFF; }
+[data-theme='dark'] .close-circle--onDark:hover { background: rgba(255, 255, 255, 0.3); color: #FFFFFF; }
+[data-theme='dark'] .close-circle--overlay { background: rgba(0, 0, 0, 0.55); border-color: transparent; color: #FFFFFF; }
+[data-theme='dark'] .close-circle--overlay:hover { background: rgba(0, 0, 0, 0.75); color: #FFFFFF; }

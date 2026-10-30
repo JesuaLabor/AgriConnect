@@ -8,6 +8,7 @@ import type { Role } from '../types/auth';
 import type { Conversation } from '../types/chat';
 import { Icon } from './Icon';
 
+import { CloseButton } from './CloseButton';
 interface HelpSupportModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -450,26 +451,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
             ))}
           </div>
 
-          <button
-            onClick={onClose}
-            className="help-modal-close-btn"
-            aria-label="Close help modal"
-            style={{
-              background: '#F8F7F3',
-              border: 'none',
-              fontSize: '18px',
-              cursor: 'pointer',
-              color: '#6F716C',
-              width: '34px',
-              height: '34px',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="close" />
-          </button>
+          <CloseButton onClick={onClose} label="Close help modal" />
         </div>
 
         {/* Modal Header Title & Subtitle */}
@@ -516,22 +498,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
             }}
           />
           {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              style={{
-                position: 'absolute',
-                right: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'none',
-                border: 'none',
-                color: '#94A3B8',
-                cursor: 'pointer',
-                fontSize: '14px',
-              }}
-            >
-              <Icon name="close" />
-            </button>
+            <CloseButton onClick={() => setSearchQuery('')} label="Clear search" size="xs" variant="plain" style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)' }} />
           )}
         </div>
 

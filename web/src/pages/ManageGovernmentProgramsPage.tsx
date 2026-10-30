@@ -13,6 +13,7 @@ import type { GovernmentProgram, ProgramApplication, ApplicationStatus, ProgramT
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 interface ProgramStats {
   total: number;
   pending: number;
@@ -762,13 +763,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   Publish agricultural assistance for farmers in {assignedMunicipality || 'your jurisdiction'}.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => { setShowCreateForm(false); handleRemoveImage(); handleRemoveListFile(); }}
-                style={{ background: '#F1F5F9', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer' }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => { setShowCreateForm(false); handleRemoveImage(); handleRemoveListFile(); }} label="Close" size="sm" />
             </div>
 
             <form onSubmit={handleCreateProgram}>
@@ -1929,25 +1924,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 alt={viewingProgram.title}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
-              <button
-                type="button"
-                onClick={() => setViewingProgram(null)}
-                style={{
-                  position: 'absolute',
-                  top: '14px',
-                  right: '14px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  cursor: 'pointer',
-                  fontWeight: 800,
-                  fontSize: '14px',
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setViewingProgram(null)} label="Close" size="sm" style={{ position: 'absolute', top: '14px', right: '14px' }} />
             </div>
 
             <div style={{ padding: '24px', overflowY: 'auto' }}>
@@ -2083,13 +2060,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   Review RSBSA eligibility and update submission status.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setReviewApp(null)}
-                style={{ background: '#F1F5F9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', fontSize: '16px' }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setReviewApp(null)} label="Close" size="sm" />
             </div>
 
             <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '14px', border: '1px solid #E2E8F0', marginBottom: '16px', fontSize: '13px', color: '#334155', lineHeight: 1.6 }}>

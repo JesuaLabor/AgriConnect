@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { CloseButton } from '../CloseButton';
 import { AGRIBOT_GUIDE_EVENT, GUIDES } from '../../utils/guides';
 import type { Guide } from '../../utils/guides';
 
@@ -171,7 +172,7 @@ export const GuideOverlay: React.FC = () => {
           <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.4, color: '#166534' }}>
             {guide.title} · Step {index + 1} of {guide.steps.length}
           </span>
-          <button type="button" onClick={close} aria-label="Close the guide" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }}>×</button>
+          <CloseButton onClick={close} label="Close the guide" size="sm" />
         </div>
         <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 4 }}>{step.title}</div>
         <div role="status" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{step.text}</div>

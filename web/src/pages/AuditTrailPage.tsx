@@ -11,6 +11,7 @@ import { platformApi } from '../api/tenant';
 import type { TenantSummary } from '../types/tenant';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 const ACTION_LABELS: Record<string, string> = {
   'user.approve': 'Approved account',
   'user.reject': 'Rejected account',
@@ -210,15 +211,7 @@ const DetailDrawer: React.FC<{ entry: AuditEntry; onClose: () => void }> = ({ en
               <OutcomeBadge outcome={entry.outcome} />
             </div>
           </div>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close details"
-            style={{ border: 'none', background: 'var(--color-border, #F1F5F9)', color: 'inherit', borderRadius: '10px', width: '36px', height: '36px', fontSize: '18px', cursor: 'pointer' }}
-          >
-            <Icon name="close" />
-          </button>
+          <CloseButton onClick={onClose} label="Close details" />
         </div>
 
         <DetailRow label="When">{formatTime(entry.timestamp)}</DetailRow>

@@ -5,6 +5,7 @@ import agriConnectLogo from '../assets/AgriConnect.png';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
 import { catalogApi } from '../api/crop';
 
+import { CloseButton } from './CloseButton';
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 const applyAppTheme = (mode: ThemeMode) => {
@@ -510,33 +511,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </Link>
 
-          {mobileOpen && (
-            <button
-              onClick={onCloseMobile}
-              className="mobile-sidebar-close-btn"
-              aria-label="Close navigation menu"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                border: '1px solid #E2E8F0',
-                background: '#F8FAFC',
-                color: '#475569',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                flexShrink: 0,
-                alignSelf: 'center',
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          )}
+          {mobileOpen && <CloseButton onClick={onCloseMobile} label="Close navigation menu" style={{ alignSelf: 'center' }} />}
         </div>
 
         {/* Navigation Content */}

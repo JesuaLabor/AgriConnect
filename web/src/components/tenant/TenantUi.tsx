@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InviteResult } from '../../types/tenant';
-import { Icon } from '../Icon';
 
+import { CloseButton } from '../CloseButton';
 /**
  * Dialog with a fixed header and an optional fixed footer (for the primary actions), so only the form scrolls and
  * the buttons never leave the screen. On phones it becomes a bottom sheet. Escape and the close button close it;
@@ -65,8 +65,6 @@ export const Modal: React.FC<{
         .tui-ask-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.4); display: flex; align-items: center; justify-content: center; padding: 16px; }
         .tui-ask { background: var(--color-surface, #FFFFFF); color: var(--color-text, #0F172A); width: min(400px, 100%); border-radius: 16px; padding: 22px; border: 1px solid var(--color-border, #E2E8F0); box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
         .tui-ask-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-        .tui-close { border: none; background: transparent; cursor: pointer; color: var(--color-text-secondary, #64748B); width: 36px; height: 36px; border-radius: 10px; font-size: 18px; line-height: 1; flex-shrink: 0; }
-        .tui-close:hover, .tui-close:focus-visible { background: rgba(100,116,139,0.15); outline: none; }
         @media (max-width: 640px) {
           .tui-backdrop { align-items: flex-end; padding: 0; }
           .tui-dialog { width: 100% !important; max-height: 94dvh; border-radius: 18px 18px 0 0; }
@@ -83,7 +81,7 @@ export const Modal: React.FC<{
             <h2 id={titleId} style={{ fontSize: '18px', fontWeight: 800, margin: 0, overflowWrap: 'anywhere' }}>{title}</h2>
             {subtitle && <p style={{ fontSize: '13px', color: 'var(--color-text-secondary, #64748B)', margin: '4px 0 0 0', overflowWrap: 'anywhere' }}>{subtitle}</p>}
           </div>
-          <button type="button" className="tui-close" onClick={requestClose} aria-label="Close"><Icon name="close" /></button>
+          <CloseButton onClick={requestClose} label="Close" />
         </div>
         <div className="tui-body">{children}</div>
         {footer && <div className="tui-foot">{typeof footer === 'function' ? footer(requestClose) : footer}</div>}

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { getImageUrl } from '../api';
 import { Icon } from './Icon';
 
+import { CloseButton } from './CloseButton';
 export interface DeletableItem {
   id: string;
   name: string;
@@ -132,30 +133,9 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           </div>
 
           {/* Close button */}
-          <button
-            onClick={() => {
+          <CloseButton onClick={() => {
               if (!isDeleting) onClose();
-            }}
-            disabled={isDeleting}
-            style={{
-              background: '#F1F5F9',
-              border: 'none',
-              width: '34px',
-              height: '34px',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: isDeleting ? 'not-allowed' : 'pointer',
-              color: '#64748B',
-              fontSize: '16px',
-              fontWeight: 600,
-              transition: 'all 0.15s ease',
-            }}
-            aria-label="Close"
-          >
-            <Icon name="close" />
-          </button>
+            }} disabled={isDeleting} label="Close" />
         </div>
 
         {/* Title & Explanatory Copy */}

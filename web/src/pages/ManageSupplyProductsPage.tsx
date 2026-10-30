@@ -11,6 +11,7 @@ import type { SupplyCategory, SupplyProduct } from '../types/supply';
 import { SUPPLY_CATEGORIES } from '../types/supply';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 export const ManageSupplyProductsPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -431,23 +432,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                 }}
               />
               {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  style={{
-                    position: 'absolute',
-                    right: '12px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    color: '#94a3b8',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                  }}
-                >
-                  <Icon name="close" />
-                </button>
+                <CloseButton onClick={() => setSearchQuery('')} label="Clear search" size="xs" variant="plain" style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)' }} />
               )}
             </div>
 
@@ -864,34 +849,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowForm(false)}
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '50%',
-                    border: '1px solid #e2e8f0',
-                    backgroundColor: '#f8fafc',
-                    color: '#64748b',
-                    fontSize: '16px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'all 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#f1f5f9';
-                    e.currentTarget.style.color = '#0f172a';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = '#f8fafc';
-                    e.currentTarget.style.color = '#64748b';
-                  }}
-                >
-                  <Icon name="close" />
-                </button>
+                <CloseButton onClick={() => setShowForm(false)} label="Close" />
               </div>
 
               {/* Scrollable Form Body */}

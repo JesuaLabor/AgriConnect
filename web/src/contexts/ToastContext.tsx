@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
 export interface ToastItem {
@@ -191,28 +192,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               </div>
 
               {/* Close Button */}
-              <button
-                onClick={() => removeToast(toast.id)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#9CA3AF',
-                  cursor: 'pointer',
-                  padding: '2px 4px',
-                  fontSize: '16px',
-                  lineHeight: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '4px',
-                  transition: 'color 0.15s ease',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = '#374151')}
-                onMouseLeave={(e) => (e.currentTarget.style.color = '#9CA3AF')}
-                aria-label="Close notification"
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => removeToast(toast.id)} label="Close notification" size="sm" variant="plain" />
 
               {/* Auto-dismiss progress indicator */}
               <div

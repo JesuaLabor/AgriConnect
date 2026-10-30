@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Icon } from './Icon';
 
+import { CloseButton } from './CloseButton';
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
@@ -115,23 +115,7 @@ export const PWAInstallPrompt: React.FC = () => {
         >
           Install
         </button>
-        <button
-          onClick={() => setIsDismissed(true)}
-          aria-label="Dismiss app install banner"
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#94A3B8',
-            fontSize: '18px',
-            cursor: 'pointer',
-            padding: '4px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon name="close" />
-        </button>
+        <CloseButton onClick={() => setIsDismissed(true)} label="Dismiss app install banner" size="sm" variant="plain" />
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ import { Icon } from '../Icon';
 import { Markdown } from './Markdown';
 import { AI_STATUS_CHANGED } from './useAiStatus';
 
+import { CloseButton } from '../CloseButton';
 const SUGGESTIONS_BASIC = ['How do I invite a farmer?', 'How do I record market prices?', 'What does the audit trail record?'];
 const SUGGESTIONS_TOOLS = ['Who is waiting for approval?', 'How did our prices move this month?', 'What happened in the audit trail this week?'];
 const SUGGESTIONS_MEMBER = ['What programs are open now?', 'What are the latest crop prices?', 'How do I sell my produce?'];
@@ -189,7 +190,7 @@ export const AssistantDrawer: React.FC<{ onClose: () => void; status: AiStatus }
         {guides.length > 0 && <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => { setShowGuides((v) => !v); setShowHistory(false); }} aria-expanded={showGuides}>Guides</button>}
         <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => { setShowHistory((v) => !v); setShowGuides(false); if (!history) loadHistory(); }} aria-expanded={showHistory}>History</button>
         <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={fresh}>New chat</button>
-        <button type="button" onClick={onClose} aria-label="Close AgriBot" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', fontSize: 18 }}><Icon name="close" /></button>
+        <CloseButton onClick={onClose} label="Close AgriBot" size="sm" />
       </header>
 
       {needsConsent ? (

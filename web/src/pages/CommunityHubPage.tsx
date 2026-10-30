@@ -13,6 +13,7 @@ import { CommunityPostSkeleton } from '../components/PageSkeletons';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 interface FarmingGuide {
   id: string;
   category: 'pest' | 'crop' | 'soil' | 'water' | 'postharvest';
@@ -924,30 +925,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                   )}
 
                   {/* Remove Button */}
-                  <button
-                    type="button"
-                    onClick={clearMediaAttachment}
-                    style={{
-                      position: 'absolute',
-                      top: '12px',
-                      right: '12px',
-                      background: 'rgba(0, 0, 0, 0.7)',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      borderRadius: '50%',
-                      width: '32px',
-                      height: '32px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      fontSize: '16px',
-                      fontWeight: 800,
-                    }}
-                    title="Remove attachment"
-                  >
-                    <Icon name="close" />
-                  </button>
+                  <CloseButton onClick={clearMediaAttachment} label="Remove attachment" size="sm" variant="overlay" style={{ position: 'absolute', top: '12px', right: '12px' }} />
 
                   <div
                     style={{
@@ -1960,12 +1938,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                 </div>
               </div>
 
-              <button
-                onClick={() => setActiveGuideModal(null)}
-                style={{ background: '#F8F7F3', border: 'none', fontSize: '22px', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0 }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setActiveGuideModal(null)} label="Close" size="lg" />
             </div>
 
             <div style={{ padding: '18px', background: '#F8FAF8', borderRadius: '14px', borderLeft: `6px solid ${activeGuideModal.badgeColor}`, marginBottom: '24px' }}>
@@ -2466,10 +2439,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
               <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#0E4A27' }}><Icon name="edit" /> Edit Post</h2>
-              <button
-                onClick={() => setEditingPost(null)}
-                style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', color: '#94A3B8', lineHeight: 1 }}
-              >×</button>
+              <CloseButton onClick={() => setEditingPost(null)} label="Close" />
             </div>
 
             <form onSubmit={handleSaveEdit}>

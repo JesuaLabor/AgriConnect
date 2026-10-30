@@ -78,7 +78,7 @@ export const LocationPicker: React.FC<Props> = ({ region, province, municipality
             <div className="modal-header">
               {trail.length > 0 ? (
                 <button type="button" className="modal-close" onClick={() => { setTrail(trail.slice(0, -1)); setQuery(''); }} aria-label="Back">‹</button>
-              ) : <span style={{ width: 24 }} />}
+              ) : <span style={{ width: 36 }} />}
               <div className="modal-title" style={{ flex: 1, textAlign: 'center', fontSize: 16 }}>{heading}</div>
               <button type="button" className="modal-close" onClick={() => setOpen(false)} aria-label="Close"><Icon name="close" /></button>
             </div>

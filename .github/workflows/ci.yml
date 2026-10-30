@@ -33,6 +33,9 @@ jobs:
       - name: No stray emoji in web/mobile UI code (use <Icon/>)
         run: node scripts/check-emoji.mjs
         working-directory: .
+      - name: Close buttons use <CloseButton/> (a hand-made small round button turns into an oval)
+        run: node scripts/check-close-buttons.mjs
+        working-directory: .
   mobile:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobile } }

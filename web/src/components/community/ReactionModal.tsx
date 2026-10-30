@@ -5,6 +5,7 @@ import type { PostReaction, ReactionType } from '../../types/community';
 import { REACTION_DEFINITIONS } from './ReactionPicker';
 import { Icon } from '../Icon';
 
+import { CloseButton } from '../CloseButton';
 interface ReactionModalProps {
   postId: string;
   isOpen: boolean;
@@ -156,29 +157,7 @@ export const ReactionModal: React.FC<ReactionModalProps> = ({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '20px',
-              fontWeight: 700,
-              color: '#64748B',
-              cursor: 'pointer',
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'background 0.15s ease',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = '#F1F5F9'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
-          >
-            <Icon name="close" />
-          </button>
+          <CloseButton onClick={onClose} label="Close" size="sm" />
         </div>
 
         {/* Reaction Filter Category Tabs */}

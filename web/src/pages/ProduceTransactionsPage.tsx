@@ -9,6 +9,7 @@ import { api, getImageUrl } from '../api';
 import type { PublicUserProfile } from '../types/auth';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 export interface OrderItem {
   id: string;
   isBackend?: boolean;
@@ -1145,22 +1146,7 @@ export const ProduceTransactionsPage: React.FC = () => {
             }}
           />
           {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              style={{
-                position: 'absolute',
-                right: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'none',
-                border: 'none',
-                color: '#94A3B8',
-                cursor: 'pointer',
-                fontWeight: 700,
-              }}
-            >
-              <Icon name="close" />
-            </button>
+            <CloseButton onClick={() => setSearchQuery('')} label="Clear search" size="xs" variant="plain" style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)' }} />
           )}
         </div>
       </div>
@@ -2255,35 +2241,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                     {modalBadge.label}
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={() => setSelectedOrder(null)}
-                    aria-label="Close modal"
-                    style={{
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: '50%',
-                      backgroundColor: '#F1F5F9',
-                      border: '1px solid #E2E8F0',
-                      color: '#64748B',
-                      fontSize: '15px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = '#E2E8F0';
-                      e.currentTarget.style.color = '#0F172A';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = '#F1F5F9';
-                      e.currentTarget.style.color = '#64748B';
-                    }}
-                  >
-                    <Icon name="close" />
-                  </button>
+                  <CloseButton onClick={() => setSelectedOrder(null)} label="Close modal" />
                 </div>
               </div>
 
@@ -3426,13 +3384,7 @@ export const ProduceTransactionsPage: React.FC = () => {
               <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span><Icon name="card" /> Submit Payment Reference & Proof</span>
               </h3>
-              <button
-                type="button"
-                onClick={() => setOrderToSubmitRef(null)}
-                style={{ background: 'none', border: 'none', fontSize: '20px', color: '#94A3B8', cursor: 'pointer' }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setOrderToSubmitRef(null)} label="Close" />
             </div>
 
             {/* Order Summary Banner */}

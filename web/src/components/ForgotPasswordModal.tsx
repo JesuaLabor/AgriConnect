@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { api } from '../api';
 import { Icon } from './Icon';
 
+import { CloseButton } from './CloseButton';
 interface ForgotPasswordModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -90,32 +91,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
             position: 'relative',
           }}
         >
-          <button
-            type="button"
-            onClick={handleResetState}
-            aria-label="Close dialog"
-            style={{
-              position: 'absolute',
-              top: '18px',
-              right: '18px',
-              background: 'rgba(255, 255, 255, 0.15)',
-              border: 'none',
-              borderRadius: '50%',
-              width: '32px',
-              height: '32px',
-              color: '#FFFFFF',
-              fontSize: '18px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'background 0.2s',
-            }}
-            onMouseEnter={(e) => ((e.target as HTMLElement).style.background = 'rgba(255,255,255,0.3)')}
-            onMouseLeave={(e) => ((e.target as HTMLElement).style.background = 'rgba(255,255,255,0.15)')}
-          >
-            <Icon name="close" />
-          </button>
+          <CloseButton onClick={handleResetState} label="Close dialog" size="sm" variant="onDark" style={{ position: 'absolute', top: '18px', right: '18px' }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
             <div
               style={{

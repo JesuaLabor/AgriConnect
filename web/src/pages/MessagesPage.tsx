@@ -9,6 +9,7 @@ import type { ChatMessage, ProductCard } from '../types/chat';
 import { isLguRole, roleLabel } from '../utils/roles';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 export const MessagesPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -554,22 +555,7 @@ export const MessagesPage: React.FC = () => {
                 }}
               />
               {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  style={{
-                    position: 'absolute',
-                    right: '8px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'transparent',
-                    border: 'none',
-                    color: '#94A3B8',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                  }}
-                >
-                  <Icon name="close" />
-                </button>
+                <CloseButton onClick={() => setSearchQuery('')} label="Clear search" size="xs" variant="plain" style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)' }} />
               )}
             </div>
 
@@ -1566,19 +1552,7 @@ export const MessagesPage: React.FC = () => {
               <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 800, color: '#0F172A', textTransform: 'uppercase' }}>
                 Participant & Deal Info
               </h4>
-              <button
-                onClick={() => setShowInspector(false)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#94A3B8',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                }}
-                title="Close Inspector"
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setShowInspector(false)} label="Close inspector" size="sm" variant="plain" />
             </div>
 
             {/* Profile Card */}

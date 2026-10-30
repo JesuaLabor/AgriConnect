@@ -5,6 +5,7 @@ import { getImageUrl } from '../api';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
 import { Icon } from './Icon';
 
+import { CloseButton } from './CloseButton';
 interface MobileBottomNavProps {
   onOpenAddModal?: () => void;
 }
@@ -494,12 +495,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAddModal
                 </div>
                 <p style={{ fontSize: '13px', color: '#6F716C', margin: 0 }}>Select a shortcut to continue.</p>
               </div>
-              <button
-                onClick={() => setShowAddMenu(false)}
-                style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', color: '#6F716C', padding: '0 4px' }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setShowAddMenu(false)} label="Close menu" />
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

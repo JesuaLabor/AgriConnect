@@ -5,6 +5,7 @@ import type { NotificationItem, NotificationType } from '../types/notification';
 import { Icon } from './Icon';
 import { stripLeadingEmoji } from '../utils/stripEmoji';
 
+import { CloseButton } from './CloseButton';
 const notifIcons: Record<NotificationType, React.ReactNode> = {
   order_status: <Icon name="delivery" />,
   payment_status: <Icon name="cash" />,
@@ -292,27 +293,7 @@ export const NotificationBell: React.FC = () => {
                   Mark all read
                 </button>
               )}
-              <button
-                onClick={() => setIsOpen(false)}
-                className="notif-mobile-close-btn"
-                title="Close notifications"
-                style={{
-                  border: 'none',
-                  background: '#E2E8F0',
-                  color: '#475569',
-                  width: '24px',
-                  height: '24px',
-                  borderRadius: '50%',
-                  display: 'none',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  fontWeight: 800,
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setIsOpen(false)} label="Close notifications" size="xs" className="notif-mobile-close-btn" style={{ display: 'none' }} />
             </div>
           </div>
 

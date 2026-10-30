@@ -720,15 +720,32 @@ a {
   color: var(--color-text);
 }
 
+/* The close (and back) button of every sheet: always a perfect circle, 36px, with a 44px tap area. */
 .modal-close {
-  font-size: 20px;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  background: none;
-  border: none;
+  position: relative;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
   line-height: 1;
-  padding: 2px;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  background: var(--gray-100);
+  border: 1px solid var(--color-border);
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
+.modal-close::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+.modal-close:hover { background: var(--gray-200); color: var(--color-text); }
+.modal-close:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 
 /* ─── Role Selector (Register) ──────────────────────────────────────────── */
 .role-grid {

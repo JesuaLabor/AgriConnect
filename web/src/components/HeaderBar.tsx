@@ -6,6 +6,7 @@ import { NotificationBell } from './NotificationBell';
 import { getImageUrl } from '../api';
 import { Icon } from './Icon';
 
+import { CloseButton } from './CloseButton';
 //UAT
 
 interface HeaderBarProps {
@@ -332,27 +333,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 }}
               >
                 <span>SEARCH SUGGESTIONS FOR "{searchQuery}"</span>
-                <button
-                  onClick={() => setShowSuggestions(false)}
-                  className="header-search-mobile-close"
-                  style={{
-                    border: 'none',
-                    background: '#E2E8F0',
-                    color: '#475569',
-                    width: '22px',
-                    height: '22px',
-                    borderRadius: '50%',
-                    display: 'none',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    fontSize: '11px',
-                    fontWeight: 800,
-                  }}
-                  title="Close Suggestions"
-                >
-                  <Icon name="close" />
-                </button>
+                <CloseButton onClick={() => setShowSuggestions(false)} label="Close suggestions" size="xs" className="header-search-mobile-close" style={{ display: 'none' }} />
               </div>
               {filteredSuggestions.length > 0 ? (
                 filteredSuggestions.map((item, index) => (

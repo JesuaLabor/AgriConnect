@@ -4,6 +4,7 @@ import type { User } from '../types/auth';
 import { isLguRole } from '../utils/roles';
 import { Icon } from './Icon';
 
+import { CloseButton } from './CloseButton';
 interface AccountDetailsModalProps {
   user: User | null;
   isOpen: boolean;
@@ -155,31 +156,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
               Account Profile Details
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={Boolean(actionLoading)}
-            aria-label="Close dialog"
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              border: 'none',
-              background: '#F1F5F9',
-              color: '#475569',
-              fontSize: '15px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = '#E2E8F0')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = '#F1F5F9')}
-          >
-            <Icon name="close" />
-          </button>
+          <CloseButton onClick={onClose} disabled={Boolean(actionLoading)} label="Close dialog" size="sm" />
         </div>
 
         {/* User Identity Profile Banner */}

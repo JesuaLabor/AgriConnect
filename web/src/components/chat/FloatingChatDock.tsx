@@ -6,6 +6,7 @@ import { chatApi } from '../../api/chat';
 import type { ChatMessage, ProductCard } from '../../types/chat';
 import { Icon } from '../Icon';
 
+import { CloseButton } from '../CloseButton';
 export const FloatingChatDock: React.FC = () => {
   const { user } = useAuth();
   const {
@@ -178,22 +179,10 @@ export const FloatingChatDock: React.FC = () => {
         <span style={{ fontWeight: 700, fontSize: '14px' }}>
           {otherParticipant ? otherParticipant.name : 'AgriConnect Chat'}
         </span>
-        <button
-          onClick={(e) => {
+        <CloseButton onClick={(e) => {
             e.stopPropagation();
             closeChat();
-          }}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: 'rgba(255,255,255,0.7)',
-            cursor: 'pointer',
-            fontSize: '14px',
-            padding: '2px',
-          }}
-        >
-          <Icon name="close" />
-        </button>
+          }} label="Close chat" size="sm" variant="onDark" />
       </div>
     );
   }
@@ -351,26 +340,7 @@ export const FloatingChatDock: React.FC = () => {
           >
             —
           </button>
-          <button
-            onClick={closeChat}
-            style={{
-              background: 'rgba(255,255,255,0.15)',
-              border: 'none',
-              color: '#FFFFFF',
-              borderRadius: '8px',
-              width: '28px',
-              height: '28px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '14px',
-              fontWeight: 800,
-            }}
-            title="Close"
-          >
-            <Icon name="close" />
-          </button>
+          <CloseButton onClick={closeChat} label="Close chat" size="sm" variant="onDark" />
         </div>
       </div>
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 const sampleFinances = {
   income: 42500,
   expenses: 18200,
@@ -519,7 +520,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
               <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
                 {financeType === 'income' ? '+ Add Money Earned (Sale)' : '+ Add Money Spent (Expense)'}
               </h2>
-              <button onClick={() => setShowAddFinance(false)} style={{ background: '#F8F7F3', border: 'none', fontSize: '24px', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%' }}><Icon name="close" /></button>
+              <CloseButton onClick={() => setShowAddFinance(false)} label="Close" size="lg" />
             </div>
 
             <form onSubmit={handleAddFinance}>
@@ -570,7 +571,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
               <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
                 + Add Farm Activity
               </h2>
-              <button onClick={() => setShowAddActivity(false)} style={{ background: '#F8F7F3', border: 'none', fontSize: '24px', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%' }}><Icon name="close" /></button>
+              <CloseButton onClick={() => setShowAddActivity(false)} label="Close" size="lg" />
             </div>
 
             <form onSubmit={handleAddActivity}>

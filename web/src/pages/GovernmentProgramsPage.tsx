@@ -9,6 +9,7 @@ import { ProgramListViewer } from '../components/ProgramListViewer';
 import { ContactLguModal } from '../components/ContactLguModal';
 import { Icon } from '../components/Icon';
 
+import { CloseButton } from '../components/CloseButton';
 interface UnifiedProgram {
   id: string;
   title: string;
@@ -628,30 +629,7 @@ export const GovernmentProgramsPage: React.FC = () => {
             }}
           />
           {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              style={{
-                position: 'absolute',
-                right: '10px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: '#E2E8F0',
-                border: 'none',
-                borderRadius: '50%',
-                width: '20px',
-                height: '20px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '11px',
-                cursor: 'pointer',
-                color: '#64748B',
-                minHeight: 'unset',
-                padding: 0,
-              }}
-            >
-              <Icon name="close" />
-            </button>
+            <CloseButton onClick={() => setSearchQuery('')} label="Clear search" size="xs" style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)' }} />
           )}
         </div>
 
@@ -1237,31 +1215,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                 }}
               />
               {/* Close button on top right */}
-              <button
-                onClick={() => setSelectedProgram(null)}
-                style={{
-                  position: 'absolute',
-                  top: '12px',
-                  right: '12px',
-                  background: 'rgba(0, 0, 0, 0.45)',
-                  backdropFilter: 'blur(6px)',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  fontSize: '18px',
-                  cursor: 'pointer',
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  minHeight: 'unset',
-                  padding: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  zIndex: 2,
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setSelectedProgram(null)} label="Close" variant="overlay" style={{ position: 'absolute', top: '12px', right: '12px' }} />
               {/* Floating badges on photo banner bottom */}
               <div style={{ position: 'absolute', bottom: '12px', left: '14px', right: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                 <span
@@ -1487,25 +1441,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   Deadline: {selectedProgram.deadline}
                 </span>
               </div>
-              <button
-                onClick={() => setIsApplying(false)}
-                style={{
-                  background: '#F8F7F3',
-                  border: 'none',
-                  fontSize: '20px',
-                  cursor: 'pointer',
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  minHeight: 'unset',
-                  padding: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setIsApplying(false)} label="Close" />
             </div>
 
             <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', marginBottom: '6px' }}>
@@ -1851,25 +1787,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   {trackingApp.program.title}
                 </h2>
               </div>
-              <button
-                onClick={() => setTrackingApp(null)}
-                style={{
-                  background: '#F8F7F3',
-                  border: 'none',
-                  fontSize: '20px',
-                  cursor: 'pointer',
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  minHeight: 'unset',
-                  padding: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setTrackingApp(null)} label="Close" />
             </div>
 
             {/* Main Status Hero Card */}
@@ -2153,26 +2071,7 @@ export const GovernmentProgramsPage: React.FC = () => {
               <span style={{ color: '#FFFFFF', fontSize: '14px', fontWeight: 700 }}>
                 RSBSA Attached Verification Document
               </span>
-              <button
-                onClick={() => setPreviewDocUrl(null)}
-                style={{
-                  background: '#334155',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '36px',
-                  height: '36px',
-                  cursor: 'pointer',
-                  fontSize: '18px',
-                  minHeight: 'unset',
-                  padding: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="close" />
-              </button>
+              <CloseButton onClick={() => setPreviewDocUrl(null)} label="Close" variant="overlay" />
             </div>
             <img
               src={previewDocUrl}
