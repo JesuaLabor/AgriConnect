@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getImageUrl } from '../api';
 import { ListingGallery } from '../components/produce/ListingGallery';
+import { UserLink } from '../components/community/UserLink';
 import { produceApi } from '../api/produce';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -773,7 +774,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                       <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <span style={{ color: '#16A34A', fontWeight: 800 }}>₱{selectedListing.pricePerUnit} / {selectedListing.unit || 'kg'}</span>
                         <span>•</span>
-                        <span><Icon name="user" /> {selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}</span>
+                        <UserLink userId={selectedListing.farmerId} label={selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}><span><Icon name="user" /> {selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}</span></UserLink>
                         <span>•</span>
                         <span><Icon name="location" /> {selectedListing.location || 'Northern Mindanao'}</span>
                       </div>

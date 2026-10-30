@@ -128,6 +128,10 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
     return { parent: 'Community Hub', parentPath: '/community', current: 'Post Discussion' };
   }
 
+  if (pathname.startsWith('/community/profile')) {
+    return { parent: 'Community Hub', parentPath: '/community', current: 'Profile' };
+  }
+
   if (pathname.startsWith('/community')) {
     return { parent: 'Community Hub', parentPath: '/community', current: 'Farmer Forum' };
   }

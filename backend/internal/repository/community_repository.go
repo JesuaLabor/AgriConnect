@@ -346,6 +346,33 @@ func (r *CommunityRepository) DeletePost(ctx context.Context, postID bson.Object
 }
 
 // ListPostsByAuthor retrieves all non-removed posts by a specific author.
+// ListPostsByAuthorPage returns one author's posts, newest first, at most limit of them, older than the post `before` (zero = from the newest).
+func (r *CommunityRepository) ListPostsByAuthorPage(ctx context.Context, authorID bson.ObjectID, before bson.ObjectID, limit int64, viewerID bson.ObjectID) ([]models.Post, error) {
+	query := bson.M{"author_id": authorID, "is_removed": false}
+	if !before.IsZero() {
+		query["_id"] = bson.M{"$lt": before}
+	}
+	opts := options.Find().SetSort(bson.D{{Key: "_id", Value: -1}}).SetLimit(limit)
+	cursor, err := r.postColl.Find(ctx, query, opts)
+	if err != nil {
+		return nil, fmt.Errorf("find posts by author: %w", err)
+	}
+	defer cursor.Close(ctx)
+	posts := []models.Post{}
+	if err := cursor.All(ctx, &posts); err != nil {
+		return nil, fmt.Errorf("decode posts: %w", err)
+	}
+	for i := range posts {
+		populatePostReactionState(&posts[i], viewerID)
+	}
+	return posts, nil
+}
+
+// CountPostsByAuthor counts an author's visible posts.
+func (r *CommunityRepository) CountPostsByAuthor(ctx context.Context, authorID bson.ObjectID) (int64, error) {
+	return r.postColl.CountDocuments(ctx, bson.M{"author_id": authorID, "is_removed": false})
+}
+
 func (r *CommunityRepository) ListPostsByAuthor(ctx context.Context, authorID bson.ObjectID) ([]models.Post, error) {
 	query := bson.M{"author_id": authorID, "is_removed": false}
 	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})

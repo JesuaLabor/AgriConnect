@@ -197,6 +197,7 @@ func main() {
 	exportHandler := handler.NewExportHandler(exportService)
 	jobsHandler := handler.NewJobsHandler(jobsService, cfg.JobsSecret)
 	aiHandler := handler.NewAIHandler(aiSettingsService, aiService)
+	profileHandler := handler.NewProfileHandler(service.NewProfileService(userRepo, communityService, communityRepo))
 
 	// Build router
 	r := router.New(
@@ -224,6 +225,7 @@ func main() {
 		exportHandler,
 		jobsHandler,
 		aiHandler,
+		profileHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

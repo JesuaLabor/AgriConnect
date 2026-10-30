@@ -46,6 +46,7 @@ func New(
 	exportHandler *handler.ExportHandler,
 	jobsHandler *handler.JobsHandler,
 	aiHandler *handler.AIHandler,
+	profileHandler *handler.ProfileHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -361,6 +362,11 @@ func New(
 			r.Use(middleware.JWTAuth(jwtSecret))
 
 			// /my must be registered before /{id} to avoid being matched as a param
+			// Profiles: signed-in, approved accounts only (the service decides visibility). "me" is your own.
+			r.With(middleware.RateLimit(60, time.Minute)).Get("/profiles/{id}", profileHandler.Get)
+			r.With(middleware.RateLimit(60, time.Minute)).Get("/profiles/{id}/posts", profileHandler.Posts)
+			r.Put("/profiles/me", profileHandler.UpdateMine)
+
 			r.Get("/posts/my", communityHandler.ListMyPosts)
 			r.Get("/posts/{id}", communityHandler.GetPostByID)
 

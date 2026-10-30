@@ -27,6 +27,7 @@ import { FarmFinancialTrackerPage } from './pages/FarmFinancialTrackerPage';
 import { GovernmentProgramsPage } from './pages/GovernmentProgramsPage';
 import { ManageGovernmentProgramsPage } from './pages/ManageGovernmentProgramsPage';
 import { CommunityHubPage } from './pages/CommunityHubPage';
+import { CommunityProfilePage } from './pages/CommunityProfilePage';
 import { CommunityPostDetailPage } from './pages/CommunityPostDetailPage';
 import { LGUDashboardPage } from './pages/LGUDashboardPage';
 import { SuperAdminApprovalsPage } from './pages/SuperAdminApprovalsPage';
@@ -255,6 +256,28 @@ export const App: React.FC = () => {
                     <RequirePermission anyOf={[PERM.programsManage, PERM.applicationsReview]}>
                       <ManageGovernmentProgramsPage />
                     </RequirePermission>
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Community profiles: your own and other members' */}
+            <Route
+              path="/community/profile/:id"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <CommunityProfilePage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/community/profile"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <CommunityProfilePage />
                   </AppLayout>
                 </ProtectedRoute>
               }

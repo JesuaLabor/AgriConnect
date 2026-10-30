@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { UserLink } from '../components/community/UserLink';
 import { communityApi } from '../api/community';
 import { getImageUrl } from '../api';
 import { useToast } from '../contexts/ToastContext';
@@ -770,6 +771,29 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
               <span>My Posts</span>
             </button>
           )}
+
+          {user && (
+            <Link
+              to="/community/profile"
+              className="segmented-tab-btn"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 22px',
+                borderRadius: '12px',
+                border: 'none',
+                fontWeight: 800,
+                fontSize: '15px',
+                textDecoration: 'none',
+                background: 'transparent',
+                color: '#525450',
+              }}
+            >
+              <span><Icon name="user" /></span>
+              <span>My Profile</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -1193,6 +1217,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <UserLink userId={post.authorId} label={post.authorName} style={{ display: 'block', flexShrink: 0 }}>
                         <div
                           style={{
                             width: '44px',
@@ -1229,12 +1254,15 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                             />
                           )}
                         </div>
+                        </UserLink>
 
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <UserLink userId={post.authorId} label={post.authorName}>
                             <span style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
                               {post.authorName}
                             </span>
+                            </UserLink>
                             <span
                               style={{
                                 fontSize: '11px',
@@ -1411,6 +1439,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                         onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#E2E8F0'; }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                          <UserLink userId={post.sharedPost.authorId} label={post.sharedPost.authorName} style={{ display: 'block', flexShrink: 0 }}>
                           <div
                             style={{
                               width: '34px',
@@ -1438,11 +1467,14 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                               />
                             )}
                           </div>
+                          </UserLink>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <UserLink userId={post.sharedPost.authorId} label={post.sharedPost.authorName}>
                               <span style={{ fontSize: '13px', fontWeight: 800, color: '#0F172A' }}>
                                 {post.sharedPost.authorName}
                               </span>
+                              </UserLink>
                               <span
                                 style={{
                                   fontSize: '10px',
@@ -1590,6 +1622,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                                 const cBadge = getRoleBadge(c.authorRole);
                                 return (
                                   <div key={c.id} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+                                    <UserLink userId={c.authorId} label={c.authorName} style={{ display: 'block', flexShrink: 0 }}>
                                     <div
                                       style={{
                                         width: '34px',
@@ -1626,6 +1659,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                                         />
                                       )}
                                     </div>
+                                    </UserLink>
                                     <div
                                       style={{
                                         flex: 1,
@@ -1635,9 +1669,11 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                                       }}
                                     >
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px', flexWrap: 'wrap' }}>
+                                        <UserLink userId={c.authorId} label={c.authorName}>
                                         <span style={{ fontSize: '13px', fontWeight: 800, color: '#0F172A' }}>
                                           {c.authorName}
                                         </span>
+                                        </UserLink>
                                         <span
                                           style={{
                                             fontSize: '10px',

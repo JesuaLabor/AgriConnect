@@ -427,6 +427,15 @@ func (s *CommunityService) DeletePost(ctx context.Context, postIDStr string, aut
 	return s.commRepo.DeletePost(ctx, pOID, aOID)
 }
 
+// ListAuthorPosts is one page of an author's posts for the profile page. The caller has already checked that the viewer may see the profile.
+func (s *CommunityService) ListAuthorPosts(ctx context.Context, authorID, viewerID, before bson.ObjectID, limit int64) ([]models.Post, error) {
+	posts, err := s.commRepo.ListPostsByAuthorPage(ctx, authorID, before, limit, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	return s.enrichSharedPosts(ctx, posts), nil
+}
+
 // ListMyPosts fetches all posts authored by the given user.
 func (s *CommunityService) ListMyPosts(ctx context.Context, authorIDStr string) ([]models.Post, error) {
 	aOID, err := bson.ObjectIDFromHex(authorIDStr)

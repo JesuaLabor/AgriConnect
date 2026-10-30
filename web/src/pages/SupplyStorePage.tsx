@@ -11,6 +11,7 @@ import { MarketplaceGridSkeleton } from '../components/PageSkeletons';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
 import { ListingGallery } from '../components/produce/ListingGallery';
+import { UserLink } from '../components/community/UserLink';
 
 import { CloseButton } from '../components/CloseButton';
 const categories: { key: string; label: string; icon: React.ReactNode }[] = [
@@ -1140,7 +1141,7 @@ export const SupplyStorePage: React.FC = () => {
                     <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                       <span style={{ color: '#16A34A', fontWeight: 800 }}>₱{viewProduct.price.toLocaleString()} / {viewProduct.unit}</span>
                       <span>•</span>
-                      <span><Icon name="user" /> {viewProduct.supplierName || 'Supplier'}</span>
+                      <UserLink userId={viewProduct.supplierId} label={viewProduct.supplierName || 'Supplier'}><span><Icon name="user" /> {viewProduct.supplierName || 'Supplier'}</span></UserLink>
                       <span>•</span>
                       <span><Icon name="location" /> {viewProduct.location || 'Northern Mindanao'}</span>
                     </div>

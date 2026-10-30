@@ -61,6 +61,8 @@ type User struct {
 	PlaceLegacy *LegacyPlace `bson:"place_legacy,omitempty" json:"-"`
 	Address     string       `bson:"address,omitempty"      json:"address,omitempty"`
 	PhotoURL    string       `bson:"photo_url,omitempty"     json:"photoUrl,omitempty"`
+	// Profile is what the member wrote about themselves for the community profile page (see PublicProfile for what others see).
+	Profile *UserProfile `bson:"profile,omitempty" json:"-"`
 	// Payment & Payout receiving accounts
 	GCashNumber     string `bson:"gcash_number,omitempty"     json:"gcashNumber,omitempty"`
 	GCashName       string `bson:"gcash_name,omitempty"       json:"gcashName,omitempty"`
