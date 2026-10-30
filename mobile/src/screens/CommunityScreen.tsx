@@ -63,7 +63,7 @@ export const CommunityScreen: React.FC = () => {
   return (
     <div>
       <div className="top-bar">
-        <button className="back-btn" onClick={() => navigate('/dashboard')}><span>←</span> Back</button>
+        <button className="back-btn" onClick={() => navigate('/dashboard')}><span aria-hidden="true">←</span> Back</button>
         <div className="top-bar-title">Community</div>
         <button className="btn-action" onClick={startPost}>+ Post</button>
       </div>

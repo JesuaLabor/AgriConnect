@@ -121,7 +121,7 @@ export const PostCard: React.FC<{ post: Post; onChange: (p: Post) => void; onRem
         <button className={`upvote-btn ${post.myReaction ? 'active' : ''}`} type="button" aria-pressed={!!post.myReaction} onClick={() => (post.myReaction ? react(post.myReaction) : react('like'))} onContextMenu={(e) => { e.preventDefault(); setSheet('react'); }}>
           {post.myReaction ? REACTIONS.find((r) => r.key === post.myReaction)?.label : 'Like'}
         </button>
-        <button className="upvote-btn" type="button" aria-label="Choose a reaction" onClick={() => setSheet('react')}>React</button>
+        <button className="upvote-btn" type="button" onClick={() => setSheet('react')}>React</button>
         <button className="upvote-btn" type="button" onClick={() => setSheet('comments')}><Icon name="message" /> Comment</button>
         <button className="upvote-btn" type="button" onClick={() => guard() && setSheet('share')}>Share</button>
         <button className="upvote-btn" type="button" aria-label="More options" onClick={() => setSheet('menu')}>More</button>

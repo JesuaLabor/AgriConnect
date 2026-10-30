@@ -188,7 +188,7 @@ export const MarketplaceScreen: React.FC = () => {
       {/* ── Top Bar ──────────────────────────────────────────── */}
       <div className="top-bar">
         <button className="back-btn" onClick={() => navigate('/dashboard')}>
-          <span>←</span> Back
+          <span aria-hidden="true">←</span> Back
         </button>
         <div className="top-bar-title">Produce Marketplace</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

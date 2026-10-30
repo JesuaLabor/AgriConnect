@@ -345,6 +345,7 @@ export const CropCatalogPage: React.FC = () => {
         .cc-tabs { display: flex; gap: 4px; border-bottom: 1.5px solid var(--color-border, #E2E8F0); margin-bottom: 16px; overflow-x: auto; }
         .cc-tab { border: none; background: transparent; color: var(--color-text-secondary, #64748B); font-weight: 700; font-size: 14px; padding: 10px 14px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1.5px; white-space: nowrap; min-height: 44px; }
         .cc-tab[aria-selected='true'] { color: #166534; border-bottom-color: #166534; }
+        [data-theme='dark'] .cc-tab[aria-selected='true'] { color: #4ADE80; border-bottom-color: #4ADE80; }
         .cc-count { margin-left: 6px; background: #F59E0B; color: #FFFFFF; border-radius: 10px; padding: 1px 7px; font-size: 11px; }
         .cc-chip { padding: 6px 12px; border-radius: 16px; border: 1.5px solid var(--color-border, #CBD5E1); background: transparent; color: inherit; font-weight: 700; font-size: 13px; cursor: pointer; min-height: unset; }
         .cc-chip[aria-pressed='true'] { background: #166534; border-color: #166534; color: #FFFFFF; }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { OfflineProvider } from './contexts/OfflineContext';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -19,6 +19,22 @@ import { AcceptInviteScreen } from './screens/AcceptInviteScreen';
 import { PricesScreen } from './screens/PricesScreen';
 import { GuidesScreen } from './screens/GuidesScreen';
 import { Icon } from './components/Icon';
+
+const TITLES: [RegExp, string][] = [
+  [/^\/dashboard/, 'Home'], [/^\/marketplace/, 'Market'], [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
+  [/^\/people\//, 'Profile'], [/^\/supply/, 'Supplies'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
+  [/^\/guides/, 'Field guides'],
+];
+
+/** Each screen has its own title, so a screen reader (and the task switcher) says where you are. */
+const PageTitle: React.FC = () => {
+  const { pathname } = useLocation();
+  React.useEffect(() => {
+    const name = TITLES.find(([re]) => re.test(pathname))?.[1];
+    document.title = name ? `${name} · AgriConnect` : 'AgriConnect';
+  }, [pathname]);
+  return null;
+};
 
 const AppRoutes: React.FC = () => {
   const { user, loading } = useAuth();
@@ -46,6 +62,7 @@ const AppRoutes: React.FC = () => {
 
   return (
     <div className="app-shell">
+      <PageTitle />
       <OfflineBanner />
       <div className="screen-content">
         <Routes>

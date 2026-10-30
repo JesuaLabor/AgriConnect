@@ -281,6 +281,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
           <div style={{ minWidth: '180px' }}>
             <select
               value={roleFilter}
+              aria-label="Filter by role"
               onChange={(e) => setRoleFilter(e.target.value)}
               style={{
                 width: '100%',
@@ -302,6 +303,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
           <div style={{ minWidth: '180px' }}>
             <select
               value={statusFilter}
+              aria-label="Filter by status"
               onChange={(e) => setStatusFilter(e.target.value)}
               style={{
                 width: '100%',
@@ -324,6 +326,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
           <div style={{ flex: 1, minWidth: '200px' }}>
             <input
               type="text"
+              aria-label="Search accounts"
               placeholder="Search by name, email, or municipality..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}

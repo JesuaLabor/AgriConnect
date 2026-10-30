@@ -130,6 +130,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
                 <button
                   key={cat.key}
                   onClick={() => setForumCategory(cat.key)}
+                  aria-pressed={forumCategory === cat.key}
                   className={`community-category-pill ${forumCategory === cat.key ? 'active' : ''}`}
                   style={{
                     padding: '8px 18px',

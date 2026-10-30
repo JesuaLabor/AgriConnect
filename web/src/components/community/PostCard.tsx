@@ -27,6 +27,8 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
   return (
       <div
         className="feed-post-card"
+        role="article"
+        aria-label={`Post by ${post.authorName}`}
         style={{
           borderLeft: isLGU ? '6px solid #0D9488' : '4px solid #16a34a',
         }}
@@ -127,6 +129,9 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
                   setPostMenuOpen(postMenuOpen === post.id ? null : post.id);
                 }}
                 title="Post options"
+                aria-label="Post options"
+                aria-haspopup="menu"
+                aria-expanded={postMenuOpen === post.id}
                 style={{
                   background: 'none', border: 'none', cursor: 'pointer',
                   fontSize: '22px', color: '#94A3B8', lineHeight: 1,

@@ -167,7 +167,10 @@ export const PostComposer: React.FC<{ expanded: boolean; setExpanded: (v: boolea
               {!composerExpanded ? (
                 <div
                   className="community-composer-pill"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setComposerExpanded(true)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setComposerExpanded(true); } }}
                   style={{
                     background: '#F8FAFC',
                     borderRadius: '24px',

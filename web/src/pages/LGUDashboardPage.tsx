@@ -291,6 +291,7 @@ export const LGUDashboardPage: React.FC = () => {
             </label>
             <input
               type="date"
+              aria-label="Start date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               style={{
@@ -314,6 +315,7 @@ export const LGUDashboardPage: React.FC = () => {
             </label>
             <input
               type="date"
+              aria-label="End date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               style={{

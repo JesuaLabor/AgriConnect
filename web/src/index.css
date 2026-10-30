@@ -7722,6 +7722,8 @@ details[open] .help-faq-summary::after {
 [data-theme='dark'] [style*=" color: rgb(26, 28, 26)"],
 [data-theme='dark'] [style^="color: rgb(26, 28, 26)"] { color: #E2E8F0 !important; }
 
+[data-theme='dark'] [style*=" color: rgb(27, 94, 32)"], [data-theme='dark'] [style^="color: rgb(27, 94, 32)"],
+[data-theme='dark'] [style*=" color: rgb(30, 126, 69)"], [data-theme='dark'] [style^="color: rgb(30, 126, 69)"],
 [data-theme='dark'] [style*=" color: rgb(22, 101, 52)"],
 [data-theme='dark'] [style^="color: rgb(22, 101, 52)"],
 [data-theme='dark'] [style*=" color: rgb(20, 83, 45)"],
@@ -7818,3 +7820,16 @@ details[open] .help-faq-summary::after {
 [data-theme='dark'] [style*="background: rgb(226, 232, 240)"],
 [data-theme='dark'] [style*="background-color: rgb(226, 232, 240)"] { background-color: #1E2721 !important; }
 
+
+/* amber and orange chips: darker text on their cream tints in light mode */
+:root:not([data-theme='dark']) [style*=" color: rgb(184, 122, 0)"], :root:not([data-theme='dark']) [style^="color: rgb(184, 122, 0)"] { color: #8a5a00 !important; }
+:root:not([data-theme='dark']) [style*=" color: rgb(230, 81, 0)"], :root:not([data-theme='dark']) [style^="color: rgb(230, 81, 0)"] { color: #bf360c !important; }
+/* the same chips in dark mode: a dark tint of their color with light text */
+[data-theme='dark'] [style*=" color: rgb(184, 122, 0)"], [data-theme='dark'] [style^="color: rgb(184, 122, 0)"] { color: #FCD34D !important; }
+[data-theme='dark'] [style*=" color: rgb(230, 81, 0)"], [data-theme='dark'] [style^="color: rgb(230, 81, 0)"] { color: #FDBA74 !important; }
+[data-theme='dark'] [style*="background: rgb(254, 243, 214)"], [data-theme='dark'] [style*="background-color: rgb(254, 243, 214)"],
+[data-theme='dark'] [style*="background: rgb(255, 243, 224)"], [data-theme='dark'] [style*="background-color: rgb(255, 243, 224)"] { background-color: #2E2410 !important; }
+[data-theme='dark'] [style*="background: rgb(234, 246, 238)"], [data-theme='dark'] [style*="background-color: rgb(234, 246, 238)"],
+[data-theme='dark'] [style*="background: rgb(232, 245, 233)"], [data-theme='dark'] [style*="background-color: rgb(232, 245, 233)"],
+[data-theme='dark'] [style*="background: rgb(246, 252, 248)"], [data-theme='dark'] [style*="background-color: rgb(246, 252, 248)"] { background-color: #172D1E !important; }
+[data-theme='dark'] [style*="background: rgb(248, 247, 243)"], [data-theme='dark'] [style*="background-color: rgb(248, 247, 243)"] { background-color: #1E2721 !important; }

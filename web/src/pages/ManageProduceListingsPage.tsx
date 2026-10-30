@@ -957,6 +957,8 @@ export const ManageProduceListingsPage: React.FC = () => {
 
                   <button
                     onClick={() => setListingToDelete(item)}
+                    aria-label={`Delete listing: ${item.cropName}`}
+                    title="Delete listing"
                     className="manage-btn-delete"
                     style={{
                       padding: '8px 14px',

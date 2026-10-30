@@ -95,7 +95,7 @@ export const ProduceOrdersScreen: React.FC = () => {
       {/* ── Top Bar ──────────────────────────────────────────── */}
       <div className="top-bar">
         <button className="back-btn" onClick={() => navigate('/marketplace')}>
-          <span>←</span> Marketplace
+          <span aria-hidden="true">←</span> Marketplace
         </button>
         <div className="top-bar-title">Crop Orders</div>
         <div style={{ width: 40 }} />

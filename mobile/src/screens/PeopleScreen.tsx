@@ -28,7 +28,7 @@ export const PeopleScreen: React.FC = () => {
   return (
     <div>
       <div className="top-bar">
-        <button className="back-btn" onClick={() => navigate(-1)}><span>←</span> Back</button>
+        <button className="back-btn" onClick={() => navigate(-1)}><span aria-hidden="true">←</span> Back</button>
         <div className="top-bar-title">Find people</div>
         <span style={{ width: 60 }} />
       </div>

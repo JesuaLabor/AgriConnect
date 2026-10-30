@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { isLguRole } from '../utils/roles';
@@ -170,6 +170,12 @@ export const BreadcrumbTrail: React.FC = () => {
   const { user } = useAuth();
   const location = useLocation();
   const breadcrumb = getBreadcrumbs(location.pathname, user?.role);
+
+  // Each page has its own title, so a screen reader (and the browser tab and history) says where you are (WCAG 2.4.2).
+  const pageName = breadcrumb.current;
+  useEffect(() => {
+    document.title = pageName ? `${pageName} · AgriConnect` : 'AgriConnect';
+  }, [pageName]);
 
   return (
     <div className={`breadcrumb-trail-wrapper${breadcrumb.parent === 'Community Hub' ? ' breadcrumb-community' : ''}`}>

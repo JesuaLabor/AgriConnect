@@ -15,7 +15,7 @@ export const BottomTabBar: React.FC = () => {
   const location = useLocation();
 
   return (
-    <nav className="bottom-tab-bar">
+    <nav className="bottom-tab-bar" aria-label="Main">
       {tabs.map((t) => {
         // Financial tracker and prices are sub-routes off dashboard; keep 'Home' active
         const isActive =
@@ -26,6 +26,7 @@ export const BottomTabBar: React.FC = () => {
           <button
             key={t.key}
             className={`tab-btn ${isActive ? 'active' : ''}`}
+            aria-current={isActive ? 'page' : undefined}
             onClick={() => navigate(t.key)}
           >
             {isActive && <div className="tab-active-bar" />}

@@ -610,7 +610,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 REGION
               </label>
               <select
-                value={regionFilter}
+                value={regionFilter} aria-label="Filter by region"
                 onChange={(e) => {
                   setRegionFilter(e.target.value);
                   setProvinceFilter(PROVINCE_DEFAULT);
@@ -643,7 +643,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 PROVINCE
               </label>
               <select
-                value={provinceFilter}
+                value={provinceFilter} aria-label="Filter by province"
                 disabled={regionFilter === REGION_DEFAULT}
                 onChange={(e) => {
                   setProvinceFilter(e.target.value);
@@ -677,7 +677,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                 MUNICIPALITY / CITY
               </label>
               <select
-                value={municipalityFilter}
+                value={municipalityFilter} aria-label="Filter by municipality"
                 disabled={provinceFilter === PROVINCE_DEFAULT}
                 onChange={(e) => setMunicipalityFilter(e.target.value)}
                 style={{
@@ -1583,7 +1583,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <label style={{ fontSize: '13px', fontWeight: 700, color: '#475569' }}>Program</label>
               <select
-                value={selectedProgId}
+                value={selectedProgId} aria-label="Program"
                 onChange={(e) => setSelectedProgId(e.target.value)}
                 style={{
                   height: '38px',
@@ -2112,7 +2112,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
               <div style={{ marginBottom: '16px' }}>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, marginBottom: '6px' }}>Decision Status</label>
                 <select
-                  value={reviewStatus}
+                  value={reviewStatus} aria-label="Review decision"
                   onChange={(e) => setReviewStatus(e.target.value as ApplicationStatus)}
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '14px', fontWeight: 600, backgroundColor: '#FFFFFF' }}
                 >

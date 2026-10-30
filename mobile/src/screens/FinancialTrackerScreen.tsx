@@ -114,7 +114,7 @@ export const FinancialTrackerScreen: React.FC = () => {
       {/* ── Top Bar ──────────────────────────────────────────── */}
       <div className="top-bar">
         <button className="back-btn" onClick={() => navigate('/dashboard')}>
-          <span>←</span> Back
+          <span aria-hidden="true">←</span> Back
         </button>
         <div className="top-bar-title">Financial Tracker</div>
         <button className="btn-action" onClick={() => setShowModal(true)}>

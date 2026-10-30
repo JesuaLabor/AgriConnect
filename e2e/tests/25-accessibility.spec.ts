@@ -26,6 +26,16 @@ const PAGES: { name: string; path: string; role: Role | null }[] = [
   { name: 'audit trail', path: '/lgu/audit', role: 'adminA' },
   { name: 'record prices (staff)', path: '/market-prices/manage', role: 'staffA' },
   { name: 'municipalities (platform)', path: '/platform/tenants', role: 'super' },
+  { name: 'account approvals', path: '/lgu/approvals', role: 'adminA' },
+  { name: 'manage programs', path: '/programs/manage', role: 'adminA' },
+  { name: 'regional dashboard', path: '/lgu/dashboard', role: 'adminA' },
+  { name: 'billing and plan', path: '/billing', role: 'adminA' },
+  { name: 'my crop listings', path: '/produce/manage', role: 'farmerA' },
+  { name: 'farm finances', path: '/finances', role: 'farmerA' },
+  { name: 'price trends', path: '/price-trends', role: 'farmerA' },
+  { name: 'staff and approvals (platform)', path: '/admin/approvals', role: 'super' },
+  { name: 'billing (platform)', path: '/platform/billing', role: 'super' },
+  { name: 'crop catalog (platform)', path: '/platform/crops', role: 'super' },
 ];
 
 const SIZES = [

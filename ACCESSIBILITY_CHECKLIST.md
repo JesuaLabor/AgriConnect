@@ -4,6 +4,16 @@ Automated checks (`e2e/tests/25-accessibility.spec.ts`, axe) find roughly a thir
 to someone who cannot see it. This list is for a person with NVDA (Windows, Firefox or Chrome) or VoiceOver (iPhone Safari), and is the part of
 the accessibility work that needs a human. Note the result of each line; file what fails.
 
+## What a script has already checked (accessibility tree)
+`e2e/tests/26-screen-reader-tree.spec.ts` (web) and `e2e/tests/mobile/m4-screen-reader-tree.spec.ts` (phone) read the same tree NVDA and VoiceOver use. They decided these lines, so a person can concentrate on how things *sound*:
+- Every page and screen has its own title (found: they all shared one title; fixed).
+- Flow 1: email and password have labels; a wrong password is announced through a polite live region; a skip link and the main, navigation and banner landmarks exist.
+- Flow 2: the post box opens from the keyboard and focus lands in the text field (found: it was a plain div; fixed); topic chips and the Everyone/Following switch announce which is selected (found: chips did not; fixed); a post is an article with the author's name; its options button is named "Post options" (found: it was read as a symbol; fixed).
+- Flow 3: the approvals filters and search have names (found: unnamed; fixed, with 14 more unnamed selects and date inputs on other pages).
+- Flow 4: the AgriBot drawer is a named complementary region and its conversation is a polite live log.
+- Flow 5 (phone): the current tab is announced, the back arrow is not read out, post actions have names (found: the React button's name hid its visible text; fixed), and the comments sheet is a named dialog with a close button.
+What a script cannot decide, and so still needs a person: wording and verbosity, whether the reading order feels sensible, how a streamed AgriBot answer sounds, and VoiceOver gestures on a real phone.
+
 ## Setup
 - Web app on a desktop with NVDA; the mobile PWA on an iPhone with VoiceOver; each once in light and once in dark mode.
 - Use only the keyboard (desktop) or only VoiceOver gestures (phone) for every step below.

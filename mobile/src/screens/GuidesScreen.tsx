@@ -27,7 +27,7 @@ export const GuidesScreen: React.FC = () => {
   return (
     <div>
       <div className="top-bar">
-        <button className="back-btn" onClick={() => (open ? setOpen(null) : navigate(-1))}><span>←</span> Back</button>
+        <button className="back-btn" onClick={() => (open ? setOpen(null) : navigate(-1))}><span aria-hidden="true">←</span> Back</button>
         <div className="top-bar-title">{open ? 'Guide' : 'Field Guides'}</div>
         <span style={{ width: 60 }} />
       </div>

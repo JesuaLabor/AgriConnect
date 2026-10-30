@@ -227,7 +227,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
             <label style={labelStyle}>
               <span><Icon name="user" /></span> Target Role
             </label>
-            <select style={selectStyle} value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
+            <select style={selectStyle} value={roleFilter} aria-label="Filter by role" onChange={e => setRoleFilter(e.target.value)}>
               <option value="all">All Roles (System)</option>
               <option value="farmer">Farmer</option>
               <option value="buyer">Buyer</option>
@@ -242,7 +242,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
             <label style={labelStyle}>
               <span><Icon name="bookmark" /></span> Approval Status
             </label>
-            <select style={selectStyle} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <select style={selectStyle} value={statusFilter} aria-label="Filter by status" onChange={e => setStatusFilter(e.target.value)}>
               <option value="all">All Statuses</option>
               <option value="pending">Pending Review</option>
               <option value="approved">Approved</option>
@@ -258,7 +258,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
             </label>
             <select
               style={selectStyle}
-              value={regionFilter}
+              value={regionFilter} aria-label="Filter by region"
               onChange={e => {
                 setRegionFilter(e.target.value);
                 setProvinceFilter(PROVINCE_DEFAULT);
@@ -276,7 +276,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
             </label>
             <select
               style={{ ...selectStyle, opacity: regionFilter === REGION_DEFAULT ? 0.5 : 1, cursor: regionFilter === REGION_DEFAULT ? 'not-allowed' : 'pointer' }}
-              value={provinceFilter}
+              value={provinceFilter} aria-label="Filter by province"
               disabled={regionFilter === REGION_DEFAULT}
               onChange={e => { setProvinceFilter(e.target.value); setMunicipalityFilter(MUNICIPALITY_DEFAULT); }}
             >
@@ -291,7 +291,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
             </label>
             <select
               style={{ ...selectStyle, opacity: provinceFilter === PROVINCE_DEFAULT ? 0.5 : 1, cursor: provinceFilter === PROVINCE_DEFAULT ? 'not-allowed' : 'pointer' }}
-              value={municipalityFilter}
+              value={municipalityFilter} aria-label="Filter by municipality"
               disabled={provinceFilter === PROVINCE_DEFAULT}
               onChange={e => setMunicipalityFilter(e.target.value)}
             >

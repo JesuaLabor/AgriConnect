@@ -147,7 +147,7 @@ export const ProfileScreen: React.FC = () => {
       {/* ── Top Bar ─────────────────────────────────────────── */}
       <div className="top-bar">
         <button className="back-btn" onClick={() => navigate('/dashboard')}>
-          <span>←</span> Dashboard
+          <span aria-hidden="true">←</span> Dashboard
         </button>
         <div className="top-bar-title">My Profile</div>
         <div style={{ width: 70 }} />

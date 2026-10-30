@@ -110,7 +110,7 @@ export const PricesScreen: React.FC = () => {
   return (
     <div>
       <div className="top-bar">
-        <button className="back-btn" onClick={() => navigate('/dashboard')}><span>←</span> Home</button>
+        <button className="back-btn" onClick={() => navigate('/dashboard')}><span aria-hidden="true">←</span> Home</button>
         <div className="top-bar-title">Market Prices</div>
         <div style={{ width: 40 }} />
       </div>
