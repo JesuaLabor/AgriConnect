@@ -80,54 +80,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const currentPath = location.pathname;
   const currentHash = location.hash;
 
-  const isItemActive = (to: string): boolean => {
-    if (to === '/platform/crops') return currentPath === '/platform/crops';
-    if (to === '/platform/places') return currentPath === '/platform/places';
-    if (to === '/platform/billing') return currentPath === '/platform/billing';
-    if (to === '/billing') return currentPath === '/billing';
-    if (to === '/dashboard') return currentPath === '/dashboard';
-    if (to === '/produce') return currentPath === '/produce' || currentPath === '/supply' || currentPath === '/supply/cart';
-    if (to === '/produce/orders') return currentPath === '/produce/orders' || (role !== 'supplier' && currentPath === '/supply/orders');
-    if (to === '/produce/manage') return currentPath === '/produce/manage';
-    if (to === '/supply') return currentPath === '/supply' || currentPath === '/supply/cart';
-    if (to === '/supply/manage') return currentPath === '/supply/manage';
-    if (to === '/supply/orders') return currentPath === '/supply/orders';
-    if (to === '/admin/approvals') return currentPath === '/admin/approvals';
-    if (to === '/lgu/dashboard') return currentPath === '/lgu/dashboard';
-    if (to === '/lgu/approvals') return currentPath === '/lgu/approvals';
-    if (to === '/lgu/audit') return currentPath === '/lgu/audit';
-    if (to === '/admin/audit') return currentPath === '/admin/audit';
-    if (to === '/programs') return currentPath === '/programs';
-    if (to === '/programs/manage') return currentPath === '/programs/manage';
-    if (to === '/market-prices/manage') return currentPath === '/market-prices/manage';
-
-    if (to === '/finances') {
-      return currentPath === '/finances' && (!currentHash || currentHash === '' || currentHash === '#income' || currentHash === '#expenses');
+  // Which menu item is selected: the one whose address matches the current page (the page itself or anything below it, so a new page
+  // under an item's address needs no change here), plus a few pages whose address differs from their item. The most specific match
+  // wins, and an item with a #fragment (a tab) wins over its plain sibling when the fragment matches.
+  const NAV_ALIASES: Record<string, string[]> = {
+    '/produce': ['/supply', '/cart', '/checkout'],
+    '/produce/orders': user?.role === 'supplier' ? [] : ['/supply/orders'],
+    '/community': ['/guides'],
+    '/market-prices': ['/price-trends'],
+  };
+  const under = (path: string, base: string): boolean => path === base || path.startsWith(`${base}/`);
+  const matchScore = (to: string): number => {
+    const [base, frag] = to.split('#');
+    const wanted = frag ? `#${frag}` : '';
+    const candidates = [base, ...(NAV_ALIASES[to] ?? [])];
+    let best = -1;
+    for (const c of candidates) {
+      const isAlias = c !== base;
+      if (!under(currentPath, c)) continue;
+      if (frag && !isAlias && currentHash !== wanted) continue; // a tab item only matches its own tab (its alias page has no tab)
+      best = Math.max(best, c.length + (frag ? 1000 : 0));
     }
-    if (to === '/finances#calendar') {
-      return currentPath === '/finances' && currentHash === '#calendar';
+    return best;
+  };
+  const resolveActive = (tos: string[]): string | null => {
+    let winner: string | null = null;
+    let top = -1;
+    for (const to of tos) {
+      const score = matchScore(to);
+      if (score > top) {
+        top = score;
+        winner = to;
+      }
     }
-    if (to === '/finances#records') {
-      return currentPath === '/finances' && currentHash === '#records';
-    }
-
-    if (to === '/market-prices') {
-      return currentPath === '/market-prices' && (!currentHash || currentHash === '');
-    }
-    if (to === '/market-prices#trends') {
-      return (currentPath === '/market-prices' && currentHash === '#trends') || currentPath === '/price-trends';
-    }
-
-    if (to === '/community') {
-      return currentPath === '/community' && (!currentHash || currentHash === '');
-    }
-    if (to === '/community#guides') {
-      return (currentPath === '/community' && currentHash === '#guides') || currentPath === '/guides';
-    }
-    if (to === '/profile') return currentPath === '/profile';
-    if (to === '/settings') return currentPath === '/settings';
-
-    return false;
+    return winner;
   };
 
   const icons = {
@@ -408,6 +394,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ];
   }
 
+  const activeTo = resolveActive(navGroups.flatMap((g) => g.items.filter((item) => !item.isAction).map((item) => item.to)));
+
   const isDisplayCollapsed = collapsed && !mobileOpen;
 
   return (
@@ -574,12 +562,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     );
                   }
 
-                  const active = isItemActive(item.to);
+                  const active = item.to === activeTo;
 
                   return (
                     <button
                       key={item.label}
                       data-guide={`nav:${item.to}`}
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => {
                         onCloseMobile();
                         navigate(item.to);
