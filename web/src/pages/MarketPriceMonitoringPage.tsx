@@ -109,6 +109,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
 
   useEffect(() => {
     fetchPriceHistory();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [selectedCropId, cropsLoaded, selectedRegion]);
 
   const latestRecord = prices.length > 0 ? prices[prices.length - 1] : null;

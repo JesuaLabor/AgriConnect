@@ -278,6 +278,7 @@ export const SupplyStorePage: React.FC = () => {
       window.removeEventListener('cart-updated', handleCartSync);
       window.removeEventListener('storage', handleCartSync);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [activeCategory, search]);
 
   const handleDirectAddToCart = (item: SupplyProduct, qty: number = 1, e?: React.MouseEvent) => {

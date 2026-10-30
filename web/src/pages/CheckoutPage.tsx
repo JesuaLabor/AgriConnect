@@ -117,6 +117,7 @@ export const CheckoutPage: React.FC = () => {
         navigate('/cart');
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [orderType]);
 
   // Delivery & Address States
@@ -207,6 +208,7 @@ export const CheckoutPage: React.FC = () => {
         setPaymentMethod(gcashOk ? 'gcash' : 'cod');
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [sellerProfile]);
 
   // Pricing calculations

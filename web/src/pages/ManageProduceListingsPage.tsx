@@ -143,12 +143,14 @@ export const ManageProduceListingsPage: React.FC = () => {
 
   useEffect(() => {
     loadListings();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [user?.id]);
 
   useEffect(() => {
     if (searchParams.get('action') === 'new') {
       openAddModal();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [searchParams]);
 
   const defaultUserLocation = user

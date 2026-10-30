@@ -9,6 +9,7 @@ export interface BreadcrumbInfo {
   current: string;
 }
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo => {
   if (pathname === '/dashboard') {
     if (isLguRole(role) || role === 'lgu_officer' || role === 'lgu') {

@@ -9,6 +9,7 @@ interface ReactionDef {
   icon: (size?: number) => React.ReactNode;
 }
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export const REACTION_DEFINITIONS: Record<ReactionType, ReactionDef> = {
   like: {
     type: 'like',

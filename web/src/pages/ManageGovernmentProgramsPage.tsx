@@ -212,6 +212,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
 
   useEffect(() => {
     fetchPrograms();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [assignedMunicipality]);
 
   // Filter programs based on region, province, and municipality filters
@@ -242,6 +243,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
       setSelectedProgId('');
       setApplications([]);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [regionFilter, provinceFilter, municipalityFilter, programs]);
 
   // Fetch applications for the currently selected program

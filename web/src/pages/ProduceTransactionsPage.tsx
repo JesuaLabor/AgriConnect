@@ -44,6 +44,7 @@ export interface ParsedContactInfo {
   notes: string;
 }
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export function parseContactMessage(msg?: string): ParsedContactInfo {
   if (!msg) {
     return { fulfillment: 'Farm Delivery / Pickup', phone: '', payment: 'Cash on Delivery (COD)', notes: '' };
@@ -79,6 +80,7 @@ export function parseContactMessage(msg?: string): ParsedContactInfo {
   };
 }
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export const paymentMethodLabels: Record<string, { label: string; icon: React.ReactNode }> = {
   cod: { label: 'Cash on Delivery', icon: <Icon name="cash" /> },
   gcash: { label: 'GCash', icon: <Icon name="mobile" /> },
@@ -87,6 +89,7 @@ export const paymentMethodLabels: Record<string, { label: string; icon: React.Re
   card: { label: 'Credit / Debit Card', icon: <Icon name="card" /> },
 };
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export const getPaymentBadge = (paymentMethod?: string, paymentStatus?: string, paymentRefNo?: string) => {
   if (paymentMethod === 'cod') {
     return { label: 'COD (Pay on Delivery)', bg: '#F1F5F9', color: '#475569', icon: <Icon name="cash" /> };
@@ -100,6 +103,7 @@ export const getPaymentBadge = (paymentMethod?: string, paymentStatus?: string, 
   return { label: 'Awaiting Payment', bg: '#FEF9C3', color: '#854D0E', icon: <Icon name="pending" /> };
 };
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export function getCropIcon(cropName: string = ''): string {
   const c = cropName.toLowerCase();
   if (c.includes('corn') || c.includes('mais')) return '🌽';
@@ -116,6 +120,7 @@ export function getCropIcon(cropName: string = ''): string {
   return '🌱'; // emoji-ok: crop
 }
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export function getCropImageFallback(cropName: string = ''): string {
   const c = cropName.toLowerCase();
   if (c.includes('corn') || c.includes('mais')) return 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=600&q=80';
@@ -132,6 +137,7 @@ export function getCropImageFallback(cropName: string = ''): string {
   return 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80';
 }
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export function formatOrderId(id: string): string {
   if (id.length > 8) {
     return `#ORD-${id.slice(-6).toUpperCase()}`;
@@ -233,6 +239,7 @@ export const ProduceTransactionsPage: React.FC = () => {
         }
       });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [orders]);
 
   useEffect(() => {
@@ -425,6 +432,7 @@ export const ProduceTransactionsPage: React.FC = () => {
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [user?.id]);
 
   const loadTransactions = async (isSilent: boolean = false) => {

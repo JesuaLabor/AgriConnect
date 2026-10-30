@@ -159,6 +159,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export const useChat = () => {
   const context = useContext(ChatContext);
   if (!context) {

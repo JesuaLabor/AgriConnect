@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci && npx tsc -b && npx oxlint
+      - run: npm ci && npx tsc -b && npx oxlint --deny-warnings
       - name: No stray emoji in web/mobile UI code (use <Icon/>)
         run: node scripts/check-emoji.mjs
         working-directory: .

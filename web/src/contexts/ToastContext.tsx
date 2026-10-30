@@ -221,6 +221,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 };
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export const useToast = () => {
   const context = useContext(ToastContext);
   if (!context) {

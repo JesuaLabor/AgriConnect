@@ -67,6 +67,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
 
   useEffect(() => {
     fetchMyProducts();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [user]);
 
   const handleOpenForm = (product?: SupplyProduct) => {

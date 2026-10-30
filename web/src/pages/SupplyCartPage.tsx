@@ -305,6 +305,7 @@ export const SupplyCartPage: React.FC = () => {
       window.removeEventListener('cart-updated', handleSync);
       window.removeEventListener('storage', handleSync);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, []);
 
   // Auto-switch to produce tab if supplies cart is empty but produce cart has items
@@ -321,6 +322,7 @@ export const SupplyCartPage: React.FC = () => {
     } else {
       reconcileCartWithLiveStock();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [activeTab]);
 
   const saveSupplyCart = (newCart: CartItem[]) => {

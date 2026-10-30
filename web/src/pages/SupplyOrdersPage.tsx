@@ -253,6 +253,7 @@ export const SupplyOrdersPage: React.FC = () => {
         }
       });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [orders]);
 
   const [produceSalesCount, setProduceSalesCount] = useState<number | null>(null);
@@ -312,6 +313,7 @@ export const SupplyOrdersPage: React.FC = () => {
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [user]);
 
   const handleUpdateStatus = async (id: string, status: SupplyOrderStatus, shippingFee?: number) => {

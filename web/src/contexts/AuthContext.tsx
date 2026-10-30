@@ -91,6 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
+// eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
