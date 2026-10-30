@@ -6,6 +6,7 @@ export interface PostPayload {
   body: string;
   category: string;
   imageUrl?: string;
+  videoUrl?: string;
   sharedPostId?: string;
 }
 

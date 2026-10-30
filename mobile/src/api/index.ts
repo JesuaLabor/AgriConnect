@@ -72,6 +72,16 @@ export const api = {
     });
     return res.data;
   },
+  /** A photo or a video for a post (the server checks the bytes against the file type; at most 60 MB). */
+  uploadMedia: async (file: File): Promise<{ url: string; filename: string; fileType: 'image' | 'video' }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<{ url: string; filename: string; fileType: 'image' | 'video' }>('/api/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000, // a video on a slow connection
+    });
+    return res.data;
+  },
   listProduce: async (cropName?: string, category?: string) => {
     const params: string[] = [];
     if (cropName) params.push(`cropName=${encodeURIComponent(cropName)}`);

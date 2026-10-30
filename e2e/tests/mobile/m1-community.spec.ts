@@ -33,6 +33,31 @@ test('write a post with a photo', async ({ page }) => {
   await expect(card(page, 'Phone post one').locator('img.post-photo[src*="/uploads/"]')).toBeVisible();
 });
 
+// the smallest bytes the server accepts as an MP4 (it checks for "ftyp" after the first four bytes)
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(32)]);
+
+test('write a post with a video, and drop it before publishing', async ({ page }) => {
+  const s = readState();
+  await page.goto('/community');
+  await page.getByRole('button', { name: '+ Post' }).click();
+  await page.getByLabel('What is on your mind?').fill('Phone video post');
+  await page.locator('input[type=file]').setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: MP4 });
+  await expect(page.getByLabel('Attached video')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove video' }).click();
+  await expect(page.getByLabel('Attached video')).toHaveCount(0);
+  await page.locator('input[type=file]').setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: MP4 });
+  await expect(page.getByLabel('Attached video')).toBeVisible();
+  await page.getByRole('button', { name: 'Publish post' }).click();
+  await expect(card(page, 'Phone video post').locator('video.post-photo[src*="/uploads/"]')).toBeVisible();
+  const mine = (await call('GET', '/community/posts', undefined, s.tokens.farmerA)).body as { body: string; videoUrl?: string; imageUrl?: string }[];
+  const saved = mine.find((p) => p.body === 'Phone video post');
+  expect(saved?.videoUrl).toMatch(/\.mp4$/);
+  expect(saved?.imageUrl ?? '').toBe('');
+  // clean up so later specs see the same feed
+  const id = (await call('GET', '/community/posts/my', undefined, s.tokens.farmerA)).body.find((p: { body: string }) => p.body === 'Phone video post').id as string;
+  await call('DELETE', `/community/posts/${id}`, undefined, s.tokens.farmerA);
+});
+
 test('react and comment', async ({ page }) => {
   const s = readState();
   await page.goto('/community');

@@ -11,6 +11,7 @@ export const ComposerSheet: React.FC<{ post?: Post; onClose: () => void; onSaved
   const [category, setCategory] = useState(post?.category ?? 'general');
   const [body, setBody] = useState(post?.body ?? '');
   const [imageUrl, setImageUrl] = useState(post?.imageUrl ?? '');
+  const [videoUrl, setVideoUrl] = useState(post?.videoUrl ?? ''); // a post has a photo or a video, not both
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState('');
@@ -18,12 +19,14 @@ export const ComposerSheet: React.FC<{ post?: Post; onClose: () => void; onSaved
 
   const attach = async (file?: File) => {
     if (!file) return;
+    if (file.size > 60 * 1024 * 1024) { setErr('That file is too large. Choose a photo or video under 60 MB.'); return; }
     setUploading(true);
     setErr('');
     try {
-      setImageUrl((await api.uploadImage(file)).url);
+      const up = await api.uploadMedia(file);
+      if (up.fileType === 'video') { setVideoUrl(up.url); setImageUrl(''); } else { setImageUrl(up.url); setVideoUrl(''); }
     } catch (ex) {
-      setErr(errorMessage(ex, 'The photo could not be uploaded.'));
+      setErr(errorMessage(ex, 'The photo or video could not be uploaded.'));
     } finally {
       setUploading(false);
     }
@@ -35,7 +38,7 @@ export const ComposerSheet: React.FC<{ post?: Post; onClose: () => void; onSaved
     setBusy(true);
     setErr('');
     try {
-      const payload = { body: body.trim(), category, imageUrl };
+      const payload = { body: body.trim(), category, imageUrl, videoUrl };
       onSaved(post ? await communityApi.updatePost(post.id, payload) : await communityApi.createPost(payload));
     } catch (ex) {
       setErr(errorMessage(ex, 'Could not publish the post.'));
@@ -64,9 +67,15 @@ export const ComposerSheet: React.FC<{ post?: Post; onClose: () => void; onSaved
             <button type="button" className="btn btn-secondary" onClick={() => setImageUrl('')}>Remove photo</button>
           </div>
         )}
-        <input ref={fileRef} type="file" accept="image/*" hidden aria-label="Choose a photo" onChange={(e) => attach(e.target.files?.[0])} />
+        {videoUrl && (
+          <div className="composer-photo">
+            <video src={img(videoUrl)} controls preload="metadata" aria-label="Attached video" style={{ width: '100%', maxHeight: 220, borderRadius: 12, marginBottom: 8 }} />
+            <button type="button" className="btn btn-secondary" onClick={() => setVideoUrl('')}>Remove video</button>
+          </div>
+        )}
+        <input ref={fileRef} type="file" accept="image/*,video/*" hidden aria-label="Choose a photo or video" onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ''; }} />
         <div className="composer-actions">
-          <button type="button" className="btn btn-secondary" disabled={uploading} onClick={() => fileRef.current?.click()}>{uploading ? <Spinner size={18} /> : <><Icon name="camera" /> Photo</>}</button>
+          <button type="button" className="btn btn-secondary" disabled={uploading} onClick={() => fileRef.current?.click()}>{uploading ? <Spinner size={18} /> : <><Icon name="camera" /> Photo or video</>}</button>
           <button className="btn btn-primary" type="submit" disabled={busy || uploading}>{busy ? <Spinner size={20} /> : post ? 'Save changes' : 'Publish post'}</button>
         </div>
       </form>
