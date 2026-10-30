@@ -5,7 +5,7 @@ Monorepo: `backend/` (Go API + MongoDB), `web/` (Vite React 19), `mobile/` (Vite
 ## Commands
 - All services: `./run_mobile_web_backend_locally.sh`
 - Backend: `cd backend && go run ./cmd/api/main.go`; verify with `go build ./... && go vet ./... && go test ./...`
-- Mongo-backed Go tests are skipped unless `TEST_MONGO_URI` is set (e.g. a local `mongod`); always run them with it and check for no SKIP lines.
+- Mongo-backed Go tests are skipped unless `TEST_MONGO_URI` is set (e.g. a local `mongod`); always run them with it and check for no SKIP lines. Mongo tests run in parallel (each owns a throwaway database, one shared client, `testdb.New`), so use a mongod that is fast and has a high open-file limit: `eval "$(scripts/test-mongo.sh start)"` starts an in-memory one (about 10 s for the whole service suite instead of minutes on a disk-backed mongod; a low `nofile` limit makes mongod crash with "Too many open files" mid-run); `scripts/test-mongo.sh stop` removes it. Test fixtures hash the password once per process (`testPasswordHash`).
 - Web/mobile: `npm run dev|build` in each dir; web also `npm run lint`
 
 ## Conventions

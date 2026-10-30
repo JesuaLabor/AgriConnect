@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -116,9 +117,20 @@ func (e *auditEnv) place(u *models.User, t *models.Tenant, perms []string) *mode
 	return got
 }
 
+var (
+	hashOnce sync.Once
+	hashVal  string
+)
+
+// testPasswordHash is the bcrypt hash of "password1", computed once per test process (hashing it for every user made each fixture slow).
+func testPasswordHash() string {
+	hashOnce.Do(func() { hashVal, _ = HashPassword("password1") })
+	return hashVal
+}
+
 func (e *auditEnv) mk(email, first string, role models.Role, status, reg, prov, muni string) *models.User {
 	e.t.Helper()
-	hash, _ := HashPassword("password1")
+	hash := testPasswordHash()
 	u := &models.User{Email: email, Password: hash, FirstName: first, LastName: "T", Role: role, Status: status, Region: reg, Province: prov, Municipality: muni}
 	if err := e.users.Create(e.ctx, u); err != nil {
 		e.t.Fatal(err)

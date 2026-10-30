@@ -46,12 +46,26 @@ func (f *fakeAI) Stream(ctx context.Context, req ai.ChatRequest, emit func(ai.Ev
 		return emit(ai.Event{Kind: ai.EventUsage, Usage: ai.Usage{In: 10, Out: 5}})
 	}
 	// run the script where a hung one cannot block the test: a cancelled request returns at once
+	// (once it has returned, the script's late events are dropped, so they cannot touch the caller's buffers)
+	var emitMu sync.Mutex
+	closed := false
+	guarded := func(e ai.Event) error {
+		emitMu.Lock()
+		defer emitMu.Unlock()
+		if closed {
+			return ctx.Err()
+		}
+		return emit(e)
+	}
 	done := make(chan error, 1)
-	go func() { done <- fn(n, req, emit) }()
+	go func() { done <- fn(n, req, guarded) }()
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
+		emitMu.Lock()
+		closed = true
+		emitMu.Unlock()
 		return ctx.Err()
 	}
 }
