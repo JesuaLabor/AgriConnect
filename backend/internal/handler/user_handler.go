@@ -46,7 +46,7 @@ func (h *UserHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.userService.GetPublicProfile(r.Context(), targetID)
+	user, err := h.userService.GetPublicProfile(r.Context(), middleware.GetUserID(r.Context()), targetID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "public profile not found")
 		return

@@ -112,5 +112,9 @@ export interface PublicUserProfile {
   bankAccountNo?: string;
   bankAccountName?: string;
   bankQrUrl?: string;
+  /** Which payment methods the person accepts (always sent; the numbers above only to the person and the other side of an order). */
+  hasGcash: boolean;
+  hasMaya: boolean;
+  hasBank: boolean;
 }
 

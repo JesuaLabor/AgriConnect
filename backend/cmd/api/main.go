@@ -81,6 +81,7 @@ func main() {
 	authService := service.NewAuthService(userRepo, resetTokenRepo, emailService, cfg.JWTSecret, cfg.JWTExpiryHrs, cfg.AppBaseURL, auditService)
 	authService.SetTenantRepo(tenantRepo)
 	userService := service.NewUserService(userRepo, storageSvc, auditService)
+	userService.SetRelations(produceRepo, supplyRepo)
 	userService.SetTenantRepo(tenantRepo)
 	adminService := service.NewAdminService(userRepo, auditService)
 	produceService := service.NewProduceService(produceRepo, userRepo, notifRepo)

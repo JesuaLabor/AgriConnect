@@ -1064,7 +1064,7 @@ func TestPositionOnProfileAndInvites(t *testing.T) {
 	}
 
 	// It is shown on the public profile, in chat, in community posts and in the support-contact list.
-	pub, err := e.usrs.GetPublicProfile(e.ctx, admin.ID.Hex())
+	pub, err := e.usrs.GetPublicProfile(e.ctx, admin.ID.Hex(), admin.ID.Hex())
 	if err != nil || pub.Position != "Municipal Agriculturist" {
 		t.Errorf("public profile: %v %+v", err, pub)
 	}

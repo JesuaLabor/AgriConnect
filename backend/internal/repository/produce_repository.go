@@ -32,6 +32,12 @@ type ProduceRepository struct {
 	transactionsColl *mongo.Collection
 }
 
+// HasTransactionBetween reports whether a and b are the two sides of any produce transaction (either way round).
+func (r *ProduceRepository) HasTransactionBetween(ctx context.Context, a, b bson.ObjectID) (bool, error) {
+	n, err := r.transactionsColl.CountDocuments(ctx, bson.M{"$or": []bson.M{{"buyer_id": a, "farmer_id": b}, {"buyer_id": b, "farmer_id": a}}}, options.Count().SetLimit(1))
+	return n > 0, err
+}
+
 func NewProduceRepository(db *mongo.Database) *ProduceRepository {
 	repo := &ProduceRepository{
 		listingsColl:     db.Collection("produce_listings"),

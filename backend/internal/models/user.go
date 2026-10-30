@@ -186,4 +186,8 @@ type PublicUserProfile struct {
 	BankAccountNo   string `json:"bankAccountNo,omitempty"`
 	BankAccountName string `json:"bankAccountName,omitempty"`
 	BankQrURL       string `json:"bankQrUrl,omitempty"`
+	// Which payment methods the person accepts. Always sent, so a buyer can choose a method at checkout without seeing the numbers.
+	HasGCash bool `json:"hasGcash"`
+	HasMaya  bool `json:"hasMaya"`
+	HasBank  bool `json:"hasBank"`
 }

@@ -195,9 +195,9 @@ export const CheckoutPage: React.FC = () => {
 
   useEffect(() => {
     if (sellerProfile) {
-      const gcashOk = !!(sellerProfile.gcashNumber || sellerProfile.gcashQrUrl);
-      const mayaOk = !!(sellerProfile.mayaNumber || sellerProfile.mayaQrUrl);
-      const bankOk = !!(sellerProfile.bankAccountNo || sellerProfile.bankQrUrl);
+      const gcashOk = sellerProfile.hasGcash;
+      const mayaOk = sellerProfile.hasMaya;
+      const bankOk = sellerProfile.hasBank;
 
       if (paymentMethod === 'gcash' && !gcashOk) {
         setPaymentMethod('cod');
@@ -248,15 +248,15 @@ export const CheckoutPage: React.FC = () => {
     }
 
     if (sellerProfile) {
-      if (paymentMethod === 'gcash' && !sellerProfile.gcashNumber && !sellerProfile.gcashQrUrl) {
+      if (paymentMethod === 'gcash' && !sellerProfile.hasGcash) {
         toastWarning('Payment Unavailable', 'The seller has not configured GCash. Please select another payment method.');
         return;
       }
-      if (paymentMethod === 'maya' && !sellerProfile.mayaNumber && !sellerProfile.mayaQrUrl) {
+      if (paymentMethod === 'maya' && !sellerProfile.hasMaya) {
         toastWarning('Payment Unavailable', 'The seller has not configured Maya. Please select another payment method.');
         return;
       }
-      if (paymentMethod === 'bank_transfer' && !sellerProfile.bankAccountNo && !sellerProfile.bankQrUrl) {
+      if (paymentMethod === 'bank_transfer' && !sellerProfile.hasBank) {
         toastWarning('Payment Unavailable', 'The seller has not configured Bank details. Please select another payment method.');
         return;
       }
@@ -767,13 +767,13 @@ export const CheckoutPage: React.FC = () => {
                   let unconfiguredMsg = '';
 
                   if (sellerProfile) {
-                    if (opt.id === 'gcash' && !sellerProfile.gcashNumber && !sellerProfile.gcashQrUrl) {
+                    if (opt.id === 'gcash' && !sellerProfile.hasGcash) {
                       isConfigured = false;
                       unconfiguredMsg = 'Seller hasn’t set up GCash';
-                    } else if (opt.id === 'maya' && !sellerProfile.mayaNumber && !sellerProfile.mayaQrUrl) {
+                    } else if (opt.id === 'maya' && !sellerProfile.hasMaya) {
                       isConfigured = false;
                       unconfiguredMsg = 'Seller hasn’t set up Maya';
-                    } else if (opt.id === 'bank_transfer' && !sellerProfile.bankAccountNo && !sellerProfile.bankQrUrl) {
+                    } else if (opt.id === 'bank_transfer' && !sellerProfile.hasBank) {
                       isConfigured = false;
                       unconfiguredMsg = 'Seller hasn’t set up Bank Account';
                     }

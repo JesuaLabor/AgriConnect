@@ -29,6 +29,12 @@ type SupplyRepository struct {
 	ordersColl   *mongo.Collection
 }
 
+// HasOrderBetween reports whether a and b are the two sides of any supply order (either way round).
+func (r *SupplyRepository) HasOrderBetween(ctx context.Context, a, b bson.ObjectID) (bool, error) {
+	n, err := r.ordersColl.CountDocuments(ctx, bson.M{"$or": []bson.M{{"buyer_id": a, "supplier_id": b}, {"buyer_id": b, "supplier_id": a}}}, options.Count().SetLimit(1))
+	return n > 0, err
+}
+
 func NewSupplyRepository(db *mongo.Database) *SupplyRepository {
 	repo := &SupplyRepository{
 		productsColl: db.Collection("supply_products"),

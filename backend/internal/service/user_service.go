@@ -20,7 +20,8 @@ type UserService struct {
 	repo    *repository.UserRepository
 	storage storage.StorageService
 	audit   *AuditService
-	tenants *repository.TenantRepository // optional; set with SetTenantRepo
+	tenants *repository.TenantRepository                                // optional; set with SetTenantRepo
+	related func(ctx context.Context, a, b bson.ObjectID) (bool, error) // optional; set with SetRelations
 }
 
 // SetTenantRepo lets a not-yet-approved member's tenant follow the place they correct on their profile.
@@ -40,36 +41,51 @@ func (s *UserService) GetProfile(ctx context.Context, userID string) (*models.Us
 	return s.repo.FindByID(ctx, oid)
 }
 
-// GetPublicProfile retrieves non-sensitive public user info & payment receiving accounts.
-func (s *UserService) GetPublicProfile(ctx context.Context, userID string) (*models.PublicUserProfile, error) {
-	u, err := s.GetProfile(ctx, userID)
-	if err != nil {
-		return nil, err
+// SetRelations tells the service how to tell whether two people are the two sides of an order (produce or supply).
+func (s *UserService) SetRelations(produce *repository.ProduceRepository, supply *repository.SupplyRepository) {
+	s.related = func(ctx context.Context, a, b bson.ObjectID) (bool, error) {
+		if ok, err := produce.HasTransactionBetween(ctx, a, b); err != nil || ok {
+			return ok, err
+		}
+		return supply.HasOrderBetween(ctx, a, b)
 	}
+}
 
-	return &models.PublicUserProfile{
-		ID:              u.ID.Hex(),
-		FirstName:       u.FirstName,
-		LastName:        u.LastName,
-		Role:            u.Role,
-		Position:        u.Position,
-		Phone:           u.Phone,
-		Region:          u.Region,
-		Province:        u.Province,
-		Municipality:    u.Municipality,
-		Barangay:        u.Barangay,
-		Address:         u.Address,
-		GCashNumber:     u.GCashNumber,
-		GCashName:       u.GCashName,
-		GCashQrURL:      u.GCashQrURL,
-		MayaNumber:      u.MayaNumber,
-		MayaName:        u.MayaName,
-		MayaQrURL:       u.MayaQrURL,
-		BankName:        u.BankName,
-		BankAccountNo:   u.BankAccountNo,
-		BankAccountName: u.BankAccountName,
-		BankQrURL:       u.BankQrURL,
-	}, nil
+// GetPublicProfile is what the order and checkout screens know about a seller or a buyer. Contact and payment details go only to the
+// person themselves and to the other side of an order with them. Before any order, a farmer or buyer shopping from a farmer or supplier
+// learns only the name, the place and which payment methods are accepted (no numbers, no QR codes, no phone, no address). Everyone else
+// gets "not found", exactly like an unknown id or an account that is not approved.
+func (s *UserService) GetPublicProfile(ctx context.Context, viewerID, targetID string) (*models.PublicUserProfile, error) {
+	viewer, err := s.GetProfile(ctx, viewerID)
+	if err != nil || viewer.Status != models.StatusApproved {
+		return nil, ErrProfileNotFound
+	}
+	u, err := s.GetProfile(ctx, targetID)
+	if err != nil || u.Status != models.StatusApproved {
+		return nil, ErrProfileNotFound
+	}
+	full := viewer.ID == u.ID
+	if !full && s.related != nil {
+		if full, err = s.related(ctx, viewer.ID, u.ID); err != nil {
+			return nil, err
+		}
+	}
+	if !full && !(canBuy(viewer) && (u.Role == models.RoleFarmer || u.Role == models.RoleSupplier)) {
+		return nil, ErrProfileNotFound
+	}
+	p := &models.PublicUserProfile{
+		ID: u.ID.Hex(), FirstName: u.FirstName, LastName: u.LastName, Role: u.Role, Position: u.Position,
+		Region: u.Region, Province: u.Province, Municipality: u.Municipality,
+		HasGCash: u.GCashNumber != "" || u.GCashQrURL != "", HasMaya: u.MayaNumber != "" || u.MayaQrURL != "", HasBank: u.BankAccountNo != "" || u.BankQrURL != "",
+	}
+	if !full {
+		return p, nil
+	}
+	p.Phone, p.Barangay, p.Address = u.Phone, u.Barangay, u.Address
+	p.GCashNumber, p.GCashName, p.GCashQrURL = u.GCashNumber, u.GCashName, u.GCashQrURL
+	p.MayaNumber, p.MayaName, p.MayaQrURL = u.MayaNumber, u.MayaName, u.MayaQrURL
+	p.BankName, p.BankAccountNo, p.BankAccountName, p.BankQrURL = u.BankName, u.BankAccountNo, u.BankAccountName, u.BankQrURL
+	return p, nil
 }
 
 // UpdateProfile updates the user's profile fields.
