@@ -122,7 +122,7 @@ export const PostCard: React.FC<{ post: Post; onChange: (p: Post) => void; onRem
           {post.myReaction ? REACTIONS.find((r) => r.key === post.myReaction)?.label : 'Like'}
         </button>
         <button className="upvote-btn" type="button" onClick={() => setSheet('react')}>React</button>
-        <button className="upvote-btn" type="button" onClick={() => setSheet('comments')}><Icon name="message" /> Comment</button>
+        <button className="upvote-btn" type="button" onClick={() => setSheet('comments')}><Icon name="comment" /> Comment</button>
         <button className="upvote-btn" type="button" onClick={() => guard() && setSheet('share')}>Share</button>
         <button className="upvote-btn" type="button" aria-label="More options" onClick={() => setSheet('menu')}>More</button>
       </div>
