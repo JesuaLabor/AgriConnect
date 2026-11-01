@@ -36,8 +36,8 @@ export const SettingsPage: React.FC = () => {
       toastWarning('Missing Fields', 'All password fields are required.');
       return;
     }
-    if (newPassword.length < 8) {
-      toastWarning('Password Too Short', 'New password must be at least 8 characters.');
+    if (newPassword.length < 12) {
+      toastWarning('Password Too Short', 'New password must be at least 12 characters.');
       return;
     }
     if (newPassword !== confirmNewPassword) {
@@ -73,7 +73,7 @@ export const SettingsPage: React.FC = () => {
   // Password strength indicator
   const getPasswordStrength = (pw: string): { label: string; color: string; width: string } => {
     if (!pw) return { label: '', color: 'transparent', width: '0%' };
-    if (pw.length < 8) return { label: 'Too short', color: '#BA3C3C', width: '20%' };
+    if (pw.length < 12) return { label: 'Too short', color: '#BA3C3C', width: '20%' };
     const hasUpper = /[A-Z]/.test(pw);
     const hasLower = /[a-z]/.test(pw);
     const hasNumber = /[0-9]/.test(pw);
@@ -213,7 +213,7 @@ export const SettingsPage: React.FC = () => {
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 8 characters"
+                    placeholder="At least 12 characters"
                     style={{ fontSize: '17px', paddingRight: '52px' }}
                   />
                   <button

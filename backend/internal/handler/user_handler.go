@@ -124,11 +124,14 @@ func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.userService.ChangePassword(r.Context(), userID, req); err != nil {
+		if errors.Is(err, service.ErrWeakPassword) {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		switch err.Error() {
 		case "current password is incorrect":
 			writeError(w, http.StatusUnauthorized, err.Error())
-		case "current password and new password are required",
-			"new password must be at least 8 characters":
+		case "current password and new password are required":
 			writeError(w, http.StatusBadRequest, err.Error())
 		default:
 			writeError(w, http.StatusInternalServerError, "failed to change password")

@@ -21,8 +21,8 @@ export const AcceptInvitePage: React.FC = () => {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProblem('');
-    if (password.length < 8) {
-      setProblem('Your password must be at least 8 characters.');
+    if (password.length < 12) {
+      setProblem('Your password must be at least 12 characters.');
       return;
     }
     if (password !== confirm) {
@@ -63,7 +63,7 @@ export const AcceptInvitePage: React.FC = () => {
           <form onSubmit={submit} noValidate>
             <div className="form-group" style={{ marginBottom: '14px' }}>
               <label className="form-label" htmlFor="invite-password">New password</label>
-              <input id="invite-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" />
+              <input id="invite-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 12 characters" />
             </div>
             <div className="form-group" style={{ marginBottom: '14px' }}>
               <label className="form-label" htmlFor="invite-confirm">Confirm password</label>

@@ -28,6 +28,7 @@ type AuthService struct {
 	appBaseURL     string
 	audit          *AuditService
 	tenants        *repository.TenantRepository // optional; set with SetTenantRepo
+	policy         PasswordPolicy               // set with SetPasswordPolicy
 }
 
 // NewAuthService creates a new AuthService.
@@ -50,6 +51,9 @@ func NewAuthService(
 		audit:          audit,
 	}
 }
+
+// SetPasswordPolicy installs the breached-password check (without it only the length and name rules apply).
+func (s *AuthService) SetPasswordPolicy(p PasswordPolicy) { s.policy = p }
 
 // SetTenantRepo enables tenant resolution at registration and tenant-status checks at sign-in.
 func (s *AuthService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
@@ -127,9 +131,6 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 	if _, err := mail.ParseAddress(req.Email); err != nil {
 		return nil, errors.New("invalid email address")
 	}
-	if len(req.Password) < 8 {
-		return nil, errors.New("password must be at least 8 characters")
-	}
 	// Platform Admin is only created by SeedSuperAdmin; a tenant's admins and staff are created by the
 	// Platform Admin and the Municipal/City Admin (see TenantService), never by self-registration.
 	if !models.IsValidRole(req.Role) || req.Role == models.RoleSuperAdmin {
@@ -140,6 +141,9 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 	}
 	if req.FirstName == "" || req.LastName == "" {
 		return nil, errors.New("first name and last name are required")
+	}
+	if err := s.policy.Check(ctx, req.Password, req.Email, req.FirstName, req.LastName); err != nil {
+		return nil, err
 	}
 	// The unique index is case-sensitive, so check case-insensitively first.
 	if _, err := s.repo.FindByEmail(ctx, req.Email); err == nil {
@@ -221,6 +225,7 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 	user, err := s.repo.FindByEmail(ctx, req.Email)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
+			burnPassword(req.Password)
 			return nil, errors.New("invalid email or password")
 		}
 		return nil, err
@@ -229,6 +234,14 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 	if !CheckPassword(req.Password, user.Password) {
 		s.logAuth(ctx, user, models.AuditLoginFailed, models.AuditOutcomeFailed, "invalid password")
 		return nil, errors.New("invalid email or password")
+	}
+
+	if needsRehash(user.Password) {
+		if h, err := HashPassword(req.Password); err == nil {
+			if err := s.repo.Update(ctx, user.ID, map[string]interface{}{"password": h}); err != nil {
+				log.Printf("⚠️  could not upgrade a password hash: %v", err)
+			}
+		}
 	}
 
 	// Check status
@@ -273,9 +286,6 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 	if rawToken == "" {
 		return nil, errors.New("invite token is required")
 	}
-	if len(password) < 8 {
-		return nil, errors.New("password must be at least 8 characters")
-	}
 	tok, err := s.resetTokenRepo.FindByToken(ctx, repository.HashToken(rawToken), true)
 	if err != nil {
 		return nil, errors.New("this invitation link is invalid or has expired")
@@ -288,6 +298,9 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 		return nil, err
 	} else if !ok {
 		return nil, errors.New("Your municipality's AgriConnect subscription is not active. Please contact your administrator.")
+	}
+	if err := s.policy.Check(ctx, password, user.Email, user.FirstName, user.LastName); err != nil {
+		return nil, err
 	}
 
 	hashed, err := HashPassword(password)
@@ -381,7 +394,7 @@ func (s *AuthService) GenerateToken(userID, role string) (string, error) {
 
 // HashPassword hashes a plaintext password using bcrypt.
 func HashPassword(password string) (string, error) {
-	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
 	return string(bytes), err
 }
 
@@ -442,15 +455,19 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 	if rawToken == "" {
 		return errors.New("reset token is required")
 	}
-	if len(newPassword) < 8 {
-		return errors.New("password must be at least 8 characters")
-	}
-
 	tokenHash := repository.HashToken(rawToken)
 
 	tok, err := s.resetTokenRepo.FindByToken(ctx, tokenHash, false)
 	if err != nil {
 		return errors.New("reset token is invalid or has expired")
+	}
+
+	user, err := s.repo.FindByID(ctx, tok.UserID)
+	if err != nil {
+		return errors.New("reset token is invalid or has expired")
+	}
+	if err := s.policy.Check(ctx, newPassword, user.Email, user.FirstName, user.LastName); err != nil {
+		return err
 	}
 
 	// Hash the new password

@@ -10,7 +10,7 @@ import (
 // Validation runs before any repository access, so a nil repo is safe here.
 func TestRegisterRejectsBadInput(t *testing.T) {
 	s := &AuthService{}
-	ok := models.RegisterRequest{Email: "a@b.co", Password: "password1", Role: models.RoleFarmer, FirstName: "A", LastName: "B"}
+	ok := models.RegisterRequest{Email: "a@b.co", Password: "a long enough phrase", Role: models.RoleFarmer, FirstName: "A", LastName: "B"}
 
 	cases := map[string]func(*models.RegisterRequest){
 		"super_admin role": func(r *models.RegisterRequest) { r.Role = models.RoleSuperAdmin },

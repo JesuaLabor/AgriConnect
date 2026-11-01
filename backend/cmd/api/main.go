@@ -80,9 +80,16 @@ func main() {
 	emailService := service.NewEmailService(cfg.BrevoAPIKey)
 	authService := service.NewAuthService(userRepo, resetTokenRepo, emailService, cfg.JWTSecret, cfg.JWTExpiryHrs, cfg.AppBaseURL, auditService)
 	authService.SetTenantRepo(tenantRepo)
+	service.SetBcryptCost(cfg.BcryptCost)
+	var policy service.PasswordPolicy
+	if cfg.HIBPEnabled {
+		policy.Breaches = service.NewHIBPChecker()
+	}
+	authService.SetPasswordPolicy(policy)
 	userService := service.NewUserService(userRepo, storageSvc, auditService)
 	userService.SetRelations(produceRepo, supplyRepo)
 	userService.SetTenantRepo(tenantRepo)
+	userService.SetPasswordPolicy(policy)
 	adminService := service.NewAdminService(userRepo, auditService)
 	produceService := service.NewProduceService(produceRepo, userRepo, notifRepo)
 	supplyService := service.NewSupplyService(supplyRepo, userRepo, notifRepo)

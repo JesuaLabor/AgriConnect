@@ -64,6 +64,11 @@ type Config struct {
 	AIRetentionDays       int
 	AIAllowPrivateURLs    bool
 
+	// BcryptCost is the cost of new password hashes (10 to 15); older hashes are upgraded at sign-in.
+	BcryptCost int
+	// HIBPEnabled turns the breached-password check on (Pwned Passwords range API, k-anonymity; fails open).
+	HIBPEnabled bool
+
 	// Optional bootstrap Super Admin; seeding is skipped unless both are set.
 	SeedAdminEmail    string
 	SeedAdminPassword string
@@ -105,6 +110,8 @@ func Load() *Config {
 		AIMaxDailyTokens:       getEnvInt("AI_MAX_DAILY_TOKENS", 1_000_000),
 		AIRetentionDays:        getEnvInt("AI_CONVERSATION_RETENTION_DAYS", 90),
 		AIAllowPrivateURLs:     getEnv("AI_ALLOW_PRIVATE_URLS", "") == "true",
+		BcryptCost:             getEnvInt("BCRYPT_COST", 12),
+		HIBPEnabled:            getEnv("HIBP_ENABLED", "true") != "false",
 		SeedAdminEmail:         getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword:      getEnv("SEED_ADMIN_PASSWORD", ""),
 	}

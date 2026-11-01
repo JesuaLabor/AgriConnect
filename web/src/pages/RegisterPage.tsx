@@ -59,8 +59,8 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    if (password.length < 8) {
-      toastWarning('Password Too Short', 'Password must be at least 8 characters.');
+    if (password.length < 12) {
+      toastWarning('Password Too Short', 'password must be at least 12 characters.');
       return;
     }
 

@@ -123,18 +123,18 @@ func TestInviteAcceptFlow(t *testing.T) {
 	if _, err := e.auth.AcceptInvite(e.ctx, tok, "short"); err == nil {
 		t.Error("short password accepted")
 	}
-	if _, err := e.auth.AcceptInvite(e.ctx, "deadbeef", "longenough1"); err == nil {
+	if _, err := e.auth.AcceptInvite(e.ctx, "deadbeef", "longenough123"); err == nil {
 		t.Error("unknown token accepted")
 	}
-	if err := e.auth.ResetPassword(e.ctx, tok, "longenough1"); err == nil {
+	if err := e.auth.ResetPassword(e.ctx, tok, "longenough123"); err == nil {
 		t.Error("invite token worked as a reset token")
 	}
 
-	out, err := e.auth.AcceptInvite(e.ctx, tok, "longenough1")
+	out, err := e.auth.AcceptInvite(e.ctx, tok, "longenough123")
 	if err != nil || out.Token == "" || out.User.MustSetPassword {
 		t.Fatalf("accept: %v %+v", err, out)
 	}
-	if _, err := e.auth.Login(e.ctx, models.LoginRequest{Email: "new@x.com", Password: "longenough1"}); err != nil {
+	if _, err := e.auth.Login(e.ctx, models.LoginRequest{Email: "new@x.com", Password: "longenough123"}); err != nil {
 		t.Errorf("login after accept: %v", err)
 	}
 	// Single use.
@@ -150,7 +150,7 @@ func TestInviteAcceptFlow(t *testing.T) {
 	if _, err := e.db.Collection("password_reset_tokens").UpdateMany(e.ctx, bson.M{}, bson.M{"$set": bson.M{"expires_at": time.Now().Add(-time.Minute)}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.auth.AcceptInvite(e.ctx, tokenOf(res2.InviteLink), "longenough1"); err == nil {
+	if _, err := e.auth.AcceptInvite(e.ctx, tokenOf(res2.InviteLink), "longenough123"); err == nil {
 		t.Error("expired invite accepted")
 	}
 	// A new link replaces the old one.
@@ -158,7 +158,7 @@ func TestInviteAcceptFlow(t *testing.T) {
 	if err != nil || re.InviteLink == "" {
 		t.Fatalf("resend: %v %+v", err, re)
 	}
-	if _, err := e.auth.AcceptInvite(e.ctx, tokenOf(re.InviteLink), "longenough1"); err != nil {
+	if _, err := e.auth.AcceptInvite(e.ctx, tokenOf(re.InviteLink), "longenough123"); err != nil {
 		t.Errorf("resent link: %v", err)
 	}
 	if _, err := e.tsvc.ResendInvite(e.ctx, admin.ID.Hex(), res2.UserID); err == nil {
@@ -522,7 +522,7 @@ func TestTenantStatusGatesStaffNotMembers(t *testing.T) {
 func TestRegisterResolvesTenantAndRejectsStaffRoles(t *testing.T) {
 	e := newAuditEnv(t)
 	reg := func(email string, role models.Role, code string) (*models.User, error) {
-		res, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: email, Password: "password1", Role: role, FirstName: "R", LastName: "R", LocationCode: code})
+		res, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: email, Password: "a long enough phrase", Role: role, FirstName: "R", LastName: "R", LocationCode: code})
 		if err != nil {
 			return nil, err
 		}

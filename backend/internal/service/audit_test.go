@@ -535,7 +535,7 @@ func TestAuthAudit(t *testing.T) {
 	}
 
 	// Password change: logged for staff, not for farmers.
-	cp := models.ChangePasswordRequest{CurrentPassword: "password1", NewPassword: "password2"}
+	cp := models.ChangePasswordRequest{CurrentPassword: "password1", NewPassword: "second long phrase"}
 	if err := e.usrs.ChangePassword(e.ctx, e.staffA.ID.Hex(), cp); err != nil {
 		t.Fatal(err)
 	}

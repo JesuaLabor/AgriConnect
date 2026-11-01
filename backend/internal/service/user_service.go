@@ -20,9 +20,13 @@ type UserService struct {
 	repo    *repository.UserRepository
 	storage storage.StorageService
 	audit   *AuditService
+	policy  PasswordPolicy
 	tenants *repository.TenantRepository                                // optional; set with SetTenantRepo
 	related func(ctx context.Context, a, b bson.ObjectID) (bool, error) // optional; set with SetRelations
 }
+
+// SetPasswordPolicy installs the breached-password check used by ChangePassword.
+func (s *UserService) SetPasswordPolicy(p PasswordPolicy) { s.policy = p }
 
 // SetTenantRepo lets a not-yet-approved member's tenant follow the place they correct on their profile.
 func (s *UserService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
@@ -239,10 +243,6 @@ func (s *UserService) ChangePassword(ctx context.Context, userID string, req mod
 	if req.CurrentPassword == "" || req.NewPassword == "" {
 		return errors.New("current password and new password are required")
 	}
-	if len(req.NewPassword) < 8 {
-		return errors.New("new password must be at least 8 characters")
-	}
-
 	oid, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
 		return fmt.Errorf("invalid user ID: %w", err)
@@ -256,6 +256,10 @@ func (s *UserService) ChangePassword(ctx context.Context, userID string, req mod
 	// Verify current password
 	if !CheckPassword(req.CurrentPassword, user.Password) {
 		return errors.New("current password is incorrect")
+	}
+
+	if err := s.policy.Check(ctx, req.NewPassword, user.Email, user.FirstName, user.LastName); err != nil {
+		return err
 	}
 
 	// Hash new password

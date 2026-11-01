@@ -62,7 +62,7 @@ func TestRegisterByPSGCCodeFindsTheTenant(t *testing.T) {
 	e := newAuditEnv(t)
 	impasugong, brgy := cityCode(t, bukidnon, "Impasug-ong")
 	tn := e.mkTenantByCode("Impasug-ong LGU", impasugong)
-	res, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: "farmer@x.com", Password: "password1", Role: models.RoleFarmer, FirstName: "Fay", LastName: "F", LocationCode: brgy.Code,
+	res, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: "farmer@x.com", Password: "a long enough phrase", Role: models.RoleFarmer, FirstName: "Fay", LastName: "F", LocationCode: brgy.Code,
 		Region: "ignored", Municipality: "ignored"})
 	if err != nil {
 		t.Fatal(err)
@@ -72,16 +72,16 @@ func TestRegisterByPSGCCodeFindsTheTenant(t *testing.T) {
 		t.Errorf("registered user: %+v", u)
 	}
 	// Names alone are not a place.
-	if _, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: "old@x.com", Password: "password1", Role: models.RoleFarmer, FirstName: "O", LastName: "O",
+	if _, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: "old@x.com", Password: "a long enough phrase", Role: models.RoleFarmer, FirstName: "O", LastName: "O",
 		Region: e.tenantA.Region, Province: e.tenantA.Province, Municipality: e.tenantA.Municipality}); !errors.Is(err, ErrBadLocation) {
 		t.Errorf("names only: %v", err)
 	}
-	if _, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: "bad@x.com", Password: "password1", Role: models.RoleFarmer, FirstName: "B", LastName: "B", LocationCode: "123"}); !errors.Is(err, ErrBadLocation) {
+	if _, err := e.auth.Register(e.ctx, models.RegisterRequest{Email: "bad@x.com", Password: "a long enough phrase", Role: models.RoleFarmer, FirstName: "B", LastName: "B", LocationCode: "123"}); !errors.Is(err, ErrBadLocation) {
 		t.Errorf("bad code: %v", err)
 	}
 	// A place with no tenant still registers; the account waits for the Platform Admin.
 	other, _ := cityCode(t, bukidnon, "Manolo Fortich")
-	res, err = e.auth.Register(e.ctx, models.RegisterRequest{Email: "free@x.com", Password: "password1", Role: models.RoleFarmer, FirstName: "F", LastName: "F", LocationCode: other})
+	res, err = e.auth.Register(e.ctx, models.RegisterRequest{Email: "free@x.com", Password: "a long enough phrase", Role: models.RoleFarmer, FirstName: "F", LastName: "F", LocationCode: other})
 	if err != nil || !res.User.TenantID.IsZero() || res.User.MunicipalityCode != other {
 		t.Errorf("place without a tenant: %+v %v", res, err)
 	}

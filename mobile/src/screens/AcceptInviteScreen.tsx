@@ -18,7 +18,7 @@ export const AcceptInviteScreen: React.FC = () => {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (password.length < 8) { setError('Your password must be at least 8 characters.'); return; }
+    if (password.length < 12) { setError('Your password must be at least 12 characters.'); return; }
     if (password !== confirm) { setError('The two passwords do not match.'); return; }
     setLoading(true);
     try {
@@ -49,7 +49,7 @@ export const AcceptInviteScreen: React.FC = () => {
 
         <div className="field">
           <label className="label" htmlFor="invite-password">New password</label>
-          <input id="invite-password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete="new-password" />
+          <input id="invite-password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 12 characters" autoComplete="new-password" />
         </div>
         <div className="field">
           <label className="label" htmlFor="invite-confirm">Confirm password</label>

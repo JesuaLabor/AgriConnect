@@ -31,13 +31,12 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.authService.Register(r.Context(), req)
 	if err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, service.ErrBadLocation) {
+		if errors.Is(err, service.ErrBadLocation) || errors.Is(err, service.ErrWeakPassword) {
 			status = http.StatusBadRequest
 		}
 		switch err.Error() {
 		case "email is required",
 			"invalid email address",
-			"password must be at least 8 characters",
 			"invalid role",
 			"first name and last name are required":
 			status = http.StatusBadRequest
@@ -135,9 +134,11 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.authService.ResetPassword(r.Context(), req.Token, req.NewPassword); err != nil {
 		status := http.StatusInternalServerError
+		if errors.Is(err, service.ErrWeakPassword) {
+			status = http.StatusBadRequest
+		}
 		switch err.Error() {
-		case "reset token is required",
-			"password must be at least 8 characters":
+		case "reset token is required":
 			status = http.StatusBadRequest
 		case "reset token is invalid or has expired":
 			status = http.StatusUnauthorized

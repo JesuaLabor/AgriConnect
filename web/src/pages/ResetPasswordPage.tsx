@@ -47,8 +47,8 @@ export const ResetPasswordPage: React.FC = () => {
       setErrorMsg('Invalid or missing reset token. Please request a new password reset link.');
       return;
     }
-    if (newPassword.length < 8) {
-      setErrorMsg('Password must be at least 8 characters.');
+    if (newPassword.length < 12) {
+      setErrorMsg('password must be at least 12 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -182,7 +182,7 @@ export const ResetPasswordPage: React.FC = () => {
               )}
 
               <p style={{ fontSize: '14px', color: '#4B5563', lineHeight: 1.6, margin: '0 0 24px 0' }}>
-                Enter your new password below. It must be at least 8 characters long.
+                Enter your new password below. It must be at least 12 characters long.
               </p>
 
               {/* New Password */}
@@ -213,7 +213,7 @@ export const ResetPasswordPage: React.FC = () => {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 8 characters"
+                    placeholder="At least 12 characters"
                     style={{
                       width: '100%',
                       height: '48px',
