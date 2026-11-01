@@ -64,6 +64,24 @@ func (s *EmailService) SendInviteEmail(toEmail, toName, tenantName, roleLabel, l
 	return s.send(toEmail, toName, "Your AgriConnect account is ready", htmlBody)
 }
 
+// SendPasswordChangedEmail tells the person their password was just changed, so a change they did not make is noticed. Nil-safe.
+func (s *EmailService) SendPasswordChangedEmail(toEmail, toName string) error {
+	if !s.Configured() {
+		return nil
+	}
+	display := toName
+	if display == "" {
+		display = "there"
+	}
+	htmlBody := fmt.Sprintf(`<div style="font-family:Segoe UI,Roboto,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111827">
+<h2 style="color:#14532D;margin:0 0 16px">Your password was changed</h2>
+<p>Hi %s,</p>
+<p>The password of your AgriConnect account was just changed. If this was you, no action is needed.</p>
+<p>If it was not you, reset your password right away and tell your municipality's administrator.</p>
+</div>`, html.EscapeString(display))
+	return s.send(toEmail, toName, "Your AgriConnect password was changed", htmlBody)
+}
+
 // SendNotice sends a plain notice (billing and subscription reminders). Without an API key it only logs. It is nil-safe.
 func (s *EmailService) SendNotice(toEmail, toName, subject, heading, message string) error {
 	if !s.Configured() {

@@ -248,6 +248,19 @@ func (h *TenantHandler) ResendInvite(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// RevokeInvite handles DELETE /api/tenant/invites/{id} (and the Platform Admin's copy under /api/platform).
+func (h *TenantHandler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.RevokeInvite(r.Context(), id, chi.URLParam(r, "id")); err != nil {
+		writeTenantError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "invitation revoked"})
+}
+
 // InviteMember handles POST /api/tenant/invites.
 func (h *TenantHandler) InviteMember(w http.ResponseWriter, r *http.Request) {
 	id, ok := actor(w, r)

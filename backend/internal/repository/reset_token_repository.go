@@ -86,6 +86,31 @@ func (r *ResetTokenRepository) FindByToken(ctx context.Context, tokenHash string
 	return &tok, nil
 }
 
+// Claim finds a valid token like FindByToken and marks it used in the same atomic update, so of two simultaneous requests with the
+// same link exactly one gets it. A caller that then fails to finish its work should call Release.
+func (r *ResetTokenRepository) Claim(ctx context.Context, tokenHash string, invite bool) (*models.PasswordResetToken, error) {
+	filter := bson.M{"token": tokenHash, "used": false, "expires_at": bson.M{"$gt": time.Now()}}
+	if invite {
+		filter["purpose"] = "invite"
+	} else {
+		filter["purpose"] = bson.M{"$ne": "invite"}
+	}
+	var tok models.PasswordResetToken
+	err := r.coll.FindOneAndUpdate(ctx, filter, bson.M{"$set": bson.M{"used": true}}).Decode(&tok)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, ErrTokenNotFound
+		}
+		return nil, fmt.Errorf("claim token: %w", err)
+	}
+	return &tok, nil
+}
+
+// Release makes a claimed token usable again (the work it was claimed for failed).
+func (r *ResetTokenRepository) Release(ctx context.Context, id bson.ObjectID) {
+	_, _ = r.coll.UpdateByID(ctx, id, bson.M{"$set": bson.M{"used": false}})
+}
+
 // MarkUsed sets the used flag to true so the token cannot be reused.
 func (r *ResetTokenRepository) MarkUsed(ctx context.Context, id bson.ObjectID) error {
 	_, err := r.coll.UpdateByID(ctx, id, bson.M{"$set": bson.M{"used": true}})

@@ -42,6 +42,7 @@ const (
 	AuditUserUpdate     = "user.update"
 	AuditUserInvite     = "user.invite"
 	AuditInviteAccept   = "invite.accept"
+	AuditInviteRevoke   = "invite.revoke"
 	AuditRoleAssign     = "role.assign"
 	AuditExport         = "audit.export"
 	AuditPlaceAssign    = "place.assign"

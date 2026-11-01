@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"path/filepath"
 	"strings"
 	"time"
@@ -270,6 +271,9 @@ func (s *UserService) ChangePassword(ctx context.Context, userID string, req mod
 
 	if err := s.repo.Update(ctx, oid, bson.M{"password": hashed}); err != nil {
 		return err
+	}
+	if err := s.repo.BumpTokenVersion(ctx, oid); err != nil {
+		log.Printf("⚠️  %v", err)
 	}
 	if isPrivileged(user.Role) {
 		s.audit.Log(ctx, user, models.AuditEntry{

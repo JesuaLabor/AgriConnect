@@ -380,11 +380,16 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 	if err != nil {
 		return nil, fmt.Errorf("hash password: %w", err)
 	}
+	// Claiming the link is the single-use gate: of two simultaneous requests only one gets past it.
+	if _, err := s.resetTokenRepo.Claim(ctx, repository.HashToken(rawToken), true); err != nil {
+		return nil, errors.New("this invitation link is invalid or has expired")
+	}
 	if err := s.repo.Update(ctx, user.ID, map[string]interface{}{"password": hashed, "must_set_password": false}); err != nil {
+		s.resetTokenRepo.Release(ctx, tok.ID)
 		return nil, fmt.Errorf("set password: %w", err)
 	}
-	if err := s.resetTokenRepo.MarkUsed(ctx, tok.ID); err != nil {
-		log.Printf("⚠️  Failed to mark invite token as used: %v\n", err)
+	if err := s.repo.BumpTokenVersion(ctx, user.ID); err != nil {
+		log.Printf("⚠️  %v", err)
 	}
 	_ = s.resetTokenRepo.DeleteByUserID(ctx, user.ID)
 
@@ -549,21 +554,26 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 		return fmt.Errorf("hash new password: %w", err)
 	}
 
-	// Update the user's password
+	// Claiming the link is the single-use gate: of two simultaneous requests only one gets past it.
+	if _, err := s.resetTokenRepo.Claim(ctx, tokenHash, false); err != nil {
+		return errors.New("reset token is invalid or has expired")
+	}
 	if err := s.repo.Update(ctx, tok.UserID, map[string]interface{}{
 		"password":          hashed,
 		"must_set_password": false, // choosing a password by reset also completes an unaccepted invite
 	}); err != nil {
+		s.resetTokenRepo.Release(ctx, tok.ID)
 		return fmt.Errorf("update password: %w", err)
+	}
+	if err := s.repo.BumpTokenVersion(ctx, tok.UserID); err != nil {
+		log.Printf("⚠️  %v", err)
+	}
+	if err := s.emailService.SendPasswordChangedEmail(user.Email, user.FirstName); err != nil {
+		log.Printf("⚠️  password-changed notice not sent: %v", err)
 	}
 
 	if u, err := s.repo.FindByID(ctx, tok.UserID); err == nil {
 		s.logAuth(ctx, u, models.AuditPasswordReset, models.AuditOutcomeSuccess, "")
-	}
-
-	// Mark the token as used
-	if err := s.resetTokenRepo.MarkUsed(ctx, tok.ID); err != nil {
-		log.Printf("⚠️  Failed to mark token as used: %v\n", err)
 	}
 
 	// Clean up remaining tokens for this user

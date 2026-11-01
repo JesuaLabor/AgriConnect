@@ -88,6 +88,7 @@ func New(
 		r.Get("/tenants/{id}/staff", tenantHandler.ListTenantStaff)
 		r.Post("/tenants/{id}/admin", tenantHandler.CreateTenantAdmin)
 		r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
+		r.Delete("/invites/{id}", tenantHandler.RevokeInvite)
 
 		// Plans, subscriptions and invoices (billing statements).
 		// The Platform Admin's own AgriBot connection (same handlers as a municipality's; the service tells them apart by role).
@@ -148,6 +149,7 @@ func New(
 			r.Post("/invites", tenantHandler.InviteMember)
 			r.Post("/invites/bulk", tenantHandler.BulkInvite)
 			r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
+			r.Delete("/invites/{id}", tenantHandler.RevokeInvite)
 		})
 	})
 

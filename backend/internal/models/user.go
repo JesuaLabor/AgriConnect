@@ -87,6 +87,9 @@ type User struct {
 	// the Platform Admin's activity counts use it.
 	LastLoginAt *time.Time `bson:"last_login_at,omitempty" json:"-"`
 
+	// TokenVersion goes up whenever the person's sessions must end (password reset or change). Tokens carry it in a later release.
+	TokenVersion int `bson:"token_version,omitempty" json:"-"`
+
 	// AIConsent is a member's acceptance of the AI assistant notice. Internal: never sent to clients.
 	AIConsent *AIConsent `bson:"ai_consent,omitempty" json:"-"`
 

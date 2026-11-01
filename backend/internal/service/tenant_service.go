@@ -714,6 +714,55 @@ func (s *TenantService) ResendInvite(ctx context.Context, actorID, targetID stri
 	return res, nil
 }
 
+// RevokeInvite cancels an invitation that has not been accepted: its link stops working and the unused account is removed, so
+// the address can be invited again and the seat is free. Same rights as resending; another tenant's invite answers not found.
+func (s *TenantService) RevokeInvite(ctx context.Context, actorID, targetID string) error {
+	actor, err := s.loadActor(ctx, actorID)
+	if err != nil {
+		return err
+	}
+	oid, err := bson.ObjectIDFromHex(targetID)
+	if err != nil {
+		return repository.ErrUserNotFound
+	}
+	target, err := s.users.FindByID(ctx, oid)
+	if err != nil {
+		return err
+	}
+	if actor.Role != models.RoleSuperAdmin && (actor.TenantID.IsZero() || target.TenantID != actor.TenantID) {
+		return repository.ErrUserNotFound
+	}
+	perm := models.PermUsersInvite
+	if models.IsStaffRole(target.Role) {
+		perm = models.PermStaffManage
+	}
+	if err := authorize(actor, target.TenantID, perm); err != nil {
+		return err
+	}
+	if target.Role == models.RoleTenantAdmin && actor.Role != models.RoleSuperAdmin {
+		return ErrForbidden
+	}
+	if !target.MustSetPassword {
+		return errors.New("this account has already accepted its invitation")
+	}
+	t, err := s.tenants.FindByID(ctx, target.TenantID)
+	if err != nil {
+		return err
+	}
+	_ = s.invites.tokens.DeleteByUserID(ctx, target.ID)
+	deleted, err := s.users.DeleteInvited(ctx, target.ID)
+	if err != nil {
+		return err
+	}
+	if !deleted {
+		return errors.New("this account has already accepted its invitation")
+	}
+	entry := s.tenantAudit(t, models.AuditInviteRevoke)
+	entry.TargetType, entry.TargetID, entry.TargetLabel = "user", target.ID.Hex(), fmt.Sprintf("%s (%s)", target.Email, target.Role)
+	s.audit.Log(ctx, actor, entry)
+	return nil
+}
+
 // inviteOne validates and creates one farmer, buyer or supplier invite inside the caller's tenant.
 func (s *TenantService) inviteOne(ctx context.Context, actor *models.User, t *models.Tenant, req models.InviteMemberRequest) (*models.InviteResult, error) {
 	email, err := parseEmail(req.Email)

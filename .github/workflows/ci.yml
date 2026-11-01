@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: backend/go.mod }
       - run: go build ./... && go vet ./...
+      - name: Security values use crypto/rand, never math/rand
+        run: "! grep -rn --include='*.go' -e '\"math/rand' . | grep -v '_test.go'"
       - name: Tests (Mongo-backed tests must run, not skip)
         run: |
           go test ./... -v 2>&1 | tee test.log

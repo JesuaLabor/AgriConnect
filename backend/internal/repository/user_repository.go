@@ -103,6 +103,24 @@ func (r *UserRepository) Update(ctx context.Context, id bson.ObjectID, update bs
 	return nil
 }
 
+// BumpTokenVersion invalidates the person's sessions (see User.TokenVersion).
+func (r *UserRepository) BumpTokenVersion(ctx context.Context, id bson.ObjectID) error {
+	if _, err := r.coll.UpdateByID(ctx, id, bson.M{"$inc": bson.M{"token_version": 1}}); err != nil {
+		return fmt.Errorf("bump token version: %w", err)
+	}
+	return nil
+}
+
+// DeleteInvited removes an account that was invited and never accepted (it still has to set its password). It reports
+// false when there was no such account, so an account that already signed in is never deleted by this.
+func (r *UserRepository) DeleteInvited(ctx context.Context, id bson.ObjectID) (bool, error) {
+	res, err := r.coll.DeleteOne(ctx, bson.M{"_id": id, "must_set_password": true})
+	if err != nil {
+		return false, fmt.Errorf("delete invited user: %w", err)
+	}
+	return res.DeletedCount == 1, nil
+}
+
 // TouchLogin records a sign-in time without changing the profile's updated_at.
 func (r *UserRepository) TouchLogin(ctx context.Context, id bson.ObjectID, at time.Time) error {
 	if _, err := r.coll.UpdateByID(ctx, id, bson.M{"$set": bson.M{"last_login_at": at}}); err != nil {
