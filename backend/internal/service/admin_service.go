@@ -14,7 +14,11 @@ import (
 type AdminService struct {
 	userRepo *repository.UserRepository
 	audit    *AuditService
+	sessions SessionRevoker // optional; set with SetSessionRevoker
 }
+
+// SetSessionRevoker makes a suspension or rejection end the person's sessions at once.
+func (s *AdminService) SetSessionRevoker(r SessionRevoker) { s.sessions = r }
 
 // NewAdminService creates a new AdminService.
 func NewAdminService(userRepo *repository.UserRepository, audit *AuditService) *AdminService {
@@ -256,6 +260,13 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 
 	if err := s.userRepo.UpdateStatus(ctx, targetOID, newStatus); err != nil {
 		return err
+	}
+	if newStatus == models.StatusSuspended || newStatus == models.StatusRejected {
+		if s.sessions != nil {
+			if err := s.sessions.RevokeUserSessions(ctx, targetOID, "account "+newStatus); err != nil {
+				return err
+			}
+		}
 	}
 	s.audit.Log(ctx, requester, entry)
 	return nil

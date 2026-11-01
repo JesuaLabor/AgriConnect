@@ -12,7 +12,9 @@ import (
 func TestOptionalJWTAuth(t *testing.T) {
 	const secret = "optional-secret-optional-secret-1234"
 	sign := func(key string, exp time.Duration) string {
-		s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"sub": "u1", "role": "farmer", "exp": time.Now().Add(exp).Unix()}).SignedString([]byte(key))
+		now := time.Now()
+		s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"iss": TokenIssuer, "aud": TokenAudience, "sub": "u1", "role": "farmer", "sid": "s1", "tv": 0,
+			"iat": now.Unix(), "nbf": now.Unix(), "exp": now.Add(exp).Unix()}).SignedString([]byte(key))
 		if err != nil {
 			t.Fatal(err)
 		}

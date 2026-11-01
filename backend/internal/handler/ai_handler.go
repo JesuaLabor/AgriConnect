@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"time"
 
+	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/service"
@@ -179,6 +182,24 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
+	// A revoked session (signed out elsewhere, password changed, account suspended) ends the stream within seconds.
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go func() {
+		t := time.NewTicker(10 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if !middleware.StillSignedIn(ctx) {
+					cancel()
+					return
+				}
+			}
+		}
+	}()
 	started := false
 	send := func(event string, v any) {
 		b, _ := json.Marshal(v)
@@ -199,10 +220,10 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		fl.Flush()
 	}
-	res, err := h.chat.Chat(r.Context(), id, req, service.ChatSink{
+	res, err := h.chat.Chat(ctx, id, req, service.ChatSink{
 		Conversation: func(cid string) { start(); send("conversation", map[string]string{"id": cid}) },
 		Text: func(s string) error {
-			if err := r.Context().Err(); err != nil {
+			if err := ctx.Err(); err != nil {
 				return err
 			}
 			start()

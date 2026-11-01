@@ -14,7 +14,9 @@ const mfaSecret = "test-secret-test-secret-test-secret"
 
 func accessToken(t *testing.T) string {
 	t.Helper()
-	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"sub": "507f1f77bcf86cd799439011", "role": "farmer", "exp": time.Now().Add(time.Hour).Unix()}).SignedString([]byte(mfaSecret))
+	now := time.Now()
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"iss": TokenIssuer, "aud": TokenAudience, "sub": "507f1f77bcf86cd799439011", "role": "farmer", "sid": "s1", "tv": 0,
+		"iat": now.Unix(), "nbf": now.Unix(), "exp": now.Add(time.Hour).Unix()}).SignedString([]byte(mfaSecret))
 	if err != nil {
 		t.Fatal(err)
 	}

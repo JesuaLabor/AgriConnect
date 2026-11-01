@@ -15,7 +15,9 @@ const secret = "test-secret-test-secret-test-secret"
 
 func token(t *testing.T, sub, role string, method jwt.SigningMethod) string {
 	t.Helper()
-	tok := jwt.NewWithClaims(method, jwt.MapClaims{"sub": sub, "role": role, "exp": time.Now().Add(time.Hour).Unix()})
+	now := time.Now()
+	tok := jwt.NewWithClaims(method, jwt.MapClaims{"iss": TokenIssuer, "aud": TokenAudience, "sub": sub, "role": role, "sid": "s1", "tv": 0,
+		"iat": now.Unix(), "nbf": now.Unix(), "exp": now.Add(time.Hour).Unix()})
 	var key any = []byte(secret)
 	if method == jwt.SigningMethodNone {
 		key = jwt.UnsafeAllowNoneSignatureType
@@ -38,7 +40,7 @@ func do(h http.Handler, authz string) int {
 }
 
 func TestJWTAuth(t *testing.T) {
-	SetAccountActive(nil)
+	SetAuthChecks(nil, nil)
 	h := JWTAuth(secret)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if GetUserID(r.Context()) != "u1" || GetRole(r.Context()) != "farmer" {
 			t.Error("claims not injected")
@@ -63,15 +65,15 @@ func TestJWTAuth(t *testing.T) {
 
 func TestJWTAuthRejectsInactiveAccount(t *testing.T) {
 	active := true
-	SetAccountActive(func(context.Context, string) (bool, error) { return active, nil })
-	defer SetAccountActive(nil)
+	SetAuthChecks(func(context.Context, string) (bool, int64, error) { return active, 0, nil }, nil)
+	defer SetAuthChecks(nil, nil)
 	h := JWTAuth(secret)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	auth := "Bearer " + token(t, "inactive-user", "farmer", jwt.SigningMethodHS256)
 
 	if got := do(h, auth); got != 200 {
 		t.Fatalf("active user: got %d", got)
 	}
-	statusCache.Delete("inactive-user") // skip the 15s TTL
+	Forget("inactive-user") // skip the 15s TTL
 	active = false
 	if got := do(h, auth); got != 401 {
 		t.Fatalf("suspended user: got %d want 401", got)
@@ -79,7 +81,7 @@ func TestJWTAuthRejectsInactiveAccount(t *testing.T) {
 }
 
 func TestRequireRole(t *testing.T) {
-	SetAccountActive(nil)
+	SetAuthChecks(nil, nil)
 	h := JWTAuth(secret)(RequireRole(models.RoleSuperAdmin)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})))
 	if got := do(h, "Bearer "+token(t, "u", "farmer", jwt.SigningMethodHS256)); got != 403 {
 		t.Errorf("farmer: got %d want 403", got)

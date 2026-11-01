@@ -153,3 +153,5 @@ func TestRevokeInvite(t *testing.T) {
 		t.Error("an accepted account was deleted")
 	}
 }
+
+func rotatedInc(n *int32) { atomic.AddInt32(n, 1) }

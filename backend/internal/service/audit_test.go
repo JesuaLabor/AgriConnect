@@ -56,14 +56,18 @@ func newAuditEnv(t *testing.T) *auditEnv {
 	e.price = NewPriceService(priceRepo, e.users, cropRepo, e.audit)
 	e.crops = NewCropService(cropRepo, priceRepo, repository.NewCropRequestRepository(db), e.users, e.tenants, repository.NewNotificationRepository(db), e.audit)
 	tokens := repository.NewResetTokenRepository(db)
-	e.auth = NewAuthService(e.users, tokens, nil, "test-secret-test-secret-test-secret", 1, "http://x", e.audit)
+	e.auth = NewAuthService(e.users, tokens, nil, "test-secret-test-secret-test-secret", 10*time.Minute, "http://x", e.audit)
 	e.auth.SetMFA(testRing(t))
+	e.auth.SetSessions(repository.NewSessionRepository(db), 10*time.Minute)
 	e.auth.SetTenantRepo(e.tenants)
 	e.usrs = NewUserService(e.users, nil, e.audit)
 	e.usrs.SetTenantRepo(e.tenants)
+	e.usrs.SetSessions(e.auth)
+	e.admin.SetSessionRevoker(e.auth)
 
 	e.inv = NewInviteService(tokens, nil, "http://staff.test", "http://member.test")
 	e.tsvc = NewTenantService(e.tenants, e.users, e.inv, e.audit)
+	e.tsvc.SetSessionRevoker(e.auth)
 	e.chat = NewChatService(repository.NewChatRepository(db), e.users, repository.NewNotificationRepository(db))
 
 	e.tenantA = e.mkTenant("Malaybalay City", "Malaybalay")
@@ -538,13 +542,13 @@ func TestAuthAudit(t *testing.T) {
 
 	// Password change: logged for staff, not for farmers.
 	cp := models.ChangePasswordRequest{CurrentPassword: "password1", NewPassword: "second long phrase"}
-	if err := e.usrs.ChangePassword(e.ctx, e.staffA.ID.Hex(), cp); err != nil {
+	if _, err := e.usrs.ChangePassword(e.ctx, e.staffA.ID.Hex(), cp); err != nil {
 		t.Fatal(err)
 	}
 	if e.count(models.AuditPasswordChange, models.AuditOutcomeSuccess) != 1 {
 		t.Error("staff password change not logged")
 	}
-	if err := e.usrs.ChangePassword(e.ctx, e.farmerA.ID.Hex(), cp); err != nil {
+	if _, err := e.usrs.ChangePassword(e.ctx, e.farmerA.ID.Hex(), cp); err != nil {
 		t.Fatal(err)
 	}
 	if e.count(models.AuditPasswordChange, models.AuditOutcomeSuccess) != 1 {

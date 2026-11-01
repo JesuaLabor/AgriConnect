@@ -27,11 +27,15 @@ var ErrTenantConflict = repository.ErrDuplicateTenant
 // TenantService manages tenants (Platform Admin) and each tenant's own team: Municipal/City Admin,
 // LGU staff and the invitation of farmers, buyers and suppliers.
 type TenantService struct {
-	tenants *repository.TenantRepository
-	users   *repository.UserRepository
-	invites *InviteService
-	audit   *AuditService
+	tenants  *repository.TenantRepository
+	users    *repository.UserRepository
+	invites  *InviteService
+	audit    *AuditService
+	sessions SessionRevoker // optional; set with SetSessionRevoker
 }
+
+// SetSessionRevoker makes a change of a staff member's permissions end their sessions at once.
+func (s *TenantService) SetSessionRevoker(r SessionRevoker) { s.sessions = r }
 
 // NewTenantService creates a TenantService.
 func NewTenantService(tenants *repository.TenantRepository, users *repository.UserRepository, invites *InviteService, audit *AuditService) *TenantService {
@@ -653,6 +657,11 @@ func (s *TenantService) UpdateStaff(ctx context.Context, actorID, targetID strin
 	}
 	if err := s.users.Update(ctx, oid, set); err != nil {
 		return nil, err
+	}
+	if permsChanged && s.sessions != nil {
+		if err := s.sessions.RevokeUserSessions(ctx, oid, "permissions changed"); err != nil {
+			return nil, err
+		}
 	}
 	if len(changes) > 0 {
 		// Changing what someone may do is a role assignment; renaming them or changing their title is a plain update.

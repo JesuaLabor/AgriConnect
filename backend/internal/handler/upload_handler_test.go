@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/golang-jwt/jwt/v5"
@@ -29,7 +30,8 @@ func upload(t *testing.T, name string, body []byte) (int, bool) {
 	part.Write(body)
 	mw.Close()
 
-	tok, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"sub": "u1", "role": "farmer"}).SignedString([]byte("s"))
+	tok, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"iss": middleware.TokenIssuer, "aud": middleware.TokenAudience, "sub": "u1", "role": "farmer", "sid": "s1", "tv": 0,
+		"iat": time.Now().Unix(), "nbf": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix()}).SignedString([]byte("s"))
 	req := httptest.NewRequest("POST", "/", &buf)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.Header.Set("Authorization", "Bearer "+tok)

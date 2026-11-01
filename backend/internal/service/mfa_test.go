@@ -265,7 +265,7 @@ func TestMFAVerifyIsRateLimitedAndTokensAreTyped(t *testing.T) {
 	if _, err := e.auth.MFAVerify(e.ctx, models.MFAVerifyRequest{ChallengeToken: enroll, Code: "123456"}); err == nil || errors.As(err, new(ErrTooManyAttempts)) {
 		t.Errorf("enrollment token used as a challenge: %v", err)
 	}
-	access, _ := e.auth.GenerateToken(uid, string(models.RoleLGUStaff))
+	access, _, _ := e.auth.newSession(e.ctx, e.staffA)
 	if _, err := e.auth.MFAVerify(e.ctx, models.MFAVerifyRequest{ChallengeToken: access, Code: "123456"}); err == nil {
 		t.Error("an access token was accepted as a challenge")
 	}

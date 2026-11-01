@@ -152,7 +152,7 @@ func TestWeakPasswordsAreRefusedEverywhere(t *testing.T) {
 	// change
 	chg := e.mk("chg@x.com", "Chad", models.RoleFarmer, models.StatusApproved, "", "", "")
 	for _, pw := range weak {
-		err := e.usrs.ChangePassword(e.ctx, chg.ID.Hex(), models.ChangePasswordRequest{CurrentPassword: "password1", NewPassword: pw})
+		_, err := e.usrs.ChangePassword(e.ctx, chg.ID.Hex(), models.ChangePasswordRequest{CurrentPassword: "password1", NewPassword: pw})
 		if !errors.Is(err, ErrWeakPassword) {
 			t.Errorf("change %q: %v", pw, err)
 		}

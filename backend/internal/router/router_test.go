@@ -17,7 +17,9 @@ const secret = "test-secret-test-secret-test-secret"
 
 func token(t *testing.T, role string) string {
 	t.Helper()
-	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"sub": "507f1f77bcf86cd799439011", "role": role, "exp": time.Now().Add(time.Hour).Unix()}).SignedString([]byte(secret))
+	now := time.Now()
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"iss": "agriconnect-api", "aud": "agriconnect", "sub": "507f1f77bcf86cd799439011", "role": role, "sid": "507f1f77bcf86cd799439012", "tv": 0,
+		"iat": now.Unix(), "nbf": now.Unix(), "exp": now.Add(time.Hour).Unix()}).SignedString([]byte(secret))
 	if err != nil {
 		t.Fatal(err)
 	}

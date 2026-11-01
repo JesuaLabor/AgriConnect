@@ -7,12 +7,13 @@ import (
 
 // Config holds all configuration for the application.
 type Config struct {
-	MongoURI     string
-	DBName       string
-	JWTSecret    string
-	JWTExpiryHrs int
-	Port         string
-	UploadDir    string
+	MongoURI  string
+	DBName    string
+	JWTSecret string
+	// AccessTokenMinutes is the life of an access token (default 10, at most 120). Sessions last longer through refresh tokens.
+	AccessTokenMinutes int
+	Port               string
+	UploadDir          string
 
 	// Cloudflare R2 / S3-compatible cloud storage
 	R2AccountID       string
@@ -85,7 +86,7 @@ func Load() *Config {
 		MongoURI:               getEnv("MONGO_URI", "mongodb://localhost:27017"),
 		DBName:                 getEnv("DB_NAME", "agriconnect"),
 		JWTSecret:              getEnv("JWT_SECRET", ""),
-		JWTExpiryHrs:           getEnvInt("JWT_EXPIRY_HOURS", 24),
+		AccessTokenMinutes:     getEnvInt("JWT_ACCESS_MINUTES", 10),
 		Port:                   getEnv("PORT", "8080"),
 		UploadDir:              getEnv("UPLOAD_DIR", "./uploads"),
 		R2AccountID:            getEnv("R2_ACCOUNT_ID", ""),

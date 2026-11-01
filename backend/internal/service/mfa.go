@@ -84,13 +84,13 @@ func (s *AuthService) session(ctx context.Context, user *models.User) (*models.A
 }
 
 func (s *AuthService) fullSession(ctx context.Context, user *models.User) (*models.AuthResponse, error) {
-	token, err := s.GenerateToken(user.ID.Hex(), string(user.Role))
+	access, refresh, err := s.newSession(ctx, user)
 	if err != nil {
 		return nil, err
 	}
 	s.touchLogin(ctx, user.ID)
 	s.logAuth(ctx, user, models.AuditLogin, models.AuditOutcomeSuccess, "")
-	return &models.AuthResponse{Token: token, User: *user}, nil
+	return &models.AuthResponse{Token: access, User: *user, RefreshToken: refresh}, nil
 }
 
 func totpAAD(id bson.ObjectID) string { return "totp:" + id.Hex() }
@@ -335,7 +335,7 @@ func (s *AuthService) MFADisable(ctx context.Context, userID string, req models.
 	if err := s.repo.DisableMFA(ctx, u.ID); err != nil {
 		return err
 	}
-	if err := s.repo.BumpTokenVersion(ctx, u.ID); err != nil {
+	if err := s.RevokeUserSessions(ctx, u.ID, "two-step sign-in turned off"); err != nil {
 		log.Printf("⚠️  %v", err)
 	}
 	s.logAuth(ctx, u, models.AuditMFADisable, models.AuditOutcomeSuccess, "")

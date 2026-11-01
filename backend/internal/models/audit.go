@@ -46,6 +46,7 @@ const (
 	AuditMFAEnable      = "auth.mfa_enable"
 	AuditMFADisable     = "auth.mfa_disable"
 	AuditMFARecovery    = "auth.mfa_recovery_used"
+	AuditRefreshReuse   = "auth.refresh_reuse"
 	AuditRoleAssign     = "role.assign"
 	AuditExport         = "audit.export"
 	AuditPlaceAssign    = "place.assign"

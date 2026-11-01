@@ -11,6 +11,7 @@ import (
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/service"
+	"github.com/go-chi/chi/v5"
 )
 
 // AuthHandler handles authentication endpoints.
@@ -52,6 +53,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	deliver(w, r, resp)
 	writeJSON(w, http.StatusCreated, resp)
 }
 
@@ -87,6 +89,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	deliver(w, r, resp)
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -108,6 +111,7 @@ func (h *AuthHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err.Error())
 		return
 	}
+	deliver(w, r, resp)
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -195,6 +199,7 @@ func (h *AuthHandler) MFAVerify(w http.ResponseWriter, r *http.Request) {
 		mfaError(w, err)
 		return
 	}
+	deliver(w, r, resp)
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -226,6 +231,7 @@ func (h *AuthHandler) MFAEnable(w http.ResponseWriter, r *http.Request) {
 			mfaError(w, err)
 			return
 		}
+		deliver(w, r, out.Session)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -256,6 +262,70 @@ func (h *AuthHandler) MFAStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+// Refresh handles POST /api/auth/refresh: the refresh token (cookie, or body for the native app) buys a new access token.
+func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
+	var req models.RefreshRequest
+	if nativeClient(r) {
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req)
+	}
+	resp, err := h.authService.Refresh(r.Context(), presentedRefresh(r, req.RefreshToken))
+	if err != nil {
+		clearRefreshCookie(w, r)
+		if errors.Is(err, service.ErrInvalidRefresh) {
+			writeError(w, http.StatusUnauthorized, err.Error())
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not refresh the session")
+		return
+	}
+	deliver(w, r, resp)
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// Logout handles POST /api/auth/logout: it ends the session named by the refresh token, and only that one.
+func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	var req models.RefreshRequest
+	if nativeClient(r) {
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req)
+	}
+	h.authService.Logout(r.Context(), presentedRefresh(r, req.RefreshToken))
+	clearRefreshCookie(w, r)
+	writeJSON(w, http.StatusOK, map[string]string{"message": "signed out"})
+}
+
+// ListSessions handles GET /api/auth/sessions.
+func (h *AuthHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
+	list, err := h.authService.ListSessions(r.Context(), middleware.GetUserID(r.Context()), middleware.GetSessionID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not list sessions")
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+// RevokeSession handles DELETE /api/auth/sessions/{id}.
+func (h *AuthHandler) RevokeSession(w http.ResponseWriter, r *http.Request) {
+	err := h.authService.RevokeSession(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id"))
+	if errors.Is(err, service.ErrSessionNotOwned) {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not sign that session out")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "signed out"})
+}
+
+// RevokeOtherSessions handles POST /api/auth/sessions/revoke-others.
+func (h *AuthHandler) RevokeOtherSessions(w http.ResponseWriter, r *http.Request) {
+	if err := h.authService.RevokeOtherSessions(r.Context(), middleware.GetUserID(r.Context()), middleware.GetSessionID(r.Context())); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not sign the other sessions out")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "signed out everywhere else"})
 }
 
 // writeJSON sends a JSON response with the given status code.

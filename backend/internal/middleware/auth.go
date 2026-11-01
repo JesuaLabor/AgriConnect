@@ -14,39 +14,139 @@ import (
 type contextKey string
 
 const (
-	contextKeyUserID contextKey = "userID"
-	contextKeyRole   contextKey = "role"
+	contextKeyUserID    contextKey = "userID"
+	contextKeyRole      contextKey = "role"
+	contextKeySessionID contextKey = "sessionID"
+	contextKeyTokenVer  contextKey = "tokenVersion"
 )
 
-// AccountActive reports whether the user may still use the API (status approved).
-type AccountActive func(ctx context.Context, userID string) (bool, error)
+// Access tokens are issued by this API for this API: the issuer and audience are checked on every request.
+const (
+	TokenIssuer   = "agriconnect-api"
+	TokenAudience = "agriconnect"
+)
+
+// UserState is what the API needs to know about an account on each request: whether it may still sign in (approved, and for a
+// tenant's team the subscription is usable) and its token version (bumped when sessions must end).
+type UserState func(ctx context.Context, userID string) (active bool, tokenVersion int64, err error)
+
+// SessionLive reports whether a session has been neither revoked nor expired.
+type SessionLive func(ctx context.Context, sessionID string) (bool, error)
 
 var (
-	accountActive AccountActive
-	statusCache   = cache.New(15*time.Second, time.Minute)
+	userState   UserState
+	sessionLive SessionLive
+	// shortcut: in-process caches (15 s); a deployment with several API instances needs a shared invalidation channel, because
+	// Forget only reaches this process. The worst case without it is the cache TTL.
+	stateCache   = cache.New(15*time.Second, time.Minute)
+	sessionCache = cache.New(15*time.Second, time.Minute)
 )
 
-// SetAccountActive installs the account-status check used by JWTAuth. Without it, only the
-// token signature is verified. Status changes take effect within the 15s cache TTL.
-func SetAccountActive(f AccountActive) { accountActive = f }
+type userEntry struct {
+	active bool
+	tv     int64
+}
 
-func isActive(ctx context.Context, userID string) (bool, error) {
-	if accountActive == nil {
+// SetAuthChecks installs the per-request account and session checks. Without them only the token itself is verified (tests).
+func SetAuthChecks(u UserState, s SessionLive) { userState, sessionLive = u, s }
+
+// Forget drops what is cached about a person, so a suspension or a session revocation takes effect at once in this process.
+func Forget(userID string) { stateCache.Delete(userID) }
+
+// ForgetSession drops the cached state of one session.
+func ForgetSession(sessionID string) { sessionCache.Delete(sessionID) }
+
+func state(ctx context.Context, userID string, fresh bool) (userEntry, error) {
+	if userState == nil {
+		return userEntry{active: true, tv: -1}, nil
+	}
+	if v, ok := stateCache.Get(userID); ok && !fresh {
+		return v.(userEntry), nil
+	}
+	active, tv, err := userState(ctx, userID)
+	if err != nil {
+		return userEntry{}, err
+	}
+	e := userEntry{active: active, tv: tv}
+	stateCache.Set(userID, e, 0)
+	return e, nil
+}
+
+func live(ctx context.Context, sid string, fresh bool) (bool, error) {
+	if sessionLive == nil {
 		return true, nil
 	}
-	if v, ok := statusCache.Get(userID); ok {
+	if v, ok := sessionCache.Get(sid); ok && !fresh {
 		return v.(bool), nil
 	}
-	ok, err := accountActive(ctx, userID)
+	ok, err := sessionLive(ctx, sid)
 	if err != nil {
 		return false, err
 	}
-	statusCache.Set(userID, ok, 0)
+	sessionCache.Set(sid, ok, 0)
 	return ok, nil
 }
 
-// JWTAuth is a middleware that validates JWT tokens from the Authorization header
-// and injects the user's ID and role into the request context.
+// identity is what a verified access token says.
+type identity struct {
+	userID, role, sid string
+	tv                int64
+}
+
+// verify checks an access token's signature (HS256 only), issuer, audience, expiry and not-before, and that it names a
+// session and a token version. Tokens without them (older ones, or the two-step tokens signed with another key) are refused.
+func verify(raw, jwtSecret string) (identity, bool) {
+	tok, err := jwt.Parse(raw, func(*jwt.Token) (interface{}, error) { return []byte(jwtSecret), nil },
+		jwt.WithValidMethods([]string{"HS256"}), jwt.WithIssuer(TokenIssuer), jwt.WithAudience(TokenAudience),
+		jwt.WithExpirationRequired(), jwt.WithIssuedAt())
+	if err != nil || !tok.Valid {
+		return identity{}, false
+	}
+	claims, ok := tok.Claims.(jwt.MapClaims)
+	if !ok {
+		return identity{}, false
+	}
+	id := identity{}
+	id.userID, _ = claims["sub"].(string)
+	id.role, _ = claims["role"].(string)
+	id.sid, _ = claims["sid"].(string)
+	tv, tvOK := claims["tv"].(float64)
+	_, nbfOK := claims["nbf"]
+	if id.userID == "" || id.sid == "" || !tvOK || !nbfOK {
+		return identity{}, false
+	}
+	id.tv = int64(tv)
+	return id, true
+}
+
+// check applies the per-request account and session rules to a verified identity.
+func (id identity) check(ctx context.Context, fresh bool) (ok bool, err error) {
+	st, err := state(ctx, id.userID, fresh)
+	if err != nil {
+		return false, err
+	}
+	if !st.active || (st.tv >= 0 && st.tv != id.tv) {
+		return false, nil
+	}
+	return live(ctx, id.sid, fresh)
+}
+
+func (id identity) into(ctx context.Context) context.Context {
+	ctx = context.WithValue(ctx, contextKeyUserID, id.userID)
+	ctx = context.WithValue(ctx, contextKeyRole, id.role)
+	ctx = context.WithValue(ctx, contextKeySessionID, id.sid)
+	return context.WithValue(ctx, contextKeyTokenVer, id.tv)
+}
+
+// invalidToken answers a bad, expired or revoked access token. The header tells a client that signing in again or refreshing may
+// help; other 401s (a wrong password, a wrong code) carry no such header, so a client never retries those.
+func invalidToken(w http.ResponseWriter, msg string) {
+	w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+	http.Error(w, `{"error":"`+msg+`"}`, http.StatusUnauthorized)
+}
+
+// JWTAuth is a middleware that validates the access token in the Authorization header, checks the account and the session, and
+// injects the user's ID and role into the request context.
 func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -62,40 +162,20 @@ func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 				return
 			}
 
-			tokenStr := parts[1]
-			token, err := jwt.Parse(tokenStr, func(t *jwt.Token) (interface{}, error) {
-				if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-					return nil, jwt.ErrSignatureInvalid
-				}
-				return []byte(jwtSecret), nil
-			})
-
-			if err != nil || !token.Valid {
-				http.Error(w, `{"error":"invalid or expired token"}`, http.StatusUnauthorized)
-				return
-			}
-
-			claims, ok := token.Claims.(jwt.MapClaims)
+			id, ok := verify(parts[1], jwtSecret)
 			if !ok {
-				http.Error(w, `{"error":"invalid token claims"}`, http.StatusUnauthorized)
+				invalidToken(w, "invalid or expired token")
 				return
 			}
-
-			userID, _ := claims["sub"].(string)
-			role, _ := claims["role"].(string)
-
-			if active, err := isActive(r.Context(), userID); err != nil {
+			if ok, err := id.check(r.Context(), false); err != nil {
 				http.Error(w, `{"error":"unable to verify account"}`, http.StatusServiceUnavailable)
 				return
-			} else if !active {
-				http.Error(w, `{"error":"account is not active"}`, http.StatusUnauthorized)
+			} else if !ok {
+				invalidToken(w, "account is not active")
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), contextKeyUserID, userID)
-			ctx = context.WithValue(ctx, contextKeyRole, role)
-
-			next.ServeHTTP(w, r.WithContext(ctx))
+			next.ServeHTTP(w, r.WithContext(id.into(r.Context())))
 		})
 	}
 }
@@ -108,26 +188,33 @@ func OptionalJWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			parts := strings.SplitN(r.Header.Get("Authorization"), " ", 2)
 			if len(parts) == 2 && strings.EqualFold(parts[0], "bearer") {
-				token, err := jwt.Parse(parts[1], func(t *jwt.Token) (interface{}, error) {
-					if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-						return nil, jwt.ErrSignatureInvalid
-					}
-					return []byte(jwtSecret), nil
-				})
-				if err == nil && token.Valid {
-					if claims, ok := token.Claims.(jwt.MapClaims); ok {
-						userID, _ := claims["sub"].(string)
-						role, _ := claims["role"].(string)
-						if active, err := isActive(r.Context(), userID); err == nil && active && userID != "" {
-							ctx := context.WithValue(r.Context(), contextKeyUserID, userID)
-							r = r.WithContext(context.WithValue(ctx, contextKeyRole, role))
-						}
+				if id, ok := verify(parts[1], jwtSecret); ok {
+					if ok, err := id.check(r.Context(), false); err == nil && ok {
+						r = r.WithContext(id.into(r.Context()))
 					}
 				}
 			}
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// StillSignedIn re-checks, without the cache, that the request's session and account are still good. Long-lived responses
+// (the AI chat stream) use it to stop when a session is revoked.
+func StillSignedIn(ctx context.Context) bool {
+	id := identity{userID: GetUserID(ctx), sid: GetSessionID(ctx)}
+	id.tv, _ = ctx.Value(contextKeyTokenVer).(int64)
+	if id.userID == "" || id.sid == "" {
+		return false
+	}
+	ok, err := id.check(ctx, true)
+	return err == nil && ok
+}
+
+// GetSessionID returns the session the request's access token belongs to.
+func GetSessionID(ctx context.Context) string {
+	v, _ := ctx.Value(contextKeySessionID).(string)
+	return v
 }
 
 // GetUserID retrieves the authenticated user's ID from the request context.

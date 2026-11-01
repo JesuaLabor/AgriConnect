@@ -14,7 +14,6 @@ import (
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/secret"
-	"github.com/golang-jwt/jwt/v5"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -25,13 +24,16 @@ type AuthService struct {
 	resetTokenRepo *repository.ResetTokenRepository
 	emailService   *EmailService
 	jwtSecret      []byte
-	jwtExpiry      time.Duration
+	accessTTL      time.Duration
 	appBaseURL     string
 	audit          *AuditService
 	tenants        *repository.TenantRepository // optional; set with SetTenantRepo
 	policy         PasswordPolicy               // set with SetPasswordPolicy
 	attempts       *repository.LoginAttemptRepository
 	limits         LoginLimits
+	sessions       *repository.SessionRepository
+	forgetUser     func(userID string)
+	forgetSession  func(sessionID string)
 	ring           *secret.Ring // seals TOTP secrets; nil = two-step sign-in unavailable (privileged accounts then cannot sign in)
 }
 
@@ -104,7 +106,7 @@ func NewAuthService(
 	resetTokenRepo *repository.ResetTokenRepository,
 	emailService *EmailService,
 	jwtSecret string,
-	jwtExpiryHrs int,
+	accessTTL time.Duration,
 	appBaseURL string,
 	audit *AuditService,
 ) *AuthService {
@@ -113,7 +115,7 @@ func NewAuthService(
 		resetTokenRepo: resetTokenRepo,
 		emailService:   emailService,
 		jwtSecret:      []byte(jwtSecret),
-		jwtExpiry:      time.Duration(jwtExpiryHrs) * time.Hour,
+		accessTTL:      accessTTL,
 		appBaseURL:     appBaseURL,
 		audit:          audit,
 	}
@@ -268,12 +270,12 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 		return &models.AuthResponse{Token: "", User: *created}, nil
 	}
 
-	token, err := s.GenerateToken(created.ID.Hex(), string(created.Role))
+	access, refresh, err := s.newSession(ctx, created)
 	if err != nil {
 		return nil, err
 	}
 
-	return &models.AuthResponse{Token: token, User: *created}, nil
+	return &models.AuthResponse{Token: access, User: *created, RefreshToken: refresh}, nil
 }
 
 // touchLogin records the sign-in time for the Platform Admin's activity counts; a failure is only logged.
@@ -384,7 +386,7 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 		s.resetTokenRepo.Release(ctx, tok.ID)
 		return nil, fmt.Errorf("set password: %w", err)
 	}
-	if err := s.repo.BumpTokenVersion(ctx, user.ID); err != nil {
+	if err := s.RevokeUserSessions(ctx, user.ID, "invitation accepted"); err != nil {
 		log.Printf("⚠️  %v", err)
 	}
 	_ = s.resetTokenRepo.DeleteByUserID(ctx, user.ID)
@@ -447,18 +449,6 @@ func (s *AuthService) SeedSuperAdmin(ctx context.Context, email, password string
 		TargetLabel: email,
 	})
 	return nil
-}
-
-// GenerateToken creates a signed JWT with user claims.
-func (s *AuthService) GenerateToken(userID, role string) (string, error) {
-	claims := jwt.MapClaims{
-		"sub":  userID,
-		"role": role,
-		"exp":  time.Now().Add(s.jwtExpiry).Unix(),
-		"iat":  time.Now().Unix(),
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(s.jwtSecret)
 }
 
 // HashPassword hashes a plaintext password using bcrypt.
@@ -556,7 +546,7 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 		s.resetTokenRepo.Release(ctx, tok.ID)
 		return fmt.Errorf("update password: %w", err)
 	}
-	if err := s.repo.BumpTokenVersion(ctx, tok.UserID); err != nil {
+	if err := s.RevokeUserSessions(ctx, tok.UserID, "password reset"); err != nil {
 		log.Printf("⚠️  %v", err)
 	}
 	if err := s.emailService.SendPasswordChangedEmail(user.Email, user.FirstName); err != nil {

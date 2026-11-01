@@ -40,6 +40,10 @@ func main() {
 		log.Println("ℹ️  TRUSTED_PROXIES is not set: the connecting address is used as the client address. Behind a proxy or Cloudflare every user would share one address (and one sign-in limit): set it")
 	}
 
+	if cfg.AccessTokenMinutes > 15 {
+		log.Printf("⚠️  JWT_ACCESS_MINUTES=%d: access tokens are meant to last about 10 minutes; a long value delays the effect of a revoked session. Keep it for tests only", cfg.AccessTokenMinutes)
+	}
+
 	// Connect to MongoDB
 	mongoClient, err := database.Connect(cfg.MongoURI)
 	if err != nil {
@@ -86,7 +90,9 @@ func main() {
 	auditService := service.NewAuditService(auditRepo, userRepo)
 	auditService.SetTenantRepo(tenantRepo)
 	emailService := service.NewEmailService(cfg.BrevoAPIKey)
-	authService := service.NewAuthService(userRepo, resetTokenRepo, emailService, cfg.JWTSecret, cfg.JWTExpiryHrs, cfg.AppBaseURL, auditService)
+	authService := service.NewAuthService(userRepo, resetTokenRepo, emailService, cfg.JWTSecret, time.Duration(cfg.AccessTokenMinutes)*time.Minute, cfg.AppBaseURL, auditService)
+	authService.SetSessions(repository.NewSessionRepository(db), time.Duration(cfg.AccessTokenMinutes)*time.Minute)
+	authService.SetRevokeHooks(middleware.Forget, middleware.ForgetSession)
 	authService.SetTenantRepo(tenantRepo)
 	service.SetBcryptCost(cfg.BcryptCost)
 	var policy service.PasswordPolicy
@@ -184,7 +190,10 @@ func main() {
 
 	// Reject tokens of users who are no longer approved (suspended, rejected, deleted) and, for a tenant's
 	// team, tokens of a tenant whose subscription is not active.
-	middleware.SetAccountActive(authService.AccountActive)
+	middleware.SetAuthChecks(authService.UserState, authService.SessionLive)
+	adminService.SetSessionRevoker(authService)
+	tenantService.SetSessionRevoker(authService)
+	userService.SetSessions(authService)
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(authService)

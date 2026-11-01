@@ -88,7 +88,7 @@ type User struct {
 	LastLoginAt *time.Time `bson:"last_login_at,omitempty" json:"-"`
 
 	// TokenVersion goes up whenever the person's sessions must end (password reset or change). Tokens carry it in a later release.
-	TokenVersion int `bson:"token_version,omitempty" json:"-"`
+	TokenVersion int64 `bson:"token_version,omitempty" json:"-"`
 
 	// MFA is the person's two-step sign-in set-up (internal).
 	MFA *MFASettings `bson:"mfa,omitempty" json:"-"`
@@ -128,6 +128,8 @@ type LoginRequest struct {
 type AuthResponse struct {
 	Token string `json:"token"`
 	User  User   `json:"user"`
+	// RefreshToken is set by the service and moved into an httpOnly cookie by the handler; it reaches the body only for the native app.
+	RefreshToken string `json:"refreshToken,omitempty"`
 	// Two-step sign-in. With MFARequired the password was right but there is no session yet: send the code with the
 	// ChallengeToken to /api/auth/mfa/verify. With EnrollmentRequired the person must first set MFA up using EnrollmentToken
 	// (it works on the enrollment routes only). Token is empty in both cases.

@@ -18,12 +18,24 @@ import (
 
 // UserService handles user profile business logic.
 type UserService struct {
-	repo    *repository.UserRepository
-	storage storage.StorageService
-	audit   *AuditService
-	policy  PasswordPolicy
+	repo     *repository.UserRepository
+	storage  storage.StorageService
+	audit    *AuditService
+	policy   PasswordPolicy
+	sessions interface {
+		SessionRevoker
+		StartSession(ctx context.Context, userID string) (*models.AuthResponse, error)
+	} // optional; set with SetSessions
 	tenants *repository.TenantRepository                                // optional; set with SetTenantRepo
 	related func(ctx context.Context, a, b bson.ObjectID) (bool, error) // optional; set with SetRelations
+}
+
+// SetSessions makes a password change end every session, then start a new one on the device that changed it.
+func (s *UserService) SetSessions(m interface {
+	SessionRevoker
+	StartSession(ctx context.Context, userID string) (*models.AuthResponse, error)
+}) {
+	s.sessions = m
 }
 
 // SetPasswordPolicy installs the breached-password check used by ChangePassword.
@@ -240,40 +252,46 @@ func (s *UserService) UploadPhoto(ctx context.Context, userID string, filename s
 }
 
 // ChangePassword verifies the current password and updates to the new one.
-func (s *UserService) ChangePassword(ctx context.Context, userID string, req models.ChangePasswordRequest) error {
+func (s *UserService) ChangePassword(ctx context.Context, userID string, req models.ChangePasswordRequest) (*models.AuthResponse, error) {
 	if req.CurrentPassword == "" || req.NewPassword == "" {
-		return errors.New("current password and new password are required")
+		return nil, errors.New("current password and new password are required")
 	}
 	oid, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
-		return fmt.Errorf("invalid user ID: %w", err)
+		return nil, fmt.Errorf("invalid user ID: %w", err)
 	}
 
 	user, err := s.repo.FindByID(ctx, oid)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// Verify current password
 	if !CheckPassword(req.CurrentPassword, user.Password) {
-		return errors.New("current password is incorrect")
+		return nil, errors.New("current password is incorrect")
 	}
 
 	if err := s.policy.Check(ctx, req.NewPassword, user.Email, user.FirstName, user.LastName); err != nil {
-		return err
+		return nil, err
 	}
 
 	// Hash new password
 	hashed, err := HashPassword(req.NewPassword)
 	if err != nil {
-		return fmt.Errorf("hash password: %w", err)
+		return nil, fmt.Errorf("hash password: %w", err)
 	}
 
 	if err := s.repo.Update(ctx, oid, bson.M{"password": hashed}); err != nil {
-		return err
+		return nil, err
 	}
-	if err := s.repo.BumpTokenVersion(ctx, oid); err != nil {
-		log.Printf("⚠️  %v", err)
+	var session *models.AuthResponse
+	if s.sessions != nil {
+		// every session ends, including this one; a fresh one starts so the person stays signed in on this device
+		if err := s.sessions.RevokeUserSessions(ctx, oid, "password changed"); err != nil {
+			log.Printf("⚠️  %v", err)
+		} else if session, err = s.sessions.StartSession(ctx, userID); err != nil {
+			log.Printf("⚠️  %v", err)
+		}
 	}
 	if isPrivileged(user.Role) {
 		s.audit.Log(ctx, user, models.AuditEntry{
@@ -286,7 +304,7 @@ func (s *UserService) ChangePassword(ctx context.Context, userID string, req mod
 			Municipality: user.Municipality,
 		})
 	}
-	return nil
+	return session, nil
 }
 
 // ListSupportContacts returns the approved support accounts the caller may contact: the Platform Admin,

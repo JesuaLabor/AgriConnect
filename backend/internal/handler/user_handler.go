@@ -123,7 +123,8 @@ func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.userService.ChangePassword(r.Context(), userID, req); err != nil {
+	session, err := h.userService.ChangePassword(r.Context(), userID, req)
+	if err != nil {
 		if errors.Is(err, service.ErrWeakPassword) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
@@ -139,7 +140,13 @@ func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"message": "password changed successfully"})
+	// every session ended, including this one; the answer carries the new one for this device
+	deliver(w, r, session)
+	out := map[string]any{"message": "password changed successfully"}
+	if session != nil {
+		out["session"] = session
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // ListSupportContacts handles GET /api/users/support-contacts

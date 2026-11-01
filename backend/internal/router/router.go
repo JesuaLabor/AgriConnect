@@ -76,6 +76,18 @@ func New(
 		r.Post("/accept-invite", authHandler.AcceptInvite)
 		r.Post("/mfa/verify", authHandler.MFAVerify) // the challenge token in the body is the credential
 
+		// The refresh cookie is the credential of these two, so they need the custom header and an allowed Origin (no cross-site requests).
+		r.With(middleware.RequireIntent(corsOrigins)).Post("/refresh", authHandler.Refresh)
+		r.With(middleware.RequireIntent(corsOrigins)).Post("/logout", authHandler.Logout)
+
+		// Where I am signed in.
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.JWTAuth(jwtSecret))
+			r.Get("/sessions", authHandler.ListSessions)
+			r.Delete("/sessions/{id}", authHandler.RevokeSession)
+			r.Post("/sessions/revoke-others", authHandler.RevokeOtherSessions)
+		})
+
 		// Two-step sign-in set-up: an enrollment-only token (before the first session) or a normal session.
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.EnrollOrJWT(jwtSecret))
