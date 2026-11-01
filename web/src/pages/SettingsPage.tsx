@@ -6,6 +6,7 @@ import { api } from '../api';
 import { Icon } from '../components/Icon';
 import { AiSettingsSection } from '../components/ai/AiSettingsSection';
 import { TwoStepSettings } from '../components/auth/TwoStepSettings';
+import { SessionsSettings } from '../components/auth/SessionsSettings';
 
 export const SettingsPage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -150,6 +151,8 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           <TwoStepSettings />
+
+          <SessionsSettings />
 
           {/* ─── Change Password Form ─── */}
           <div

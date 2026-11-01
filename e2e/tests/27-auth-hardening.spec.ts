@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/fixtures';
 import { API, call, place } from '../helpers/api';
 
 const login = (email: string, password: string, headers: Record<string, string> = {}) =>

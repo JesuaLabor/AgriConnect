@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test , signIn } from '../helpers/fixtures';
 import { call, PASSWORD } from '../helpers/api';
 import { readState } from '../helpers/state';
 
@@ -26,7 +26,7 @@ test('the admin makes a Guide editor, who can write; plain staff cannot', async 
 
 test('the guide editor writes and publishes a guide in the browser', async ({ page }) => {
   const s = readState();
-  await page.addInitScript((t) => localStorage.setItem('agriconnect_token', t), editorToken);
+  await signIn(page.context(), editorToken);
   await page.goto('/community#guides');
   await page.getByRole('button', { name: /Write a guide/ }).click();
   await page.locator('#g-title').fill(title);
@@ -47,8 +47,8 @@ test('the guide editor writes and publishes a guide in the browser', async ({ pa
 test('a farmer reads the guide and sees the starter guides, with no writing controls', async ({ browser }) => {
   const s = readState();
   const ctx = await browser.newContext();
+  await signIn(ctx, s.tokens.farmerA);
   const page = await ctx.newPage();
-  await page.addInitScript((t) => localStorage.setItem('agriconnect_token', t), s.tokens.farmerA);
   await page.goto('/community#guides');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Fall Armyworm/ })).toBeVisible();
@@ -66,7 +66,7 @@ test('archiving hides the guide from members; another municipality cannot touch 
   expect((await call('PUT', `/guides/${id}`, { title: 'hijack', summary: 's', topic: 'crop', language: 'english', overview: 'o', materials: [], steps: [{ title: 'a', details: 'b' }], warning: '', coverUrl: '' }, s.tokens.adminB)).status).toBe(404);
   expect((await call('POST', `/guides/${id}/archive`, undefined, s.tokens.staffB)).status).toBe(404);
 
-  await page.addInitScript((t) => localStorage.setItem('agriconnect_token', t), editorToken);
+  await signIn(page.context(), editorToken);
   await page.goto('/community#guides');
   await page.getByRole('button', { name: 'Manage', exact: true }).click();
   await page.getByRole('article').filter({ hasText: title }).getByRole('button', { name: /Archive/ }).click();

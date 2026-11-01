@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../helpers/fixtures';
 import { storage } from '../../helpers/state';
 
 // The mobile PWA is served and a signed-in person lands on their dashboard (the same token works in both apps).

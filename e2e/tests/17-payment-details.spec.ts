@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/fixtures';
 import { API, call, PASSWORD } from '../helpers/api';
 import { readState } from '../helpers/state';
 

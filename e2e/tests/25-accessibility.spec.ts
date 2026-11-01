@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test , signInAs } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { appendFileSync } from 'node:fs';
 import { storage } from '../helpers/state';
@@ -65,6 +65,7 @@ for (const theme of (quick ? ['light'] : ['light', 'dark']) as ('light' | 'dark'
       for (const p of PAGES) {
         test(`${p.name} has no serious accessibility problems`, async ({ browser }) => {
           const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, storageState: p.role ? storage(p.role) : undefined });
+          if (p.role) await signInAs(ctx, p.role);
           await ctx.addInitScript((t) => localStorage.setItem('agriconnect_theme', t), theme);
           const page = await ctx.newPage();
           await page.goto(p.path);

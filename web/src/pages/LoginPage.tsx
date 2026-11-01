@@ -11,7 +11,7 @@ import { nextStep } from '../components/auth/twoStep';
 import type { TwoStep } from '../components/auth/twoStep';
 
 export const LoginPage: React.FC = () => {
-  const { login, startSession } = useAuth();
+  const { login, startSession, endedReason } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error, warning } = useToast();
@@ -24,6 +24,11 @@ export const LoginPage: React.FC = () => {
   const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
   const [isContactLguOpen, setIsContactLguOpen] = useState(false);
   const [step, setStep] = useState<TwoStep | null>(null); // the second sign-in step, when the account needs one
+
+  // Say why the person is here when their session ended on its own (idle, or ended elsewhere).
+  useEffect(() => {
+    if (endedReason) warning('Signed out', endedReason);
+  }, [endedReason]); // eslint-disable-line react-hooks/exhaustive-deps -- warning is a stable toast function
 
   // Exclude dark mode on the login page
   useEffect(() => {

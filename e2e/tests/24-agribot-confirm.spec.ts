@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test , signIn } from '../helpers/fixtures';
 import { acceptInviteLink, API, call, FAKE_KEY } from '../helpers/api';
 import { readState } from '../helpers/state';
 
@@ -26,7 +26,7 @@ test('setup: the assistant is connected, a price encoder may use it, and a crop 
 
 test('the card shows the details; nothing is saved until Confirm; the price is then recorded under the person with an AgriBot note', async ({ page }) => {
   const s = readState();
-  await page.addInitScript((t) => localStorage.setItem('agriconnect_token', t), staffToken);
+  await signIn(page.context(), staffToken);
   const before = ((await call('GET', `/market-prices?cropName=${crop}`)).body as unknown[]).length;
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Open AgriBot' }).click();
@@ -54,7 +54,7 @@ test('the card shows the details; nothing is saved until Confirm; the price is t
 
 test('Cancel saves nothing, and nobody else can answer a proposal', async ({ page }) => {
   const s = readState();
-  await page.addInitScript((t) => localStorage.setItem('agriconnect_token', t), staffToken);
+  await signIn(page.context(), staffToken);
   const before = ((await call('GET', `/market-prices?cropName=${crop}`)).body as unknown[]).length;
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Open AgriBot' }).click();

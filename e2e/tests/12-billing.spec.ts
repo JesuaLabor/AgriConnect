@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test , signInAs } from '../helpers/fixtures';
 import { acceptInviteLink, API, call, place } from '../helpers/api';
 import { readState, storage } from '../helpers/state';
 
@@ -172,6 +172,7 @@ test.describe('Platform Admin in the browser', () => {
 
     // the tenant's admin sees the plan and the statement, and can open the printable page
     const ctx = await browser.newContext({ storageState: storage('adminB') });
+    await signInAs(ctx, 'adminB');
     const tenant = await ctx.newPage();
     await tenant.goto('/billing');
     await expect(tenant.getByRole('heading', { name: 'Billing and plan' })).toBeVisible();

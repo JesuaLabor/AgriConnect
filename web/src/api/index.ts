@@ -1,5 +1,6 @@
 import axios from 'axios';
-import type { AuthResponse, MfaSetup, MfaStatus, LoginPayload, RegisterPayload, UpdateProfilePayload, User, PublicUserProfile } from '../types/auth';
+import type { AxiosError } from 'axios';
+import type { AuthResponse, MfaSetup, MfaStatus, SessionInfo, LoginPayload, RegisterPayload, UpdateProfilePayload, User, PublicUserProfile } from '../types/auth';
 
 const API_URL =
   import.meta.env.VITE_API_URL ||
@@ -7,18 +8,89 @@ const API_URL =
 
 export const apiClient = axios.create({
   baseURL: API_URL,
+  withCredentials: true, // the refresh token travels in an httpOnly cookie
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
+// The access token lives in memory only: not in localStorage, sessionStorage or IndexedDB, so a script injected into the page
+// cannot read a long-lived credential. A reload gets a new one from the refresh cookie (see AuthContext).
+let accessToken: string | null = null;
+const tokenListeners = new Set<(token: string | null) => void>();
+
+export const getAccessToken = (): string | null => accessToken;
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+  tokenListeners.forEach((fn) => fn(token));
+}
+
+/** Tells the app when the access token changes (a silent refresh) or is lost (the session ended). */
+export function onAccessTokenChange(fn: (token: string | null) => void): () => void {
+  tokenListeners.add(fn);
+  return () => { tokenListeners.delete(fn); };
+}
+
 // Attach Authorization header if token exists
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('agriconnect_token');
-  if (token && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${token}`; // an explicit header (the enrollment token) wins
+  if (accessToken && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${accessToken}`; // an explicit header (the enrollment token) wins
   }
   return config;
+});
+
+const CSRF_HEADER = { 'X-Requested-With': 'XMLHttpRequest' }; // the refresh and sign-out routes refuse requests without it
+
+let refreshing: Promise<AuthResponse> | null = null;
+
+/**
+ * Gets a new access token from the refresh cookie. One call is shared by every request that needs it, and across tabs a lock
+ * serialises the calls, so a tab never presents a refresh token another tab has just replaced.
+ */
+export function refreshSession(): Promise<AuthResponse> {
+  if (!refreshing) {
+    const run = () => apiClient.post<AuthResponse>('/api/auth/refresh', undefined, { headers: CSRF_HEADER }).then((r) => r.data);
+    const locked = typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks.request('agriconnect-refresh', run)
+      : run();
+    refreshing = Promise.resolve(locked)
+      .then((res) => {
+        setAccessToken(res.token);
+        return res;
+      })
+      .finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+/** Ends the session on the server (the refresh cookie names it) and forgets the access token. */
+export async function signOut(): Promise<void> {
+  try {
+    await apiClient.post('/api/auth/logout', undefined, { headers: CSRF_HEADER });
+  } catch {
+    /* the cookie is cleared by the server when it can; the token is forgotten either way */
+  }
+  setAccessToken(null);
+}
+
+// An expired access token (the server marks it with WWW-Authenticate: Bearer error="invalid_token") is replaced silently and the
+// request is repeated once. Other 401s (a wrong password, a wrong code) are real answers and are never retried.
+apiClient.interceptors.response.use(undefined, async (error: AxiosError) => {
+  const original = error.config as (typeof error.config & { _retried?: boolean }) | undefined;
+  const marked = String(error.response?.headers?.['www-authenticate'] ?? '').includes('invalid_token');
+  if (error.response?.status !== 401 || !marked || !original || original._retried || original.url?.includes('/api/auth/')) {
+    return Promise.reject(error);
+  }
+  original._retried = true;
+  try {
+    const session = await refreshSession();
+    original.headers.Authorization = `Bearer ${session.token}`;
+    return apiClient(original);
+  } catch {
+    setAccessToken(null); // the session is over: AuthContext signs the person out
+    return Promise.reject(error);
+  }
 });
 
 import { withCache, clientCache } from '../utils/cache';
@@ -58,6 +130,8 @@ export const api = {
   mfaDisable: async (body: { password: string; code?: string; recoveryCode?: string }): Promise<void> => {
     await apiClient.post('/api/auth/mfa/disable', body);
   },
+  /** Called once when the app opens: a valid refresh cookie signs the person back in, otherwise this rejects. */
+  refresh: refreshSession,
   forgotPassword: async (email: string): Promise<{ message: string }> => {
     const res = await apiClient.post<{ message: string }>('/api/auth/forgot-password', { email });
     return res.data;
@@ -104,11 +178,24 @@ export const api = {
     return res.data;
   },
   changePassword: async (currentPassword: string, newPassword: string): Promise<{ message: string }> => {
-    const res = await apiClient.put<{ message: string }>('/api/users/me/password', {
+    const res = await apiClient.put<{ message: string; session?: AuthResponse }>('/api/users/me/password', {
       currentPassword,
       newPassword,
     });
+    // Changing the password ended every session, this one included; the answer carries the one that replaces it (its cookie is set).
+    if (res.data.session?.token) setAccessToken(res.data.session.token);
     return res.data;
+  },
+  // Where I am signed in
+  listSessions: async (): Promise<SessionInfo[]> => {
+    const res = await apiClient.get<SessionInfo[]>('/api/auth/sessions');
+    return res.data;
+  },
+  revokeSession: async (id: string): Promise<void> => {
+    await apiClient.delete(`/api/auth/sessions/${id}`);
+  },
+  revokeOtherSessions: async (): Promise<void> => {
+    await apiClient.post('/api/auth/sessions/revoke-others');
   },
   getSupportContacts: async (role?: string): Promise<User[]> => {
     const res = await apiClient.get<User[]>('/api/users/support-contacts', { params: { role } });

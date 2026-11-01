@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { acceptInviteLink, API, call, finishSignIn, MOBILE, place, WEB } from './helpers/api';
+import { acceptInviteLink, API, call, finishSignIn, place } from './helpers/api';
 import type { Role, State } from './helpers/api';
 import { AUTH_DIR, statePath } from './helpers/state';
 
@@ -62,13 +62,10 @@ export default async function globalSetup() {
   tokens.farmerA = await acceptInvite(farmerInvite.body.inviteLink);
   emails.farmerA = email('farmerA');
 
-  // The same token signs a person in to the web app and to the mobile PWA (both keep it under the same key).
-  const origins = [WEB, MOBILE].map((u) => new URL(u).origin);
-  for (const [role, token] of Object.entries(tokens)) {
-    writeFileSync(statePath(role), JSON.stringify({
-      cookies: [],
-      origins: origins.map((origin) => ({ origin, localStorage: [{ name: 'agriconnect_token', value: token }] })),
-    }));
+  // The apps keep no token in browser storage, so a role's storage file is empty: it only names the role. The browser gets its session
+  // from the access token in the shared state (see helpers/fixtures.ts), which stubs the refresh call of the test browser.
+  for (const role of Object.keys(tokens)) {
+    writeFileSync(statePath(role), JSON.stringify({ cookies: [], origins: [] }));
   }
   const state: State = { run, tokens: tokens as State['tokens'], emails: emails as State['emails'], secrets, tenants: { A, B } };
   writeFileSync(statePath('state'), JSON.stringify(state));

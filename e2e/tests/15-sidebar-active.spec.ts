@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test , signIn } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { call, PASSWORD } from '../helpers/api';
 import { readState, storage } from '../helpers/state';
@@ -71,8 +71,8 @@ test.describe('Supplier', () => {
     const inv = await call('POST', '/tenant/invites', { email: `side.${Date.now()}@e2e.test`, firstName: 'Side', lastName: 'Supplier', role: 'supplier' }, s.tokens.adminA);
     const acc = await call('POST', '/auth/accept-invite', { token: new URL(inv.body.inviteLink).searchParams.get('token'), password: PASSWORD });
     const ctx = await browser.newContext({ baseURL: process.env.E2E_WEB_URL ?? 'http://localhost:4181' });
+    await signIn(ctx, acc.body.token as string);
     const page = await ctx.newPage();
-    await page.addInitScript((t) => window.localStorage.setItem('agriconnect_token', t), acc.body.token as string);
     await page.goto('/dashboard');
     await expect(page.locator('.app-sidebar')).toBeVisible();
     await everyItemIsSelectedWhenOpened(page);

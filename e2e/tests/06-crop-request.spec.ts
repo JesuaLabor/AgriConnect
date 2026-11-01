@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test , signInAs } from '../helpers/fixtures';
 import type { Browser } from '@playwright/test';
 import { readState, storage } from '../helpers/state';
 
@@ -7,6 +7,7 @@ const cropName = `Kangkong ${letters(6)}`;
 
 async function asPlatformAdmin(browser: Browser) {
   const context = await browser.newContext({ storageState: storage('super') });
+  await signInAs(context, 'super');
   return { page: await context.newPage(), context };
 }
 

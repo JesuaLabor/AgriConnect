@@ -1,4 +1,6 @@
 import axios from 'axios';
+import type { AxiosError } from 'axios';
+import { Capacitor } from '@capacitor/core';
 import type { AuthResponse, MfaSetup, LoginPayload, RegisterPayload, UpdateProfilePayload, User } from '../types/auth';
 import type { CatalogCrop, CreateSupplyOrderPayload, MarketPriceRecord, PriceWatch, SupplyOrder, UpdatePaymentStatusPayload, WatchDirection } from '../types/app';
 
@@ -9,19 +11,41 @@ const API_URL =
   (typeof window !== 'undefined' ? '' : 'http://localhost:8080');
 console.log('[AgriConnect PWA] API Base URL:', API_URL);
 
+// The access token lives in memory only: not in localStorage, sessionStorage or IndexedDB (Dexie). The refresh token is an httpOnly
+// cookie in the browser; in the Android app (no cookie jar) it is kept in the device's Keystore-backed secure storage.
 let userToken: string | null = null;
-
-export const setToken = (token: string | null) => {
-  userToken = token;
-};
+const tokenListeners = new Set<(token: string | null) => void>();
 
 export const getToken = () => userToken;
+
+export function setToken(token: string | null): void {
+  userToken = token;
+  tokenListeners.forEach((fn) => fn(token));
+}
+
+/** Tells the app when the access token changes (a silent refresh) or is lost (the session ended). */
+export function onTokenChange(fn: (token: string | null) => void): () => void {
+  tokenListeners.add(fn);
+  return () => { tokenListeners.delete(fn); };
+}
+
+const native = Capacitor.isNativePlatform();
+const REFRESH_KEY = 'agriconnect_refresh';
+
+async function secureStore() {
+  return (await import('@aparajita/capacitor-secure-storage')).SecureStorage;
+}
+const saveRefresh = async (value: string) => { if (native) await (await secureStore()).set(REFRESH_KEY, value); };
+const loadRefresh = async (): Promise<string> => (native ? ((await (await secureStore()).get(REFRESH_KEY)) as string | null) ?? '' : '');
+const dropRefresh = async () => { if (native) await (await secureStore()).remove(REFRESH_KEY).catch(() => undefined); };
 
 export const apiClient = axios.create({
   baseURL: API_URL,
   timeout: 15000,
+  withCredentials: true, // the refresh cookie (the Android app sends this header instead and keeps the token itself)
   headers: {
     'Content-Type': 'application/json',
+    ...(native ? { 'X-Client-Type': 'native' } : {}),
   },
 });
 
@@ -32,27 +56,85 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+/** Takes the session out of a sign-in answer: the access token into memory, and (Android only) the refresh token into secure storage. */
+async function adopt(res: AuthResponse): Promise<AuthResponse> {
+  if (res.token) {
+    if (res.refreshToken) await saveRefresh(res.refreshToken);
+    setToken(res.token);
+  }
+  return res;
+}
+
+const CSRF_HEADER = { 'X-Requested-With': 'XMLHttpRequest' }; // the refresh and sign-out routes refuse requests without it
+let refreshing: Promise<AuthResponse> | null = null;
+
+/**
+ * Gets a new access token from the refresh token. One call is shared by every request that needs it, and across tabs a lock
+ * serialises the calls, so a tab never presents a refresh token another tab has just replaced.
+ */
+export function refreshSession(): Promise<AuthResponse> {
+  if (!refreshing) {
+    const run = async () => {
+      const body = native ? { refreshToken: await loadRefresh() } : undefined;
+      if (native && !body?.refreshToken) throw new Error('no session');
+      return (await apiClient.post<AuthResponse>('/api/auth/refresh', body, { headers: CSRF_HEADER })).data;
+    };
+    const locked = typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('agriconnect-refresh', run) : run();
+    refreshing = Promise.resolve(locked).then(adopt).finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+/** Ends the session on the server (the refresh token names it) and forgets the tokens. */
+export async function signOut(): Promise<void> {
+  try {
+    const body = native ? { refreshToken: await loadRefresh() } : undefined;
+    await apiClient.post('/api/auth/logout', body, { headers: CSRF_HEADER });
+  } catch {
+    /* offline or already ended: the tokens are forgotten either way */
+  }
+  await dropRefresh();
+  setToken(null);
+}
+
+// An expired access token (the server marks it with WWW-Authenticate: Bearer error="invalid_token") is replaced silently and the
+// request is repeated once. Other 401s (a wrong password, a wrong code) are real answers and are never retried.
+apiClient.interceptors.response.use(undefined, async (error: AxiosError) => {
+  const original = error.config as (typeof error.config & { _retried?: boolean }) | undefined;
+  const marked = String(error.response?.headers?.['www-authenticate'] ?? '').includes('invalid_token');
+  if (error.response?.status !== 401 || !marked || !original || original._retried || original.url?.includes('/api/auth/')) {
+    return Promise.reject(error);
+  }
+  original._retried = true;
+  try {
+    const session = await refreshSession();
+    original.headers.Authorization = `Bearer ${session.token}`;
+    return apiClient(original);
+  } catch {
+    setToken(null); // the session is over: AuthContext signs the person out (queued offline work stays for the next sign-in)
+    return Promise.reject(error);
+  }
+});
+
 export const api = {
+  /** Called once when the app opens: a valid refresh token signs the person back in, otherwise this rejects. */
+  refresh: refreshSession,
   register: async (payload: RegisterPayload): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>('/api/auth/register', payload);
-    setToken(res.data.token);
-    return res.data;
+    return adopt(res.data);
   },
   login: async (payload: LoginPayload): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>('/api/auth/login', payload);
-    if (res.data.token) setToken(res.data.token);
-    return res.data;
+    return adopt(res.data);
   },
   acceptInvite: async (token: string, password: string): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>('/api/auth/accept-invite', { token, password });
-    if (res.data.token) setToken(res.data.token);
-    return res.data;
+    return adopt(res.data);
   },
   // Two-step sign-in. The enrollment token is passed explicitly: before the first session there is no stored token.
   mfaVerify: async (challengeToken: string, code: { code?: string; recoveryCode?: string }): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>('/api/auth/mfa/verify', { challengeToken, ...code });
-    setToken(res.data.token);
-    return res.data;
+    return adopt(res.data);
   },
   mfaSetup: async (enrollmentToken: string): Promise<MfaSetup> => {
     const res = await apiClient.post<MfaSetup>('/api/auth/mfa/setup', undefined, { headers: { Authorization: `Bearer ${enrollmentToken}` } });
@@ -60,7 +142,7 @@ export const api = {
   },
   mfaEnable: async (code: string, enrollmentToken: string): Promise<{ recoveryCodes: string[]; session?: AuthResponse }> => {
     const res = await apiClient.post('/api/auth/mfa/enable', { code }, { headers: { Authorization: `Bearer ${enrollmentToken}` } });
-    if (res.data.session?.token) setToken(res.data.session.token);
+    if (res.data.session) await adopt(res.data.session);
     return res.data;
   },
   getProfile: async (): Promise<User> => {

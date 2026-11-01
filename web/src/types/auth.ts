@@ -51,6 +51,7 @@ export interface AuthResponse {
   enrollmentToken?: string;
 }
 
+export interface SessionInfo { id: string; device: string; ip?: string; createdAt: string; lastUsedAt: string; current: boolean }
 export interface MfaSetup { secret: string; otpauthUrl: string; qrCode: string }
 export interface MfaStatus { enabled: boolean; required: boolean; recoveryCodesLeft: number }
 

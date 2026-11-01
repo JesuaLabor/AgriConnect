@@ -37,7 +37,7 @@ test('a farmer with two-step sign-in answers a code on the phone', async ({ page
   await sheet.getByLabel('Authentication code').fill(freshCode(farmerSecret, farmerStep).code);
   await sheet.getByRole('button', { name: 'Verify and sign in' }).click();
   await expect(page).toHaveURL(/\/dashboard/);
-  expect(await page.evaluate(() => localStorage.getItem('agriconnect_token'))).toBeTruthy();
+  expect(await page.evaluate(() => localStorage.getItem('agriconnect_token'))).toBeNull(); // the session is in memory and the cookie, never in storage
 });
 
 test('staff whose role requires it set it up on the phone', async ({ page }) => {

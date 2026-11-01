@@ -8,7 +8,7 @@ import { nextStep } from '../components/auth/twoStep';
 import type { TwoStep } from '../components/auth/twoStep';
 
 export const LoginScreen: React.FC = () => {
-  const { login, startSession } = useAuth();
+  const { login, startSession, endedReason } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,6 +50,7 @@ export const LoginScreen: React.FC = () => {
         <div className="auth-card-title">Welcome back</div>
         <div className="auth-card-subtitle">Sign in to your account</div>
 
+        {endedReason && !error && <div className="error-box" role="status">{endedReason}</div>}
         {error && <div className="error-box">{error}</div>}
 
         <div className="field">

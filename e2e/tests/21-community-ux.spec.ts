@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test , signIn } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { call, PASSWORD } from '../helpers/api';
 import { readState, storage } from '../helpers/state';
@@ -167,8 +167,8 @@ test.describe('someone else\'s profile', () => {
 test.describe('a new member', () => {
   test('sees a Finish your profile card that follows their progress', async ({ browser }) => {
     const ctx = await browser.newContext({ baseURL: process.env.E2E_WEB_URL ?? 'http://localhost:4181' });
+    await signIn(ctx, freshToken);
     const page = await ctx.newPage();
-    await page.addInitScript((t) => window.localStorage.setItem('agriconnect_token', t), freshToken);
     await page.goto('/community/profile');
     const card = page.getByRole('region', { name: 'Finish your profile' });
     await expect(card).toContainText('0 of 3 done');

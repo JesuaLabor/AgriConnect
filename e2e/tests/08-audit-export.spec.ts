@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/fixtures';
 import { readFileSync } from 'node:fs';
 import { call } from '../helpers/api';
 import { readState, storage } from '../helpers/state';

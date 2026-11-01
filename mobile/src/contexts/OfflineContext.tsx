@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { db, type OfflineQueueItem } from '../db/db';
 import { api } from '../api';
+import { SIGNED_IN_EVENT } from './AuthContext';
 
 interface OfflineContextType {
   isOnline: boolean;
@@ -18,6 +19,7 @@ export const OfflineProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [syncing, setSyncing] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const syncingRef = useRef(false); // one send at a time, whatever triggers it (coming online, opening the app, signing in)
 
   // Update pending queue count
   const refreshPendingCount = useCallback(async () => {
@@ -37,7 +39,8 @@ export const OfflineProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Perform background synchronization of queued items
   const triggerSync = useCallback(async () => {
-    if (!navigator.onLine || syncing) return;
+    if (!navigator.onLine || syncingRef.current) return;
+    syncingRef.current = true;
     try {
       const queue = await db.offlineQueue.orderBy('id').toArray();
       if (queue.length === 0) return;
@@ -78,9 +81,17 @@ export const OfflineProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } catch (e) {
       console.error('Error during triggerSync:', e);
     } finally {
+      syncingRef.current = false;
       setSyncing(false);
     }
-  }, [syncing, refreshPendingCount]);
+  }, [refreshPendingCount]);
+
+  // A person signing in sends the offline work they left queued when their session ended.
+  useEffect(() => {
+    const onSignedIn = () => { void refreshPendingCount().then(triggerSync); };
+    window.addEventListener(SIGNED_IN_EVENT, onSignedIn);
+    return () => window.removeEventListener(SIGNED_IN_EVENT, onSignedIn);
+  }, [triggerSync, refreshPendingCount]);
 
   // Listen to network status changes
   useEffect(() => {

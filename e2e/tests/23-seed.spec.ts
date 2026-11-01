@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/fixtures';
 import { API, call } from '../helpers/api';
 import { readState } from '../helpers/state';
 

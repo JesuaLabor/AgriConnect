@@ -25,6 +25,8 @@ export interface User {
 export interface AuthResponse {
   token: string;
   user: User;
+  /** Only the Android app receives this (the browser gets it as an httpOnly cookie). */
+  refreshToken?: string;
   /** Two-step sign-in: the password was right but there is no session yet (token is empty). */
   mfaRequired?: boolean;
   challengeToken?: string;

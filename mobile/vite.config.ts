@@ -45,15 +45,9 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
-          {
-            urlPattern: /\/api\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 5 },
-              networkTimeoutSeconds: 10,
-            },
-          },
+          // No runtime cache for /api/: authenticated answers (personal data) must not sit in Cache Storage where the next person
+          // on a shared phone could read them. Offline reading is done on purpose, by the Dexie caches in src/db, which are
+          // erased on sign-out.
         ],
       },
     }),

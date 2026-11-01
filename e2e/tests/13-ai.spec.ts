@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
-import { API, call, FAKE_KEY } from '../helpers/api';
-import { readState, storage } from '../helpers/state';
+import { expect, test } from '../helpers/fixtures';
+import { API, call, FAKE_KEY, finishSignIn, PASSWORD } from '../helpers/api';
+import { readState, replaceSession, storage } from '../helpers/state';
 
 // The AI assistant against a fake provider (e2e/fake-ai.mjs, started by run-stack.mjs): the connection, who may use it, the
 // streamed answer, tenant-scoped lookups, the Platform Admin's switch and the privacy of conversations.
@@ -194,6 +194,13 @@ test('staff use it only when the admin allows it, and only with the lookups thei
   const viewer = staff.find((u) => u.email.toLowerCase() === s.emails.viewerA.toLowerCase())!;
   const granted = await call('PUT', `/tenant/staff/${viewer.id}`, { permissions: ['audit.view', 'ai.use'] }, s.tokens.adminA);
   expect(granted.status).toBe(200);
+
+  // A change of permissions ends the person's sessions, and ai.use makes two-step sign-in mandatory: sign in again, through the real
+  // flow, and keep the new session as this account's prepared one for the specs that follow.
+  expect((await call('GET', '/ai/status', undefined, s.tokens.viewerA)).status).toBe(401);
+  const again = await finishSignIn(await call('POST', '/auth/login', { email: s.emails.viewerA, password: PASSWORD }));
+  replaceSession('viewerA', again.token, again.secret);
+  s.tokens.viewerA = again.token;
 
   expect((await call('GET', '/ai/status', undefined, s.tokens.viewerA)).body).toMatchObject({ available: true });
   const r = await chat(s.tokens.viewerA, 'hello');

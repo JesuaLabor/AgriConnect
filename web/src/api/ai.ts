@@ -1,4 +1,4 @@
-import { apiClient } from './index';
+import { apiClient, getAccessToken, refreshSession } from './index';
 import type {
   AiActionResult, AiConversation, AiMessage, AiPlatformState, AiSettings, AiSettingsPayload, AiStatus, AiStreamEvent, AiTestResult, AiUsage,
 } from '../types/ai';
@@ -52,14 +52,17 @@ export async function streamChat(
   onEvent: (e: AiStreamEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const token = localStorage.getItem('agriconnect_token');
   const base = apiClient.defaults.baseURL ?? '';
-  const res = await fetch(`${base}/api/ai/chat`, {
+  const open = (token: string | null) => fetch(`${base}/api/ai/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
     signal,
   });
+  let res = await open(getAccessToken());
+  if (res.status === 401 && (res.headers.get('www-authenticate') ?? '').includes('invalid_token')) {
+    res = await open((await refreshSession()).token); // the access token expired while the assistant drawer was open
+  }
   if (!res.ok || !res.body) {
     let message = 'The assistant could not answer.';
     try {

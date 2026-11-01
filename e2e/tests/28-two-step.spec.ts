@@ -43,7 +43,7 @@ test('an invited approver sets a password, then must set up two-step sign-in', a
   expect(recoveryCodes).toHaveLength(10);
   await codes.getByRole('button', { name: /I saved them/ }).click();
   await expect(page).toHaveURL(/\/dashboard/);
-  expect(await page.evaluate(() => localStorage.getItem('agriconnect_token'))).toBeTruthy();
+  expect(await page.evaluate(() => localStorage.getItem('agriconnect_token'))).toBeNull(); // the session is in memory and the cookie, never in storage
 });
 
 test('signing in needs the password and then a code; a used code is refused', async ({ page }) => {

@@ -50,6 +50,7 @@ export const db = new Dexie('AgriConnectDB') as Dexie & {
   financialCache: EntityTable<CachedFinancialEntry, 'id'>;
   produceCache: EntityTable<CachedProduceListing, 'id'>;
   pricesCache: EntityTable<CachedPriceRecord, 'id'>;
+  meta: EntityTable<{ key: string; value: string }, 'key'>;
 };
 
 db.version(1).stores({
@@ -58,3 +59,7 @@ db.version(1).stores({
   produceCache: 'id, category, cropName, pendingSync',
   pricesCache: 'id, commodity, region',
 });
+
+// v2: a small key-value table; it remembers whose data the offline tables hold, so one person's offline data is never shown or
+// sent as another's on a shared phone.
+db.version(2).stores({ meta: 'key' });
