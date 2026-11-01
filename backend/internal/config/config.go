@@ -66,6 +66,10 @@ type Config struct {
 
 	// BcryptCost is the cost of new password hashes (10 to 15); older hashes are upgraded at sign-in.
 	BcryptCost int
+	// Failed sign-ins allowed per account and per client address in one window (minutes). TrustedProxies lists the proxies
+	// whose forwarded client address is believed (comma-separated addresses or CIDR ranges); empty = the connecting address.
+	LoginMaxAccount, LoginMaxIP, LoginWindowMinutes int
+	TrustedProxies                                  string
 	// HIBPEnabled turns the breached-password check on (Pwned Passwords range API, k-anonymity; fails open).
 	HIBPEnabled bool
 
@@ -111,6 +115,10 @@ func Load() *Config {
 		AIRetentionDays:        getEnvInt("AI_CONVERSATION_RETENTION_DAYS", 90),
 		AIAllowPrivateURLs:     getEnv("AI_ALLOW_PRIVATE_URLS", "") == "true",
 		BcryptCost:             getEnvInt("BCRYPT_COST", 12),
+		LoginMaxAccount:        getEnvInt("LOGIN_MAX_FAILURES_ACCOUNT", 5),
+		LoginMaxIP:             getEnvInt("LOGIN_MAX_FAILURES_IP", 20),
+		LoginWindowMinutes:     getEnvInt("LOGIN_WINDOW_MINUTES", 15),
+		TrustedProxies:         getEnv("TRUSTED_PROXIES", ""),
 		HIBPEnabled:            getEnv("HIBP_ENABLED", "true") != "false",
 		SeedAdminEmail:         getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword:      getEnv("SEED_ADMIN_PASSWORD", ""),

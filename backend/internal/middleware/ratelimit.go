@@ -7,7 +7,7 @@ import (
 )
 
 // RateLimit allows at most n requests per window for each client IP (fixed window).
-// shortcut: in-memory and per-process, and the IP comes from RealIP (spoofable without a trusted proxy); use a shared store if the API scales out.
+// shortcut: in-memory and per-process, and the IP comes from ClientIP (forwarded headers only from TRUSTED_PROXIES); use a shared store if the API scales out.
 func RateLimit(n int, window time.Duration) func(http.Handler) http.Handler {
 	type bucket struct {
 		count int
@@ -20,10 +20,7 @@ func RateLimit(n int, window time.Duration) func(http.Handler) http.Handler {
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip := r.RemoteAddr
-			if i := lastColon(ip); i > 0 {
-				ip = ip[:i]
-			}
+			ip := hostOf(r.RemoteAddr)
 			now := time.Now()
 
 			mu.Lock()
@@ -53,15 +50,6 @@ func RateLimit(n int, window time.Duration) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
-}
-
-func lastColon(s string) int {
-	for i := len(s) - 1; i >= 0; i-- {
-		if s[i] == ':' {
-			return i
-		}
-	}
-	return -1
 }
 
 // SecurityHeaders sets baseline hardening headers on every response.

@@ -15,7 +15,7 @@ import (
 // http.Flusher, which the AI chat's server-sent events need.
 func globalMiddleware(corsOrigins string) []func(http.Handler) http.Handler {
 	return []func(http.Handler) http.Handler{
-		chimiddleware.Logger, chimiddleware.Recoverer, chimiddleware.RequestID, chimiddleware.RealIP,
+		chimiddleware.Logger, chimiddleware.Recoverer, chimiddleware.RequestID, middleware.ClientIP,
 		middleware.AuditMeta, middleware.SecurityHeaders, middleware.CORS(corsOrigins),
 	}
 }

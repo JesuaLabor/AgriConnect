@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -62,6 +63,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := h.authService.Login(r.Context(), req)
 	if err != nil {
+		var tooMany service.ErrTooManyAttempts
+		if errors.As(err, &tooMany) {
+			w.Header().Set("Retry-After", strconv.Itoa(int(tooMany.RetryAfter.Seconds())+1))
+			writeError(w, http.StatusTooManyRequests, err.Error())
+			return
+		}
 		status := http.StatusInternalServerError
 		switch err.Error() {
 		case "email and password are required":

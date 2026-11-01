@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"net"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -9,13 +8,10 @@ import (
 )
 
 // AuditMeta stores the client IP, user agent and request ID in the context for the audit trail.
-// Register it after chi's RequestID and RealIP middleware.
+// Register it after chi's RequestID and ClientIP.
 func AuditMeta(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			ip = r.RemoteAddr // RealIP may leave a bare address, v4 or v6
-		}
+		ip := hostOf(r.RemoteAddr) // ClientIP leaves a bare address, v4 or v6
 		ctx := models.WithAuditMeta(r.Context(), models.AuditMeta{
 			IP:        ip,
 			UserAgent: r.UserAgent(),

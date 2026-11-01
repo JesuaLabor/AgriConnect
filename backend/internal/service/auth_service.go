@@ -29,6 +29,69 @@ type AuthService struct {
 	audit          *AuditService
 	tenants        *repository.TenantRepository // optional; set with SetTenantRepo
 	policy         PasswordPolicy               // set with SetPasswordPolicy
+	attempts       *repository.LoginAttemptRepository
+	limits         LoginLimits
+}
+
+// LoginLimits are the failed sign-ins allowed in one Window, per account (e-mail) and per client address.
+type LoginLimits struct {
+	Account, IP int
+	Window      time.Duration
+}
+
+// ErrTooManyAttempts is returned while a key is over its limit; RetryAfter says how long to wait.
+type ErrTooManyAttempts struct{ RetryAfter time.Duration }
+
+func (ErrTooManyAttempts) Error() string {
+	return "Too many failed sign-in attempts. Please wait a while and try again."
+}
+
+// SetLoginAttempts enables failed-sign-in counting and lockout.
+func (s *AuthService) SetLoginAttempts(r *repository.LoginAttemptRepository, l LoginLimits) {
+	s.attempts, s.limits = r, l
+}
+
+func attemptKeys(ctx context.Context, email string) (account, ip string) {
+	account = "acct:" + strings.ToLower(strings.TrimSpace(email))
+	if len(account) > 260 {
+		account = account[:260]
+	}
+	return account, "ip:" + models.AuditMetaFrom(ctx).IP
+}
+
+// checkAttempts refuses a sign-in while the account or the address is over its limit. It runs before any password work, and
+// it is keyed on the e-mail whether or not the account exists, so an unknown e-mail locks exactly like a real one.
+func (s *AuthService) checkAttempts(ctx context.Context, email string) error {
+	if s.attempts == nil {
+		return nil
+	}
+	now := time.Now()
+	acct, ip := attemptKeys(ctx, email)
+	for _, k := range []struct {
+		key   string
+		limit int
+	}{{acct, s.limits.Account}, {ip, s.limits.IP}} {
+		n, end, err := s.attempts.Count(ctx, k.key, s.limits.Window, now)
+		if err != nil {
+			return err
+		}
+		if n >= k.limit {
+			return ErrTooManyAttempts{RetryAfter: end.Sub(now)}
+		}
+	}
+	return nil
+}
+
+func (s *AuthService) recordFailure(ctx context.Context, email string) {
+	if s.attempts == nil {
+		return
+	}
+	acct, ip := attemptKeys(ctx, email)
+	for _, k := range []string{acct, ip} {
+		if _, err := s.attempts.Fail(ctx, k, s.limits.Window, time.Now()); err != nil {
+			log.Printf("⚠️  %v", err)
+		}
+	}
 }
 
 // NewAuthService creates a new AuthService.
@@ -222,20 +285,30 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 		return nil, errors.New("email and password are required")
 	}
 
+	if err := s.checkAttempts(ctx, req.Email); err != nil {
+		return nil, err
+	}
+
 	user, err := s.repo.FindByEmail(ctx, req.Email)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
 			burnPassword(req.Password)
+			s.recordFailure(ctx, req.Email)
 			return nil, errors.New("invalid email or password")
 		}
 		return nil, err
 	}
 
 	if !CheckPassword(req.Password, user.Password) {
+		s.recordFailure(ctx, req.Email)
 		s.logAuth(ctx, user, models.AuditLoginFailed, models.AuditOutcomeFailed, "invalid password")
 		return nil, errors.New("invalid email or password")
 	}
 
+	if s.attempts != nil {
+		acct, _ := attemptKeys(ctx, req.Email)
+		_ = s.attempts.Clear(ctx, acct, s.limits.Window, time.Now())
+	}
 	if needsRehash(user.Password) {
 		if h, err := HashPassword(req.Password); err == nil {
 			if err := s.repo.Update(ctx, user.ID, map[string]interface{}{"password": h}); err != nil {

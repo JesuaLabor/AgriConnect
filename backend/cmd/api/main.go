@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/agriconnect/backend/internal/config"
 	"github.com/agriconnect/backend/internal/database"
@@ -30,6 +31,13 @@ func main() {
 	cfg := config.Load()
 	if len(cfg.JWTSecret) < 32 {
 		log.Fatal("❌ JWT_SECRET must be set to a random string of at least 32 characters")
+	}
+
+	if err := middleware.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Fatal("❌ TRUSTED_PROXIES: ", err)
+	}
+	if cfg.TrustedProxies == "" {
+		log.Println("ℹ️  TRUSTED_PROXIES is not set: the connecting address is used as the client address. Behind a proxy or Cloudflare every user would share one address (and one sign-in limit): set it")
 	}
 
 	// Connect to MongoDB
@@ -86,6 +94,9 @@ func main() {
 		policy.Breaches = service.NewHIBPChecker()
 	}
 	authService.SetPasswordPolicy(policy)
+	authService.SetLoginAttempts(repository.NewLoginAttemptRepository(db), service.LoginLimits{
+		Account: max(cfg.LoginMaxAccount, 1), IP: max(cfg.LoginMaxIP, 1), Window: time.Duration(max(cfg.LoginWindowMinutes, 1)) * time.Minute,
+	})
 	userService := service.NewUserService(userRepo, storageSvc, auditService)
 	userService.SetRelations(produceRepo, supplyRepo)
 	userService.SetTenantRepo(tenantRepo)
