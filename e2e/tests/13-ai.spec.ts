@@ -159,7 +159,7 @@ test('lookups return this municipality\'s own figures, never another\'s, and no 
   const register = async (label: string, barangayCode: string, n: number) => {
     for (let i = 0; i < n; i++) {
       const res = await call('POST', '/auth/register', {
-        email: `ai.${label}${i}.${s.run}@e2e.test`, password: 'e2e-Password-1', role: 'farmer', firstName: `Secretname${label}${i}`, lastName: 'Zzyzx',
+        email: `ai.${label}${i}.${s.run}@e2e.test`, password: 'Sunrise-Harvest-2026', role: 'farmer', firstName: `Secretname${label}${i}`, lastName: 'Zzyzx',
         locationCode: barangayCode, phone: `0917555010${i}`,
       });
       expect(res.status).toBe(201);

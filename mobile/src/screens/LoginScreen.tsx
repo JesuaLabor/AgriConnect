@@ -3,14 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
+import { TwoStepSheet } from '../components/auth/TwoStepSheet';
+import { nextStep } from '../components/auth/twoStep';
+import type { TwoStep } from '../components/auth/twoStep';
 
 export const LoginScreen: React.FC = () => {
-  const { login } = useAuth();
+  const { login, startSession } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<TwoStep | null>(null); // the second sign-in step, when the account needs one
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -18,7 +22,8 @@ export const LoginScreen: React.FC = () => {
     setError('');
     setLoading(true);
     try {
-      await login({ email, password });
+      const next = nextStep(await login({ email, password }));
+      if (next) setStep(next);
     } catch (err: unknown) {
       const e = err as { code?: string; message?: string; response?: { data?: { error?: string } } };
       if (e.code === 'ECONNABORTED' || e.message === 'Network Error' || !e.response) {
@@ -86,6 +91,8 @@ export const LoginScreen: React.FC = () => {
           </span>
         </div>
       </form>
+
+      {step && <TwoStepSheet step={step} onClose={() => setStep(null)} onSession={(res) => { startSession(res); navigate('/dashboard', { replace: true }); }} />}
 
       <div className="auth-footer">AgriConnect · Department of Agriculture Partnership</div>
     </div>

@@ -11,6 +11,10 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 )
 
+// AuthRatePerMinute is how many requests one client address may make a minute to the public sign-in routes (register, login,
+// reset, accept-invite, two-step verify). Failed sign-ins are limited separately and more strictly (login_attempts). Set by main from AUTH_RATE_LIMIT_PER_MIN.
+var AuthRatePerMinute = 20
+
 // globalMiddleware is the chain every request goes through. It is a function so a test can prove that none of it hides
 // http.Flusher, which the AI chat's server-sent events need.
 func globalMiddleware(corsOrigins string) []func(http.Handler) http.Handler {
@@ -64,12 +68,22 @@ func New(
 
 	// Public auth routes
 	r.Route("/api/auth", func(r chi.Router) {
-		r.Use(middleware.RateLimit(20, time.Minute))
+		r.Use(middleware.RateLimit(AuthRatePerMinute, time.Minute))
 		r.Post("/register", authHandler.Register)
 		r.Post("/login", authHandler.Login)
 		r.Post("/forgot-password", authHandler.ForgotPassword)
 		r.Post("/reset-password", authHandler.ResetPassword)
 		r.Post("/accept-invite", authHandler.AcceptInvite)
+		r.Post("/mfa/verify", authHandler.MFAVerify) // the challenge token in the body is the credential
+
+		// Two-step sign-in set-up: an enrollment-only token (before the first session) or a normal session.
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.EnrollOrJWT(jwtSecret))
+			r.Get("/mfa/status", authHandler.MFAStatus)
+			r.Post("/mfa/setup", authHandler.MFASetup)
+			r.Post("/mfa/enable", authHandler.MFAEnable)
+			r.Post("/mfa/disable", authHandler.MFADisable)
+		})
 	})
 
 	// Platform Admin: subscribing municipalities and cities (tenants) and their first admins.

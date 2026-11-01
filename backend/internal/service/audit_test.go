@@ -34,6 +34,7 @@ type auditEnv struct {
 	tenants          *repository.TenantRepository
 	tenantA, tenantB *models.Tenant
 
+	mfaSecrets                               map[string]string // TOTP secrets of accounts enrolled by mfaLogin
 	super, staffA, staffA2, staffB, noRegion *models.User
 	farmerA, farmerB                         *models.User
 }
@@ -56,6 +57,7 @@ func newAuditEnv(t *testing.T) *auditEnv {
 	e.crops = NewCropService(cropRepo, priceRepo, repository.NewCropRequestRepository(db), e.users, e.tenants, repository.NewNotificationRepository(db), e.audit)
 	tokens := repository.NewResetTokenRepository(db)
 	e.auth = NewAuthService(e.users, tokens, nil, "test-secret-test-secret-test-secret", 1, "http://x", e.audit)
+	e.auth.SetMFA(testRing(t))
 	e.auth.SetTenantRepo(e.tenants)
 	e.usrs = NewUserService(e.users, nil, e.audit)
 	e.usrs.SetTenantRepo(e.tenants)
@@ -499,7 +501,7 @@ func TestPriceAudit(t *testing.T) {
 func TestAuthAudit(t *testing.T) {
 	e := newAuditEnv(t)
 	login := func(email, pw string) error {
-		_, err := e.auth.Login(e.ctx, models.LoginRequest{Email: email, Password: pw})
+		_, err := e.mfaLogin(email, pw)
 		return err
 	}
 

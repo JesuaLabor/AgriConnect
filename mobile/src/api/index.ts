@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { AuthResponse, LoginPayload, RegisterPayload, UpdateProfilePayload, User } from '../types/auth';
+import type { AuthResponse, MfaSetup, LoginPayload, RegisterPayload, UpdateProfilePayload, User } from '../types/auth';
 import type { CatalogCrop, CreateSupplyOrderPayload, MarketPriceRecord, PriceWatch, SupplyOrder, UpdatePaymentStatusPayload, WatchDirection } from '../types/app';
 
 // API_URL is set via VITE_API_URL env variable (written to .env by launch script).
@@ -26,8 +26,8 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  if (userToken) {
-    config.headers.Authorization = `Bearer ${userToken}`;
+  if (userToken && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${userToken}`; // an explicit header (the enrollment token) wins
   }
   return config;
 });
@@ -40,12 +40,27 @@ export const api = {
   },
   login: async (payload: LoginPayload): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>('/api/auth/login', payload);
-    setToken(res.data.token);
+    if (res.data.token) setToken(res.data.token);
     return res.data;
   },
   acceptInvite: async (token: string, password: string): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>('/api/auth/accept-invite', { token, password });
+    if (res.data.token) setToken(res.data.token);
+    return res.data;
+  },
+  // Two-step sign-in. The enrollment token is passed explicitly: before the first session there is no stored token.
+  mfaVerify: async (challengeToken: string, code: { code?: string; recoveryCode?: string }): Promise<AuthResponse> => {
+    const res = await apiClient.post<AuthResponse>('/api/auth/mfa/verify', { challengeToken, ...code });
     setToken(res.data.token);
+    return res.data;
+  },
+  mfaSetup: async (enrollmentToken: string): Promise<MfaSetup> => {
+    const res = await apiClient.post<MfaSetup>('/api/auth/mfa/setup', undefined, { headers: { Authorization: `Bearer ${enrollmentToken}` } });
+    return res.data;
+  },
+  mfaEnable: async (code: string, enrollmentToken: string): Promise<{ recoveryCodes: string[]; session?: AuthResponse }> => {
+    const res = await apiClient.post('/api/auth/mfa/enable', { code }, { headers: { Authorization: `Bearer ${enrollmentToken}` } });
+    if (res.data.session?.token) setToken(res.data.session.token);
     return res.data;
   },
   getProfile: async (): Promise<User> => {

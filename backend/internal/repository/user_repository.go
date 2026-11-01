@@ -243,3 +243,57 @@ func (r *UserRepository) SetAIConsent(ctx context.Context, id bson.ObjectID, c *
 	}
 	return nil
 }
+
+// SetMFAPending stores a TOTP secret the person has been shown but has not confirmed yet (replacing an earlier one).
+func (r *UserRepository) SetMFAPending(ctx context.Context, id bson.ObjectID, v models.SealedValue) error {
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "mfa.enabled": bson.M{"$ne": true}}, bson.M{"$set": bson.M{"mfa.pending": v, "mfa.enabled": false, "mfa.last_step": int64(0)}})
+	if err != nil {
+		return fmt.Errorf("store pending mfa secret: %w", err)
+	}
+	if res.MatchedCount == 0 {
+		return ErrMFAAlreadyOn
+	}
+	return nil
+}
+
+// ErrMFAAlreadyOn is returned when MFA is already enabled for the account.
+var ErrMFAAlreadyOn = errors.New("two-step sign-in is already on")
+
+// EnableMFA turns MFA on in one conditional update: the pending secret becomes the active one, the confirming code's step is
+// recorded (so that very code cannot be used again), and the hashed recovery codes are stored. false = it was already on or
+// nothing was pending.
+func (r *UserRepository) EnableMFA(ctx context.Context, id bson.ObjectID, pending models.SealedValue, step int64, recovery []string) (bool, error) {
+	now := time.Now()
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "mfa.enabled": false, "mfa.pending.ct": pending.Ciphertext},
+		bson.M{"$set": bson.M{"mfa.enabled": true, "mfa.secret": pending, "mfa.last_step": step, "mfa.recovery": recovery, "mfa.enabled_at": now, "updated_at": now}, "$unset": bson.M{"mfa.pending": ""}})
+	if err != nil {
+		return false, fmt.Errorf("enable mfa: %w", err)
+	}
+	return res.ModifiedCount == 1, nil
+}
+
+// AdvanceTOTPStep records step as used if it is later than the last one; false means the code was already used.
+func (r *UserRepository) AdvanceTOTPStep(ctx context.Context, id bson.ObjectID, step int64) (bool, error) {
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "mfa.enabled": true, "mfa.last_step": bson.M{"$lt": step}}, bson.M{"$set": bson.M{"mfa.last_step": step}})
+	if err != nil {
+		return false, fmt.Errorf("record totp step: %w", err)
+	}
+	return res.ModifiedCount == 1, nil
+}
+
+// SpendRecoveryCode removes one recovery code (by hash) atomically; false means there was no such unused code.
+func (r *UserRepository) SpendRecoveryCode(ctx context.Context, id bson.ObjectID, hash string) (bool, error) {
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "mfa.enabled": true, "mfa.recovery": hash}, bson.M{"$pull": bson.M{"mfa.recovery": hash}})
+	if err != nil {
+		return false, fmt.Errorf("spend recovery code: %w", err)
+	}
+	return res.ModifiedCount == 1, nil
+}
+
+// DisableMFA removes the person's MFA set-up.
+func (r *UserRepository) DisableMFA(ctx context.Context, id bson.ObjectID) error {
+	if _, err := r.coll.UpdateByID(ctx, id, bson.M{"$unset": bson.M{"mfa": ""}, "$set": bson.M{"updated_at": time.Now()}}); err != nil {
+		return fmt.Errorf("disable mfa: %w", err)
+	}
+	return nil
+}

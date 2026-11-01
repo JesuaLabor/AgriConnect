@@ -25,7 +25,14 @@ export interface User {
 export interface AuthResponse {
   token: string;
   user: User;
+  /** Two-step sign-in: the password was right but there is no session yet (token is empty). */
+  mfaRequired?: boolean;
+  challengeToken?: string;
+  enrollmentRequired?: boolean;
+  enrollmentToken?: string;
 }
+
+export interface MfaSetup { secret: string; otpauthUrl: string; qrCode: string }
 
 export interface RegisterPayload {
   email: string;

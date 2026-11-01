@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/service"
 )
 
@@ -157,6 +159,103 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{
 		"message": "Your password has been reset successfully. You can now sign in with your new password.",
 	})
+}
+
+// mfaError answers the errors of the two-step routes.
+func mfaError(w http.ResponseWriter, err error) {
+	var tooMany service.ErrTooManyAttempts
+	switch {
+	case errors.As(err, &tooMany):
+		w.Header().Set("Retry-After", strconv.Itoa(int(tooMany.RetryAfter.Seconds())+1))
+		writeError(w, http.StatusTooManyRequests, err.Error())
+	case errors.Is(err, service.ErrMFAInvalid):
+		writeError(w, http.StatusUnauthorized, err.Error())
+	case errors.Is(err, service.ErrMFARequired):
+		writeError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, service.ErrMFAUnavailable):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+	case errors.Is(err, repository.ErrMFAAlreadyOn):
+		writeError(w, http.StatusConflict, err.Error())
+	case strings.HasPrefix(err.Error(), "your sign-in expired"), err.Error() == "invalid or expired token", err.Error() == "current password is incorrect":
+		writeError(w, http.StatusUnauthorized, err.Error())
+	default:
+		writeError(w, http.StatusBadRequest, err.Error())
+	}
+}
+
+// MFAVerify handles POST /api/auth/mfa/verify: the second sign-in step.
+func (h *AuthHandler) MFAVerify(w http.ResponseWriter, r *http.Request) {
+	var req models.MFAVerifyRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	resp, err := h.authService.MFAVerify(r.Context(), req)
+	if err != nil {
+		mfaError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// MFASetup handles POST /api/auth/mfa/setup.
+func (h *AuthHandler) MFASetup(w http.ResponseWriter, r *http.Request) {
+	out, err := h.authService.MFASetup(r.Context(), middleware.GetUserID(r.Context()))
+	if err != nil {
+		mfaError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// MFAEnable handles POST /api/auth/mfa/enable. When the caller had only an enrollment token, the answer also carries the new session.
+func (h *AuthHandler) MFAEnable(w http.ResponseWriter, r *http.Request) {
+	var req models.MFACodeRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	codes, user, err := h.authService.MFAEnable(r.Context(), middleware.GetUserID(r.Context()), req.Code)
+	if err != nil {
+		mfaError(w, err)
+		return
+	}
+	out := models.MFAEnableResponse{RecoveryCodes: codes}
+	if middleware.IsEnrollment(r.Context()) {
+		if out.Session, err = h.authService.CompleteEnrollment(r.Context(), user); err != nil {
+			mfaError(w, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// MFADisable handles POST /api/auth/mfa/disable (a normal session only).
+func (h *AuthHandler) MFADisable(w http.ResponseWriter, r *http.Request) {
+	if middleware.IsEnrollment(r.Context()) {
+		writeError(w, http.StatusForbidden, "sign in first")
+		return
+	}
+	var req models.MFACodeRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := h.authService.MFADisable(r.Context(), middleware.GetUserID(r.Context()), req); err != nil {
+		mfaError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "two-step sign-in turned off"})
+}
+
+// MFAStatus handles GET /api/auth/mfa/status.
+func (h *AuthHandler) MFAStatus(w http.ResponseWriter, r *http.Request) {
+	st, err := h.authService.MFAStatus(r.Context(), middleware.GetUserID(r.Context()))
+	if err != nil {
+		mfaError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
 }
 
 // writeJSON sends a JSON response with the given status code.

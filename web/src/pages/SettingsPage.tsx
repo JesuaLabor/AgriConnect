@@ -5,6 +5,7 @@ import { useToast } from '../contexts/ToastContext';
 import { api } from '../api';
 import { Icon } from '../components/Icon';
 import { AiSettingsSection } from '../components/ai/AiSettingsSection';
+import { TwoStepSettings } from '../components/auth/TwoStepSettings';
 
 export const SettingsPage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -147,6 +148,8 @@ export const SettingsPage: React.FC = () => {
               </p>
             </div>
           </div>
+
+          <TwoStepSettings />
 
           {/* ─── Change Password Form ─── */}
           <div

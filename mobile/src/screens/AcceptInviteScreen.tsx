@@ -3,6 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { Spinner } from '../components/Spinner';
+import { TwoStepSheet } from '../components/auth/TwoStepSheet';
+import { nextStep } from '../components/auth/twoStep';
+import type { TwoStep } from '../components/auth/twoStep';
 
 /** Where an invited farmer, buyer or supplier chooses their own password. */
 export const AcceptInviteScreen: React.FC = () => {
@@ -14,6 +17,7 @@ export const AcceptInviteScreen: React.FC = () => {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<TwoStep | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,6 +27,8 @@ export const AcceptInviteScreen: React.FC = () => {
     setLoading(true);
     try {
       const res = await api.acceptInvite(token, password);
+      const next = nextStep(res);
+      if (next) { setStep(next); return; }
       startSession(res);
       navigate('/dashboard', { replace: true });
     } catch (err: unknown) {
@@ -65,6 +71,8 @@ export const AcceptInviteScreen: React.FC = () => {
           <span className="link-accent" onClick={() => navigate('/login')}>Sign in</span>
         </div>
       </form>
+
+      {step && <TwoStepSheet step={step} onClose={() => setStep(null)} onSession={(res) => { startSession(res); navigate('/dashboard', { replace: true }); }} />}
     </div>
   );
 };

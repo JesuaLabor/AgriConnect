@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { API, call, MOBILE, PASSWORD, place, WEB } from './helpers/api';
+import { acceptInviteLink, API, call, finishSignIn, MOBILE, place, WEB } from './helpers/api';
 import type { Role, State } from './helpers/api';
 import { AUTH_DIR, statePath } from './helpers/state';
 
@@ -7,11 +7,12 @@ import { AUTH_DIR, statePath } from './helpers/state';
 // browser state per role. Sign-in goes through the API once per role (the auth routes are rate limited), so only the
 // login tests use the login form.
 
-async function acceptInvite(inviteLink: string): Promise<string> {
-  const token = new URL(inviteLink).searchParams.get('token')!;
-  const res = await call('POST', '/auth/accept-invite', { token, password: PASSWORD });
-  if (res.status !== 200) throw new Error(`accept invite failed: ${res.status} ${JSON.stringify(res.body)}`);
-  return res.body.token as string;
+// Accounts that must use two-step sign-in are enrolled through the real API (no bypass); their authenticator secrets are kept in the state.
+const secrets: Partial<Record<Role, string>> = {};
+async function acceptInvite(inviteLink: string, role?: Role): Promise<string> {
+  const { token, secret } = await acceptInviteLink(inviteLink);
+  if (role && secret) secrets[role] = secret;
+  return token;
 }
 
 export default async function globalSetup() {
@@ -26,7 +27,9 @@ export default async function globalSetup() {
     password: process.env.E2E_ADMIN_PASSWORD ?? 'E2e-Admin-Pass-1',
   });
   if (login.status !== 200) throw new Error(`Platform Admin sign-in failed (${login.status}). Is SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD set on the API?`);
-  const tokens: Partial<Record<Role, string>> = { super: login.body.token };
+  const signedIn = await finishSignIn(login); // the seeded admin has not set up two-step sign-in yet: enrol it
+  if (signedIn.secret) secrets.super = signedIn.secret;
+  const tokens: Partial<Record<Role, string>> = { super: signedIn.token };
   const emails: Partial<Record<Role, string>> = { super: process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@agriconnect.local' };
 
   const tenant = async (label: 'A' | 'B', municipality: string, adminRole: Role) => {
@@ -37,7 +40,7 @@ export default async function globalSetup() {
       admin: { email: adminEmail, firstName: `Admin${label}`, lastName: 'E2E' },
     }, tokens.super);
     if (created.status !== 201) throw new Error(`create tenant ${label}: ${created.status} ${JSON.stringify(created.body)}`);
-    tokens[adminRole] = await acceptInvite(created.body.admin.inviteLink);
+    tokens[adminRole] = await acceptInvite(created.body.admin.inviteLink, adminRole);
     emails[adminRole] = adminEmail;
     return { id: created.body.tenant.id as string, name: created.body.tenant.name as string, municipality: created.body.tenant.municipality as string, code: where.code, barangayCode: where.barangayCode };
   };
@@ -45,7 +48,7 @@ export default async function globalSetup() {
     const e = email(role);
     const made = await call('POST', '/tenant/staff', { email: e, firstName: role, lastName: 'E2E', preset }, tokens[adminRole]);
     if (made.status !== 201 && made.status !== 200) throw new Error(`create staff ${role}: ${made.status} ${JSON.stringify(made.body)}`);
-    tokens[role] = await acceptInvite(made.body.inviteLink);
+    tokens[role] = await acceptInvite(made.body.inviteLink, role);
     emails[role] = e;
   };
 
@@ -67,6 +70,6 @@ export default async function globalSetup() {
       origins: origins.map((origin) => ({ origin, localStorage: [{ name: 'agriconnect_token', value: token }] })),
     }));
   }
-  const state: State = { run, tokens: tokens as State['tokens'], emails: emails as State['emails'], tenants: { A, B } };
+  const state: State = { run, tokens: tokens as State['tokens'], emails: emails as State['emails'], secrets, tenants: { A, B } };
   writeFileSync(statePath('state'), JSON.stringify(state));
 }

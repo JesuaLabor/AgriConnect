@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agriconnect/backend/internal/authtoken"
 	"github.com/agriconnect/backend/internal/cache"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -138,5 +139,34 @@ func GetUserID(ctx context.Context) string {
 // GetRole retrieves the authenticated user's role from the request context.
 func GetRole(ctx context.Context) string {
 	v, _ := ctx.Value(contextKeyRole).(string)
+	return v
+}
+
+const contextKeyEnrollOnly contextKey = "enrollOnly"
+
+// EnrollOrJWT guards the MFA enrollment routes: it accepts the enrollment-only token of a person who must set MFA up before
+// they have a session, or an ordinary access token (someone enabling MFA voluntarily). IsEnrollment tells which.
+func EnrollOrJWT(jwtSecret string) func(http.Handler) http.Handler {
+	jwtAuth := JWTAuth(jwtSecret)
+	return func(next http.Handler) http.Handler {
+		viaJWT := jwtAuth(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			parts := strings.SplitN(r.Header.Get("Authorization"), " ", 2)
+			if len(parts) == 2 && strings.EqualFold(parts[0], "bearer") {
+				if userID, err := authtoken.Parse(jwtSecret, parts[1], authtoken.Enroll); err == nil {
+					ctx := context.WithValue(r.Context(), contextKeyUserID, userID)
+					ctx = context.WithValue(ctx, contextKeyEnrollOnly, true)
+					next.ServeHTTP(w, r.WithContext(ctx))
+					return
+				}
+			}
+			viaJWT.ServeHTTP(w, r)
+		})
+	}
+}
+
+// IsEnrollment reports whether the request was authenticated with an enrollment-only token.
+func IsEnrollment(ctx context.Context) bool {
+	v, _ := ctx.Value(contextKeyEnrollOnly).(bool)
 	return v
 }

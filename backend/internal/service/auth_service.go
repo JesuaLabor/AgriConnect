@@ -13,6 +13,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
+	"github.com/agriconnect/backend/internal/secret"
 	"github.com/golang-jwt/jwt/v5"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"golang.org/x/crypto/bcrypt"
@@ -31,6 +32,7 @@ type AuthService struct {
 	policy         PasswordPolicy               // set with SetPasswordPolicy
 	attempts       *repository.LoginAttemptRepository
 	limits         LoginLimits
+	ring           *secret.Ring // seals TOTP secrets; nil = two-step sign-in unavailable (privileged accounts then cannot sign in)
 }
 
 // LoginLimits are the failed sign-ins allowed in one Window, per account (e-mail) and per client address.
@@ -51,22 +53,25 @@ func (s *AuthService) SetLoginAttempts(r *repository.LoginAttemptRepository, l L
 	s.attempts, s.limits = r, l
 }
 
-func attemptKeys(ctx context.Context, email string) (account, ip string) {
-	account = "acct:" + strings.ToLower(strings.TrimSpace(email))
-	if len(account) > 260 {
-		account = account[:260]
+// accountKey is the lockout key of a password sign-in: the normalized e-mail, whether or not the account exists.
+func accountKey(email string) string {
+	k := "acct:" + strings.ToLower(strings.TrimSpace(email))
+	if len(k) > 260 {
+		k = k[:260]
 	}
-	return account, "ip:" + models.AuditMetaFrom(ctx).IP
+	return k
 }
+
+func ipKey(ctx context.Context) string { return "ip:" + models.AuditMetaFrom(ctx).IP }
 
 // checkAttempts refuses a sign-in while the account or the address is over its limit. It runs before any password work, and
 // it is keyed on the e-mail whether or not the account exists, so an unknown e-mail locks exactly like a real one.
-func (s *AuthService) checkAttempts(ctx context.Context, email string) error {
+func (s *AuthService) checkAttempts(ctx context.Context, acct string) error {
 	if s.attempts == nil {
 		return nil
 	}
 	now := time.Now()
-	acct, ip := attemptKeys(ctx, email)
+	ip := ipKey(ctx)
 	for _, k := range []struct {
 		key   string
 		limit int
@@ -82,12 +87,11 @@ func (s *AuthService) checkAttempts(ctx context.Context, email string) error {
 	return nil
 }
 
-func (s *AuthService) recordFailure(ctx context.Context, email string) {
+func (s *AuthService) recordFailure(ctx context.Context, acct string) {
 	if s.attempts == nil {
 		return
 	}
-	acct, ip := attemptKeys(ctx, email)
-	for _, k := range []string{acct, ip} {
+	for _, k := range []string{acct, ipKey(ctx)} {
 		if _, err := s.attempts.Fail(ctx, k, s.limits.Window, time.Now()); err != nil {
 			log.Printf("⚠️  %v", err)
 		}
@@ -285,7 +289,7 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 		return nil, errors.New("email and password are required")
 	}
 
-	if err := s.checkAttempts(ctx, req.Email); err != nil {
+	if err := s.checkAttempts(ctx, accountKey(req.Email)); err != nil {
 		return nil, err
 	}
 
@@ -293,21 +297,20 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
 			burnPassword(req.Password)
-			s.recordFailure(ctx, req.Email)
+			s.recordFailure(ctx, accountKey(req.Email))
 			return nil, errors.New("invalid email or password")
 		}
 		return nil, err
 	}
 
 	if !CheckPassword(req.Password, user.Password) {
-		s.recordFailure(ctx, req.Email)
+		s.recordFailure(ctx, accountKey(req.Email))
 		s.logAuth(ctx, user, models.AuditLoginFailed, models.AuditOutcomeFailed, "invalid password")
 		return nil, errors.New("invalid email or password")
 	}
 
 	if s.attempts != nil {
-		acct, _ := attemptKeys(ctx, req.Email)
-		_ = s.attempts.Clear(ctx, acct, s.limits.Window, time.Now())
+		_ = s.attempts.Clear(ctx, accountKey(req.Email), s.limits.Window, time.Now())
 	}
 	if needsRehash(user.Password) {
 		if h, err := HashPassword(req.Password); err == nil {
@@ -343,14 +346,7 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 		return nil, errors.New("Your municipality's AgriConnect subscription is not active. Please contact your administrator.")
 	}
 
-	token, err := s.GenerateToken(user.ID.Hex(), string(user.Role))
-	if err != nil {
-		return nil, err
-	}
-
-	s.touchLogin(ctx, user.ID)
-	s.logAuth(ctx, user, models.AuditLogin, models.AuditOutcomeSuccess, "")
-	return &models.AuthResponse{Token: token, User: *user}, nil
+	return s.session(ctx, user)
 }
 
 // AcceptInvite lets an invited person choose their own password with the emailed single-use link, then
@@ -406,12 +402,7 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 		Province:     updated.Province,
 		Municipality: updated.Municipality,
 	})
-	token, err := s.GenerateToken(updated.ID.Hex(), string(updated.Role))
-	if err != nil {
-		return nil, err
-	}
-	s.touchLogin(ctx, updated.ID)
-	return &models.AuthResponse{Token: token, User: *updated}, nil
+	return s.session(ctx, updated)
 }
 
 // SeedSuperAdmin creates the bootstrap Super Admin from env-supplied credentials.

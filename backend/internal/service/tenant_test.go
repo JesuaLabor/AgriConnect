@@ -447,7 +447,7 @@ func TestTenantStatusGatesStaffNotMembers(t *testing.T) {
 	e := newAuditEnv(t)
 	farmer := e.approve(e.farmerA)
 	login := func(email string) error {
-		_, err := e.auth.Login(e.ctx, models.LoginRequest{Email: email, Password: "password1"})
+		_, err := e.mfaLogin(email, "password1")
 		return err
 	}
 	active := func(u *models.User) bool {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API, call, FAKE_KEY, PASSWORD } from '../helpers/api';
+import { acceptInviteLink, API, call, FAKE_KEY } from '../helpers/api';
 import { readState } from '../helpers/state';
 
 // AgriBot proposes a price; nothing is saved until the person presses Confirm. The card in the browser, the rules around it
@@ -18,8 +18,7 @@ test('setup: the assistant is connected, a price encoder may use it, and a crop 
 
   const made = await call('POST', '/tenant/staff', { email: `agribot.price.${s.run}@e2e.test`, firstName: 'Pia', lastName: 'Encoder', permissions: ['prices.record', 'ai.use'] }, s.tokens.adminA);
   expect([200, 201]).toContain(made.status);
-  const acc = await call('POST', '/auth/accept-invite', { token: new URL(made.body.inviteLink).searchParams.get('token'), password: PASSWORD });
-  staffToken = acc.body.token;
+  staffToken = (await acceptInviteLink(made.body.inviteLink)).token; // staff with ai.use must set up two-step sign-in first
 
   crop = `Confirmcorn${s.run}`;
   expect((await call('POST', '/platform/crops', { name: crop, category: 'grains_cereals', defaultUnit: 'kg', units: ['kg', 'sack'], localNames: [] }, s.tokens.super)).status).toBe(201);

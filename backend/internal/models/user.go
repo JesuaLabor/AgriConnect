@@ -90,6 +90,9 @@ type User struct {
 	// TokenVersion goes up whenever the person's sessions must end (password reset or change). Tokens carry it in a later release.
 	TokenVersion int `bson:"token_version,omitempty" json:"-"`
 
+	// MFA is the person's two-step sign-in set-up (internal).
+	MFA *MFASettings `bson:"mfa,omitempty" json:"-"`
+
 	// AIConsent is a member's acceptance of the AI assistant notice. Internal: never sent to clients.
 	AIConsent *AIConsent `bson:"ai_consent,omitempty" json:"-"`
 
@@ -125,6 +128,13 @@ type LoginRequest struct {
 type AuthResponse struct {
 	Token string `json:"token"`
 	User  User   `json:"user"`
+	// Two-step sign-in. With MFARequired the password was right but there is no session yet: send the code with the
+	// ChallengeToken to /api/auth/mfa/verify. With EnrollmentRequired the person must first set MFA up using EnrollmentToken
+	// (it works on the enrollment routes only). Token is empty in both cases.
+	MFARequired        bool   `json:"mfaRequired,omitempty"`
+	ChallengeToken     string `json:"challengeToken,omitempty"`
+	EnrollmentRequired bool   `json:"enrollmentRequired,omitempty"`
+	EnrollmentToken    string `json:"enrollmentToken,omitempty"`
 }
 
 // UpdateProfileRequest is the JSON body for PUT /api/users/me.

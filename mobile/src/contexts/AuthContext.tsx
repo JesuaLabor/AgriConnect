@@ -9,7 +9,8 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   loading: boolean;
-  login: (payload: LoginPayload) => Promise<void>;
+  /** Returns the answer: a session is started when it has a token; otherwise it names the next step (a code, or set-up) for the caller to show. */
+  login: (payload: LoginPayload) => Promise<AuthResponse>;
   register: (payload: RegisterPayload) => Promise<{ token: string; user: User }>;
   /** Signs in with a response that already carries a token (after accepting an invitation). */
   startSession: (res: AuthResponse) => void;
@@ -66,8 +67,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleLogin = async (payload: LoginPayload) => {
     const res = await api.login(payload);
-    persistToken(res.token);
-    setUser(res.user);
+    if (res.token) {
+      persistToken(res.token);
+      setUser(res.user);
+    }
+    return res;
   };
 
   const handleRegister = async (payload: RegisterPayload) => {

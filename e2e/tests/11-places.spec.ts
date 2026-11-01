@@ -51,13 +51,13 @@ test('registering with a place code brings the official names and the municipali
   const val = (await call('GET', '/locations/search?q=baungon&level=municipality')).body as { code: string }[]; // a place with no tenant, so no other spec counts this farmer
   const kids = (await call('GET', `/locations?parent=${val[0].code}`)).body as { code: string; name: string }[];
   const email = `coded.${Date.now().toString(36)}@e2e.test`;
-  const reg = await call('POST', '/auth/register', { email, password: 'e2e-Password-1', role: 'farmer', firstName: 'Co', lastName: 'Ded', locationCode: kids[0].code, municipality: 'ignored' });
+  const reg = await call('POST', '/auth/register', { email, password: 'Sunrise-Harvest-2026', role: 'farmer', firstName: 'Co', lastName: 'Ded', locationCode: kids[0].code, municipality: 'ignored' });
   expect(reg.status).toBe(201);
   expect(reg.body.user.barangayCode).toBe(kids[0].code);
   expect(reg.body.user.region).toBe(REGION_X);
   expect(reg.body.user.municipality).toBe('Baungon');
-  expect((await call('POST', '/auth/register', { email: `bad.${Date.now().toString(36)}@e2e.test`, password: 'e2e-Password-1', role: 'farmer', firstName: 'B', lastName: 'B', locationCode: '123' })).status).toBe(400);
+  expect((await call('POST', '/auth/register', { email: `bad.${Date.now().toString(36)}@e2e.test`, password: 'Sunrise-Harvest-2026', role: 'farmer', firstName: 'B', lastName: 'B', locationCode: '123' })).status).toBe(400);
   // names alone are not a place
-  expect((await call('POST', '/auth/register', { email: `names.${Date.now().toString(36)}@e2e.test`, password: 'e2e-Password-1', role: 'farmer', firstName: 'N', lastName: 'N', region: REGION_X, province: 'Bukidnon', municipality: 'Atlantis City', barangay: 'Poblacion' })).status).toBe(400);
+  expect((await call('POST', '/auth/register', { email: `names.${Date.now().toString(36)}@e2e.test`, password: 'Sunrise-Harvest-2026', role: 'farmer', firstName: 'N', lastName: 'N', region: REGION_X, province: 'Bukidnon', municipality: 'Atlantis City', barangay: 'Poblacion' })).status).toBe(400);
   void s;
 });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API, call, PASSWORD, place } from '../helpers/api';
+import { acceptInviteLink, API, call, place } from '../helpers/api';
 import { readState, storage } from '../helpers/state';
 
 // Plans, the free pilot, billing statements and the data export. The stack runs with BILLING_PRICES_CONFIRMED=true;
@@ -8,10 +8,7 @@ import { readState, storage } from '../helpers/state';
 test.describe.configure({ mode: 'serial' });
 
 async function acceptInvite(link: string): Promise<string> {
-  const token = new URL(link).searchParams.get('token')!;
-  const res = await call('POST', '/auth/accept-invite', { token, password: PASSWORD });
-  expect(res.status).toBe(200);
-  return res.body.token as string;
+  return (await acceptInviteLink(link)).token; // a Municipal/City Admin has to set up two-step sign-in first
 }
 
 test('billing is closed to staff, other municipalities and members, and a tenant never sees a draft', async () => {

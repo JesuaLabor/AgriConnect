@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { AuthResponse, LoginPayload, RegisterPayload, UpdateProfilePayload, User, PublicUserProfile } from '../types/auth';
+import type { AuthResponse, MfaSetup, MfaStatus, LoginPayload, RegisterPayload, UpdateProfilePayload, User, PublicUserProfile } from '../types/auth';
 
 const API_URL =
   import.meta.env.VITE_API_URL ||
@@ -15,8 +15,8 @@ export const apiClient = axios.create({
 // Attach Authorization header if token exists
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('agriconnect_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`; // an explicit header (the enrollment token) wins
   }
   return config;
 });
@@ -37,6 +37,26 @@ export const api = {
   acceptInvite: async (token: string, password: string): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>('/api/auth/accept-invite', { token, password });
     return res.data;
+  },
+  // Two-step sign-in. The enrollment token is passed explicitly: before the first session there is no stored token.
+  mfaVerify: async (challengeToken: string, code: { code?: string; recoveryCode?: string }): Promise<AuthResponse> => {
+    const res = await apiClient.post<AuthResponse>('/api/auth/mfa/verify', { challengeToken, ...code });
+    return res.data;
+  },
+  mfaSetup: async (enrollmentToken?: string): Promise<MfaSetup> => {
+    const res = await apiClient.post<MfaSetup>('/api/auth/mfa/setup', undefined, enrollmentToken ? { headers: { Authorization: `Bearer ${enrollmentToken}` } } : undefined);
+    return res.data;
+  },
+  mfaEnable: async (code: string, enrollmentToken?: string): Promise<{ recoveryCodes: string[]; session?: AuthResponse }> => {
+    const res = await apiClient.post('/api/auth/mfa/enable', { code }, enrollmentToken ? { headers: { Authorization: `Bearer ${enrollmentToken}` } } : undefined);
+    return res.data;
+  },
+  mfaStatus: async (): Promise<MfaStatus> => {
+    const res = await apiClient.get<MfaStatus>('/api/auth/mfa/status');
+    return res.data;
+  },
+  mfaDisable: async (body: { password: string; code?: string; recoveryCode?: string }): Promise<void> => {
+    await apiClient.post('/api/auth/mfa/disable', body);
   },
   forgotPassword: async (email: string): Promise<{ message: string }> => {
     const res = await apiClient.post<{ message: string }>('/api/auth/forgot-password', { email });

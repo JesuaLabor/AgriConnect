@@ -135,8 +135,10 @@ func main() {
 		log.Fatal("❌ ", err)
 	}
 	if keyRing == nil {
-		log.Println("ℹ️  AI_KEY_ENCRYPTION_KEY is not set: the AI assistant is off")
+		// The same key seals the TOTP secrets of two-step sign-in, which admins and staff cannot do without.
+		log.Fatal("❌ AI_KEY_ENCRYPTION_KEY is not set. It encrypts the two-step sign-in secrets (and the AI keys). Create one with: openssl rand -base64 32")
 	}
+	authService.SetMFA(keyRing)
 	aiRepo := repository.NewAIRepository(db)
 	aiSettingsService := service.NewAISettingsService(aiRepo, tenantRepo, planRepo, userRepo, auditService, tenantService,
 		service.AIConfig{Enabled: cfg.AIEnabled, Ring: keyRing, MaxDailyTokens: cfg.AIMaxDailyTokens, RetentionDays: cfg.AIRetentionDays, AllowPrivate: cfg.AIAllowPrivateURLs})
@@ -228,6 +230,7 @@ func main() {
 	guideHandler := handler.NewGuideHandler(guideService)
 
 	// Build router
+	router.AuthRatePerMinute = max(cfg.AuthRatePerMinute, 1)
 	r := router.New(
 		authHandler,
 		userHandler,

@@ -6,9 +6,12 @@ import agriConnectPng from '../assets/AgriConnect.png';
 import { ForgotPasswordModal } from '../components/ForgotPasswordModal';
 import { ContactLguModal } from '../components/ContactLguModal';
 import { Icon } from '../components/Icon';
+import { TwoStepDialog } from '../components/auth/TwoStepDialog';
+import { nextStep } from '../components/auth/twoStep';
+import type { TwoStep } from '../components/auth/twoStep';
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, startSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error, warning } = useToast();
@@ -20,6 +23,7 @@ export const LoginPage: React.FC = () => {
   const [hasError, setHasError] = useState(false);
   const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
   const [isContactLguOpen, setIsContactLguOpen] = useState(false);
+  const [step, setStep] = useState<TwoStep | null>(null); // the second sign-in step, when the account needs one
 
   // Exclude dark mode on the login page
   useEffect(() => {
@@ -50,7 +54,12 @@ export const LoginPage: React.FC = () => {
     setHasError(false);
 
     try {
-      await login({ email: email.trim(), password });
+      const res = await login({ email: email.trim(), password });
+      const next = nextStep(res);
+      if (next) {
+        setStep(next);
+        return;
+      }
       success('Welcome back!', 'Signed in successfully. Redirecting to your dashboard...');
       navigate(from, { replace: true });
     } catch (err: any) {
@@ -679,6 +688,18 @@ export const LoginPage: React.FC = () => {
         onClose={() => setIsForgotPasswordOpen(false)}
         defaultEmail={email}
       />
+
+      {step && (
+        <TwoStepDialog
+          step={step}
+          onClose={() => setStep(null)}
+          onSession={(res) => {
+            startSession(res);
+            success('Welcome back!', 'Signed in successfully. Redirecting to your dashboard...');
+            navigate(from, { replace: true });
+          }}
+        />
+      )}
 
       {/* LGU Support Desk Modal */}
       <ContactLguModal

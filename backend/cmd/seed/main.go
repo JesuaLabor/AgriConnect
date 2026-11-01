@@ -26,6 +26,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/pquerna/otp/totp"
 )
 
 const bukidnon = "1001300000" // PSGC code of the province of Bukidnon
@@ -42,16 +44,17 @@ func main() {
 	email := flag.String("admin-email", os.Getenv("SEED_ADMIN_EMAIL"), "Platform Admin email (the API's SEED_ADMIN_EMAIL)")
 	pass := flag.String("admin-password", os.Getenv("SEED_ADMIN_PASSWORD"), "Platform Admin password (the API's SEED_ADMIN_PASSWORD)")
 	places := flag.String("places", "City of Valencia,City of Malaybalay", "two cities or municipalities of Bukidnon, by their official PSGC names, comma separated")
+	totpSecret := flag.String("admin-totp-secret", os.Getenv("SEED_ADMIN_TOTP_SECRET"), "the Platform Admin's authenticator secret (shown as text when they set up two-step sign-in)")
 	force := flag.Bool("force", false, "allow an API that is not on this machine")
 	flag.Parse()
 
-	if err := run(*api, *email, *pass, *places, *force); err != nil {
+	if err := run(*api, *email, *pass, *totpSecret, *places, *force); err != nil {
 		fmt.Fprintln(os.Stderr, "seed:", err)
 		os.Exit(1)
 	}
 }
 
-func run(api, adminEmail, adminPass, places string, force bool) error {
+func run(api, adminEmail, adminPass, adminTOTP, places string, force bool) error {
 	u, err := url.Parse(api)
 	if err != nil || u.Host == "" {
 		return fmt.Errorf("invalid -api %q", api)
@@ -72,11 +75,22 @@ func run(api, adminEmail, adminPass, places string, force bool) error {
 	}
 	s.password = randomPassword()
 
-	var login struct {
-		Token string `json:"token"`
-	}
+	var login session
 	if err := s.must("POST", "/api/auth/login", "", map[string]string{"email": adminEmail, "password": adminPass}, &login); err != nil {
 		return fmt.Errorf("Platform Admin sign-in: %w", err)
+	}
+	if login.EnrollmentRequired {
+		return errors.New("the Platform Admin has not set up two-step sign-in yet: sign in once in the web app, add the secret to an authenticator app, and pass it as -admin-totp-secret (or SEED_ADMIN_TOTP_SECRET)")
+	}
+	if login.MFARequired {
+		if adminTOTP == "" {
+			return errors.New("the Platform Admin uses two-step sign-in: pass the authenticator secret as -admin-totp-secret (or SEED_ADMIN_TOTP_SECRET)")
+		}
+		var done session
+		if err := s.verify(login.ChallengeToken, adminTOTP, &done); err != nil {
+			return fmt.Errorf("Platform Admin two-step sign-in: %w", err)
+		}
+		login = done
 	}
 	super := login.Token
 
@@ -204,18 +218,75 @@ func (s *seeder) place(name string) (place, error) {
 	return place{}, fmt.Errorf("%q is not a city or municipality of Bukidnon in the official list", name)
 }
 
+// session is the answer of the sign-in routes: a session, or the next step.
+type session struct {
+	Token              string `json:"token"`
+	User               struct{ ID, Email string }
+	MFARequired        bool   `json:"mfaRequired"`
+	ChallengeToken     string `json:"challengeToken"`
+	EnrollmentRequired bool   `json:"enrollmentRequired"`
+	EnrollmentToken    string `json:"enrollmentToken"`
+}
+
+// verify answers a two-step challenge with the code of the current 30-second step, or of the next one when the current one
+// was already used (the server accepts a code once).
+func (s *seeder) verify(challenge, secret string, out *session) error {
+	var err error
+	for _, d := range []time.Duration{0, totpPeriod} {
+		var code string
+		if code, err = totp.GenerateCode(secret, time.Now().Add(d)); err != nil {
+			return err
+		}
+		if err = s.must("POST", "/api/auth/mfa/verify", "", map[string]string{"challengeToken": challenge, "code": code}, out); err == nil {
+			return nil
+		}
+	}
+	return err
+}
+
+const totpPeriod = 30 * time.Second
+
+// enroll sets two-step sign-in up for an account that must have it (a Municipal/City Admin, staff who approve or invite) and
+// returns its session and the authenticator secret, so the demo account can be used afterwards.
+func (s *seeder) enroll(enrollmentToken string) (session, string, error) {
+	var setup struct {
+		Secret string `json:"secret"`
+	}
+	if err := s.must("POST", "/api/auth/mfa/setup", enrollmentToken, nil, &setup); err != nil {
+		return session{}, "", err
+	}
+	code, err := totp.GenerateCode(setup.Secret, time.Now())
+	if err != nil {
+		return session{}, "", err
+	}
+	var done struct {
+		Session session `json:"session"`
+	}
+	if err := s.must("POST", "/api/auth/mfa/enable", enrollmentToken, map[string]string{"code": code}, &done); err != nil {
+		return session{}, "", err
+	}
+	return done.Session, setup.Secret, nil
+}
+
 // accept turns an invitation link into a signed-in account.
 func (s *seeder) accept(link, role, note string) (account, error) {
 	u, err := url.Parse(link)
 	if err != nil {
 		return account{}, err
 	}
-	var res struct {
-		Token string `json:"token"`
-		User  struct{ ID, Email string }
-	}
+	var res session
 	if err := s.must("POST", "/api/auth/accept-invite", "", map[string]string{"token": u.Query().Get("token"), "password": s.password}, &res); err != nil {
 		return account{}, err
+	}
+	if res.EnrollmentRequired {
+		var secret string
+		if res, secret, err = s.enroll(res.EnrollmentToken); err != nil {
+			return account{}, fmt.Errorf("two-step set-up: %w", err)
+		}
+		if note != "" {
+			note += "; "
+		}
+		note += "authenticator secret " + secret
 	}
 	s.accounts = append(s.accounts, [3]string{role, res.User.Email, note})
 	return account{id: res.User.ID, email: res.User.Email, token: res.Token}, nil

@@ -4,6 +4,9 @@ import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import agriConnectLogo from '../assets/AgriConnect.png';
+import { TwoStepDialog } from '../components/auth/TwoStepDialog';
+import { nextStep } from '../components/auth/twoStep';
+import type { TwoStep } from '../components/auth/twoStep';
 
 /** Where an invited person chooses their own password. Staff never see or type another person's password. */
 export const AcceptInvitePage: React.FC = () => {
@@ -17,6 +20,7 @@ export const AcceptInvitePage: React.FC = () => {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [step, setStep] = useState<TwoStep | null>(null); // admins and some staff set up two-step sign-in right after choosing a password
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,6 +36,11 @@ export const AcceptInvitePage: React.FC = () => {
     setBusy(true);
     try {
       const res = await api.acceptInvite(token, password);
+      const next = nextStep(res);
+      if (next) {
+        setStep(next);
+        return;
+      }
       startSession(res);
       success('Welcome to AgriConnect', 'Your password is set and you are signed in.');
       navigate('/dashboard', { replace: true });
@@ -78,6 +87,18 @@ export const AcceptInvitePage: React.FC = () => {
               {busy ? 'Saving…' : 'Set password and sign in'}
             </button>
           </form>
+        )}
+
+        {step && (
+          <TwoStepDialog
+            step={step}
+            onClose={() => setStep(null)}
+            onSession={(res) => {
+              startSession(res);
+              success('Welcome to AgriConnect', 'Your password is set and you are signed in.');
+              navigate('/dashboard', { replace: true });
+            }}
+          />
         )}
 
         <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--color-text-muted)', marginTop: '18px' }}>

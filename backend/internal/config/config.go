@@ -70,6 +70,7 @@ type Config struct {
 	// whose forwarded client address is believed (comma-separated addresses or CIDR ranges); empty = the connecting address.
 	LoginMaxAccount, LoginMaxIP, LoginWindowMinutes int
 	TrustedProxies                                  string
+	AuthRatePerMinute                               int // requests a minute per address to the public sign-in routes
 	// HIBPEnabled turns the breached-password check on (Pwned Passwords range API, k-anonymity; fails open).
 	HIBPEnabled bool
 
@@ -119,6 +120,7 @@ func Load() *Config {
 		LoginMaxIP:             getEnvInt("LOGIN_MAX_FAILURES_IP", 20),
 		LoginWindowMinutes:     getEnvInt("LOGIN_WINDOW_MINUTES", 15),
 		TrustedProxies:         getEnv("TRUSTED_PROXIES", ""),
+		AuthRatePerMinute:      getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
 		HIBPEnabled:            getEnv("HIBP_ENABLED", "true") != "false",
 		SeedAdminEmail:         getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword:      getEnv("SEED_ADMIN_PASSWORD", ""),

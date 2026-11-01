@@ -11,7 +11,7 @@ test.setTimeout(240_000);
 
 const seed = (extra: string[] = []) =>
   execFileSync('go', ['run', './cmd/seed', '-api', API, '-admin-email', process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@agriconnect.local',
-    '-admin-password', process.env.E2E_ADMIN_PASSWORD ?? 'E2e-Admin-Pass-1', '-places', 'Talakag,Kibawe', ...extra],
+    '-admin-password', process.env.E2E_ADMIN_PASSWORD ?? 'E2e-Admin-Pass-1', '-admin-totp-secret', readState().secrets.super ?? '', '-places', 'Talakag,Kibawe', ...extra],
   { cwd: join(import.meta.dirname, '..', '..', 'backend'), encoding: 'utf8' });
 
 test('the seed fills two municipalities through the API, and a second run does nothing', async () => {
