@@ -90,7 +90,7 @@ func (s *ProduceService) MigrateListingPhones(ctx context.Context) (int64, error
 
 // ListListings retrieves crop listings with filtering.
 func (s *ProduceService) ListListings(ctx context.Context, filter repository.ProduceFilter) ([]models.ProduceListing, error) {
-	cacheKey := fmt.Sprintf("prod_list_%s_%s_%s_%s_%s_%.2f_%.2f", filter.CropName, filter.Category, filter.Location, filter.Status, filter.FarmerID, filter.MinPrice, filter.MaxPrice)
+	cacheKey := fmt.Sprintf("prod_list_%s_%s_%s_%s_%s_%.2f_%.2f_%d_%s", filter.CropName, filter.Category, filter.Location, filter.Status, filter.FarmerID, filter.MinPrice, filter.MaxPrice, filter.Limit, filter.Before)
 
 	if s.cache != nil {
 		if val, found := s.cache.Get(cacheKey); found {
@@ -227,6 +227,9 @@ func (s *ProduceService) InitiateTransaction(ctx context.Context, buyerID string
 	if err != nil {
 		return nil, fmt.Errorf("invalid listing ID: %w", err)
 	}
+	if req.PaymentMethod != "" && !models.PaymentMethod(req.PaymentMethod).Valid() {
+		return nil, errors.New("choose a payment method: cod, gcash, maya, bank_transfer or card")
+	}
 
 	buyer, err := s.userRepo.FindByID(ctx, bOID)
 	if err != nil {
@@ -326,8 +329,8 @@ func (s *ProduceService) InitiateTransaction(ctx context.Context, buyerID string
 }
 
 // ListTransactions returns produce transactions for a user.
-func (s *ProduceService) ListTransactions(ctx context.Context, userID string, role string) ([]models.ProduceTransaction, error) {
-	return s.produceRepo.ListTransactions(ctx, userID, role)
+func (s *ProduceService) ListTransactions(ctx context.Context, userID string, role string, page repository.Page) ([]models.ProduceTransaction, error) {
+	return s.produceRepo.ListTransactions(ctx, userID, role, page)
 }
 
 // UpdateTransactionStatus updates order status (Farmer/Buyer/Admin) with role-based checks and stock restoration.
@@ -353,6 +356,22 @@ func (s *ProduceService) UpdateTransactionStatus(ctx context.Context, userID str
 	// Verify user is either buyer, farmer, or admin
 	if !isBuyer && !isFarmer && !isAdmin {
 		return nil, errors.New("unauthorized to update this transaction")
+	}
+
+	// A payment status is one of a fixed set, and only the farmer (or an admin) may say a payment was received, failed or refunded.
+	// The buyer reports a payment by sending a reference or proof, which waits for the farmer's check.
+	if req.PaymentStatus != nil {
+		ps := *req.PaymentStatus
+		switch ps {
+		case "pending_payment", "unpaid":
+		case "pending_verification", "payment_pending_verification":
+		case "paid", "failed", "refunded":
+			if !isFarmer && !isAdmin {
+				return nil, errors.New("only the farmer can confirm that a payment was received")
+			}
+		default:
+			return nil, errors.New("invalid payment status")
+		}
 	}
 
 	// Enforce role-based status transition rules
@@ -568,4 +587,20 @@ func (s *ProduceService) RespondToQuote(ctx context.Context, userID string, txID
 	}
 
 	return s.produceRepo.GetTransactionByID(ctx, tOID)
+}
+
+// GetTransaction returns one transaction to its buyer or its farmer. Anyone else, and an unknown id, get the same "not found".
+func (s *ProduceService) GetTransaction(ctx context.Context, userID, txID string) (*models.ProduceTransaction, error) {
+	tOID, err := bson.ObjectIDFromHex(txID)
+	if err != nil {
+		return nil, repository.ErrTransactionNotFound
+	}
+	tx, err := s.produceRepo.GetTransactionByID(ctx, tOID)
+	if err != nil {
+		return nil, err
+	}
+	if tx.BuyerID.Hex() != userID && tx.FarmerID.Hex() != userID {
+		return nil, repository.ErrTransactionNotFound
+	}
+	return tx, nil
 }

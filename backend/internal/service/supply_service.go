@@ -91,7 +91,7 @@ func (s *SupplyService) CreateProduct(ctx context.Context, supplierID string, re
 
 // ListProducts retrieves products matching filters.
 func (s *SupplyService) ListProducts(ctx context.Context, filter repository.SupplyFilter) ([]models.SupplyProduct, error) {
-	cacheKey := fmt.Sprintf("sup_prod_%s_%s_%s", filter.Category, filter.Query, filter.SupplierID)
+	cacheKey := fmt.Sprintf("sup_prod_%s_%s_%s_%d_%s", filter.Category, filter.Query, filter.SupplierID, filter.Limit, filter.Before)
 	if s.cache != nil {
 		if val, found := s.cache.Get(cacheKey); found {
 			if cachedList, ok := val.([]models.SupplyProduct); ok {
@@ -227,6 +227,9 @@ func (s *SupplyService) CreateOrder(ctx context.Context, buyerID string, req mod
 	if len(req.Items) == 0 {
 		return nil, errors.New("order must contain at least one item")
 	}
+	if req.PaymentMethod != "" && !req.PaymentMethod.Valid() {
+		return nil, errors.New("choose a payment method: cod, gcash, maya, bank_transfer or card")
+	}
 
 	var items []models.SupplyOrderItem
 	var totalAmount float64
@@ -243,6 +246,9 @@ func (s *SupplyService) CreateOrder(ctx context.Context, buyerID string, req mod
 		pOID, err := bson.ObjectIDFromHex(itemReq.ProductID)
 		if err != nil {
 			return nil, fmt.Errorf("invalid product ID at index %d: %w", i, err)
+		}
+		if itemReq.Quantity <= 0 { // a negative quantity would otherwise add stock
+			return nil, fmt.Errorf("quantity must be at least 1 (item %d)", i+1)
 		}
 
 		product, err := s.supplyRepo.GetProductByID(ctx, pOID)
@@ -342,8 +348,37 @@ func (s *SupplyService) CreateOrder(ctx context.Context, buyerID string, req mod
 }
 
 // ListOrders returns supply orders for a user.
-func (s *SupplyService) ListOrders(ctx context.Context, userID string, role string) ([]models.SupplyOrder, error) {
-	return s.supplyRepo.ListOrders(ctx, userID, role)
+func (s *SupplyService) ListOrders(ctx context.Context, userID string, role string, page repository.Page) ([]models.SupplyOrder, error) {
+	return s.supplyRepo.ListOrders(ctx, userID, role, page)
+}
+
+// supplyTransitionAllowed is the whole status machine of a supply order. The supplier moves it forward (quote or accept, ship, complete)
+// and may cancel before shipping; the buyer cancels before processing starts and confirms receipt once it is shipped. Nothing leaves
+// completed or cancelled, and a paid order is not cancelled (it is refunded instead).
+func supplyTransitionAllowed(isSupplier bool, from, to models.SupplyOrderStatus, paid bool) bool {
+	if to == models.SupplyOrderCancelled && paid {
+		return false
+	}
+	if isSupplier {
+		switch from {
+		case models.SupplyOrderPending:
+			return to == models.SupplyOrderProcessing || to == models.SupplyOrderQuoted || to == models.SupplyOrderCancelled
+		case models.SupplyOrderQuoted:
+			return to == models.SupplyOrderQuoted || to == models.SupplyOrderCancelled // a new quote, or give up; the buyer's answer moves it on
+		case models.SupplyOrderProcessing:
+			return to == models.SupplyOrderShipped || to == models.SupplyOrderCancelled
+		case models.SupplyOrderShipped:
+			return to == models.SupplyOrderCompleted
+		}
+		return false
+	}
+	switch from {
+	case models.SupplyOrderPending, models.SupplyOrderQuoted:
+		return to == models.SupplyOrderCancelled
+	case models.SupplyOrderShipped:
+		return to == models.SupplyOrderCompleted
+	}
+	return false
 }
 
 // UpdateOrderStatus updates an order's fulfillment status and optional shipping fee.
@@ -360,6 +395,9 @@ func (s *SupplyService) UpdateOrderStatus(ctx context.Context, userID string, or
 
 	if order.SupplierID.Hex() != userID && order.BuyerID.Hex() != userID {
 		return nil, errors.New("unauthorized to update this order")
+	}
+	if !supplyTransitionAllowed(order.SupplierID.Hex() == userID, order.Status, req.Status, order.PaymentStatus == models.PaymentStatusPaid) {
+		return nil, fmt.Errorf("you cannot move this order from %q to %q", order.Status, req.Status)
 	}
 
 	var shippingFee *float64
@@ -553,8 +591,14 @@ func (s *SupplyService) UpdatePaymentStatus(ctx context.Context, userID string, 
 		return nil, err
 	}
 
-	if order.SupplierID.Hex() != userID && order.BuyerID.Hex() != userID {
-		return nil, errors.New("unauthorized to update payment status for this order")
+	// Only the supplier confirms or rejects a payment. The buyer reports theirs with a reference number (SubmitPaymentRef).
+	if order.SupplierID.Hex() != userID {
+		return nil, errors.New("unauthorized: only the supplier can update the payment status of this order")
+	}
+	switch req.PaymentStatus {
+	case models.PaymentStatusPending, models.PaymentStatusPaid, models.PaymentStatusFailed, models.PaymentStatusRefunded:
+	default:
+		return nil, errors.New("payment status must be pending_payment, paid, failed or refunded")
 	}
 
 	if err := s.supplyRepo.UpdatePaymentStatus(ctx, oOID, req.PaymentStatus, req.PaymentNote); err != nil {
@@ -612,4 +656,20 @@ func (s *SupplyService) SubmitPaymentRef(ctx context.Context, userID string, ord
 	}
 
 	return updated, err
+}
+
+// GetOrder returns one order to its buyer or its supplier. Anyone else, and an unknown id, get the same "not found".
+func (s *SupplyService) GetOrder(ctx context.Context, userID, orderID string) (*models.SupplyOrder, error) {
+	oOID, err := bson.ObjectIDFromHex(orderID)
+	if err != nil {
+		return nil, repository.ErrOrderNotFound
+	}
+	order, err := s.supplyRepo.GetOrderByID(ctx, oOID)
+	if err != nil {
+		return nil, err
+	}
+	if order.BuyerID.Hex() != userID && order.SupplierID.Hex() != userID {
+		return nil, repository.ErrOrderNotFound
+	}
+	return order, nil
 }

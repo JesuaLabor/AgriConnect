@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -58,9 +59,14 @@ func (h *ProduceHandler) ListListings(w http.ResponseWriter, r *http.Request) {
 		MaxPrice: maxPrice,
 		Status:   q.Get("status"),
 		FarmerID: q.Get("farmerId"),
+		Page:     repository.PageFrom(q.Get("limit"), q.Get("before")),
 	}
 
 	listings, err := h.produceService.ListListings(r.Context(), filter)
+	if errors.Is(err, repository.ErrBadCursor) {
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch produce listings")
 		return
@@ -138,7 +144,11 @@ func (h *ProduceHandler) ListTransactions(w http.ResponseWriter, r *http.Request
 	userID := middleware.GetUserID(r.Context())
 	role := middleware.GetRole(r.Context())
 
-	txs, err := h.produceService.ListTransactions(r.Context(), userID, role)
+	txs, err := h.produceService.ListTransactions(r.Context(), userID, role, repository.PageFrom(r.URL.Query().Get("limit"), r.URL.Query().Get("before")))
+	if errors.Is(err, repository.ErrBadCursor) {
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch transactions")
 		return
@@ -185,5 +195,15 @@ func (h *ProduceHandler) RespondToQuote(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	writeJSON(w, http.StatusOK, tx)
+}
+
+// GetTransaction handles GET /api/produce/transactions/{id} (its buyer or its farmer).
+func (h *ProduceHandler) GetTransaction(w http.ResponseWriter, r *http.Request) {
+	tx, err := h.produceService.GetTransaction(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "order not found")
+		return
+	}
 	writeJSON(w, http.StatusOK, tx)
 }

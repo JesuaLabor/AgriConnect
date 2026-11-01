@@ -293,7 +293,7 @@ func (s *ChatService) tenantTeamIDs(ctx context.Context, tenantID bson.ObjectID)
 }
 
 // ListMessages fetches messages in a conversation.
-func (s *ChatService) ListMessages(ctx context.Context, convIDStr, userIDStr string) ([]models.ChatMessage, error) {
+func (s *ChatService) ListMessages(ctx context.Context, convIDStr, userIDStr string, page ...repository.Page) ([]models.ChatMessage, error) {
 	cOID, err := bson.ObjectIDFromHex(convIDStr)
 	if err != nil {
 		return []models.ChatMessage{}, nil
@@ -304,6 +304,10 @@ func (s *ChatService) ListMessages(ctx context.Context, convIDStr, userIDStr str
 		return nil, err
 	}
 
+	if len(page) > 0 && page[0].Limit > 0 {
+		// a paged client gets the newest messages first, and older ones with `before` (the unpaged call keeps its old behaviour)
+		return s.chatRepo.ListMessagesPage(ctx, cOID, page[0])
+	}
 	return s.chatRepo.ListMessages(ctx, cOID, 100)
 }
 

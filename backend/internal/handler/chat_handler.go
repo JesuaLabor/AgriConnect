@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"github.com/agriconnect/backend/internal/repository"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/middleware"
@@ -103,8 +104,12 @@ func (h *ChatHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	messages, err := h.chatService.ListMessages(r.Context(), convID, userID)
+	messages, err := h.chatService.ListMessages(r.Context(), convID, userID, repository.PageFrom(r.URL.Query().Get("limit"), r.URL.Query().Get("before")))
 	if err != nil {
+		if errors.Is(err, repository.ErrBadCursor) {
+			writeError(w, http.StatusBadRequest, "invalid cursor")
+			return
+		}
 		if errors.Is(err, service.ErrNotParticipant) {
 			writeError(w, http.StatusForbidden, "unauthorized")
 			return

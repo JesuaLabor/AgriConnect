@@ -251,6 +251,31 @@ func (r *ChatRepository) ListMessages(ctx context.Context, convID bson.ObjectID,
 	return messages, nil
 }
 
+// ListMessagesPage returns the newest page of a conversation (oldest first within the page). before is the id of the oldest message the
+// client already has; limit is at most MaxPage.
+func (r *ChatRepository) ListMessagesPage(ctx context.Context, convID bson.ObjectID, page Page) ([]models.ChatMessage, error) {
+	query := bson.M{"conversation_id": convID}
+	if err := page.older(ctx, r.messageCol, query, "created_at"); err != nil {
+		return nil, err
+	}
+	cursor, err := r.messageCol.Find(ctx, query, page.find("created_at"))
+	if err != nil {
+		return nil, fmt.Errorf("list messages: %w", err)
+	}
+	defer cursor.Close(ctx)
+	var messages []models.ChatMessage
+	if err := cursor.All(ctx, &messages); err != nil {
+		return nil, fmt.Errorf("decode messages: %w", err)
+	}
+	for i, j := 0, len(messages)-1; i < j; i, j = i+1, j-1 { // newest-first from the query, oldest-first for the client
+		messages[i], messages[j] = messages[j], messages[i]
+	}
+	if messages == nil {
+		messages = []models.ChatMessage{}
+	}
+	return messages, nil
+}
+
 // MarkConversationAsRead marks all unread messages in the conversation for the recipient as read and resets unread count.
 func (r *ChatRepository) MarkConversationAsRead(ctx context.Context, convID, userID bson.ObjectID) error {
 	// Mark messages read

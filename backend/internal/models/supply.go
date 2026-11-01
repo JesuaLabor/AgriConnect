@@ -56,6 +56,15 @@ const (
 	PaymentCard PaymentMethod = "card"
 )
 
+// Valid reports whether m is one of the payment methods.
+func (m PaymentMethod) Valid() bool {
+	switch m {
+	case PaymentCOD, PaymentGCash, PaymentMaya, PaymentBankTransfer, PaymentCard:
+		return true
+	}
+	return false
+}
+
 // PaymentStatus tracks the lifecycle of the payment for an order.
 type PaymentStatus string
 

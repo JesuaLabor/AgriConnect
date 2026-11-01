@@ -331,7 +331,8 @@ func TestProfileRoutesNeedSignIn(t *testing.T) {
 	for _, rt := range [][2]string{{"GET", "/api/community/profiles/me"}, {"GET", "/api/community/profiles/507f1f77bcf86cd799439011"}, {"GET", "/api/community/profiles/507f1f77bcf86cd799439011/posts"}, {"PUT", "/api/community/profiles/me"},
 		{"GET", "/api/community/profiles/507f1f77bcf86cd799439011/offers"}, {"POST", "/api/community/profiles/507f1f77bcf86cd799439011/follow"}, {"DELETE", "/api/community/profiles/507f1f77bcf86cd799439011/follow"},
 		{"GET", "/api/community/blocks"}, {"POST", "/api/community/blocks/507f1f77bcf86cd799439011"}, {"DELETE", "/api/community/blocks/507f1f77bcf86cd799439011"},
-		{"GET", "/api/community/people"}, {"POST", "/api/community/reports"}, {"GET", "/api/platform/reports"}, {"PUT", "/api/platform/reports/507f1f77bcf86cd799439011/resolve"}} {
+		{"GET", "/api/community/people"}, {"POST", "/api/community/reports"}, {"GET", "/api/platform/reports"}, {"PUT", "/api/platform/reports/507f1f77bcf86cd799439011/resolve"},
+		{"GET", "/api/produce/transactions/507f1f77bcf86cd799439011"}, {"GET", "/api/supply/orders/507f1f77bcf86cd799439011"}} {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(rt[0], rt[1], nil))
 		if rec.Code != http.StatusUnauthorized {

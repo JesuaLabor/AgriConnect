@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -22,6 +23,7 @@ type SupplyFilter struct {
 	Category   string
 	Query      string
 	SupplierID string
+	Page       // optional: limit and before (the id of the last product already shown)
 }
 
 type SupplyRepository struct {
@@ -84,7 +86,7 @@ func (r *SupplyRepository) ListProducts(ctx context.Context, filter SupplyFilter
 		query["category"] = filter.Category
 	}
 	if filter.Query != "" {
-		query["name"] = bson.M{"$regex": filter.Query, "$options": "i"}
+		query["name"] = bson.M{"$regex": regexp.QuoteMeta(filter.Query), "$options": "i"}
 	}
 	if filter.SupplierID != "" {
 		if oid, err := bson.ObjectIDFromHex(filter.SupplierID); err == nil {
@@ -92,8 +94,10 @@ func (r *SupplyRepository) ListProducts(ctx context.Context, filter SupplyFilter
 		}
 	}
 
-	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
-	cursor, err := r.productsColl.Find(ctx, query, opts)
+	if err := filter.Page.older(ctx, r.productsColl, query, "created_at"); err != nil {
+		return nil, err
+	}
+	cursor, err := r.productsColl.Find(ctx, query, filter.Page.find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find products: %w", err)
 	}
@@ -199,7 +203,7 @@ func (r *SupplyRepository) CreateOrder(ctx context.Context, order *models.Supply
 }
 
 // ListOrders retrieves supply orders for a buyer (farmer) or supplier.
-func (r *SupplyRepository) ListOrders(ctx context.Context, userID string, role string) ([]models.SupplyOrder, error) {
+func (r *SupplyRepository) ListOrders(ctx context.Context, userID string, role string, page Page) ([]models.SupplyOrder, error) {
 	oid, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
 		return nil, fmt.Errorf("invalid user id: %w", err)
@@ -214,8 +218,10 @@ func (r *SupplyRepository) ListOrders(ctx context.Context, userID string, role s
 		query["$or"] = []bson.M{{"buyer_id": oid}, {"supplier_id": oid}}
 	}
 
-	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
-	cursor, err := r.ordersColl.Find(ctx, query, opts)
+	if err := page.older(ctx, r.ordersColl, query, "created_at"); err != nil {
+		return nil, err
+	}
+	cursor, err := r.ordersColl.Find(ctx, query, page.find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find orders: %w", err)
 	}

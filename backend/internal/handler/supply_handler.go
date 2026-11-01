@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/middleware"
@@ -49,9 +50,14 @@ func (h *SupplyHandler) ListProducts(w http.ResponseWriter, r *http.Request) {
 		Category:   q.Get("category"),
 		Query:      q.Get("q"),
 		SupplierID: q.Get("supplierId"),
+		Page:       repository.PageFrom(q.Get("limit"), q.Get("before")),
 	}
 
 	products, err := h.supplyService.ListProducts(r.Context(), filter)
+	if errors.Is(err, repository.ErrBadCursor) {
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch supply products")
 		return
@@ -129,7 +135,11 @@ func (h *SupplyHandler) ListOrders(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 	role := middleware.GetRole(r.Context())
 
-	orders, err := h.supplyService.ListOrders(r.Context(), userID, role)
+	orders, err := h.supplyService.ListOrders(r.Context(), userID, role, repository.PageFrom(r.URL.Query().Get("limit"), r.URL.Query().Get("before")))
+	if errors.Is(err, repository.ErrBadCursor) {
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch supply orders")
 		return
@@ -222,5 +232,15 @@ func (h *SupplyHandler) SubmitPaymentRef(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	writeJSON(w, http.StatusOK, order)
+}
+
+// GetOrder handles GET /api/supply/orders/{id} (its buyer or its supplier).
+func (h *SupplyHandler) GetOrder(w http.ResponseWriter, r *http.Request) {
+	order, err := h.supplyService.GetOrder(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "order not found")
+		return
+	}
 	writeJSON(w, http.StatusOK, order)
 }

@@ -225,7 +225,7 @@ func New(
 	})
 
 	// General file/image upload route
-	r.With(middleware.JWTAuth(jwtSecret)).Post("/api/upload", uploadHandler.UploadImage)
+	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimit(30, time.Minute)).Post("/api/upload", uploadHandler.UploadImage)
 
 	// Produce Marketplace routes
 	r.Route("/api/produce", func(r chi.Router) {
@@ -239,9 +239,10 @@ func New(
 			r.With(middleware.RequireRole(models.RoleFarmer)).Put("/listings/{id}", produceHandler.UpdateListing)
 			r.With(middleware.RequireRole(models.RoleFarmer)).Delete("/listings/{id}", produceHandler.DeleteListing)
 
-			r.With(middleware.RequireRole(models.RoleBuyer, models.RoleFarmer)).Post("/transactions", produceHandler.InitiateTransaction)
+			r.With(middleware.RequireRole(models.RoleBuyer, models.RoleFarmer), middleware.RateLimit(30, time.Minute)).Post("/transactions", produceHandler.InitiateTransaction)
 
 			r.Get("/transactions", produceHandler.ListTransactions)
+			r.Get("/transactions/{id}", produceHandler.GetTransaction)
 			r.Put("/transactions/{id}/status", produceHandler.UpdateTransactionStatus)
 			r.Post("/transactions/{id}/quote-decision", produceHandler.RespondToQuote)
 		})
@@ -259,7 +260,8 @@ func New(
 			r.With(middleware.RequireRole(models.RoleSupplier)).Put("/products/{id}", supplyHandler.UpdateProduct)
 			r.With(middleware.RequireRole(models.RoleSupplier)).Delete("/products/{id}", supplyHandler.DeleteProduct)
 
-			r.With(middleware.RequireRole(models.RoleFarmer, models.RoleBuyer)).Post("/orders", supplyHandler.CreateOrder)
+			r.With(middleware.RequireRole(models.RoleFarmer, models.RoleBuyer), middleware.RateLimit(30, time.Minute)).Post("/orders", supplyHandler.CreateOrder)
+			r.Get("/orders/{id}", supplyHandler.GetOrder)
 
 			r.Get("/orders", supplyHandler.ListOrders)
 			r.Put("/orders/{id}/status", supplyHandler.UpdateOrderStatus)
@@ -417,7 +419,7 @@ func New(
 		r.Get("/conversations", chatHandler.ListConversations)
 		r.Get("/conversations/{id}", chatHandler.GetConversation)
 		r.Get("/conversations/{id}/messages", chatHandler.ListMessages)
-		r.Post("/conversations/{id}/messages", chatHandler.SendMessage)
+		r.With(middleware.RateLimit(120, time.Minute)).Post("/conversations/{id}/messages", chatHandler.SendMessage)
 		r.Put("/conversations/{id}/read", chatHandler.MarkAsRead)
 		r.Get("/unread-count", chatHandler.GetUnreadCount)
 	})

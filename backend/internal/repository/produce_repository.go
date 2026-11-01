@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -25,6 +26,7 @@ type ProduceFilter struct {
 	MaxPrice float64
 	Status   string
 	FarmerID string
+	Page     // optional: limit and before (the id of the last listing already shown)
 }
 
 type ProduceRepository struct {
@@ -97,14 +99,15 @@ func (r *ProduceRepository) ListListings(ctx context.Context, filter ProduceFilt
 	if filter.Status != "" {
 		query["status"] = filter.Status
 	}
+	// Search text is matched as text, never as a pattern (an unescaped pattern is a slow-query and regex-injection risk).
 	if filter.CropName != "" {
-		query["crop_name"] = bson.M{"$regex": filter.CropName, "$options": "i"}
+		query["crop_name"] = bson.M{"$regex": regexp.QuoteMeta(filter.CropName), "$options": "i"}
 	}
 	if filter.Category != "" {
 		query["category"] = filter.Category
 	}
 	if filter.Location != "" {
-		query["location"] = bson.M{"$regex": filter.Location, "$options": "i"}
+		query["location"] = bson.M{"$regex": regexp.QuoteMeta(filter.Location), "$options": "i"}
 	}
 	if filter.FarmerID != "" {
 		if oid, err := bson.ObjectIDFromHex(filter.FarmerID); err == nil {
@@ -123,8 +126,10 @@ func (r *ProduceRepository) ListListings(ctx context.Context, filter ProduceFilt
 		query["price_per_unit"] = priceQuery
 	}
 
-	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
-	cursor, err := r.listingsColl.Find(ctx, query, opts)
+	if err := filter.Page.older(ctx, r.listingsColl, query, "created_at"); err != nil {
+		return nil, err
+	}
+	cursor, err := r.listingsColl.Find(ctx, query, filter.Page.find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find listings: %w", err)
 	}
@@ -195,7 +200,7 @@ func (r *ProduceRepository) CreateTransaction(ctx context.Context, tx *models.Pr
 }
 
 // ListTransactions retrieves transactions for a buyer or a farmer.
-func (r *ProduceRepository) ListTransactions(ctx context.Context, userID string, role string) ([]models.ProduceTransaction, error) {
+func (r *ProduceRepository) ListTransactions(ctx context.Context, userID string, role string, page Page) ([]models.ProduceTransaction, error) {
 	oid, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
 		return nil, fmt.Errorf("invalid user id: %w", err)
@@ -214,8 +219,10 @@ func (r *ProduceRepository) ListTransactions(ctx context.Context, userID string,
 		query["$or"] = []bson.M{{"buyer_id": oid}, {"farmer_id": oid}}
 	}
 
-	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
-	cursor, err := r.transactionsColl.Find(ctx, query, opts)
+	if err := page.older(ctx, r.transactionsColl, query, "created_at"); err != nil {
+		return nil, err
+	}
+	cursor, err := r.transactionsColl.Find(ctx, query, page.find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find transactions: %w", err)
 	}
