@@ -7,6 +7,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -46,7 +47,7 @@ func (s *EmailService) Configured() bool { return s != nil && s.apiKey != "" }
 // the page where they choose their own password. Without an API key it only logs (development).
 func (s *EmailService) SendInviteEmail(toEmail, toName, tenantName, roleLabel, link string) error {
 	if !s.Configured() {
-		log.Println("⚠️  BREVO_API_KEY not set — invite email to", toEmail, "not sent")
+		log.Println("⚠️  BREVO_API_KEY not set — invite email not sent")
 		return nil
 	}
 	display := toName
@@ -103,7 +104,7 @@ func (s *EmailService) SendAccountNotice(toEmail, toName, heading, message strin
 // SendNotice sends a plain notice (billing and subscription reminders). Without an API key it only logs. It is nil-safe.
 func (s *EmailService) SendNotice(toEmail, toName, subject, heading, message string) error {
 	if !s.Configured() {
-		log.Println("⚠️  BREVO_API_KEY not set — notice", subject, "to", toEmail, "not sent")
+		log.Println("⚠️  BREVO_API_KEY not set — notice", subject, "not sent")
 		return nil
 	}
 	display := toName
@@ -148,15 +149,17 @@ func (s *EmailService) send(toEmail, toName, subject, htmlBody string) error {
 		_ = json.NewDecoder(resp.Body).Decode(&errBody)
 		return fmt.Errorf("brevo API error (HTTP %d): %v", resp.StatusCode, errBody)
 	}
-	log.Printf("📧 Email %q sent to %s via Brevo\n", subject, toEmail)
+	log.Printf("📧 Email %q sent via Brevo\n", subject)
 	return nil
 }
 
 // SendPasswordResetEmail dispatches a branded password reset email via Brevo.
 func (s *EmailService) SendPasswordResetEmail(toEmail, toName, resetLink string) error {
 	if s.apiKey == "" {
-		log.Println("⚠️  BREVO_API_KEY not set — skipping email to", toEmail)
-		log.Println("🔗 Reset link (dev only):", resetLink)
+		log.Println("⚠️  BREVO_API_KEY not set — skipping the reset e-mail")
+		if os.Getenv("DEV_LOG_LINKS") == "true" { // opt-in: a link is a credential and must not reach a production log
+			log.Println("🔗 Reset link (dev only):", resetLink)
+		}
 		return nil
 	}
 
@@ -196,7 +199,7 @@ func (s *EmailService) SendPasswordResetEmail(toEmail, toName, resetLink string)
 		return fmt.Errorf("brevo API error (HTTP %d): %v", resp.StatusCode, errBody)
 	}
 
-	log.Printf("📧 Password reset email sent to %s via Brevo\n", toEmail)
+	log.Println("📧 Password reset email sent via Brevo")
 	return nil
 }
 

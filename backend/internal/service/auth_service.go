@@ -532,7 +532,7 @@ func (s *AuthService) ForgotPassword(ctx context.Context, email string) error {
 	}
 
 	if err := s.emailService.SendPasswordResetEmail(user.Email, toName, resetLink); err != nil {
-		log.Printf("❌ Failed to send reset email to %s: %v\n", user.Email, err)
+		log.Printf("❌ Failed to send a reset email (user %s): %v\n", user.ID.Hex(), err)
 		return fmt.Errorf("send reset email: %w", err)
 	}
 

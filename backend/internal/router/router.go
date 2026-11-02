@@ -35,7 +35,7 @@ func (f fileOnlyFS) Open(name string) (http.File, error) {
 // http.Flusher, which the AI chat's server-sent events need.
 func globalMiddleware(corsOrigins string) []func(http.Handler) http.Handler {
 	return []func(http.Handler) http.Handler{
-		middleware.RequestID, chimiddleware.Logger, chimiddleware.Recoverer, middleware.ClientIP,
+		middleware.RequestID, middleware.RequestLog, chimiddleware.Recoverer, middleware.ClientIP,
 		middleware.AuditMeta, middleware.SecurityHeaders, middleware.CORS(corsOrigins),
 	}
 }

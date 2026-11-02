@@ -20,6 +20,7 @@ const (
 	AuditListUpload     = "program.list_upload"
 	AuditListReplace    = "program.list_replace"
 	AuditListRemove     = "program.list_remove"
+	AuditListView       = "program.list_view"
 	AuditApplicationRev = "application.review"
 	AuditPriceRecord    = "price.record"
 	AuditPriceUpdate    = "price.update"

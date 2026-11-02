@@ -12,6 +12,7 @@ import (
 	"github.com/agriconnect/backend/internal/config"
 	"github.com/agriconnect/backend/internal/database"
 	"github.com/agriconnect/backend/internal/handler"
+	"github.com/agriconnect/backend/internal/logmask"
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/psgc"
@@ -24,6 +25,9 @@ import (
 )
 
 func main() {
+	// Nothing reaches the log with an e-mail address, phone number or token in it (internal/logmask).
+	log.SetOutput(logmask.Writer{W: os.Stderr})
+
 	// Load .env file if present
 	_ = godotenv.Load()
 

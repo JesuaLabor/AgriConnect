@@ -49,6 +49,7 @@ const ACTION_LABELS: Record<string, string> = {
   'program.list_upload': 'Posted beneficiary list',
   'program.list_replace': 'Replaced beneficiary list',
   'program.list_remove': 'Removed beneficiary list',
+  'program.list_view': 'Opened beneficiary list',
   'application.review': 'Reviewed application',
   'price.record': 'Recorded market price',
   'price.update': 'Edited a market price',

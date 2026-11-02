@@ -254,6 +254,8 @@ func (s *ProgramService) OpenList(ctx context.Context, requesterID, progID strin
 	if err != nil {
 		return nil, nil, err
 	}
+	// Every opening of a beneficiary list is recorded: it names real people.
+	s.audit.Log(ctx, user, listAuditEntry(prog, models.AuditListView))
 	return prog.ListFile, rc, nil
 }
 

@@ -99,6 +99,9 @@ func TestListUploadReplaceRemove(t *testing.T) {
 	if e.count(models.AuditListUpload, models.AuditOutcomeSuccess) != 1 || e.gridFiles() != 1 {
 		t.Fatal("upload not audited once / file count wrong")
 	}
+	if e.count(models.AuditListView, models.AuditOutcomeSuccess) != 1 {
+		t.Error("opening the list was not audited exactly once")
+	}
 
 	second := pdfBytes(5000)
 	got, err = e.upload(e.staffA2, p, "list v2.pdf", second) // a colleague of the same town replaces it

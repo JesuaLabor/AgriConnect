@@ -1,0 +1,77 @@
+# Data inventory (personal data AgriConnect stores)
+
+Written for P6 of `SECURITY_HARDENING_PLAN.md`. It is the list that the data export, the deletion/anonymization flow, retention and log masking are built from. **When a collection or a personal field is added, add it here in the same commit.** Names use the Mongo collection and `bson` field.
+
+Roles: **member** = farmer, buyer, supplier. **Team** = Municipal/City Admin and LGU staff of one municipality (tenant). **Platform** = the Platform Admin.
+
+## 1. People and their sign-in
+
+| Collection | Personal data | Who can read it | Kept | Notes |
+|---|---|---|---|---|
+| `users` | `email`, `first_name`, `last_name`, `phone` (E.164, unique), `address`, `barangay`, place codes, `photo_url`, payment accounts (`gcash_*`, `maya_*`, `bank_*`, QR images), profile (`headline`, `bio`, `crops`), `position` (staff), last sign-in time | the person; their municipality's team (not payment details); the other side of an order (phone, address, payment details only); community profile shows an allow-list only (`models.PublicProfile`) | until deleted | `password` (bcrypt), `mfa` (TOTP secret sealed with `internal/secret`, recovery codes as SHA-256), `token_version`, `ai_consent` are secrets or internal and are never exported or sent |
+| `sessions` | `ip`, `user_agent`, refresh-token hash | the person ("Where you are signed in") | 12 h to 14 days, TTL | |
+| `password_reset_tokens` | token hash per person and purpose (invite, verify, reset) | nobody | until used or expired, TTL | |
+| `login_attempts` | e-mail (as the lockout key) and client address, counters | nobody | 15 minutes to 1 hour, TTL | also holds rate-limit counters |
+
+## 2. Things people write or do (kept with the person's name as a COPY)
+
+These copy the person's name or picture into the record, so a rename or deletion has to reach them.
+
+| Collection | Personal data | Copies of identity | Notes |
+|---|---|---|---|
+| `community_posts`, `community_comments` | text, photo or video, reactions | `author_name`, `author_photo_url` (shown current from `users` at read time; the stored copy is a fallback) | |
+| `community_follows`, `community_blocks` | who follows / blocks whom | none | |
+| `community_reports` | reporter note, resolution note | `reporter_name`, `target_name` | reviewed by the Platform Admin |
+| `conversations`, `chat_messages` | message text, images, who talked to whom, listing/order context | `participants[].name`/`photo_url`, `sender_name`, `sender_photo` | **no retention yet** |
+| `notifications` | message text addressed to one person | none | **no retention yet** |
+| `produce_listings` | farm photos, description, location | `farmer_name` (`farmer_phone` is no longer written or sent) | |
+| `produce_transactions` | delivery address, contact message, payment reference and proof picture, amounts | `buyer_name`, `farmer_name` | financial record: kept (see section 5) |
+| `supply_products` | description, images | `supplier_name` | |
+| `supply_orders` | delivery address, payment note and proof picture, amounts | `buyer_name`, `supplier_name` | financial record |
+| `financial_entries` | a farmer's own income and expense notes | none | private to the owner |
+| `price_watches` | the crops a member follows | none | |
+| `program_applications` | `farmer_name`, **`farmer_phone`**, place, `crops_grown`, **`rsbsa_number`**, farm size, documents | name, phone, place of the applicant at the time of applying | government-program record; the RSBSA number lives here, not on `users` |
+| `government_programs` + GridFS `program_lists` | beneficiary-list PDF (names of beneficiaries) | | tenant-scoped; never public; **stored unencrypted today** |
+| `guides` | author name and job title | `author_name`, author position as of publishing | written by staff |
+| `crop_requests` | note | `requested_by_name`, `tenant_name` | |
+| `market_prices` | price records | the recorder's name only inside the audit trail | |
+
+## 3. Municipality (tenant) data
+
+| Collection | Personal data | Notes |
+|---|---|---|
+| `tenants` | municipality name, contact `name`/`email`/`phone`, `billing_email`, billing details (inline `Subscription`, never sent to staff) | contacts are staff, not members |
+| `invoices` | billed party name and address, payer reference and note | "billing statements, not official receipts"; kept (financial) |
+| `invite_jobs` | the e-mail, name and role of each person in a bulk invitation, outcome per row (never a link) | 30 days, TTL |
+| `ai_settings` | provider key, sealed with `internal/secret` (only `keyLast4` is shown) | |
+
+## 4. Records about what happened
+
+| Collection | Personal data | Copies of identity | Retention |
+|---|---|---|---|
+| `audit_logs` | actor id, name, role, job title, `ip`, `user_agent`; target label (a name or e-mail); free-text note | names **as of the event**, on purpose | insert-only; `AUDIT_RETENTION_DAYS` TTL (0 = keep) |
+| `ai_conversations`, `ai_messages` | what a person asked the assistant and the final answer | none | `AI_CONVERSATION_RETENTION_DAYS`, TTL; private to one person |
+| `ai_actions` | a proposed price record waiting for confirmation | none | 10 minutes, then expires |
+| `ai_usage` | token counts per person per day | none | TTL |
+| `job_runs` | counts only | none | 90 days |
+| `counters` | invoice-number counter | none | |
+
+## 5. What each right means here
+
+- **Export (`GET /api/me/export`)**: everything in sections 1 and 2 that is about the person, formula-safe CSV in a zip, without secrets (password hash, MFA material, recovery hashes, token version) and without the other party's contact details in orders and chats.
+- **Deletion**: the account is anonymized, not erased. Kept on purpose: financial records both sides need (orders, invoices) and the audit trail (legal and security obligation). In those records the person's name is replaced by "Deleted account". Everything else in section 2 is deleted or detached. Refused while the person has open paid orders or is a municipality's last admin.
+- **Retention**: see the last column above; chat and notifications are set by the retention policy in section 6.
+- **Copies**: any new place that stores a person's name, phone, address or picture next to a record is a copy and must be listed in section 2 and handled by export and anonymization.
+
+## 6. Retention and processing decisions
+
+Filled in as they are decided (see `PRIVACY_NOTICE_DRAFT.md` and the P6 commits): deletion model, re-consent behavior, retention for chat, notifications and AI, encryption of beneficiary lists.
+
+## 7. Outside processors
+
+| Processor | Data sent | Purpose |
+|---|---|---|
+| Brevo (e-mail) | recipient e-mail and first name, the message | invitations, reset links, account notices |
+| Have I Been Pwned (Pwned Passwords) | first 5 characters of a SHA-1 of a candidate password, nothing else | refuse breached passwords |
+| A municipality's chosen AI provider | the questions a signed-in person asks plus tool results in "minimal data" form (no names, e-mails or phones) | AgriBot, only when the municipality connects its own key |
+| Hosting / database / file storage | everything above, encrypted in transit | the service itself |
