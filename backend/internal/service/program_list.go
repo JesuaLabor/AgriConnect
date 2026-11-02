@@ -244,7 +244,7 @@ func (s *ProgramService) OpenList(ctx context.Context, requesterID, progID strin
 	if err != nil {
 		return nil, nil, err
 	}
-	if !canViewList(user, prog) {
+	if !canViewList(user, prog) || !s.municipalityActive(ctx, user) {
 		return nil, nil, ErrOtherTenant // anyone who may not read a list is told there is none: its existence is not confirmed
 	}
 	if prog.ListFile == nil {

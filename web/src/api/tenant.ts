@@ -81,8 +81,15 @@ export const tenantApi = {
   invite: async (payload: InviteMemberPayload): Promise<InviteResult> =>
     (await apiClient.post<InviteResult>('/api/tenant/invites', payload)).data,
 
-  bulkInvite: async (rows: InviteMemberPayload[]): Promise<InviteResult[]> =>
-    (await apiClient.post<InviteResult[]>('/api/tenant/invites/bulk', { rows })).data,
+  // The batch runs on the server (up to 500 rows, it survives a restart); this waits for it and returns every row's outcome.
+  bulkInvite: async (rows: InviteMemberPayload[]): Promise<InviteResult[]> => {
+    const started = (await apiClient.post<{ id: string }>('/api/tenant/invites/bulk-jobs', { rows })).data;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const job = (await apiClient.get<{ state: string; results: InviteResult[] }>(`/api/tenant/invites/bulk-jobs/${started.id}`)).data;
+      if (job.state === 'done') return job.results;
+    }
+  },
 
   resendInvite: async (userId: string): Promise<InviteResult> =>
     (await apiClient.post<InviteResult>(`/api/tenant/invites/${userId}/resend`)).data,

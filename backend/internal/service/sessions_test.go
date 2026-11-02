@@ -164,9 +164,9 @@ func TestRevokingEndsEverySession(t *testing.T) {
 			t.Errorf("a refresh token survived: %v", err)
 		}
 	}
-	_, tv, _ := e.auth.UserState(e.ctx, farmer.ID.Hex())
-	if tv != farmer.TokenVersion+1 {
-		t.Errorf("token version %d, want %d", tv, farmer.TokenVersion+1)
+	info, _ := e.auth.UserState(e.ctx, farmer.ID.Hex())
+	if info.TokenVersion != farmer.TokenVersion+1 {
+		t.Errorf("token version %d, want %d", info.TokenVersion, farmer.TokenVersion+1)
 	}
 }
 
@@ -209,7 +209,7 @@ func TestEveryAccountChangeEndsTheSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("suspension", victim, rv)
-	if active, _, _ := e.auth.UserState(e.ctx, victim.ID.Hex()); active {
+	if info, _ := e.auth.UserState(e.ctx, victim.ID.Hex()); info.Active {
 		t.Error("a suspended account is still active")
 	}
 
@@ -248,13 +248,13 @@ func TestEveryAccountChangeEndsTheSessions(t *testing.T) {
 func TestStaffOfASuspendedTenantLoseAccess(t *testing.T) {
 	e := newAuditEnv(t)
 	access, refresh := e.sign(e.staffA)
-	if ok, _, _ := e.auth.UserState(e.ctx, e.staffA.ID.Hex()); !ok {
+	if info, _ := e.auth.UserState(e.ctx, e.staffA.ID.Hex()); !info.Active {
 		t.Fatal("baseline: staff should be active")
 	}
 	if _, err := e.tsvc.SetTenantStatus(e.ctx, e.super.ID.Hex(), e.tenantA.ID.Hex(), models.TenantStatusRequest{Status: models.TenantSuspended}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _, _ := e.auth.UserState(e.ctx, e.staffA.ID.Hex()); ok {
+	if info, _ := e.auth.UserState(e.ctx, e.staffA.ID.Hex()); info.Active {
 		t.Error("staff of a suspended municipality are still active")
 	}
 	if _, err := e.auth.Refresh(e.ctx, refresh); !errors.Is(err, ErrInvalidRefresh) {

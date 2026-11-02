@@ -26,9 +26,16 @@ const (
 	TokenAudience = "agriconnect"
 )
 
-// UserState is what the API needs to know about an account on each request: whether it may still sign in (approved, and for a
-// tenant's team the subscription is usable) and its token version (bumped when sessions must end).
-type UserState func(ctx context.Context, userID string) (active bool, tokenVersion int64, err error)
+// UserInfo is what the API needs to know about an account on each request: whether it may still sign in (approved, and for a tenant's
+// team the subscription is usable), its token version (bumped when sessions must end), and whether it may only change its password.
+type UserInfo struct {
+	Active             bool
+	TokenVersion       int64
+	MustChangePassword bool
+}
+
+// UserState looks an account up.
+type UserState func(ctx context.Context, userID string) (UserInfo, error)
 
 // SessionLive reports whether a session has been neither revoked nor expired.
 type SessionLive func(ctx context.Context, sessionID string) (bool, error)
@@ -42,10 +49,7 @@ var (
 	sessionCache = cache.New(15*time.Second, time.Minute)
 )
 
-type userEntry struct {
-	active bool
-	tv     int64
-}
+type userEntry = UserInfo
 
 // SetAuthChecks installs the per-request account and session checks. Without them only the token itself is verified (tests).
 func SetAuthChecks(u UserState, s SessionLive) { userState, sessionLive = u, s }
@@ -58,16 +62,15 @@ func ForgetSession(sessionID string) { sessionCache.Delete(sessionID) }
 
 func state(ctx context.Context, userID string, fresh bool) (userEntry, error) {
 	if userState == nil {
-		return userEntry{active: true, tv: -1}, nil
+		return userEntry{Active: true, TokenVersion: -1}, nil
 	}
 	if v, ok := stateCache.Get(userID); ok && !fresh {
 		return v.(userEntry), nil
 	}
-	active, tv, err := userState(ctx, userID)
+	e, err := userState(ctx, userID)
 	if err != nil {
 		return userEntry{}, err
 	}
-	e := userEntry{active: active, tv: tv}
 	stateCache.Set(userID, e, 0)
 	return e, nil
 }
@@ -120,15 +123,23 @@ func verify(raw, jwtSecret string) (identity, bool) {
 }
 
 // check applies the per-request account and session rules to a verified identity.
-func (id identity) check(ctx context.Context, fresh bool) (ok bool, err error) {
+func (id identity) check(ctx context.Context, fresh bool) (ok, mustChange bool, err error) {
 	st, err := state(ctx, id.userID, fresh)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	if !st.active || (st.tv >= 0 && st.tv != id.tv) {
-		return false, nil
+	if !st.Active || (st.TokenVersion >= 0 && st.TokenVersion != id.tv) {
+		return false, false, nil
 	}
-	return live(ctx, id.sid, fresh)
+	ok, err = live(ctx, id.sid, fresh)
+	return ok, st.MustChangePassword, err
+}
+
+// passwordChangeAllowed lists what an account that must choose a new password may still do: see its own account, change the password,
+// and the sign-in routes (sessions, sign-out, two-step set-up). Everything else answers 403 until it has.
+func passwordChangeAllowed(r *http.Request) bool {
+	p := r.URL.Path
+	return (p == "/api/users/me" && r.Method == http.MethodGet) || (p == "/api/users/me/password" && r.Method == http.MethodPut) || strings.HasPrefix(p, "/api/auth/")
 }
 
 func (id identity) into(ctx context.Context) context.Context {
@@ -167,11 +178,17 @@ func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 				invalidToken(w, "invalid or expired token")
 				return
 			}
-			if ok, err := id.check(r.Context(), false); err != nil {
+			ok, mustChange, err := id.check(r.Context(), false)
+			if err != nil {
 				http.Error(w, `{"error":"unable to verify account"}`, http.StatusServiceUnavailable)
 				return
-			} else if !ok {
+			}
+			if !ok {
 				invalidToken(w, "account is not active")
+				return
+			}
+			if mustChange && !passwordChangeAllowed(r) {
+				http.Error(w, `{"error":"password_change_required"}`, http.StatusForbidden)
 				return
 			}
 
@@ -189,7 +206,7 @@ func OptionalJWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 			parts := strings.SplitN(r.Header.Get("Authorization"), " ", 2)
 			if len(parts) == 2 && strings.EqualFold(parts[0], "bearer") {
 				if id, ok := verify(parts[1], jwtSecret); ok {
-					if ok, err := id.check(r.Context(), false); err == nil && ok {
+					if ok, _, err := id.check(r.Context(), false); err == nil && ok {
 						r = r.WithContext(id.into(r.Context()))
 					}
 				}
@@ -207,7 +224,7 @@ func StillSignedIn(ctx context.Context) bool {
 	if id.userID == "" || id.sid == "" {
 		return false
 	}
-	ok, err := id.check(ctx, true)
+	ok, _, err := id.check(ctx, true)
 	return err == nil && ok
 }
 

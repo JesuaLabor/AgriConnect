@@ -68,8 +68,12 @@ func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := h.userService.UpdateProfile(r.Context(), userID, req)
-	if errors.Is(err, service.ErrBadLocation) || errors.Is(err, service.ErrBadUploadURL) {
+	if errors.Is(err, service.ErrBadLocation) || errors.Is(err, service.ErrBadUploadURL) || errors.Is(err, service.ErrBadPhone) {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if errors.Is(err, service.ErrPhoneTaken) {
+		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 	if err != nil {

@@ -100,6 +100,7 @@ func main() {
 		policy.Breaches = service.NewHIBPChecker()
 	}
 	authService.SetPasswordPolicy(policy)
+	authService.SetMemberBaseURL(cfg.MemberAppURL)
 	attemptRepo := repository.NewLoginAttemptRepository(db)
 	middleware.SetRateLimitStore(attemptRepo) // limits hold across API instances
 	authService.SetLoginAttempts(attemptRepo, service.LoginLimits{
@@ -111,16 +112,19 @@ func main() {
 	userService.SetPasswordPolicy(policy)
 	adminService := service.NewAdminService(userRepo, auditService)
 	adminService.SetNotifier(notifRepo, emailService)
+	adminService.SetTenantRepo(tenantRepo)
 	produceService := service.NewProduceService(produceRepo, userRepo, notifRepo)
 	supplyService := service.NewSupplyService(supplyRepo, userRepo, notifRepo)
 	priceService := service.NewPriceService(priceRepo, userRepo, cropRepo, auditService)
 	financialService := service.NewFinancialService(financialRepo)
 	programService := service.NewProgramService(programRepo, userRepo, notifRepo, auditService)
 	programService.SetListLimitMB(cfg.ProgramListMaxMB)
+	programService.SetTenantRepo(tenantRepo)
 	communityService := service.NewCommunityService(communityRepo, userRepo, notifRepo)
 	analyticsService := service.NewAnalyticsService(analyticsRepo, userRepo)
 	inviteService := service.NewInviteService(resetTokenRepo, emailService, cfg.AppBaseURL, cfg.MemberAppURL)
 	tenantService := service.NewTenantService(tenantRepo, userRepo, inviteService, auditService)
+	tenantService.SetInviteJobs(repository.NewInviteJobRepository(db))
 	priceWatchRepo := repository.NewPriceWatchRepository(db)
 	priceAlertService := service.NewPriceAlertService(priceWatchRepo, priceRepo, cropRepo, userRepo, notifRepo)
 	priceService.SetAlerts(priceAlertService)
@@ -154,15 +158,33 @@ func main() {
 	aiService := service.NewAIService(aiRepo, aiSettingsService, tenantService, adminService, programService, priceService, auditService, billingService)
 
 	jobRunRepo := repository.NewJobRunRepository(db)
-	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService))
+	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService))
 	overviewService.SetBilling(planRepo, invoiceRepo, jobsService)
 	overviewService.SetAI(aiSettingsService)
 	aiService.SetOverview(overviewService)
 	exportService := service.NewExportService(tenantService, repository.NewExportRepository(db), invoiceRepo, auditService)
 
-	// Seed Super Admin user if not exists
-	if err := authService.SeedSuperAdmin(context.Background(), cfg.SeedAdminEmail, cfg.SeedAdminPassword); err != nil {
+	// Seats are counted in a counter that is reserved atomically; recount it once at start (older tenants have none) and daily.
+	if checked, fixed, err := tenantService.ReconcileSeats(context.Background()); err != nil {
+		log.Printf("❌ Seat recount failed: %v\n", err)
+	} else if fixed > 0 {
+		log.Printf("Corrected the seat counter of %d of %d municipalities\n", fixed, checked)
+	}
+
+	// Bulk invitations that were running when the API stopped continue where they left off.
+	if n, err := tenantService.ResumeInviteJobs(context.Background()); err != nil {
+		log.Printf("❌ Could not resume invitation jobs: %v\n", err)
+	} else if n > 0 {
+		log.Printf("Resumed %d bulk invitation job(s)\n", n)
+	}
+
+	// Seed the first Platform Admin, only when no Platform Admin exists. It never changes an existing account.
+	if made, err := authService.SeedSuperAdmin(context.Background(), cfg.SeedAdminEmail, cfg.SeedAdminPassword); err != nil {
 		log.Printf("⚠️ Warning: Failed to seed Super Admin: %v\n", err)
+	} else if made {
+		log.Println("ℹ️  Created the first Platform Admin from SEED_ADMIN_EMAIL; it must choose a new password and set up two-step sign-in at first sign-in. Remove SEED_ADMIN_PASSWORD from the environment now.")
+	} else if cfg.SeedAdminPassword != "" {
+		log.Println("⚠️  SEED_ADMIN_PASSWORD is still set although a Platform Admin exists. It is ignored; remove it from the environment so the password is not left lying around.")
 	}
 
 	// Fill the plan catalog with the placeholder plans (only if it is empty) and give legacy tenants their plan code.
@@ -196,6 +218,7 @@ func main() {
 	middleware.SetAuthChecks(authService.UserState, authService.SessionLive)
 	adminService.SetSessionRevoker(authService)
 	tenantService.SetSessionRevoker(authService)
+	tenantService.SetDecisionNotifier(adminService.NotifyDecision)
 	userService.SetSessions(authService)
 
 	// Handlers

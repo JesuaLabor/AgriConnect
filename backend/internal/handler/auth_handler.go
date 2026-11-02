@@ -325,6 +325,21 @@ func (h *AuthHandler) RevokeOtherSessions(w http.ResponseWriter, r *http.Request
 // invalidID matches the services' "invalid program ID: ..." answers for a malformed id taken from the URL.
 var invalidID = regexp.MustCompile(`^invalid [a-z ]+ ID`)
 
+// VerifyEmail handles POST /api/auth/verify-email: the one-time link e-mailed to the address is the credential.
+func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if !decodeBodyMax(w, r, &req, 1<<12) {
+		return
+	}
+	if err := h.authService.VerifyEmail(r.Context(), req.Token); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "your e-mail address is confirmed"})
+}
+
 // writeJSON sends a JSON response with the given status code.
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")

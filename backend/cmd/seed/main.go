@@ -8,7 +8,7 @@
 //
 //	go run ./cmd/seed -admin-email you@x.com -admin-password '...'        # the Platform Admin the API was started with
 //
-// Safety: it refuses any API that is not on this machine (localhost, 127.0.0.1) unless -force is given, and it does nothing
+// Safety: it refuses any API that is not on this machine (localhost, 127.0.0.1) unless -i-know-this-is-not-production is given (and always when APP_ENV=production), and it does nothing
 // when the places already have tenants. To start over, drop the development database and restart the API.
 package main
 
@@ -45,22 +45,26 @@ func main() {
 	pass := flag.String("admin-password", os.Getenv("SEED_ADMIN_PASSWORD"), "Platform Admin password (the API's SEED_ADMIN_PASSWORD)")
 	places := flag.String("places", "City of Valencia,City of Malaybalay", "two cities or municipalities of Bukidnon, by their official PSGC names, comma separated")
 	totpSecret := flag.String("admin-totp-secret", os.Getenv("SEED_ADMIN_TOTP_SECRET"), "the Platform Admin's authenticator secret (shown as text when they set up two-step sign-in)")
-	force := flag.Bool("force", false, "allow an API that is not on this machine")
+	notProd := flag.Bool("i-know-this-is-not-production", false, "allow an API that is not on this machine (a throwaway test environment ONLY: the demo accounts all share one generated password)")
 	flag.Parse()
 
-	if err := run(*api, *email, *pass, *totpSecret, *places, *force); err != nil {
+	if os.Getenv("APP_ENV") == "production" {
+		fmt.Fprintln(os.Stderr, "seed: refusing to run with APP_ENV=production: demo accounts with a shared password must never exist on a real deployment")
+		os.Exit(1)
+	}
+	if err := run(*api, *email, *pass, *totpSecret, *places, *notProd); err != nil {
 		fmt.Fprintln(os.Stderr, "seed:", err)
 		os.Exit(1)
 	}
 }
 
-func run(api, adminEmail, adminPass, adminTOTP, places string, force bool) error {
+func run(api, adminEmail, adminPass, adminTOTP, places string, notProd bool) error {
 	u, err := url.Parse(api)
 	if err != nil || u.Host == "" {
 		return fmt.Errorf("invalid -api %q", api)
 	}
-	if h := u.Hostname(); !force && h != "localhost" && h != "127.0.0.1" && h != "::1" {
-		return fmt.Errorf("refusing to seed %s: it is not on this machine (use -force only if you are sure it is a throwaway environment)", u.Host)
+	if h := u.Hostname(); !notProd && h != "localhost" && h != "127.0.0.1" && h != "::1" {
+		return fmt.Errorf("refusing to seed %s: it is not on this machine (use -i-know-this-is-not-production only if you are sure it is a throwaway environment)", u.Host)
 	}
 	if adminEmail == "" || adminPass == "" {
 		return errors.New("the Platform Admin's -admin-email and -admin-password are required (or SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD)")
@@ -106,6 +110,9 @@ func run(api, adminEmail, adminPass, adminTOTP, places string, force bool) error
 		MunicipalityCode string `json:"municipalityCode"`
 	}
 	if err := s.must("GET", "/api/platform/tenants", super, nil, &existing); err != nil {
+		if strings.Contains(err.Error(), "password_change_required") {
+			return errors.New("the Platform Admin has not chosen a new password yet: sign in to the web app once, set it, and pass that password as -admin-password")
+		}
 		return err
 	}
 	for _, t := range existing {

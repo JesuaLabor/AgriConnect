@@ -78,7 +78,9 @@ func TestTokenVersionAndSessionAreChecked(t *testing.T) {
 	var version int64 = 3
 	sessionOK := true
 	SetAuthChecks(
-		func(context.Context, string) (bool, int64, error) { return true, version, nil },
+		func(context.Context, string) (UserInfo, error) {
+			return UserInfo{Active: true, TokenVersion: version}, nil
+		},
 		func(context.Context, string) (bool, error) { return sessionOK, nil },
 	)
 	defer SetAuthChecks(nil, nil)
@@ -154,5 +156,40 @@ func TestRequireIntent(t *testing.T) {
 	}
 	if do(map[string]string{"X-Requested-With": "XMLHttpRequest", "Origin": "https://app.example"}) != 200 || do(map[string]string{"X-Requested-With": "XMLHttpRequest"}) != 200 {
 		t.Error("a legitimate request was refused")
+	}
+}
+
+// An account that must choose a new password can only do that (and sign out, and set up two-step sign-in) until it has.
+func TestMustChangePasswordLimitsWhatCanBeDone(t *testing.T) {
+	must := true
+	SetAuthChecks(func(context.Context, string) (UserInfo, error) {
+		return UserInfo{Active: true, TokenVersion: 3, MustChangePassword: must}, nil
+	}, nil)
+	defer SetAuthChecks(nil, nil)
+	h := JWTAuth(secret)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	tok := signed(t, jwt.SigningMethodHS256, []byte(secret), nil)
+	call := func(method, path string) int {
+		Forget("u-claims")
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for _, c := range []struct {
+		method, path string
+		want         int
+	}{
+		{"GET", "/api/users/me", 200}, {"PUT", "/api/users/me/password", 200}, {"POST", "/api/auth/logout", 200}, {"GET", "/api/auth/sessions", 200},
+		{"POST", "/api/auth/mfa/setup", 200}, {"PUT", "/api/users/me", 403}, {"GET", "/api/platform/tenants", 403}, {"POST", "/api/platform/tenants", 403},
+		{"GET", "/api/audit-logs", 403}, {"GET", "/api/users/me/other", 403}, {"POST", "/api/users/me/password", 403},
+	} {
+		if got := call(c.method, c.path); got != c.want {
+			t.Errorf("%s %s while a password change is due: %d, want %d", c.method, c.path, got, c.want)
+		}
+	}
+	must = false
+	if got := call("GET", "/api/platform/tenants"); got != 200 {
+		t.Errorf("after the change: %d", got)
 	}
 }

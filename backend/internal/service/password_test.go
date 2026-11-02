@@ -5,6 +5,7 @@ import (
 	"crypto/sha1" //nolint:gosec // test double for the Pwned Passwords API
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -162,7 +163,7 @@ func TestWeakPasswordsAreRefusedEverywhere(t *testing.T) {
 // newTestToken stores a reset (purpose "") or invite token for u and returns the raw value a link would carry.
 func newTestToken(t *testing.T, e *auditEnv, u *models.User, purpose string) string {
 	t.Helper()
-	raw := "tok-" + u.ID.Hex() + purpose
+	raw := fmt.Sprintf("tok-%s-%s-%d", u.ID.Hex(), purpose, time.Now().UnixNano())
 	err := e.auth.resetTokenRepo.Create(e.ctx, &models.PasswordResetToken{UserID: u.ID, Token: repository.HashToken(raw), ExpiresAt: time.Now().Add(time.Hour), Purpose: purpose})
 	if err != nil {
 		t.Fatal(err)

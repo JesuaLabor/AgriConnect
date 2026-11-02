@@ -47,7 +47,7 @@ export interface TenantMe {
 
 export interface InviteResult {
   email: string;
-  status: 'invited' | 'failed';
+  status: 'invited' | 'approved' | 'failed';
   error?: string;
   userId?: string;
   /** Present only when no email could be delivered; share it with the person directly. */

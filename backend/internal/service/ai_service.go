@@ -151,6 +151,9 @@ func (s *AIService) access(ctx context.Context, actorID string) (*models.User, *
 	if err != nil {
 		return nil, nil, nil, 0, err
 	}
+	if !t.Usable(time.Now()) { // a suspended or cancelled municipality's connection is off, for members too
+		return nil, nil, nil, 0, ErrForbidden
+	}
 	st, err := s.settings.load(ctx, t)
 	if err != nil {
 		return nil, nil, nil, 0, err

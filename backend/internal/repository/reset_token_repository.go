@@ -63,17 +63,13 @@ func (r *ResetTokenRepository) Create(ctx context.Context, token *models.Passwor
 
 // FindByToken looks up a valid (non-expired, non-used) token by its hash. An invite token only matches
 // when invite is true and a reset token only when it is false, so one kind cannot be used as the other.
-func (r *ResetTokenRepository) FindByToken(ctx context.Context, tokenHash string, invite bool) (*models.PasswordResetToken, error) {
+func (r *ResetTokenRepository) FindByToken(ctx context.Context, tokenHash, purpose string) (*models.PasswordResetToken, error) {
 	filter := bson.M{
 		"token":      tokenHash,
 		"used":       false,
 		"expires_at": bson.M{"$gt": time.Now()},
 	}
-	if invite {
-		filter["purpose"] = "invite"
-	} else {
-		filter["purpose"] = bson.M{"$ne": "invite"}
-	}
+	filter["purpose"] = purposeFilter(purpose)
 
 	var tok models.PasswordResetToken
 	err := r.coll.FindOne(ctx, filter).Decode(&tok)
@@ -88,13 +84,9 @@ func (r *ResetTokenRepository) FindByToken(ctx context.Context, tokenHash string
 
 // Claim finds a valid token like FindByToken and marks it used in the same atomic update, so of two simultaneous requests with the
 // same link exactly one gets it. A caller that then fails to finish its work should call Release.
-func (r *ResetTokenRepository) Claim(ctx context.Context, tokenHash string, invite bool) (*models.PasswordResetToken, error) {
+func (r *ResetTokenRepository) Claim(ctx context.Context, tokenHash, purpose string) (*models.PasswordResetToken, error) {
 	filter := bson.M{"token": tokenHash, "used": false, "expires_at": bson.M{"$gt": time.Now()}}
-	if invite {
-		filter["purpose"] = "invite"
-	} else {
-		filter["purpose"] = bson.M{"$ne": "invite"}
-	}
+	filter["purpose"] = purposeFilter(purpose)
 	var tok models.PasswordResetToken
 	err := r.coll.FindOneAndUpdate(ctx, filter, bson.M{"$set": bson.M{"used": true}}).Decode(&tok)
 	if err != nil {
@@ -116,6 +108,23 @@ func (r *ResetTokenRepository) MarkUsed(ctx context.Context, id bson.ObjectID) e
 	_, err := r.coll.UpdateByID(ctx, id, bson.M{"$set": bson.M{"used": true}})
 	if err != nil {
 		return fmt.Errorf("mark token used: %w", err)
+	}
+	return nil
+}
+
+// purposeFilter matches one kind of token only: a password reset is every token that is not an invitation or an e-mail verification
+// (older reset tokens have no purpose), so one kind can never be used as another.
+func purposeFilter(purpose string) any {
+	if purpose == models.TokenPurposeReset {
+		return bson.M{"$nin": []string{models.TokenPurposeInvite, models.TokenPurposeVerify}}
+	}
+	return purpose
+}
+
+// DeleteByPurpose removes a person's tokens of one kind (housekeeping before issuing a new one of that kind).
+func (r *ResetTokenRepository) DeleteByPurpose(ctx context.Context, userID bson.ObjectID, purpose string) error {
+	if _, err := r.coll.DeleteMany(ctx, bson.M{"user_id": userID, "purpose": purposeFilter(purpose)}); err != nil {
+		return fmt.Errorf("delete tokens for user: %w", err)
 	}
 	return nil
 }

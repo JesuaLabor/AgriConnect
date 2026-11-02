@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/mail"
 	"strings"
 	"time"
@@ -31,7 +32,14 @@ type TenantService struct {
 	users    *repository.UserRepository
 	invites  *InviteService
 	audit    *AuditService
-	sessions SessionRevoker // optional; set with SetSessionRevoker
+	sessions SessionRevoker                                                    // optional; set with SetSessionRevoker
+	jobs     *repository.InviteJobRepository                                   // optional; set with SetInviteJobs
+	decided  func(ctx context.Context, target *models.User, to, reason string) // optional: tells a person their registration was approved
+}
+
+// SetDecisionNotifier lets an invite that approves a waiting registration notify the person like any approval.
+func (s *TenantService) SetDecisionNotifier(f func(ctx context.Context, target *models.User, to, reason string)) {
+	s.decided = f
 }
 
 // SetSessionRevoker makes a change of a staff member's permissions end their sessions at once.
@@ -89,11 +97,59 @@ func clean(s string, max int) string { return clip(strings.Join(strings.Fields(s
 
 // staffSeats counts the tenant's team members that occupy a seat (active admins and staff).
 func (s *TenantService) staffSeats(ctx context.Context, tenantID bson.ObjectID) (int64, error) {
-	return s.users.Count(ctx, bson.M{
-		"tenant_id": tenantID,
-		"role":      bson.M{"$in": []models.Role{models.RoleTenantAdmin, models.RoleLGUStaff}},
-		"status":    models.StatusApproved,
-	})
+	return s.users.Count(ctx, holdsSeatFilter(tenantID))
+}
+
+// holdsSeat is the one definition of "occupies a staff seat": a Municipal/City Admin or LGU staff account that is approved (an
+// invited account that has not accepted yet is approved, so it holds its seat; a revoked invite is deleted, a suspended, rejected or
+// deactivated account does not). holdsSeatFilter is the same rule as a query, for the recount.
+func holdsSeat(u *models.User) bool {
+	return models.IsStaffRole(u.Role) && u.Status == models.StatusApproved
+}
+
+func holdsSeatFilter(tenantID bson.ObjectID) bson.M {
+	return bson.M{"tenant_id": tenantID, "role": bson.M{"$in": []models.Role{models.RoleTenantAdmin, models.RoleLGUStaff}}, "status": models.StatusApproved}
+}
+
+// reserveSeat takes a seat for a staff account about to be created or reactivated, or says the limit is reached. The check and the
+// reservation are one atomic update, so twenty invitations at once cannot go past the limit.
+func (s *TenantService) reserveSeat(ctx context.Context, t *models.Tenant) error {
+	ok, err := s.tenants.ReserveSeat(ctx, t.ID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("seat limit reached (%d of %d); ask the platform administrator to raise it", t.SeatLimit, t.SeatLimit)
+	}
+	return nil
+}
+
+func (s *TenantService) releaseSeat(ctx context.Context, tenantID bson.ObjectID) {
+	if err := s.tenants.ReleaseSeat(context.WithoutCancel(ctx), tenantID); err != nil {
+		log.Printf("⚠️  %v", err)
+	}
+}
+
+// ReconcileSeats recounts the seats of every tenant and corrects the counters; it reports how many were wrong. Run at start and daily.
+func (s *TenantService) ReconcileSeats(ctx context.Context) (checked, fixed int, err error) {
+	all, err := s.tenants.List(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, t := range all {
+		n, err := s.staffSeats(ctx, t.ID)
+		if err != nil {
+			return checked, fixed, err
+		}
+		checked++
+		if int64(t.SeatsUsed) != n {
+			if err := s.tenants.SetSeatsUsed(ctx, t.ID, n); err != nil {
+				return checked, fixed, err
+			}
+			fixed++
+		}
+	}
+	return checked, fixed, nil
 }
 
 func (s *TenantService) summary(ctx context.Context, t *models.Tenant) (models.TenantSummary, error) {
@@ -309,6 +365,7 @@ func (s *TenantService) UpdateTenant(ctx context.Context, actorID, id string, re
 			return nil, fmt.Errorf("seat limit cannot be below the %d seats already in use", used)
 		}
 		set["seat_limit"], changes["seatLimit"] = *req.SeatLimit, [2]string{fmt.Sprint(t.SeatLimit), fmt.Sprint(*req.SeatLimit)}
+		set["seats_used"] = used // a change of the limit starts from a fresh recount
 	}
 	if req.Contact != nil {
 		c := models.TenantContact{Name: clean(req.Contact.Name, 100), Email: strings.TrimSpace(req.Contact.Email), Phone: clean(req.Contact.Phone, 40)}
@@ -389,6 +446,7 @@ func newInvitedUser(t *models.Tenant, role models.Role, email, first, last, bara
 		Region: t.Region, Province: t.Province, Municipality: t.Municipality, Barangay: barangay,
 		PlaceCodes: models.PlaceCodes{RegionCode: t.RegionCode, ProvinceCode: t.ProvinceCode, MunicipalityCode: t.MunicipalityCode},
 		TenantID:   t.ID, Status: models.StatusApproved, IsVerified: true, MustSetPassword: true, CreatedBy: createdBy,
+		Invite: &models.InviteInfo{InvitedBy: createdBy, InvitedAt: time.Now()},
 	}
 }
 
@@ -412,6 +470,7 @@ func (s *TenantService) createInvited(ctx context.Context, t *models.Tenant, u *
 	}
 	if !emailed {
 		res.InviteLink = link
+		s.revealLink(ctx, created.ID, created.CreatedBy)
 		if err != nil {
 			res.Error = "email could not be sent; share the link with the person directly"
 		}
@@ -440,31 +499,18 @@ func (s *TenantService) CreateTenantAdmin(ctx context.Context, actorID, tenantID
 	if first == "" || last == "" {
 		return nil, errors.New("first name and last name are required")
 	}
-	if err := s.checkSeat(ctx, t); err != nil {
+	if err := s.reserveSeat(ctx, t); err != nil {
 		return nil, err
 	}
 	res, err := s.createInvited(ctx, t, newInvitedUser(t, models.RoleTenantAdmin, email, first, last, "", clean(in.Position, maxPositionLen), actor.ID))
 	if err != nil {
+		s.releaseSeat(ctx, t.ID)
 		return nil, err
 	}
 	entry := s.tenantAudit(t, models.AuditUserCreate)
 	entry.TargetType, entry.TargetID, entry.TargetLabel = "user", res.UserID, fmt.Sprintf("%s %s (tenant_admin)", first, last)
 	s.audit.Log(ctx, actor, entry)
 	return res, nil
-}
-
-func (s *TenantService) checkSeat(ctx context.Context, t *models.Tenant) error {
-	if t.SeatLimit <= 0 {
-		return nil
-	}
-	used, err := s.staffSeats(ctx, t.ID)
-	if err != nil {
-		return err
-	}
-	if used >= int64(t.SeatLimit) {
-		return fmt.Errorf("seat limit reached (%d of %d); ask the platform administrator to raise it", used, t.SeatLimit)
-	}
-	return nil
 }
 
 // teamActor loads the requester and the tenant they manage. Only a Municipal/City Admin passes unless
@@ -576,13 +622,14 @@ func (s *TenantService) CreateStaff(ctx context.Context, actorID string, req mod
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkSeat(ctx, t); err != nil {
+	if err := s.reserveSeat(ctx, t); err != nil {
 		return nil, err
 	}
 	u := newInvitedUser(t, models.RoleLGUStaff, email, first, last, "", clean(req.Position, maxPositionLen), actor.ID)
 	u.Permissions = perms
 	res, err := s.createInvited(ctx, t, u)
 	if err != nil {
+		s.releaseSeat(ctx, t.ID)
 		return nil, err
 	}
 	entry := s.tenantAudit(t, models.AuditUserCreate)
@@ -719,6 +766,7 @@ func (s *TenantService) ResendInvite(ctx context.Context, actorID, targetID stri
 	}
 	if !emailed {
 		res.InviteLink = link
+		s.revealLink(ctx, target.ID, actor.ID)
 		if err != nil {
 			res.Error = "email could not be sent; share the link with the person directly"
 		}
@@ -769,6 +817,9 @@ func (s *TenantService) RevokeInvite(ctx context.Context, actorID, targetID stri
 	if !deleted {
 		return errors.New("this account has already accepted its invitation")
 	}
+	if holdsSeat(target) {
+		s.releaseSeat(ctx, t.ID)
+	}
 	entry := s.tenantAudit(t, models.AuditInviteRevoke)
 	entry.TargetType, entry.TargetID, entry.TargetLabel = "user", target.ID.Hex(), fmt.Sprintf("%s (%s)", target.Email, target.Role)
 	s.audit.Log(ctx, actor, entry)
@@ -793,6 +844,11 @@ func (s *TenantService) inviteOne(ctx context.Context, actor *models.User, t *mo
 	if err != nil {
 		return nil, err
 	}
+	// Someone who already registered themselves here and is waiting for approval is approved, not sent a link:
+	// a second account for the same e-mail cannot exist, and the person already chose their own password.
+	if res, handled, err := s.approveWaiting(ctx, actor, t, email, req.Role); handled {
+		return res, err
+	}
 	invited := newInvitedUser(t, req.Role, email, first, last, "", "", actor.ID)
 	if brgy != nil {
 		invited.Barangay, invited.BarangayCode = brgy.Name, brgy.Code
@@ -805,6 +861,36 @@ func (s *TenantService) inviteOne(ctx context.Context, actor *models.User, t *mo
 	entry.TargetType, entry.TargetID, entry.TargetLabel = "user", res.UserID, fmt.Sprintf("%s %s (%s)", first, last, req.Role)
 	s.audit.Log(ctx, actor, entry)
 	return res, nil
+}
+
+// approveWaiting handles an invite for an e-mail that already has a pending self-registration in this tenant's
+// municipality with the same role: the account is approved through the state machine (one conditional update, so a
+// concurrent decision wins or loses cleanly). Any other existing account is left to createInvited's refusal.
+func (s *TenantService) approveWaiting(ctx context.Context, actor *models.User, t *models.Tenant, email string, role models.Role) (*models.InviteResult, bool, error) {
+	ex, err := s.users.FindByEmail(ctx, email)
+	if err != nil || ex.Status != models.StatusPending || ex.Role != role || ex.MunicipalityCode != t.MunicipalityCode || (!ex.TenantID.IsZero() && ex.TenantID != t.ID) {
+		return nil, false, nil
+	}
+	if !ex.TenantID.IsZero() {
+		// already attached to this tenant: nothing else to set
+	} else if err := s.users.Update(ctx, ex.ID, bson.M{"tenant_id": t.ID}); err != nil {
+		return nil, true, err
+	}
+	won, err := s.users.TransitionStatus(ctx, ex.ID, models.StatusPending, models.StatusApproved, "", time.Now())
+	if err != nil {
+		return nil, true, err
+	}
+	if !won {
+		return nil, true, errors.New("email already registered")
+	}
+	if s.decided != nil {
+		s.decided(ctx, ex, models.StatusApproved, "")
+	}
+	entry := s.tenantAudit(t, models.AuditUserApprove)
+	entry.TargetType, entry.TargetID, entry.TargetLabel = "user", ex.ID.Hex(), fmt.Sprintf("%s %s (%s)", ex.FirstName, ex.LastName, ex.Role)
+	entry.Note = "Approved by an invitation to a waiting registration"
+	s.audit.Log(ctx, actor, entry)
+	return &models.InviteResult{Email: ex.Email, Status: "approved", UserID: ex.ID.Hex()}, true, nil
 }
 
 // InviteMember invites a farmer, buyer or supplier into the caller's tenant.
@@ -852,4 +938,12 @@ func (s *TenantService) ListInvites(ctx context.Context, actorID string) ([]mode
 		roles = append(roles, models.RoleLGUStaff)
 	}
 	return s.users.FindUsers(ctx, bson.M{"tenant_id": actor.TenantID, "must_set_password": true, "role": bson.M{"$in": roles}})
+}
+
+// revealLink records that an invitation link was shown to the inviter (the e-mail could not be sent), who then passes it on by other
+// means: the person's e-mail address is not proven by opening it (see AcceptInvite).
+func (s *TenantService) revealLink(ctx context.Context, userID, by bson.ObjectID) {
+	if err := s.users.Update(ctx, userID, bson.M{"invite.link_revealed_at": time.Now(), "invite.link_revealed_by": by}); err != nil {
+		log.Printf("⚠️  could not record that an invite link was revealed: %v", err)
+	}
 }

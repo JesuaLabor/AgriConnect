@@ -42,10 +42,12 @@ type Tenant struct {
 	Province     string        `bson:"province,omitempty"     json:"province,omitempty"`
 	Municipality string        `bson:"municipality"           json:"municipality"`
 	// PlaceCodes identify the place in the PSGC; one tenant may exist per municipality or city code.
-	PlaceCodes  `bson:",inline"`
-	Status      string        `bson:"status"                 json:"status"`
-	Plan        string        `bson:"plan,omitempty"         json:"plan,omitempty"` // display label; the plan itself is Subscription.PlanCode
-	SeatLimit   int           `bson:"seat_limit"             json:"seatLimit"`      // staff seats incl. the tenant admin; 0 = unlimited
+	PlaceCodes `bson:",inline"`
+	Status     string `bson:"status"                 json:"status"`
+	Plan       string `bson:"plan,omitempty"         json:"plan,omitempty"` // display label; the plan itself is Subscription.PlanCode
+	SeatLimit  int    `bson:"seat_limit"             json:"seatLimit"`      // staff seats incl. the tenant admin; 0 = unlimited
+	// SeatsUsed counts the seats taken (see holdsSeat): reserved and released with one atomic update, recounted by the daily job. Internal.
+	SeatsUsed   int           `bson:"seats_used" json:"-"`
 	TrialEndsAt *time.Time    `bson:"trial_ends_at,omitempty" json:"trialEndsAt,omitempty"`
 	ActivatedAt *time.Time    `bson:"activated_at,omitempty" json:"activatedAt,omitempty"`
 	SuspendedAt *time.Time    `bson:"suspended_at,omitempty" json:"suspendedAt,omitempty"`
@@ -192,7 +194,7 @@ type BulkInviteRequest struct {
 // InviteResult reports what happened to one invite. InviteLink is set only when no email could be sent.
 type InviteResult struct {
 	Email      string `json:"email"`
-	Status     string `json:"status"` // "invited" or "failed"
+	Status     string `json:"status"` // "invited", "approved" (a waiting registration was approved, no link) or "failed"
 	Error      string `json:"error,omitempty"`
 	UserID     string `json:"userId,omitempty"`
 	InviteLink string `json:"inviteLink,omitempty"`
@@ -202,4 +204,25 @@ type InviteResult struct {
 type AcceptInviteRequest struct {
 	Token    string `json:"token"`
 	Password string `json:"password"`
+}
+
+// Invite job states.
+const (
+	InviteJobQueued  = "queued"
+	InviteJobRunning = "running"
+	InviteJobDone    = "done"
+)
+
+// InviteJob is a bulk invitation that runs in the background and survives a restart. It never holds an invitation
+// link: a person whose e-mail could not be sent gets their link through Resend, which is audited.
+type InviteJob struct {
+	ID          bson.ObjectID         `bson:"_id,omitempty"  json:"id"`
+	TenantID    bson.ObjectID         `bson:"tenant_id"      json:"-"`
+	ActorID     bson.ObjectID         `bson:"actor_id"       json:"-"`
+	Rows        []InviteMemberRequest `bson:"rows"           json:"-"`
+	Results     []InviteResult        `bson:"results"        json:"results"`
+	State       string                `bson:"state"          json:"state"`
+	HeartbeatAt time.Time             `bson:"heartbeat_at"   json:"-"`
+	CreatedAt   time.Time             `bson:"created_at"     json:"createdAt"`
+	Total       int                   `bson:"total"          json:"total"`
 }

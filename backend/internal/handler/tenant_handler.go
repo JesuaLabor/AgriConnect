@@ -290,6 +290,42 @@ func (h *TenantHandler) BulkInvite(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// StartBulkInvite handles POST /api/tenant/invites/bulk-jobs: the batch runs in the background.
+func (h *TenantHandler) StartBulkInvite(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	var req models.BulkInviteRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	job, err := h.svc.StartBulkInvite(r.Context(), id, req)
+	if err != nil {
+		writeTenantError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, job)
+}
+
+// GetInviteJob handles GET /api/tenant/invites/bulk-jobs/{id}.
+func (h *TenantHandler) GetInviteJob(w http.ResponseWriter, r *http.Request) {
+	id, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	job, err := h.svc.InviteJob(r.Context(), id, chi.URLParam(r, "id"))
+	if err != nil {
+		if errors.Is(err, repository.ErrInviteJobNotFound) {
+			writeError(w, http.StatusNotFound, "not found")
+			return
+		}
+		writeTenantError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, job)
+}
+
 // ListInvites handles GET /api/tenant/invites.
 func (h *TenantHandler) ListInvites(w http.ResponseWriter, r *http.Request) {
 	id, ok := actor(w, r)

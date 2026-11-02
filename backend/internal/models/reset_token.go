@@ -18,6 +18,13 @@ type PasswordResetToken struct {
 	CreatedAt time.Time `bson:"created_at"    json:"createdAt"`
 }
 
+// What a stored link is for. A token of one purpose is never accepted for another.
+const (
+	TokenPurposeInvite = "invite"
+	TokenPurposeVerify = "verify" // proves the person controls their e-mail address
+	TokenPurposeReset  = "reset"  // a password reset (older ones are stored with no purpose)
+)
+
 // ForgotPasswordRequest is the JSON body for POST /api/auth/forgot-password.
 type ForgotPasswordRequest struct {
 	Email string `json:"email"`

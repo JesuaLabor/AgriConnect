@@ -7,6 +7,7 @@ import { readState } from '../helpers/state';
 test.describe.configure({ mode: 'serial' });
 
 const PHONE = '09175550001';
+const STORED_PHONE = '+639175550001'; // the server keeps numbers in international form
 const GCASH = '09175550002';
 let sellerId = '';
 let buyerToken = '';
@@ -29,7 +30,7 @@ test('a shopper without an order learns only which methods are accepted', async 
   expect(r.status).toBe(200);
   expect(r.body).toMatchObject({ hasGcash: true, hasMaya: false, hasBank: false, firstName: 'Farmer' });
   const raw = JSON.stringify(r.body);
-  for (const secret of [PHONE, GCASH, 'Seller Street']) expect(raw).not.toContain(secret);
+  for (const secret of [PHONE, STORED_PHONE, GCASH, 'Seller Street']) expect(raw).not.toContain(secret);
 });
 
 test('a crop listing carries no phone number, for anyone, signed in or not', async () => {
@@ -37,6 +38,7 @@ test('a crop listing carries no phone number, for anyone, signed in or not', asy
   const anonymous = await (await fetch(`${API}/api/produce/listings`)).text();
   expect(anonymous).toContain('Pay Corn');
   expect(anonymous).not.toContain(PHONE);
+  expect(anonymous).not.toContain(STORED_PHONE);
   expect(anonymous.toLowerCase()).not.toContain('phone');
   expect(JSON.stringify((await call('GET', `/produce/listings/${listingId}`, undefined, buyerToken)).body).toLowerCase()).not.toContain('phone');
   expect(JSON.stringify((await call('GET', '/produce/listings', undefined, s.tokens.adminB)).body)).not.toContain(PHONE);
@@ -52,11 +54,11 @@ test('staff and the Platform Admin cannot read anyone\'s payment details', async
 
 test('the seller sees their own details, and the buyer sees them once they have ordered', async () => {
   const s = readState();
-  expect((await call('GET', `/users/${sellerId}/public`, undefined, s.tokens.farmerA)).body).toMatchObject({ phone: PHONE, gcashNumber: GCASH });
+  expect((await call('GET', `/users/${sellerId}/public`, undefined, s.tokens.farmerA)).body).toMatchObject({ phone: STORED_PHONE, gcashNumber: GCASH });
   const order = await call('POST', '/produce/transactions', { listingId, quantity: 5, paymentMethod: 'gcash' }, buyerToken);
   expect(order.status).toBeLessThan(300);
   const after = await call('GET', `/users/${sellerId}/public`, undefined, buyerToken);
-  expect(after.body).toMatchObject({ phone: PHONE, gcashNumber: GCASH, address: 'Seller Street 7' });
+  expect(after.body).toMatchObject({ phone: STORED_PHONE, gcashNumber: GCASH, address: 'Seller Street 7' });
   // and the seller can read the buyer who ordered from them
   const buyerId = order.body.buyerId as string;
   expect((await call('GET', `/users/${buyerId}/public`, undefined, s.tokens.farmerA)).status).toBe(200);

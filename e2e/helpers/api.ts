@@ -4,6 +4,8 @@ export const API = process.env.E2E_API_URL ?? 'http://localhost:8091';
 export const WEB = process.env.E2E_WEB_URL ?? 'http://localhost:4181';
 export const MOBILE = process.env.E2E_MOBILE_URL ?? 'http://localhost:4182';
 export const PASSWORD = 'Sunrise-Harvest-2026';
+/** The Platform Admin's own password: the seeded one (from the environment) must be replaced at first sign-in. */
+export const ADMIN_PASSWORD = 'Orchid-Sunrise-4471';
 
 export interface Reply<T = any> {
   status: number;

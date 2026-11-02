@@ -344,7 +344,7 @@ export const TeamPage: React.FC = () => {
     try {
       const res = await tenantApi.bulkInvite(parsed.rows);
       setBulkResults(res);
-      const ok = res.filter((r) => r.status === 'invited').length;
+      const ok = res.filter((r) => r.status !== 'failed').length;
       success('Invitations processed', `${ok} sent, ${res.length - ok} failed.`);
       if (ok > 0) load();
     } catch (err: any) {
@@ -446,15 +446,15 @@ export const TeamPage: React.FC = () => {
           <div style={{ background: 'var(--color-surface, #FFFFFF)', border: '1.5px solid var(--color-border, #E2E8F0)', borderRadius: '16px', padding: '18px' }}>
             <h2 style={{ fontSize: '16px', fontWeight: 800, margin: '0 0 4px 0' }}>Invite many at once</h2>
             <p style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', margin: '0 0 10px 0' }}>
-              Paste one person per line (copy from a spreadsheet): <code>email, first name, last name, role, barangay</code>. Role is farmer, buyer or supplier (default farmer); barangay is optional. Up to 200 people.
+              Paste one person per line (copy from a spreadsheet): <code>email, first name, last name, role, barangay</code>. Role is farmer, buyer or supplier (default farmer); barangay is optional. Up to 500 people; large lists keep running if you leave the page.
             </p>
             <textarea aria-label="People to invite" className="form-input" rows={6} value={bulkText} onChange={(e) => { setBulkText(e.target.value); setBulkResults(null); }} placeholder={'juan@example.com, Juan, Dela Cruz, farmer, Casisang\nmaria@example.com, Maria, Santos'} style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'monospace', fontSize: '12px' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginTop: '8px' }}>
-              <button type="button" className="btn btn-primary" disabled={sending || parsed.rows.length === 0 || parsed.rows.length > 200} onClick={sendBulk}>
+              <button type="button" className="btn btn-primary" disabled={sending || parsed.rows.length === 0 || parsed.rows.length > 500} onClick={sendBulk}>
                 {sending ? 'Sending…' : `Send ${parsed.rows.length} invitation${parsed.rows.length === 1 ? '' : 's'}`}
               </button>
               {parsed.skipped > 0 && <span style={{ fontSize: '12px', color: '#B45309', fontWeight: 600 }}>{parsed.skipped} line{parsed.skipped === 1 ? '' : 's'} skipped (missing email or name, or an unknown role)</span>}
-              {parsed.rows.length > 200 && <span style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 600 }}>Too many rows: send 200 at a time.</span>}
+              {parsed.rows.length > 500 && <span style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 600 }}>Too many rows: send 500 at a time.</span>}
             </div>
             {bulkResults && (
               <div style={{ marginTop: '14px', maxHeight: '260px', overflowY: 'auto', display: 'grid', gap: '6px' }}>

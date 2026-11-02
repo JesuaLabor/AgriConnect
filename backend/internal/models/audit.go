@@ -36,6 +36,7 @@ const (
 	AuditLoginFailed    = "auth.login_failed"
 	AuditPasswordReset  = "auth.password_reset"
 	AuditPasswordChange = "auth.password_change"
+	AuditBreakGlass     = "system.break_glass"
 	AuditSeedAdmin      = "system.seed_admin"
 	AuditTenantCreate   = "tenant.create"
 	AuditTenantUpdate   = "tenant.update"

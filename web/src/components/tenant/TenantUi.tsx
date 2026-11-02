@@ -198,7 +198,7 @@ export const InviteOutcome: React.FC<{ result: InviteResult }> = ({ result }) =>
   return (
     <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#F0FDF4', border: '1px solid #BBF7D0', color: '#166534', fontSize: '13px' }}>
       <div style={{ fontWeight: 700 }}>
-        {result.inviteLink ? `Account created for ${result.email}. No email was sent.` : `Invitation emailed to ${result.email}.`}
+        {result.status === 'approved' ? `${result.email} had already registered, so the account was approved. No invitation was needed.` : result.inviteLink ? `Account created for ${result.email}. No email was sent.` : `Invitation emailed to ${result.email}.`}
       </div>
       {result.error && <div style={{ marginTop: '4px' }}>{result.error}</div>}
       {result.inviteLink && (

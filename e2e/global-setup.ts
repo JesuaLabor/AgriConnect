@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { acceptInviteLink, API, call, finishSignIn, place } from './helpers/api';
+import { acceptInviteLink, ADMIN_PASSWORD, API, call, finishSignIn, place } from './helpers/api';
 import type { Role, State } from './helpers/api';
 import { AUTH_DIR, statePath } from './helpers/state';
 
@@ -29,7 +29,12 @@ export default async function globalSetup() {
   if (login.status !== 200) throw new Error(`Platform Admin sign-in failed (${login.status}). Is SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD set on the API?`);
   const signedIn = await finishSignIn(login); // the seeded admin has not set up two-step sign-in yet: enrol it
   if (signedIn.secret) secrets.super = signedIn.secret;
-  const tokens: Partial<Record<Role, string>> = { super: signedIn.token };
+  // ...and its password came from the environment, so it may do nothing but choose its own (the server refuses everything else).
+  const blocked = await call('GET', '/platform/tenants', undefined, signedIn.token);
+  if (blocked.status !== 403 || blocked.body?.error !== 'password_change_required') throw new Error(`the seeded admin was not asked to change its password: ${blocked.status} ${JSON.stringify(blocked.body)}`);
+  const changed = await call('PUT', '/users/me/password', { currentPassword: process.env.E2E_ADMIN_PASSWORD ?? 'E2e-Admin-Pass-1', newPassword: ADMIN_PASSWORD }, signedIn.token);
+  if (changed.status !== 200 || !changed.body.session?.token) throw new Error(`changing the admin password failed: ${changed.status} ${JSON.stringify(changed.body)}`);
+  const tokens: Partial<Record<Role, string>> = { super: changed.body.session.token as string };
   const emails: Partial<Record<Role, string>> = { super: process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@agriconnect.local' };
 
   const tenant = async (label: 'A' | 'B', municipality: string, adminRole: Role) => {

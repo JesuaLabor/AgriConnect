@@ -85,6 +85,9 @@ type User struct {
 	Position        string        `bson:"position,omitempty"        json:"position,omitempty"`
 	CreatedBy       bson.ObjectID `bson:"created_by,omitempty"       json:"-"`
 	MustSetPassword bool          `bson:"must_set_password,omitempty" json:"mustSetPassword,omitempty"` // invited, has not chosen a password yet
+	// MustChangePassword is set on an account whose password someone else knows (the first Platform Admin, whose password came from the
+	// environment; a break-glass reset): the account can only change its password until it does (middleware.JWTAuth).
+	MustChangePassword bool `bson:"must_change_password,omitempty" json:"mustChangePassword,omitempty"`
 
 	// LastLoginAt is when the person last signed in (accounts from before it was recorded have none). Internal: only
 	// the Platform Admin's activity counts use it.
@@ -92,6 +95,12 @@ type User struct {
 
 	// TokenVersion goes up whenever the person's sessions must end (password reset or change). Tokens carry it in a later release.
 	TokenVersion int64 `bson:"token_version,omitempty" json:"-"`
+
+	// Invite records how an invited account came to be (who invited, when, whether the link was shown to the inviter). Internal.
+	Invite *InviteInfo `bson:"invite,omitempty" json:"-"`
+	// EmailUnverified is set when the person accepted an invitation whose link had been revealed to the inviter (the e-mail was not
+	// delivered), so control of the address is not proven until they open the verification link sent to it.
+	EmailUnverified bool `bson:"email_unverified,omitempty" json:"emailUnverified,omitempty"`
 
 	// MFA is the person's two-step sign-in set-up (internal).
 	MFA *MFASettings `bson:"mfa,omitempty" json:"-"`
@@ -107,6 +116,15 @@ type User struct {
 	Status     string    `bson:"status"                  json:"status"`
 	CreatedAt  time.Time `bson:"created_at"              json:"createdAt"`
 	UpdatedAt  time.Time `bson:"updated_at"              json:"updatedAt"`
+}
+
+// InviteInfo is the history of an invitation.
+type InviteInfo struct {
+	InvitedBy      bson.ObjectID `bson:"invited_by,omitempty"`
+	InvitedAt      time.Time     `bson:"invited_at"`
+	AcceptedAt     *time.Time    `bson:"accepted_at,omitempty"`
+	LinkRevealedAt *time.Time    `bson:"link_revealed_at,omitempty"` // the e-mail could not be sent and the link was shown to the inviter
+	LinkRevealedBy bson.ObjectID `bson:"link_revealed_by,omitempty"`
 }
 
 // RegisterRequest is the JSON body for POST /api/auth/register.

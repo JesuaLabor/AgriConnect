@@ -90,7 +90,8 @@ func New(
 		r.Post("/forgot-password", authHandler.ForgotPassword)
 		r.Post("/reset-password", authHandler.ResetPassword)
 		r.Post("/accept-invite", authHandler.AcceptInvite)
-		r.Post("/mfa/verify", authHandler.MFAVerify) // the challenge token in the body is the credential
+		r.Post("/verify-email", authHandler.VerifyEmail) // the e-mailed link is the credential
+		r.Post("/mfa/verify", authHandler.MFAVerify)     // the challenge token in the body is the credential
 
 		// The refresh cookie is the credential of these two, so they need the custom header and an allowed Origin (no cross-site requests).
 		r.With(middleware.RequireIntent(corsOrigins)).Post("/refresh", authHandler.Refresh)
@@ -186,10 +187,12 @@ func New(
 		r.Post("/staff", tenantHandler.CreateStaff)
 		r.Put("/staff/{id}", tenantHandler.UpdateStaff)
 		r.Get("/invites", tenantHandler.ListInvites)
+		r.Get("/invites/bulk-jobs/{id}", tenantHandler.GetInviteJob)
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RateLimit(30, time.Minute)) // invites send emails
 			r.Post("/invites", tenantHandler.InviteMember)
 			r.Post("/invites/bulk", tenantHandler.BulkInvite)
+			r.Post("/invites/bulk-jobs", tenantHandler.StartBulkInvite)
 			r.Post("/invites/{id}/resend", tenantHandler.ResendInvite)
 			r.Delete("/invites/{id}", tenantHandler.RevokeInvite)
 		})

@@ -17,6 +17,7 @@ type AdminService struct {
 	userRepo *repository.UserRepository
 	audit    *AuditService
 	sessions SessionRevoker                     // optional; set with SetSessionRevoker
+	tenants  *repository.TenantRepository       // optional; set with SetTenantRepo (seat accounting for staff)
 	notifs   *repository.NotificationRepository // optional; set with SetNotifier
 	email    *EmailService
 }
@@ -25,6 +26,9 @@ type AdminService struct {
 func (s *AdminService) SetNotifier(n *repository.NotificationRepository, e *EmailService) {
 	s.notifs, s.email = n, e
 }
+
+// SetTenantRepo lets a staff account's status change take or give back its seat.
+func (s *AdminService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
 
 // SetSessionRevoker makes a suspension or rejection end the person's sessions at once.
 func (s *AdminService) SetSessionRevoker(r SessionRevoker) { s.sessions = r }
@@ -257,13 +261,32 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		}
 	}
 
+	// A staff account that becomes active takes a seat (checked atomically before the change); one that stops being active gives it back.
+	takesSeat := s.tenants != nil && !target.TenantID.IsZero() && !holdsSeat(target) && models.IsStaffRole(target.Role) && newStatus == models.StatusApproved
+	givesSeat := s.tenants != nil && !target.TenantID.IsZero() && holdsSeat(target) && newStatus != models.StatusApproved
+	if takesSeat {
+		ok, err := s.tenants.ReserveSeat(ctx, target.TenantID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return errors.New("seat limit reached; ask the platform administrator to raise it before reactivating this account")
+		}
+	}
+
 	// One conditional update on the status that was loaded: only the request that wins audits, notifies and ends sessions.
 	won, err := s.userRepo.TransitionStatus(ctx, targetOID, target.Status, newStatus, reason, time.Now())
-	if err != nil {
-		return err
-	}
-	if !won {
+	if err != nil || !won {
+		if takesSeat {
+			_ = s.tenants.ReleaseSeat(context.WithoutCancel(ctx), target.TenantID)
+		}
+		if err != nil {
+			return err
+		}
 		return ErrStatusChanged
+	}
+	if givesSeat {
+		_ = s.tenants.ReleaseSeat(context.WithoutCancel(ctx), target.TenantID)
 	}
 	if newStatus != models.StatusApproved && s.sessions != nil {
 		if err := s.sessions.RevokeUserSessions(ctx, targetOID, "account "+newStatus); err != nil {
@@ -277,6 +300,11 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 }
 
 // notifyDecision tells the person what was decided about their account. A failure to tell never undoes the decision.
+// NotifyDecision is notifyDecision for other services (an invitation that approves a waiting registration).
+func (s *AdminService) NotifyDecision(ctx context.Context, target *models.User, to, reason string) {
+	s.notifyDecision(ctx, target, to, reason)
+}
+
 func (s *AdminService) notifyDecision(ctx context.Context, target *models.User, to, reason string) {
 	var title, msg string
 	switch {

@@ -106,6 +106,9 @@ export const api = {
     const res = await apiClient.post<AuthResponse>('/api/auth/login', payload);
     return res.data;
   },
+  verifyEmail: async (token: string): Promise<void> => {
+    await apiClient.post('/api/auth/verify-email', { token });
+  },
   acceptInvite: async (token: string, password: string): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>('/api/auth/accept-invite', { token, password });
     return res.data;

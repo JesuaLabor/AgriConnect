@@ -31,7 +31,7 @@ func TestRegisterRejectsBadInput(t *testing.T) {
 
 func TestSeedSuperAdminSkipsWithoutCredentials(t *testing.T) {
 	// nil repo would panic if seeding were attempted.
-	if err := (&AuthService{}).SeedSuperAdmin(context.Background(), "", ""); err != nil {
+	if _, err := (&AuthService{}).SeedSuperAdmin(context.Background(), "", ""); err != nil {
 		t.Fatal(err)
 	}
 }

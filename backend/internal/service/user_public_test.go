@@ -84,7 +84,7 @@ func TestPaymentAndContactDetailsFollowTheOrder(t *testing.T) {
 
 	// a supply order counts too
 	supplier := e.member("sup@x.com", "Sam", models.RoleSupplier, e.tenantA)
-	if err := e.users.Update(e.ctx, supplier.ID, bson.M{"phone": pubPhone}); err != nil {
+	if err := e.users.Update(e.ctx, supplier.ID, bson.M{"phone": "09175550000"}); err != nil {
 		t.Fatal(err)
 	}
 	if p, _ := e.publicOf(stranger, supplier); p.Phone != "" {
@@ -93,7 +93,7 @@ func TestPaymentAndContactDetailsFollowTheOrder(t *testing.T) {
 	if _, err := e.db.Collection("supply_orders").InsertOne(e.ctx, models.SupplyOrder{BuyerID: stranger.ID, SupplierID: supplier.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if p, _ := e.publicOf(stranger, supplier); p.Phone != pubPhone {
+	if p, _ := e.publicOf(stranger, supplier); p.Phone != "09175550000" {
 		t.Error("the buyer of a supply order cannot see the supplier's phone")
 	}
 }

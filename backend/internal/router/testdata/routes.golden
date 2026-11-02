@@ -91,6 +91,7 @@ GET    /api/tenant/ai/settings                              role
 GET    /api/tenant/ai/usage                                 role
 GET    /api/tenant/export                                   role
 GET    /api/tenant/invites                                  role
+GET    /api/tenant/invites/bulk-jobs/{id}                   role
 GET    /api/tenant/me                                       role
 GET    /api/tenant/staff                                    role
 GET    /api/users/me                                        authenticated
@@ -114,6 +115,7 @@ POST   /api/auth/refresh                                    public
 POST   /api/auth/register                                   public
 POST   /api/auth/reset-password                             public
 POST   /api/auth/sessions/revoke-others                     authenticated
+POST   /api/auth/verify-email                               public
 POST   /api/chat/conversations                              authenticated
 POST   /api/chat/conversations/{id}/messages                authenticated
 POST   /api/community/blocks/{id}                           authenticated
@@ -155,6 +157,7 @@ POST   /api/supply/products                                 role
 POST   /api/tenant/ai/test                                  role
 POST   /api/tenant/invites                                  role
 POST   /api/tenant/invites/bulk                             role
+POST   /api/tenant/invites/bulk-jobs                        role
 POST   /api/tenant/invites/{id}/resend                      role
 POST   /api/tenant/staff                                    role
 POST   /api/upload                                          authenticated

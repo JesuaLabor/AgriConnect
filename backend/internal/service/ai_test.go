@@ -790,12 +790,12 @@ func TestEveryToolIsScopedToTheTenantAndKeepsMemberDataOut(t *testing.T) {
 	a.connect(admin)
 
 	// members of tenant A with distinctive personal data
-	secrets := []string{"Zephyrina", "Quillfeather", "zeph.quill@example.test", "0917-555-0199", "Zephyrina Quillfeather", "Brgy-SecretName-Placeholder"}
+	secrets := []string{"Zephyrina", "Quillfeather", "zeph.quill@example.test", "0917-555-0199", "0917-555-0177", "Zephyrina Quillfeather", "Brgy-SecretName-Placeholder"}
 	farmer := a.mk("zeph.quill@example.test", "Zephyrina", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay")
 	a.users.Update(a.ctx, farmer.ID, bson.M{"last_name": "Quillfeather", "phone": "0917-555-0199", "barangay": "Casisang"})
 	farmer = a.place(farmer, a.tenantA, nil)
 	supplier := a.mk("quill.supplier@example.test", "Quillfeather", models.RoleSupplier, models.StatusPending, region, province, "Malaybalay")
-	a.users.Update(a.ctx, supplier.ID, bson.M{"phone": "0917-555-0199", "barangay": "Casisang"})
+	a.users.Update(a.ctx, supplier.ID, bson.M{"phone": "0917-555-0177", "barangay": "Casisang"})
 	a.place(supplier, a.tenantA, nil)
 
 	// an application program, an application by a member, and prices

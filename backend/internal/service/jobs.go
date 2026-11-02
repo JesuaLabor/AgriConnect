@@ -68,3 +68,39 @@ func (remindersJob) Name() string { return "billing.reminders" }
 func (j remindersJob) Run(ctx context.Context, now time.Time) (map[string]int, error) {
 	return j.b.RunReminders(ctx, now)
 }
+
+type seatsJob struct{ t *TenantService }
+
+// SeatsJob returns the daily job that recounts each municipality's staff seats and corrects the counter if it drifted.
+func SeatsJob(t *TenantService) Job { return seatsJob{t} }
+
+func (seatsJob) Name() string { return "seats.reconcile" }
+
+func (j seatsJob) Run(ctx context.Context, _ time.Time) (map[string]int, error) {
+	checked, fixed, err := j.t.ReconcileSeats(ctx)
+	return map[string]int{"checked": checked, "fixed": fixed}, err
+}
+
+type inviteJobsJob struct{ t *TenantService }
+
+// InviteJobsJob returns the daily job that restarts bulk invitations whose runner stopped.
+func InviteJobsJob(t *TenantService) Job { return inviteJobsJob{t} }
+
+func (inviteJobsJob) Name() string { return "invites.resume" }
+
+func (j inviteJobsJob) Run(ctx context.Context, _ time.Time) (map[string]int, error) {
+	n, err := j.t.ResumeInviteJobs(ctx)
+	return map[string]int{"resumed": n}, err
+}
+
+type inviteExpiryJob struct{ t *TenantService }
+
+// InviteExpiryJob returns the daily job that removes invitations nobody accepted for 30 days.
+func InviteExpiryJob(t *TenantService) Job { return inviteExpiryJob{t} }
+
+func (inviteExpiryJob) Name() string { return "invites.expire" }
+
+func (j inviteExpiryJob) Run(ctx context.Context, now time.Time) (map[string]int, error) {
+	n, err := j.t.ExpireInvites(ctx, now)
+	return map[string]int{"expired": n}, err
+}

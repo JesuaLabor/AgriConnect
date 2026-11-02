@@ -56,6 +56,7 @@ var publicWhy = map[string]string{
 	"POST /api/auth/reset-password":           "the reset link is the credential",
 	"POST /api/auth/accept-invite":            "the invitation link is the credential",
 	"POST /api/auth/mfa/verify":               "the challenge token in the body is the credential",
+	"POST /api/auth/verify-email":             "the e-mailed confirmation link is the credential",
 	"POST /api/auth/refresh":                  "the refresh cookie is the credential (custom header and origin required)",
 	"POST /api/auth/logout":                   "the refresh cookie is the credential (custom header and origin required)",
 	"POST /api/internal/jobs/run":             "the scheduler's shared secret is checked by the handler; 404 when unset",

@@ -36,6 +36,8 @@ export interface User {
   /** Job title in the LGU, for example "Municipal Agriculturist". A label only; it grants nothing. */
   position?: string;
   mustSetPassword?: boolean;
+  /** The password came from someone else (the first Platform Admin): only changing it is possible until it has been. */
+  mustChangePassword?: boolean;
   status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deactivated';
   createdAt: string;
   updatedAt: string;

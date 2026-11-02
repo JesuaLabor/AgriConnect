@@ -17,6 +17,7 @@ type ProgramService struct {
 	userRepo  *repository.UserRepository
 	notifRepo *repository.NotificationRepository
 	audit     *AuditService
+	tenants   *repository.TenantRepository // optional; lets a suspended or cancelled municipality's governance close for its members
 	uploadURLs
 
 	maxListBytes int64 // beneficiary-list PDF limit; 0 means the default (see SetListLimitMB)
@@ -29,6 +30,23 @@ func NewProgramService(progRepo *repository.ProgramRepository, userRepo *reposit
 		notifRepo: notifRepo,
 		audit:     audit,
 	}
+}
+
+// SetTenantRepo enables the municipality-status check on members' governance actions.
+func (s *ProgramService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
+
+// ErrMunicipalityInactive is shown to a member whose municipality's subscription is suspended or cancelled: the marketplace
+// stays open for them, program applications and beneficiary lists do not.
+var ErrMunicipalityInactive = errors.New("your municipality's AgriConnect service is not active right now, so programs are unavailable. The marketplace is not affected")
+
+// municipalityActive reports whether u's municipality may run governance (programs). A person without one, or a store
+// that cannot be read, does not block here: the program's own tenant rules decide.
+func (s *ProgramService) municipalityActive(ctx context.Context, u *models.User) bool {
+	if s.tenants == nil || u.TenantID.IsZero() || models.IsStaffRole(u.Role) || u.Role == models.RoleSuperAdmin {
+		return true
+	}
+	t, err := s.tenants.FindByID(ctx, u.TenantID)
+	return err != nil || t.Usable(time.Now())
 }
 
 // CreateProgram creates a government program listing.
@@ -221,6 +239,10 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 	user, err := s.userRepo.FindByID(ctx, fOID)
 	if err != nil {
 		return nil, fmt.Errorf("fetch farmer details: %w", err)
+	}
+
+	if !s.municipalityActive(ctx, user) {
+		return nil, ErrMunicipalityInactive
 	}
 
 	// Fetch program to check status

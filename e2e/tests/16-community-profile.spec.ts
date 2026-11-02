@@ -6,6 +6,7 @@ import { readState, storage } from '../helpers/state';
 test.describe.configure({ mode: 'serial' });
 
 const PHONE = '09171234567';
+const STORED_PHONE = '+639171234567';
 const GCASH = '09998887776';
 let farmerId = '';
 let farmerEmail = '';
@@ -30,7 +31,7 @@ test('the API: sign-in required, private details never sent, settings only to th
   expect(other.body).toMatchObject({ name: 'Farmer E2E', role: 'farmer', headline: 'Corn and rice farmer', isMe: false });
   expect(other.body.settings).toBeUndefined();
   const raw = JSON.stringify(other.body);
-  for (const secret of [PHONE, GCASH, 'Secret Street', farmerEmail, 'gcash', 'password']) expect(raw).not.toContain(secret);
+  for (const secret of [PHONE, STORED_PHONE, GCASH, 'Secret Street', farmerEmail, 'gcash', 'password']) expect(raw).not.toContain(secret);
   // the owner gets the settings
   const mine = await call('GET', '/community/profiles/me', undefined, s.tokens.farmerA);
   expect(mine.body).toMatchObject({ isMe: true, settings: { visibility: 'members', showBarangay: false } });
@@ -66,7 +67,7 @@ test.describe('another municipality looks at the farmer', () => {
     await expect(page.getByText('I grow corn in Valencia.')).toBeVisible();
     await expect(page.getByText('Rice', { exact: true })).toBeVisible();
     const text = await page.locator('main').innerText();
-    for (const secret of [PHONE, GCASH, 'Secret Street', farmerEmail]) expect(text).not.toContain(secret);
+    for (const secret of [PHONE, STORED_PHONE, GCASH, 'Secret Street', farmerEmail]) expect(text).not.toContain(secret);
     // the menu keeps Community Hub selected
     await expect(page.locator('.app-sidebar [data-guide="nav:/community"]')).toHaveAttribute('aria-current', 'page');
   });

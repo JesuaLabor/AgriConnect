@@ -9,6 +9,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
+	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 // raceOnce runs fn from n goroutines released together and returns how many succeeded.
@@ -155,3 +156,78 @@ func TestRevokeInvite(t *testing.T) {
 }
 
 func rotatedInc(n *int32) { atomic.AddInt32(n, 1) }
+
+// An invitation whose link was shown to the inviter (the e-mail could not be sent) leaves the address unverified until the person
+// opens the confirmation link e-mailed to it; an emailed link is proof enough. A link of one kind never works as another.
+func TestRevealedInviteLinksNeedEmailVerification(t *testing.T) {
+	e := newAuditEnv(t)
+	admin := e.adminOf(e.tenantA, "adm-v@x.com")
+	invite := func(email string, emailed bool) string {
+		res, err := e.tsvc.InviteMember(e.ctx, admin.ID.Hex(), models.InviteMemberRequest{Email: email, FirstName: "Ver", LastName: "Ify", Role: models.RoleFarmer})
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, _ := e.users.FindByEmail(e.ctx, email)
+		if u.Invite == nil || u.Invite.InvitedBy != admin.ID || u.Invite.LinkRevealedAt == nil || u.Invite.LinkRevealedBy != admin.ID {
+			t.Fatalf("invite history: %+v", u.Invite)
+		}
+		if emailed { // pretend the e-mail had been delivered: the link was not revealed
+			if _, err := e.db.Collection("users").UpdateByID(e.ctx, u.ID, bson.M{"$unset": bson.M{"invite.link_revealed_at": "", "invite.link_revealed_by": ""}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return tokenOf(res.InviteLink)
+	}
+	verifyTokens := func(u *models.User) int64 {
+		n, _ := e.db.Collection("password_reset_tokens").CountDocuments(e.ctx, bson.M{"user_id": u.ID, "purpose": models.TokenPurposeVerify})
+		return n
+	}
+
+	// revealed link: accepted, address unverified, a confirmation link was issued
+	if _, err := e.auth.AcceptInvite(e.ctx, invite("rev@x.com", false), "a long enough phrase"); err != nil {
+		t.Fatal(err)
+	}
+	rev, _ := e.users.FindByEmail(e.ctx, "rev@x.com")
+	if !rev.EmailUnverified || rev.Invite.AcceptedAt == nil || verifyTokens(rev) != 1 {
+		t.Fatalf("revealed: unverified=%v accepted=%v tokens=%d", rev.EmailUnverified, rev.Invite.AcceptedAt, verifyTokens(rev))
+	}
+	// emailed link: verified by having used it
+	if _, err := e.auth.AcceptInvite(e.ctx, invite("mailed@x.com", true), "a long enough phrase"); err != nil {
+		t.Fatal(err)
+	}
+	mailed, _ := e.users.FindByEmail(e.ctx, "mailed@x.com")
+	if mailed.EmailUnverified || verifyTokens(mailed) != 0 {
+		t.Errorf("an emailed invitation left the address unverified (%v, %d tokens)", mailed.EmailUnverified, verifyTokens(mailed))
+	}
+
+	// the confirmation link works once and only as a confirmation
+	raw := newTestToken(t, e, rev, models.TokenPurposeVerify)
+	if err := e.auth.ResetPassword(e.ctx, raw, "another long enough phrase"); err == nil {
+		t.Error("a confirmation link reset a password")
+	}
+	if _, err := e.auth.AcceptInvite(e.ctx, raw, "another long enough phrase"); err == nil {
+		t.Error("a confirmation link accepted an invitation")
+	}
+	resetRaw := newTestToken(t, e, rev, models.TokenPurposeReset)
+	if err := e.auth.VerifyEmail(e.ctx, resetRaw); err == nil {
+		t.Error("a reset link confirmed an address")
+	}
+	if err := e.auth.VerifyEmail(e.ctx, raw); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.users.FindByID(e.ctx, rev.ID); got.EmailUnverified {
+		t.Error("the address is still unverified after the link was used")
+	}
+	if err := e.auth.VerifyEmail(e.ctx, raw); err == nil {
+		t.Error("a confirmation link worked twice")
+	}
+	// asking for a password reset does not delete the confirmation link, and the other way round
+	raw2 := newTestToken(t, e, rev, models.TokenPurposeVerify)
+	e.auth.emailService = NewEmailService("")
+	if err := e.auth.ForgotPassword(e.ctx, "rev@x.com"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.auth.VerifyEmail(e.ctx, raw2); err != nil {
+		t.Errorf("a password-reset request destroyed the confirmation link: %v", err)
+	}
+}

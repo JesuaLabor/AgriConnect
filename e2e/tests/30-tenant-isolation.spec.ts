@@ -89,7 +89,7 @@ for (const actor of ['adminA', 'staffA'] as const) {
     const t = s.tokens[actor];
     for (const [what, id] of [['pending farmer', B.pendingId], ['staff member', B.staffId]] as const) {
       for (const action of ['approve', 'reject', 'suspend', 'unsuspend']) {
-        await refused(`${actor}: PUT /admin/users/{B ${what}}/${action}`, call('PUT', `/admin/users/${id}/${action}`, undefined, t));
+        await refused(`${actor}: PUT /admin/users/{B ${what}}/${action}`, call('PUT', `/admin/users/${id}/${action}`, action === 'reject' ? { reason: 'Not eligible for this program' } : undefined, t));
       }
     }
     const users = (await call('GET', '/admin/users', undefined, t)).body as { id: string }[] | { users: { id: string }[] };

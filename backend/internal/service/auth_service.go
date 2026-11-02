@@ -31,6 +31,7 @@ type AuthService struct {
 	policy         PasswordPolicy               // set with SetPasswordPolicy
 	attempts       *repository.LoginAttemptRepository
 	limits         LoginLimits
+	memberBaseURL  string
 	sessions       *repository.SessionRepository
 	forgetUser     func(userID string)
 	forgetSession  func(sessionID string)
@@ -366,7 +367,7 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 	if rawToken == "" {
 		return nil, errors.New("invite token is required")
 	}
-	tok, err := s.resetTokenRepo.FindByToken(ctx, repository.HashToken(rawToken), true)
+	tok, err := s.resetTokenRepo.FindByToken(ctx, repository.HashToken(rawToken), models.TokenPurposeInvite)
 	if err != nil {
 		return nil, errors.New("this invitation link is invalid or has expired")
 	}
@@ -388,21 +389,31 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 		return nil, fmt.Errorf("hash password: %w", err)
 	}
 	// Claiming the link is the single-use gate: of two simultaneous requests only one gets past it.
-	if _, err := s.resetTokenRepo.Claim(ctx, repository.HashToken(rawToken), true); err != nil {
+	if _, err := s.resetTokenRepo.Claim(ctx, repository.HashToken(rawToken), models.TokenPurposeInvite); err != nil {
 		return nil, errors.New("this invitation link is invalid or has expired")
 	}
-	if err := s.repo.Update(ctx, user.ID, map[string]interface{}{"password": hashed, "must_set_password": false}); err != nil {
+	set := map[string]interface{}{"password": hashed, "must_set_password": false, "invite.accepted_at": time.Now()}
+	// An emailed link proves the person controls the address. A link that was shown to the inviter and passed on some other way does
+	// not: the account works, but the address stays unverified until the person opens the link we e-mail them now.
+	needsVerify := user.Invite != nil && user.Invite.LinkRevealedAt != nil
+	if needsVerify {
+		set["email_unverified"] = true
+	}
+	if err := s.repo.Update(ctx, user.ID, set); err != nil {
 		s.resetTokenRepo.Release(ctx, tok.ID)
 		return nil, fmt.Errorf("set password: %w", err)
 	}
 	if err := s.RevokeUserSessions(ctx, user.ID, "invitation accepted"); err != nil {
 		log.Printf("⚠️  %v", err)
 	}
-	_ = s.resetTokenRepo.DeleteByUserID(ctx, user.ID)
+	_ = s.resetTokenRepo.DeleteByPurpose(ctx, user.ID, models.TokenPurposeInvite)
 
 	updated, err := s.repo.FindByID(ctx, user.ID)
 	if err != nil {
 		return nil, err
+	}
+	if needsVerify {
+		s.issueVerification(ctx, updated)
 	}
 	s.audit.Log(ctx, updated, models.AuditEntry{
 		Action:       models.AuditInviteAccept,
@@ -416,38 +427,40 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 	return s.session(ctx, updated)
 }
 
-// SeedSuperAdmin creates the bootstrap Super Admin from env-supplied credentials.
-// It does nothing when email or password is empty or the account already exists.
-func (s *AuthService) SeedSuperAdmin(ctx context.Context, email, password string) error {
+// SeedSuperAdmin creates the first Platform Admin from the environment, and only the first: when any Platform Admin exists it does
+// nothing (an existing account's password is never touched, whatever the environment says now). The new account must choose its own
+// password on first sign-in (MustChangePassword) and, like every Platform Admin, set up two-step sign-in. It reports whether it created one.
+func (s *AuthService) SeedSuperAdmin(ctx context.Context, email, password string) (bool, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" || password == "" {
-		return nil
+		return false, nil
 	}
-	if existing, err := s.repo.FindByEmail(ctx, email); err == nil && existing != nil {
-		return nil
+	if n, err := s.repo.Count(ctx, bson.M{"role": models.RoleSuperAdmin}); err != nil || n > 0 {
+		return false, err
 	}
 
 	hashed, err := HashPassword(password)
 	if err != nil {
-		return fmt.Errorf("seed super admin hash: %w", err)
+		return false, fmt.Errorf("seed super admin hash: %w", err)
 	}
 
 	admin := &models.User{
-		Email:      email,
-		Password:   hashed,
-		Role:       models.RoleSuperAdmin,
-		FirstName:  "Super",
-		LastName:   "Admin",
-		Region:     "Central Office",
-		Status:     models.StatusApproved,
-		IsVerified: true,
+		Email:              email,
+		Password:           hashed,
+		Role:               models.RoleSuperAdmin,
+		FirstName:          "Super",
+		LastName:           "Admin",
+		Region:             "Central Office",
+		Status:             models.StatusApproved,
+		IsVerified:         true,
+		MustChangePassword: true,
 	}
 
 	if err := s.repo.Create(ctx, admin); err != nil {
 		if errors.Is(err, repository.ErrDuplicateEmail) {
-			return nil
+			return false, nil
 		}
-		return fmt.Errorf("seed super admin insert: %w", err)
+		return false, fmt.Errorf("seed super admin insert: %w", err)
 	}
 
 	s.audit.Log(ctx, nil, models.AuditEntry{
@@ -457,7 +470,7 @@ func (s *AuthService) SeedSuperAdmin(ctx context.Context, email, password string
 		TargetType:  "user",
 		TargetLabel: email,
 	})
-	return nil
+	return true, nil
 }
 
 // HashPassword hashes a plaintext password using bcrypt.
@@ -489,8 +502,8 @@ func (s *AuthService) ForgotPassword(ctx context.Context, email string) error {
 		return nil
 	}
 
-	// Clean up any previous tokens for this user
-	_ = s.resetTokenRepo.DeleteByUserID(ctx, user.ID)
+	// Clean up any previous reset links (an invitation or a verification link of the same person is not touched)
+	_ = s.resetTokenRepo.DeleteByPurpose(ctx, user.ID, models.TokenPurposeReset)
 
 	// Generate a cryptographically-secure random token (32 bytes → 64 hex chars)
 	rawBytes := make([]byte, 32)
@@ -533,7 +546,7 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 	}
 	tokenHash := repository.HashToken(rawToken)
 
-	tok, err := s.resetTokenRepo.FindByToken(ctx, tokenHash, false)
+	tok, err := s.resetTokenRepo.FindByToken(ctx, tokenHash, models.TokenPurposeReset)
 	if err != nil {
 		return errors.New("reset token is invalid or has expired")
 	}
@@ -553,12 +566,13 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 	}
 
 	// Claiming the link is the single-use gate: of two simultaneous requests only one gets past it.
-	if _, err := s.resetTokenRepo.Claim(ctx, tokenHash, false); err != nil {
+	if _, err := s.resetTokenRepo.Claim(ctx, tokenHash, models.TokenPurposeReset); err != nil {
 		return errors.New("reset token is invalid or has expired")
 	}
 	if err := s.repo.Update(ctx, tok.UserID, map[string]interface{}{
-		"password":          hashed,
-		"must_set_password": false, // choosing a password by reset also completes an unaccepted invite
+		"password":             hashed,
+		"must_set_password":    false, // choosing a password by reset also completes an unaccepted invite
+		"must_change_password": false,
 	}); err != nil {
 		s.resetTokenRepo.Release(ctx, tok.ID)
 		return fmt.Errorf("update password: %w", err)
@@ -574,8 +588,8 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 		s.logAuth(ctx, u, models.AuditPasswordReset, models.AuditOutcomeSuccess, "")
 	}
 
-	// Clean up remaining tokens for this user
-	_ = s.resetTokenRepo.DeleteByUserID(ctx, tok.UserID)
+	// Clean up remaining reset links for this user
+	_ = s.resetTokenRepo.DeleteByPurpose(ctx, tok.UserID, models.TokenPurposeReset)
 
 	return nil
 }
@@ -588,4 +602,43 @@ func (s *AuthService) approvalsPaused(ctx context.Context, u *models.User) bool 
 	}
 	t, err := s.tenants.FindByID(ctx, u.TenantID)
 	return err == nil && !t.Usable(time.Now())
+}
+
+// SetMemberBaseURL sets where members open the links we e-mail them (the phone app); staff and admins use the web app's address.
+func (s *AuthService) SetMemberBaseURL(u string) { s.memberBaseURL = u }
+
+// issueVerification e-mails a one-time link that proves the person controls their address. A failure is logged, not fatal: the person
+// can ask for another from their profile later.
+func (s *AuthService) issueVerification(ctx context.Context, u *models.User) {
+	raw, err := newRefreshToken() // 32 random bytes, URL-safe
+	if err != nil {
+		log.Printf("⚠️  %v", err)
+		return
+	}
+	_ = s.resetTokenRepo.DeleteByPurpose(ctx, u.ID, models.TokenPurposeVerify)
+	if err := s.resetTokenRepo.Create(ctx, &models.PasswordResetToken{UserID: u.ID, Token: repository.HashToken(raw), ExpiresAt: time.Now().Add(7 * 24 * time.Hour), Purpose: models.TokenPurposeVerify}); err != nil {
+		log.Printf("⚠️  %v", err)
+		return
+	}
+	base := s.appBaseURL
+	if !models.IsStaffRole(u.Role) && s.memberBaseURL != "" {
+		base = s.memberBaseURL
+	}
+	if err := s.emailService.SendAccountNotice(u.Email, u.FirstName, "Confirm your e-mail address",
+		fmt.Sprintf("Please confirm that this is your e-mail address by opening %s/verify-email?token=%s. The link works once and expires in 7 days.", base, raw)); err != nil {
+		log.Printf("⚠️  could not send the verification e-mail: %v", err)
+	}
+}
+
+// VerifyEmail confirms the address with the one-time link e-mailed to it.
+func (s *AuthService) VerifyEmail(ctx context.Context, rawToken string) error {
+	tok, err := s.resetTokenRepo.Claim(ctx, repository.HashToken(rawToken), models.TokenPurposeVerify)
+	if err != nil {
+		return errors.New("this confirmation link is invalid or has expired")
+	}
+	if err := s.repo.Unset(ctx, tok.UserID, "email_unverified"); err != nil {
+		s.resetTokenRepo.Release(ctx, tok.ID)
+		return err
+	}
+	return nil
 }

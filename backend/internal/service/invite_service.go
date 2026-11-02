@@ -53,7 +53,7 @@ func roleLabel(r models.Role) string {
 // was delivered (no email provider configured, or the send failed); the caller then returns the link to the
 // inviter so the person can still be onboarded. err is only set when the send itself failed.
 func (s *InviteService) Issue(ctx context.Context, user *models.User, tenantName string) (link string, emailed bool, err error) {
-	_ = s.tokens.DeleteByUserID(ctx, user.ID)
+	_ = s.tokens.DeleteByPurpose(ctx, user.ID, models.TokenPurposeInvite)
 
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {

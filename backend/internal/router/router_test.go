@@ -107,7 +107,7 @@ func TestTenantRoutesAccessControl(t *testing.T) {
 	}
 	team := [][2]string{
 		{"GET", "/api/tenant/me"}, {"GET", "/api/tenant/staff"}, {"POST", "/api/tenant/staff"},
-		{"POST", "/api/tenant/invites"}, {"POST", "/api/tenant/invites/bulk"},
+		{"POST", "/api/tenant/invites"}, {"POST", "/api/tenant/invites/bulk"}, {"POST", "/api/tenant/invites/bulk-jobs"}, {"GET", "/api/tenant/invites/bulk-jobs/x"},
 	}
 	for _, e := range append(append([][2]string{}, platform...), team...) {
 		if got := do(e[0], e[1], ""); got != http.StatusUnauthorized {

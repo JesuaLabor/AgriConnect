@@ -126,7 +126,16 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 		update["last_name"] = *req.LastName
 	}
 	if req.Phone != nil {
-		update["phone"] = *req.Phone
+		phone, err := normalizePhone(*req.Phone)
+		if err != nil {
+			return nil, err
+		}
+		if phone != "" {
+			if other, err := s.repo.FindByPhone(ctx, phone); err == nil && other.ID != oid {
+				return nil, ErrPhoneTaken
+			}
+		}
+		update["phone"] = phone
 	}
 	// A Municipal/City Admin keeps their own job title; other staff titles are set by their admin.
 	if req.Position != nil && existingUser.Role == models.RoleTenantAdmin {
@@ -287,7 +296,7 @@ func (s *UserService) ChangePassword(ctx context.Context, userID string, req mod
 		return nil, fmt.Errorf("hash password: %w", err)
 	}
 
-	if err := s.repo.Update(ctx, oid, bson.M{"password": hashed}); err != nil {
+	if err := s.repo.Update(ctx, oid, bson.M{"password": hashed, "must_change_password": false}); err != nil {
 		return nil, err
 	}
 	var session *models.AuthResponse

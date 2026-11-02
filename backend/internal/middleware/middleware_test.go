@@ -67,7 +67,7 @@ func TestJWTAuth(t *testing.T) {
 
 func TestJWTAuthRejectsInactiveAccount(t *testing.T) {
 	active := true
-	SetAuthChecks(func(context.Context, string) (bool, int64, error) { return active, 0, nil }, nil)
+	SetAuthChecks(func(context.Context, string) (UserInfo, error) { return UserInfo{Active: active}, nil }, nil)
 	defer SetAuthChecks(nil, nil)
 	h := JWTAuth(secret)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	auth := "Bearer " + token(t, "inactive-user", "farmer", jwt.SigningMethodHS256)

@@ -174,11 +174,11 @@ func (s *AuthService) Refresh(ctx context.Context, raw string) (*models.AuthResp
 	if err != nil {
 		return nil, ErrInvalidRefresh
 	}
-	active, _, err := s.UserState(ctx, u.ID.Hex())
+	info, err := s.UserState(ctx, u.ID.Hex())
 	if err != nil {
 		return nil, err
 	}
-	if !active || u.TokenVersion != sess.TokenVersion {
+	if !info.Active || u.TokenVersion != sess.TokenVersion {
 		_ = s.sessions.Revoke(ctx, sess.ID, "account changed", now)
 		return nil, ErrInvalidRefresh
 	}
@@ -225,24 +225,26 @@ func (s *AuthService) RevokeUserSessions(ctx context.Context, userID bson.Object
 	return nil
 }
 
-// UserState is the per-request account check: may the account still sign in, and which token version is current.
-func (s *AuthService) UserState(ctx context.Context, userID string) (bool, int64, error) {
+// UserState is the per-request account check: may the account still sign in, which token version is current, and must it choose a new
+// password first.
+func (s *AuthService) UserState(ctx context.Context, userID string) (middleware.UserInfo, error) {
 	id, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
-		return false, 0, nil
+		return middleware.UserInfo{}, nil
 	}
 	u, err := s.repo.FindByID(ctx, id)
 	if errors.Is(err, repository.ErrUserNotFound) {
-		return false, 0, nil
+		return middleware.UserInfo{}, nil
 	}
 	if err != nil {
-		return false, 0, err
+		return middleware.UserInfo{}, err
 	}
+	info := middleware.UserInfo{TokenVersion: u.TokenVersion, MustChangePassword: u.MustChangePassword}
 	if u.Status != models.StatusApproved || u.MustSetPassword {
-		return false, u.TokenVersion, nil
+		return info, nil
 	}
-	ok, err := s.tenantUsable(ctx, u)
-	return ok, u.TokenVersion, err
+	info.Active, err = s.tenantUsable(ctx, u)
+	return info, err
 }
 
 // SessionLive reports whether a session is neither revoked nor expired.

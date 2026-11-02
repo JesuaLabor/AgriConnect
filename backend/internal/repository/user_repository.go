@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -44,6 +45,14 @@ func (r *UserRepository) ensureIndexes() {
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "role", Value: 1}, {Key: "status", Value: 1}}},
 	})
+	// One account per phone number (E.164, see service.normalizePhone). Partial, so accounts without a number do not collide. If
+	// older data already holds a duplicate the index cannot be built: say so loudly instead of running without it.
+	if _, err := r.coll.Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys:    bson.D{{Key: "phone", Value: 1}},
+		Options: options.Index().SetUnique(true).SetName("phone_unique").SetPartialFilterExpression(bson.M{"phone": bson.M{"$type": "string", "$gt": ""}}),
+	}); err != nil {
+		log.Printf("❌ the unique phone-number index could not be created (duplicate numbers in existing accounts?): %v", err)
+	}
 }
 
 // Create inserts a new user into the database.
@@ -307,4 +316,19 @@ func (r *UserRepository) TransitionStatus(ctx context.Context, id bson.ObjectID,
 		return false, fmt.Errorf("change account status: %w", err)
 	}
 	return res.MatchedCount == 1, nil
+}
+
+// ErrPhoneNotFound is returned by FindByPhone when no account uses the number.
+var ErrPhoneNotFound = errors.New("no account with that phone number")
+
+// FindByPhone finds the account that uses a number (already normalized).
+func (r *UserRepository) FindByPhone(ctx context.Context, phone string) (*models.User, error) {
+	var u models.User
+	if err := r.coll.FindOne(ctx, bson.M{"phone": phone}).Decode(&u); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, ErrPhoneNotFound
+		}
+		return nil, fmt.Errorf("find user by phone: %w", err)
+	}
+	return &u, nil
 }

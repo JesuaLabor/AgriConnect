@@ -64,6 +64,7 @@ func newAuditEnv(t *testing.T) *auditEnv {
 	e.usrs.SetTenantRepo(e.tenants)
 	e.usrs.SetSessions(e.auth)
 	e.admin.SetSessionRevoker(e.auth)
+	e.admin.SetTenantRepo(e.tenants)
 
 	e.inv = NewInviteService(tokens, nil, "http://staff.test", "http://member.test")
 	e.tsvc = NewTenantService(e.tenants, e.users, e.inv, e.audit)
@@ -569,13 +570,28 @@ func TestAuthAudit(t *testing.T) {
 
 func TestSeedAdminAudit(t *testing.T) {
 	e := newAuditEnv(t)
-	if err := e.auth.SeedSuperAdmin(e.ctx, "boot@x.com", "BootPass123"); err != nil {
+	// a database with no Platform Admin yet
+	if _, err := e.db.Collection("users").DeleteMany(e.ctx, bson.M{"role": models.RoleSuperAdmin}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.auth.SeedSuperAdmin(e.ctx, "boot@x.com", "BootPass123"); err != nil { // idempotent
-		t.Fatal(err)
+	made, err := e.auth.SeedSuperAdmin(e.ctx, "boot@x.com", "BootPass123")
+	if err != nil || !made {
+		t.Fatalf("first seed: %v %v", made, err)
 	}
-	got := e.list(e.super, models.AuditQuery{Action: models.AuditSeedAdmin})
+	// seeding again, even with another e-mail and password, creates nothing and changes nothing
+	for _, c := range [][2]string{{"boot@x.com", "SomethingElse1"}, {"other-boot@x.com", "BootPass123"}} {
+		if made, err := e.auth.SeedSuperAdmin(e.ctx, c[0], c[1]); err != nil || made {
+			t.Fatalf("second seed %v: %v %v", c, made, err)
+		}
+	}
+	u, err := e.users.FindByEmail(e.ctx, "boot@x.com")
+	if err != nil || !CheckPassword("BootPass123", u.Password) || !u.MustChangePassword || u.Role != models.RoleSuperAdmin {
+		t.Fatalf("seeded account: %+v %v", u, err)
+	}
+	if _, err := e.users.FindByEmail(e.ctx, "other-boot@x.com"); err == nil {
+		t.Error("a second Platform Admin was seeded")
+	}
+	got := e.list(u, models.AuditQuery{Action: models.AuditSeedAdmin})
 	if len(got) != 1 || got[0].ActorName != "system" || got[0].TargetLabel != "boot@x.com" {
 		t.Errorf("seed entries: %+v", got)
 	}

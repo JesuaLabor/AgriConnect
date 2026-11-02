@@ -134,3 +134,31 @@ func (r *TenantRepository) MarkReminder(ctx context.Context, id bson.ObjectID, k
 	}
 	return res.ModifiedCount > 0, nil
 }
+
+// ReserveSeat takes one staff seat in a single atomic update that applies only while the tenant has one free (a limit of 0 means
+// unlimited; the counter is still kept, so setting a limit later starts from the right number). The counter may be missing on a tenant
+// that existed before it, which $ifNull covers. false = no seat free.
+func (r *TenantRepository) ReserveSeat(ctx context.Context, id bson.ObjectID) (bool, error) {
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "$expr": bson.M{"$or": bson.A{
+		bson.M{"$lte": bson.A{bson.M{"$ifNull": bson.A{"$seat_limit", 0}}, 0}},
+		bson.M{"$lt": bson.A{bson.M{"$ifNull": bson.A{"$seats_used", 0}}, "$seat_limit"}},
+	}}}, bson.M{"$inc": bson.M{"seats_used": 1}})
+	if err != nil {
+		return false, fmt.Errorf("reserve seat: %w", err)
+	}
+	return res.MatchedCount == 1, nil
+}
+
+// ReleaseSeat gives a seat back (never below zero).
+func (r *TenantRepository) ReleaseSeat(ctx context.Context, id bson.ObjectID) error {
+	if _, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "seats_used": bson.M{"$gt": 0}}, bson.M{"$inc": bson.M{"seats_used": -1}}); err != nil {
+		return fmt.Errorf("release seat: %w", err)
+	}
+	return nil
+}
+
+// SetSeatsUsed overwrites the counter with a recount.
+func (r *TenantRepository) SetSeatsUsed(ctx context.Context, id bson.ObjectID, n int64) error {
+	_, err := r.coll.UpdateByID(ctx, id, bson.M{"$set": bson.M{"seats_used": n}})
+	return err
+}

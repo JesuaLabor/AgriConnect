@@ -135,6 +135,7 @@ Status: **generated from `backend/internal/router/testdata/routes.golden` (P3 of
 | `POST /api/ai/chat` | role | role gate + `ai.use` / admin; own tenant's key only | yes (stored actor) | Go `TestAKeyIsNeverUsedForAnotherTenant`, `ai_test.go`, e2e `13-ai`, `24-agribot-confirm` |
 | `POST /api/ai/consent` | role | role gate + `ai.use` / admin; own tenant's key only | yes (stored actor) | Go `TestAKeyIsNeverUsedForAnotherTenant`, `ai_test.go`, e2e `13-ai`, `24-agribot-confirm` |
 | `POST /api/auth/accept-invite` | public | none (credential in the request) | no | e2e `01-login`, `27-auth-hardening`, `29-sessions`; Go auth tests |
+| `POST /api/auth/verify-email` | public | none (single-use e-mail token, purpose `verify`) | no | Go `TestRevealedInviteLinksNeedEmailVerification` |
 | `POST /api/auth/forgot-password` | public | none (credential in the request) | no | e2e `01-login`, `27-auth-hardening`, `29-sessions`; Go auth tests |
 | `POST /api/auth/login` | public | none (credential in the request) | no | e2e `01-login`, `27-auth-hardening`, `29-sessions`; Go auth tests |
 | `POST /api/auth/logout` | public | none (credential in the request) | no | e2e `01-login`, `27-auth-hardening`, `29-sessions`; Go auth tests |
@@ -187,6 +188,8 @@ Status: **generated from `backend/internal/router/testdata/routes.golden` (P3 of
 | `POST /api/tenant/ai/test` | role | role gate + `ai.use` / admin; own tenant's key only | yes (stored actor) | Go `TestAKeyIsNeverUsedForAnotherTenant`, `ai_test.go`, e2e `13-ai`, `24-agribot-confirm` |
 | `POST /api/tenant/invites` | role | tenant admin / staff role gate + `staff.manage` (admin only) for staff; `users.invite` for member invites; `data.export` (admin only) for export | yes: `authorizeRecord` (another tenant: 404) | Go `TestNoOneGrantsPowerTheyDoNotHold`, `TestRevokeInvite`, `TestStaffManagement`; e2e `30` |
 | `POST /api/tenant/invites/bulk` | role | tenant admin / staff role gate + `staff.manage` (admin only) for staff; `users.invite` for member invites; `data.export` (admin only) for export | yes: `authorizeRecord` (another tenant: 404) | Go `TestNoOneGrantsPowerTheyDoNotHold`, `TestRevokeInvite`, `TestStaffManagement`; e2e `30` |
+| `POST /api/tenant/invites/bulk-jobs` | role | `users.invite`; each row re-checks the permission and the tenant at run time | yes: a job is stored with its tenant and actor | Go `TestBulkInviteJob` |
+| `GET /api/tenant/invites/bulk-jobs/{id}` | role | only the person who started the job, in their tenant (anyone else: 404) | yes | Go `TestBulkInviteJob` |
 | `POST /api/tenant/invites/{id}/resend` | role | tenant admin / staff role gate + `staff.manage` (admin only) for staff; `users.invite` for member invites; `data.export` (admin only) for export | yes: `authorizeRecord` (another tenant: 404) | Go `TestNoOneGrantsPowerTheyDoNotHold`, `TestRevokeInvite`, `TestStaffManagement`; e2e `30` |
 | `POST /api/tenant/staff` | role | tenant admin / staff role gate + `staff.manage` (admin only) for staff; `users.invite` for member invites; `data.export` (admin only) for export | yes: `authorizeRecord` (another tenant: 404) | Go `TestNoOneGrantsPowerTheyDoNotHold`, `TestRevokeInvite`, `TestStaffManagement`; e2e `30` |
 | `POST /api/upload` | authenticated | signed in | no (file name carries the user id) | `TestUploadValidation` |
