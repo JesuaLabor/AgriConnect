@@ -159,6 +159,7 @@ POST   /api/tenant/invites/{id}/resend                      role
 POST   /api/tenant/staff                                    role
 POST   /api/upload                                          authenticated
 PUT    /api/admin/users/{id}/approve                        role
+PUT    /api/admin/users/{id}/deactivate                     role
 PUT    /api/admin/users/{id}/reject                         role
 PUT    /api/admin/users/{id}/suspend                        role
 PUT    /api/admin/users/{id}/unsuspend                      role

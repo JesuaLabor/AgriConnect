@@ -13,6 +13,8 @@ const (
 	AuditUserReject     = "user.reject"
 	AuditUserSuspend    = "user.suspend"
 	AuditUserUnsuspend  = "user.unsuspend"
+	AuditUserDeactivate = "user.deactivate"
+	AuditUserReactivate = "user.reactivate"
 	AuditProgramCreate  = "program.create"
 	AuditProgramStatus  = "program.status"
 	AuditListUpload     = "program.list_upload"

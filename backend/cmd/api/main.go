@@ -110,6 +110,7 @@ func main() {
 	userService.SetTenantRepo(tenantRepo)
 	userService.SetPasswordPolicy(policy)
 	adminService := service.NewAdminService(userRepo, auditService)
+	adminService.SetNotifier(notifRepo, emailService)
 	produceService := service.NewProduceService(produceRepo, userRepo, notifRepo)
 	supplyService := service.NewSupplyService(supplyRepo, userRepo, notifRepo)
 	priceService := service.NewPriceService(priceRepo, userRepo, cropRepo, auditService)

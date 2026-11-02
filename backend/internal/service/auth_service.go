@@ -327,11 +327,20 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 		s.logAuth(ctx, user, models.AuditLoginFailed, models.AuditOutcomeFailed, "account status: "+user.Status)
 	}
 	if user.Status == models.StatusPending {
+		if s.approvalsPaused(ctx, user) {
+			return nil, errors.New("Your municipality's AgriConnect subscription is paused, so approvals are paused too. Your registration is kept and will be reviewed when it resumes.")
+		}
 		return nil, errors.New("Your account is pending approval by your municipality's LGU staff.")
 	}
 
 	if user.Status == models.StatusRejected {
+		if user.StatusReason != "" {
+			return nil, errors.New("Your account registration request was not approved. Reason: " + user.StatusReason)
+		}
 		return nil, errors.New("Your account registration request has been rejected.")
+	}
+	if user.Status == models.StatusDeactivated {
+		return nil, errors.New("Your account has been deactivated. Please contact your municipality if this is a mistake.")
 	}
 
 	if user.Status == models.StatusSuspended {
@@ -569,4 +578,14 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 	_ = s.resetTokenRepo.DeleteByUserID(ctx, tok.UserID)
 
 	return nil
+}
+
+// approvalsPaused reports whether the municipality a pending person registered in cannot review registrations right now (its
+// subscription is suspended or cancelled).
+func (s *AuthService) approvalsPaused(ctx context.Context, u *models.User) bool {
+	if s.tenants == nil || u.TenantID.IsZero() {
+		return false
+	}
+	t, err := s.tenants.FindByID(ctx, u.TenantID)
+	return err == nil && !t.Usable(time.Now())
 }

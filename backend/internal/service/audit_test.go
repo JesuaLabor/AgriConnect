@@ -250,7 +250,7 @@ func TestUserStatusChangesAreAuditedAndJurisdictionEnforced(t *testing.T) {
 	if err := e.admin.UnsuspendUser(e.ctx, e.staffA.ID.Hex(), e.farmerA.ID.Hex()); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.admin.RejectUser(e.ctx, e.super.ID.Hex(), e.farmerB.ID.Hex()); err != nil {
+	if err := e.admin.RejectUser(e.ctx, e.super.ID.Hex(), e.farmerB.ID.Hex(), "not a farmer of this town"); err != nil {
 		t.Fatal(err)
 	}
 	for _, a := range []string{models.AuditUserSuspend, models.AuditUserUnsuspend, models.AuditUserReject} {

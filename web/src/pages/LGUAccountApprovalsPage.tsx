@@ -7,6 +7,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { Skeleton } from '../components/Skeleton';
 import type { User } from '../types/auth';
 import { Icon } from '../components/Icon';
+import { RejectReasonDialog } from '../components/RejectReasonDialog';
 
 export const LGUAccountApprovalsPage: React.FC = () => {
   const { user } = useAuth();
@@ -57,10 +58,13 @@ export const LGUAccountApprovalsPage: React.FC = () => {
     }
   };
 
-  const handleReject = async (userId: string, name: string) => {
+  const [rejecting, setRejecting] = useState<{ id: string; name: string } | null>(null);
+  const handleReject = (userId: string, name: string) => setRejecting({ id: userId, name });
+  const doReject = async (userId: string, name: string, reason: string) => {
     setActionLoading(userId);
     try {
-      await adminApi.rejectUser(userId);
+      await adminApi.rejectUser(userId, reason);
+      setRejecting(null);
       warning('Account Rejected', `Application for ${name} has been rejected.`);
       setSelectedUserForDetails((prev) => (prev && prev.id === userId ? { ...prev, status: 'rejected' } : prev));
       await fetchUsers();
@@ -612,6 +616,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
         }
         actionLoading={actionLoading}
       />
+      {rejecting && <RejectReasonDialog name={rejecting.name} onClose={() => setRejecting(null)} onConfirm={(reason) => doReject(rejecting.id, rejecting.name, reason)} />}
     </div>
   );
 };

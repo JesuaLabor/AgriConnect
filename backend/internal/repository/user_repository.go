@@ -297,3 +297,14 @@ func (r *UserRepository) DisableMFA(ctx context.Context, id bson.ObjectID) error
 	}
 	return nil
 }
+
+// TransitionStatus moves an account from one status to another in one conditional update: it applies only if the account still has the
+// status the caller loaded, so of two requests with the same view only one wins. false = someone else changed it first.
+func (r *UserRepository) TransitionStatus(ctx context.Context, id bson.ObjectID, from, to, reason string, now time.Time) (bool, error) {
+	set := bson.M{"status": to, "is_verified": to == models.StatusApproved, "status_reason": reason, "status_changed_at": now, "updated_at": now}
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "status": from}, bson.M{"$set": set})
+	if err != nil {
+		return false, fmt.Errorf("change account status: %w", err)
+	}
+	return res.MatchedCount == 1, nil
+}

@@ -22,8 +22,8 @@ export const adminApi = {
     return res.data;
   },
 
-  rejectUser: async (userId: string): Promise<{ message: string }> => {
-    const res = await apiClient.put<{ message: string }>(`/api/admin/users/${userId}/reject`);
+  rejectUser: async (userId: string, reason: string): Promise<{ message: string }> => {
+    const res = await apiClient.put<{ message: string }>(`/api/admin/users/${userId}/reject`, { reason });
     return res.data;
   },
 

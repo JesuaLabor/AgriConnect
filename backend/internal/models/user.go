@@ -26,6 +26,9 @@ const (
 	StatusApproved  = "approved"
 	StatusRejected  = "rejected"
 	StatusSuspended = "suspended"
+	// StatusDeactivated is an account that left (a staff member who moved on, a member who asked to go): it cannot sign in and holds
+	// no seat. A deactivated account can be reactivated. "Active" is the stored value "approved"; "invited" is approved with MustSetPassword.
+	StatusDeactivated = "deactivated"
 )
 
 // ValidRoles is the set of all accepted role values.
@@ -95,6 +98,10 @@ type User struct {
 
 	// AIConsent is a member's acceptance of the AI assistant notice. Internal: never sent to clients.
 	AIConsent *AIConsent `bson:"ai_consent,omitempty" json:"-"`
+
+	// StatusReason is why the last status change happened (shown to a rejected person); StatusChangedAt is when.
+	StatusReason    string     `bson:"status_reason,omitempty"     json:"-"`
+	StatusChangedAt *time.Time `bson:"status_changed_at,omitempty" json:"-"`
 
 	IsVerified bool      `bson:"is_verified"             json:"isVerified"`
 	Status     string    `bson:"status"                  json:"status"`

@@ -364,7 +364,7 @@ func TestStatusChangeEscalationAndLastAdmin(t *testing.T) {
 		}
 	}
 	// Plain staff: needs users.approve and only touches members.
-	if err := e.admin.RejectUser(e.ctx, viewer.ID.Hex(), e.farmerA.ID.Hex()); err == nil {
+	if err := e.admin.RejectUser(e.ctx, viewer.ID.Hex(), e.farmerA.ID.Hex(), "no reason needed here"); err == nil {
 		t.Error("staff without users.approve rejected an account")
 	}
 	if err := e.admin.SuspendUser(e.ctx, approver.ID.Hex(), e.staffA.ID.Hex()); err == nil {

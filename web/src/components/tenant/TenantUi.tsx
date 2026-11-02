@@ -164,6 +164,7 @@ const STATUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = 
   active: { bg: '#DCFCE7', fg: '#166534', label: 'Active' },
   trial: { bg: '#DBEAFE', fg: '#1E40AF', label: 'Trial' },
   suspended: { bg: '#FEF3C7', fg: '#92400E', label: 'Suspended' },
+  deactivated: { bg: '#E5E7EB', fg: '#374151', label: 'Deactivated' },
   cancelled: { bg: '#FEE2E2', fg: '#991B1B', label: 'Cancelled' },
   approved: { bg: '#DCFCE7', fg: '#166534', label: 'Active' },
   pending: { bg: '#FEF3C7', fg: '#92400E', label: 'Pending' },

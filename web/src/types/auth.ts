@@ -36,7 +36,7 @@ export interface User {
   /** Job title in the LGU, for example "Municipal Agriculturist". A label only; it grants nothing. */
   position?: string;
   mustSetPassword?: boolean;
-  status: 'pending' | 'approved' | 'rejected' | 'suspended';
+  status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deactivated';
   createdAt: string;
   updatedAt: string;
 }

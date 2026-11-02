@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"time"
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
@@ -14,7 +16,14 @@ import (
 type AdminService struct {
 	userRepo *repository.UserRepository
 	audit    *AuditService
-	sessions SessionRevoker // optional; set with SetSessionRevoker
+	sessions SessionRevoker                     // optional; set with SetSessionRevoker
+	notifs   *repository.NotificationRepository // optional; set with SetNotifier
+	email    *EmailService
+}
+
+// SetNotifier makes a decision on an account reach the person (in the app, and by e-mail: someone waiting for approval cannot sign in to see it).
+func (s *AdminService) SetNotifier(n *repository.NotificationRepository, e *EmailService) {
+	s.notifs, s.email = n, e
 }
 
 // SetSessionRevoker makes a suspension or rejection end the person's sessions at once.
@@ -112,32 +121,40 @@ func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFi
 	return s.userRepo.FindUsers(ctx, filter)
 }
 
-// ApproveUser approves a pending target user account if the requester is authorized.
-// Only pending accounts may be approved.
+// ApproveUser approves a pending account (or reactivates a deactivated one) if the requester is authorized.
 func (s *AdminService) ApproveUser(ctx context.Context, requesterID string, targetUserID string) error {
-	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusApproved)
+	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusApproved, "")
 }
 
-// RejectUser permanently rejects a pending or suspended target user account.
-// Approved accounts cannot be directly rejected — they must be suspended first.
-func (s *AdminService) RejectUser(ctx context.Context, requesterID string, targetUserID string) error {
-	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusRejected)
+// RejectUser rejects a pending or suspended account. The reason is required: the person sees it when they try to sign in.
+// Approved accounts cannot be directly rejected; they must be suspended first.
+func (s *AdminService) RejectUser(ctx context.Context, requesterID string, targetUserID string, reason string) error {
+	reason = clean(reason, maxReasonLen)
+	if len([]rune(reason)) < 3 {
+		return errors.New("a reason is required to reject an account (it is shown to the person)")
+	}
+	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusRejected, reason)
 }
 
 // SuspendUser suspends an approved account, blocking login.
 // Super Admin can suspend any non-super-admin account.
 // LGU Staff can only suspend farmer/buyer/supplier accounts in their jurisdiction.
 func (s *AdminService) SuspendUser(ctx context.Context, requesterID string, targetUserID string) error {
-	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusSuspended)
+	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusSuspended, "")
 }
 
 // UnsuspendUser reinstates a suspended account back to approved status.
 func (s *AdminService) UnsuspendUser(ctx context.Context, requesterID string, targetUserID string) error {
-	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusApproved)
+	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusApproved, "")
+}
+
+// DeactivateUser retires an account that left (a staff member who moved on): it cannot sign in and holds no seat.
+func (s *AdminService) DeactivateUser(ctx context.Context, requesterID string, targetUserID string) error {
+	return s.changeStatus(ctx, requesterID, targetUserID, models.StatusDeactivated, "")
 }
 
 // changeStatus is the unified authorization + state-machine enforcement for all status transitions.
-func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUserID, newStatus string) error {
+func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUserID, newStatus, reason string) error {
 	reqOID, err := bson.ObjectIDFromHex(requesterID)
 	if err != nil {
 		return errors.New("invalid requester ID")
@@ -165,9 +182,14 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		action = models.AuditUserReject
 	case models.StatusSuspended:
 		action = models.AuditUserSuspend
+	case models.StatusDeactivated:
+		action = models.AuditUserDeactivate
 	case models.StatusApproved:
-		if target.Status == models.StatusSuspended {
+		switch target.Status {
+		case models.StatusSuspended:
 			action = models.AuditUserUnsuspend
+		case models.StatusDeactivated:
+			action = models.AuditUserReactivate
 		}
 	}
 	entry := models.AuditEntry{
@@ -215,38 +237,14 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		return errors.New("insufficient permissions")
 	}
 
-	// ── State-machine transition validation ────────────────────────────────────
-	currentStatus := target.Status
-
-	switch newStatus {
-	case models.StatusApproved:
-		// Approve: only from pending
-		// Unsuspend: only from suspended
-		if currentStatus != models.StatusPending && currentStatus != models.StatusSuspended {
-			return fmt.Errorf("cannot approve an account with status '%s'", currentStatus)
-		}
-
-	case models.StatusRejected:
-		// Reject: only from pending or suspended — not directly from approved
-		if currentStatus == models.StatusApproved {
-			return errors.New("approved accounts cannot be rejected directly — suspend the account first")
-		}
-		if currentStatus == models.StatusRejected {
-			return errors.New("account is already rejected")
-		}
-
-	case models.StatusSuspended:
-		// Suspend: only approved accounts
-		if currentStatus != models.StatusApproved {
-			return fmt.Errorf("only approved accounts can be suspended (current status: '%s')", currentStatus)
-		}
-
-	default:
-		return fmt.Errorf("unknown target status: %s", newStatus)
+	// ── State-machine transition validation (the table is in accountstate.go) ──
+	if !transitionAllowed(target.Status, newStatus) {
+		return transitionError(target.Status, newStatus)
 	}
 
 	// A tenant must always keep one active Municipal/City Admin; suspend the tenant instead of its last admin.
-	if target.Role == models.RoleTenantAdmin && (newStatus == models.StatusSuspended || newStatus == models.StatusRejected) {
+	// shortcut: counted before the change, so two admins deactivating each other at the same moment could both pass; guard with a transaction when it matters.
+	if target.Role == models.RoleTenantAdmin && (newStatus == models.StatusSuspended || newStatus == models.StatusRejected || newStatus == models.StatusDeactivated) {
 		others, err := s.userRepo.Count(ctx, bson.M{
 			"tenant_id": target.TenantID, "role": models.RoleTenantAdmin,
 			"status": models.StatusApproved, "_id": bson.M{"$ne": target.ID},
@@ -259,16 +257,44 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		}
 	}
 
-	if err := s.userRepo.UpdateStatus(ctx, targetOID, newStatus); err != nil {
+	// One conditional update on the status that was loaded: only the request that wins audits, notifies and ends sessions.
+	won, err := s.userRepo.TransitionStatus(ctx, targetOID, target.Status, newStatus, reason, time.Now())
+	if err != nil {
 		return err
 	}
-	if newStatus == models.StatusSuspended || newStatus == models.StatusRejected {
-		if s.sessions != nil {
-			if err := s.sessions.RevokeUserSessions(ctx, targetOID, "account "+newStatus); err != nil {
-				return err
-			}
+	if !won {
+		return ErrStatusChanged
+	}
+	if newStatus != models.StatusApproved && s.sessions != nil {
+		if err := s.sessions.RevokeUserSessions(ctx, targetOID, "account "+newStatus); err != nil {
+			return err
 		}
 	}
+	entry.Note = reason
+	s.notifyDecision(ctx, target, newStatus, reason)
 	s.audit.Log(ctx, requester, entry)
 	return nil
+}
+
+// notifyDecision tells the person what was decided about their account. A failure to tell never undoes the decision.
+func (s *AdminService) notifyDecision(ctx context.Context, target *models.User, to, reason string) {
+	var title, msg string
+	switch {
+	case to == models.StatusApproved && target.Status == models.StatusPending:
+		title, msg = "Your account was approved", "Your municipality approved your AgriConnect account. You can sign in now."
+	case to == models.StatusApproved:
+		title, msg = "Your account is active again", "Your AgriConnect account was restored. You can sign in."
+	case to == models.StatusRejected:
+		title, msg = "Your registration was not approved", "Your municipality did not approve your registration. Reason: "+reason
+	case to == models.StatusSuspended:
+		title, msg = "Your account was suspended", "Your AgriConnect account was suspended. Please contact your municipality."
+	default:
+		return
+	}
+	if s.notifs != nil {
+		_ = s.notifs.CreateNotification(context.WithoutCancel(ctx), &models.Notification{UserID: target.ID, Title: title, Message: msg, Type: models.NotifTypeSystem})
+	}
+	if err := s.email.SendAccountNotice(target.Email, target.FirstName, title, msg); err != nil {
+		log.Printf("⚠️  could not e-mail the decision to a person: %v", err)
+	}
 }

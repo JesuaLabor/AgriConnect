@@ -7,6 +7,7 @@ import type { User } from '../types/auth';
 import { usePlaceLists } from '../hooks/usePlaceLists';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { RejectReasonDialog } from '../components/RejectReasonDialog';
 
 const ROLE_FILTER_DEFAULT = 'all';
 const STATUS_FILTER_DEFAULT = 'all';
@@ -70,10 +71,16 @@ export const SuperAdminApprovalsPage: React.FC = () => {
     } finally { setActionLoading(null); }
   };
 
-  const handleReject = async (userId: string) => {
+  const [rejecting, setRejecting] = useState<{ id: string; name: string } | null>(null);
+  const handleReject = (userId: string) => {
+    const u = users.find((x) => x.id === userId) ?? selectedUserForDetails;
+    setRejecting({ id: userId, name: u ? `${u.firstName} ${u.lastName}`.trim() : '' });
+  };
+  const doReject = async (userId: string, reason: string) => {
     setActionLoading(userId);
     try {
-      await adminApi.rejectUser(userId);
+      await adminApi.rejectUser(userId, reason);
+      setRejecting(null);
       toastSuccess('Account Rejected', 'The account registration has been rejected.');
       setSelectedUserForDetails(prev => (prev && prev.id === userId ? { ...prev, status: 'rejected' } : prev));
       await fetchUsers();
@@ -609,6 +616,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
         onUnsuspend={handleUnsuspend}
         actionLoading={actionLoading}
       />
+      {rejecting && <RejectReasonDialog name={rejecting.name} onClose={() => setRejecting(null)} onConfirm={(reason) => doReject(rejecting.id, reason)} />}
     </div>
   );
 };

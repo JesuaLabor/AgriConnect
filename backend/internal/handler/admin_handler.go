@@ -80,12 +80,32 @@ func (h *AdminHandler) RejectUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.adminService.RejectUser(r.Context(), userID, targetID); err != nil {
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	if err := h.adminService.RejectUser(r.Context(), userID, targetID, body.Reason); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"message": "user rejected successfully"})
+}
+
+// DeactivateUser handles PUT /api/admin/users/{id}/deactivate.
+func (h *AdminHandler) DeactivateUser(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r.Context())
+	if userID == "" {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if err := h.adminService.DeactivateUser(r.Context(), userID, chi.URLParam(r, "id")); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "user deactivated successfully"})
 }
 
 // SuspendUser handles PUT /api/admin/users/{id}/suspend.

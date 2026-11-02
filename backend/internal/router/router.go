@@ -235,6 +235,7 @@ func New(
 		r.Put("/users/{id}/reject", adminHandler.RejectUser)
 		r.Put("/users/{id}/suspend", adminHandler.SuspendUser)
 		r.Put("/users/{id}/unsuspend", adminHandler.UnsuspendUser)
+		r.Put("/users/{id}/deactivate", adminHandler.DeactivateUser)
 	})
 
 	// Audit trail (read-only; there is deliberately no write route)
