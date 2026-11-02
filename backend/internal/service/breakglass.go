@@ -101,3 +101,46 @@ func (b *BreakGlass) ResetPlatformAdmin(ctx context.Context, email, password str
 	b.note(ctx, email, what)
 	return nil
 }
+
+// RevokeSessions signs people out everywhere from the server shell, for an incident: one person (by e-mail), every member of one
+// municipality, or everybody. Each person's token version is raised (an access token already issued stops working within the 15-second
+// check cache) and all their refresh sessions end. It returns how many people were signed out. Audited as one system action.
+func (b *BreakGlass) RevokeSessions(ctx context.Context, scope, value string) (int, error) {
+	var filter bson.M
+	switch scope {
+	case "user":
+		filter = bson.M{"email": strings.ToLower(strings.TrimSpace(value))}
+	case "tenant":
+		id, err := bson.ObjectIDFromHex(strings.TrimSpace(value))
+		if err != nil {
+			return 0, errors.New("the municipality id is not valid")
+		}
+		filter = bson.M{"tenant_id": id}
+	case "all":
+		filter = bson.M{}
+	default:
+		return 0, errors.New("scope must be user, tenant or all")
+	}
+	people, err := b.users.FindUsers(ctx, filter)
+	if err != nil {
+		return 0, err
+	}
+	if scope == "user" && len(people) == 0 {
+		return 0, errors.New("no account with that e-mail")
+	}
+	now := time.Now()
+	for _, u := range people {
+		if err := b.users.BumpTokenVersion(ctx, u.ID); err != nil {
+			return 0, err
+		}
+		if err := b.sessions.RevokeAllForUser(ctx, u.ID, bson.ObjectID{}, "revoked from the server shell", now); err != nil {
+			return 0, err
+		}
+	}
+	label := scope
+	if value != "" && scope != "all" {
+		label = scope + " " + value
+	}
+	b.note(ctx, label, fmt.Sprintf("%d people signed out everywhere from the server shell", len(people)))
+	return len(people), nil
+}

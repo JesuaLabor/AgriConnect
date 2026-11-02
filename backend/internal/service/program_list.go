@@ -15,6 +15,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
+	"github.com/agriconnect/backend/internal/secret"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -185,13 +186,17 @@ func (s *ProgramService) UploadList(ctx context.Context, actorID, progID, filena
 	}
 
 	cleanup := context.WithoutCancel(ctx)
-	fileID, size, err := s.progRepo.UploadListFile(ctx, prog.TenantID, cleanListName(filename), io.MultiReader(bytes.NewReader(head), lr))
+	plain, err := io.ReadAll(io.MultiReader(bytes.NewReader(head), lr))
 	if err != nil {
 		return nil, err
 	}
+	size := int64(len(plain))
 	if size > limit {
-		_ = s.progRepo.DeleteListFile(cleanup, fileID)
 		return nil, tooLarge
+	}
+	fileID := bson.NewObjectID()
+	if err := s.storeList(ctx, prog.TenantID, fileID, cleanListName(filename), plain); err != nil {
+		return nil, err
 	}
 
 	version := 1
@@ -250,7 +255,7 @@ func (s *ProgramService) OpenList(ctx context.Context, requesterID, progID strin
 	if prog.ListFile == nil {
 		return nil, nil, ErrNoList
 	}
-	rc, err := s.progRepo.OpenListFile(ctx, prog.TenantID, prog.ListFile.FileID)
+	rc, err := s.readList(ctx, prog.TenantID, prog.ListFile.FileID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -331,3 +336,102 @@ func (s *ProgramService) notifyListPosted(ctx context.Context, prog *models.Prog
 
 // timeNowMillis is the current UTC time at millisecond precision (what MongoDB stores).
 func timeNowMillis() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+
+// listAAD binds a sealed list to its municipality and file, so a copy moved to another file or tenant does not open.
+func listAAD(tenantID, fileID bson.ObjectID) string {
+	return "list:" + tenantID.Hex() + ":" + fileID.Hex()
+}
+
+// SetRing gives the service the key ring that seals beneficiary lists (AI_KEY_ENCRYPTION_KEY).
+func (s *ProgramService) SetRing(r *secret.Ring) { s.ring = r }
+
+// storeList seals plain and stores it. Without a key ring nothing is stored: a list is never written in the clear.
+func (s *ProgramService) storeList(ctx context.Context, tenantID, fileID bson.ObjectID, name string, plain []byte) error {
+	if s.ring == nil {
+		return errors.New("list storage is not configured (the encryption key is missing)")
+	}
+	sealed, err := s.ring.Seal(plain, listAAD(tenantID, fileID))
+	if err != nil {
+		return err
+	}
+	return s.progRepo.UploadListFile(ctx, tenantID, fileID, name, bytes.NewReader(sealed.Ciphertext), &repository.ListEnc{Version: sealed.Version, Nonce: sealed.Nonce})
+}
+
+// readList returns the plain PDF bytes of a stored list. Files stored before encryption existed are plain and are served
+// as they are until ResealLists replaces them.
+func (s *ProgramService) readList(ctx context.Context, tenantID, fileID bson.ObjectID) (io.ReadCloser, error) {
+	rc, enc, err := s.progRepo.OpenListFile(ctx, tenantID, fileID)
+	if err != nil {
+		return nil, err
+	}
+	if enc == nil {
+		return rc, nil
+	}
+	defer rc.Close()
+	data, err := io.ReadAll(rc)
+	if err != nil {
+		return nil, err
+	}
+	plain, err := s.ring.Open(secret.Sealed{Ciphertext: data, Nonce: enc.Nonce, Version: enc.Version}, listAAD(tenantID, fileID))
+	if err != nil {
+		return nil, fmt.Errorf("open list: %w", err)
+	}
+	return io.NopCloser(bytes.NewReader(plain)), nil
+}
+
+// ResealLists encrypts lists stored in the clear and re-encrypts lists sealed with an older key. It returns how many it changed.
+// Each list is copied to a new file first and the program is switched with a conditional update, so a list replaced in the
+// meantime is not overwritten.
+func (s *ProgramService) ResealLists(ctx context.Context) (int, error) {
+	if s.ring == nil {
+		return 0, nil
+	}
+	progs, err := s.progRepo.ProgramsWithLists(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, p := range progs {
+		if p.ListFile == nil {
+			continue
+		}
+		enc, err := s.openMeta(ctx, p.TenantID, p.ListFile.FileID)
+		if err != nil || (enc != nil && enc.Version == s.ring.Current()) {
+			continue
+		}
+		rc, err := s.readList(ctx, p.TenantID, p.ListFile.FileID)
+		if err != nil {
+			continue // its key is gone from the ring: the list must be uploaded again
+		}
+		plain, err := io.ReadAll(rc)
+		rc.Close()
+		if err != nil {
+			continue
+		}
+		newID := bson.NewObjectID()
+		if err := s.storeList(ctx, p.TenantID, newID, p.ListFile.FileName, plain); err != nil {
+			return n, err
+		}
+		swapped, err := s.progRepo.SwapListFile(ctx, p.ID, p.ListFile.FileID, newID)
+		if err != nil || !swapped {
+			_ = s.progRepo.DeleteListFile(ctx, newID)
+			if err != nil {
+				return n, err
+			}
+			continue
+		}
+		_ = s.progRepo.DeleteListFile(ctx, p.ListFile.FileID)
+		n++
+	}
+	return n, nil
+}
+
+// openMeta reads a stored list's encryption state without keeping the file open.
+func (s *ProgramService) openMeta(ctx context.Context, tenantID, fileID bson.ObjectID) (*repository.ListEnc, error) {
+	rc, enc, err := s.progRepo.OpenListFile(ctx, tenantID, fileID)
+	if err != nil {
+		return nil, err
+	}
+	_ = rc.Close()
+	return enc, nil
+}

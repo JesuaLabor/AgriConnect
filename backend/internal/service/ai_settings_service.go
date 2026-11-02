@@ -554,24 +554,29 @@ func (s *AISettingsService) PlatformSwitch(ctx context.Context, actorID, tenantI
 
 // RotateKeys re-seals stored keys that were sealed with an older master key. Idempotent; a key changed meanwhile is left alone.
 func (s *AISettingsService) RotateKeys(ctx context.Context) (int, error) {
-	if s.cfg.Ring == nil {
+	return ResealAIKeys(ctx, s.cfg.Ring, s.repo)
+}
+
+// ResealAIKeys is RotateKeys without the service, so the command-line tool can run it too.
+func ResealAIKeys(ctx context.Context, ring *secret.Ring, repo *repository.AIRepository) (int, error) {
+	if ring == nil {
 		return 0, nil
 	}
-	rows, err := s.repo.WithOtherKeyVersion(ctx, s.cfg.Ring.Current())
+	rows, err := repo.WithOtherKeyVersion(ctx, ring.Current())
 	if err != nil {
 		return 0, err
 	}
 	n := 0
 	for _, st := range rows {
-		plain, err := s.cfg.Ring.Open(secret.Sealed{Ciphertext: st.KeyCiphertext, Nonce: st.KeyNonce, Version: st.KeyVersion}, st.TenantID.Hex())
+		plain, err := ring.Open(secret.Sealed{Ciphertext: st.KeyCiphertext, Nonce: st.KeyNonce, Version: st.KeyVersion}, st.TenantID.Hex())
 		if err != nil {
 			continue // its key is gone from the ring: the admin must enter it again
 		}
-		sealed, err := s.cfg.Ring.Seal(plain, st.TenantID.Hex())
+		sealed, err := ring.Seal(plain, st.TenantID.Hex())
 		if err != nil {
 			return n, err
 		}
-		if ok, err := s.repo.ReplaceKey(ctx, st.TenantID, st.KeyVersion, sealed.Ciphertext, sealed.Nonce, sealed.Version); err != nil {
+		if ok, err := repo.ReplaceKey(ctx, st.TenantID, st.KeyVersion, sealed.Ciphertext, sealed.Nonce, sealed.Version); err != nil {
 			return n, err
 		} else if ok {
 			n++

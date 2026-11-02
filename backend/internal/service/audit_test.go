@@ -58,6 +58,7 @@ func newAuditEnv(t *testing.T) *auditEnv {
 	tokens := repository.NewResetTokenRepository(db)
 	e.auth = NewAuthService(e.users, tokens, nil, "test-secret-test-secret-test-secret", 10*time.Minute, "http://x", e.audit)
 	e.auth.SetMFA(testRing(t))
+	e.prog.SetRing(testRing(t))
 	e.auth.SetSessions(repository.NewSessionRepository(db), 10*time.Minute)
 	e.auth.SetTenantRepo(e.tenants)
 	e.usrs = NewUserService(e.users, nil, e.audit)

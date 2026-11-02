@@ -242,41 +242,78 @@ func (r *ProgramRepository) UpdateApplicationStatus(ctx context.Context, scope S
 	return nil
 }
 
-// UploadListFile streams r into GridFS and returns the new file's ID and size in bytes.
+// ListEnc says how a stored list file was encrypted (nil = an older file, stored as plain PDF bytes).
+type ListEnc struct {
+	Version uint32 // fingerprint of the key that sealed it (secret.Sealed.Version)
+	Nonce   []byte
+}
+
+// UploadListFile stores src in GridFS under fileID. enc is recorded in the file's metadata when src holds ciphertext.
 // A failed copy aborts the upload so no partial file is left behind.
 // The file carries its municipality in its metadata, and OpenListFile checks it, so a file id can never be used to read another
 // tenant's list (a platform-level program's list has no tenant).
-func (r *ProgramRepository) UploadListFile(ctx context.Context, tenantID bson.ObjectID, filename string, src io.Reader) (bson.ObjectID, int64, error) {
-	stream, err := r.lists.OpenUploadStream(ctx, filename, options.GridFSUpload().SetMetadata(bson.D{{Key: "tenant_id", Value: tenantID}}))
-	if err != nil {
-		return bson.ObjectID{}, 0, fmt.Errorf("open list upload: %w", err)
+func (r *ProgramRepository) UploadListFile(ctx context.Context, tenantID, fileID bson.ObjectID, filename string, src io.Reader, enc *ListEnc) error {
+	meta := bson.D{{Key: "tenant_id", Value: tenantID}}
+	if enc != nil {
+		meta = append(meta, bson.E{Key: "enc_v", Value: int64(enc.Version)}, bson.E{Key: "enc_nonce", Value: enc.Nonce})
 	}
-	n, err := io.Copy(stream, src)
+	stream, err := r.lists.OpenUploadStreamWithID(ctx, fileID, filename, options.GridFSUpload().SetMetadata(meta))
 	if err != nil {
+		return fmt.Errorf("open list upload: %w", err)
+	}
+	if _, err := io.Copy(stream, src); err != nil {
 		_ = stream.Abort()
-		return bson.ObjectID{}, 0, fmt.Errorf("write list file: %w", err)
+		return fmt.Errorf("write list file: %w", err)
 	}
 	if err := stream.Close(); err != nil {
-		return bson.ObjectID{}, 0, fmt.Errorf("close list upload: %w", err)
+		return fmt.Errorf("close list upload: %w", err)
 	}
-	return stream.FileID.(bson.ObjectID), n, nil
+	return nil
 }
 
-// OpenListFile opens a stored list PDF for reading, only when the file belongs to tenantID (the zero id is the platform's own). The
-// caller must Close it.
-func (r *ProgramRepository) OpenListFile(ctx context.Context, tenantID, fileID bson.ObjectID) (io.ReadCloser, error) {
+// OpenListFile opens a stored list for reading, only when the file belongs to tenantID (the zero id is the platform's own). The
+// bytes are what was stored (ciphertext when enc is not nil). The caller must Close it.
+func (r *ProgramRepository) OpenListFile(ctx context.Context, tenantID, fileID bson.ObjectID) (io.ReadCloser, *ListEnc, error) {
 	ds, err := r.lists.OpenDownloadStream(ctx, fileID)
 	if err != nil {
-		return nil, fmt.Errorf("open list file: %w", err)
+		return nil, nil, fmt.Errorf("open list file: %w", err)
 	}
 	var meta struct {
 		TenantID bson.ObjectID `bson:"tenant_id"`
+		EncV     int64         `bson:"enc_v"`
+		EncNonce []byte        `bson:"enc_nonce"`
 	}
 	if f := ds.GetFile(); f == nil || bson.Unmarshal(f.Metadata, &meta) != nil || meta.TenantID != tenantID {
 		_ = ds.Close()
-		return nil, ErrListFileForeign
+		return nil, nil, ErrListFileForeign
 	}
-	return ds, nil
+	var enc *ListEnc
+	if len(meta.EncNonce) > 0 {
+		enc = &ListEnc{Version: uint32(meta.EncV), Nonce: meta.EncNonce}
+	}
+	return ds, enc, nil
+}
+
+// ProgramsWithLists returns the programs that have a list file attached (for re-sealing).
+func (r *ProgramRepository) ProgramsWithLists(ctx context.Context) ([]models.Program, error) {
+	cur, err := r.progColl.Find(ctx, bson.M{"list_file": bson.M{"$ne": nil}})
+	if err != nil {
+		return nil, fmt.Errorf("list programs with files: %w", err)
+	}
+	var out []models.Program
+	if err := cur.All(ctx, &out); err != nil {
+		return nil, fmt.Errorf("decode programs: %w", err)
+	}
+	return out, nil
+}
+
+// SwapListFile points a program at a re-sealed copy of its list, only if it still points at oldID (a replaced list is not undone).
+func (r *ProgramRepository) SwapListFile(ctx context.Context, progID, oldID, newID bson.ObjectID) (bool, error) {
+	res, err := r.progColl.UpdateOne(ctx, bson.M{"_id": progID, "list_file.file_id": oldID}, bson.M{"$set": bson.M{"list_file.file_id": newID}})
+	if err != nil {
+		return false, fmt.Errorf("swap list file: %w", err)
+	}
+	return res.ModifiedCount == 1, nil
 }
 
 // ErrListFileForeign is returned when a stored file does not belong to the municipality asking for it.

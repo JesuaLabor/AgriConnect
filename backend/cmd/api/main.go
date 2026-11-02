@@ -156,13 +156,14 @@ func main() {
 		log.Fatal("❌ AI_KEY_ENCRYPTION_KEY is not set. It encrypts the two-step sign-in secrets (and the AI keys). Create one with: openssl rand -base64 32")
 	}
 	authService.SetMFA(keyRing)
+	programService.SetRing(keyRing) // beneficiary lists are stored encrypted
 	aiRepo := repository.NewAIRepository(db)
 	aiSettingsService := service.NewAISettingsService(aiRepo, tenantRepo, planRepo, userRepo, auditService, tenantService,
 		service.AIConfig{Enabled: cfg.AIEnabled, Ring: keyRing, MaxDailyTokens: cfg.AIMaxDailyTokens, RetentionDays: cfg.AIRetentionDays, AllowPrivate: cfg.AIAllowPrivateURLs})
 	aiService := service.NewAIService(aiRepo, aiSettingsService, tenantService, adminService, programService, priceService, auditService, billingService)
 
 	jobRunRepo := repository.NewJobRunRepository(db)
-	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService))
+	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService), service.SecretsResealJob(keyRing, userRepo, programService))
 	overviewService.SetBilling(planRepo, invoiceRepo, jobsService)
 	overviewService.SetAI(aiSettingsService)
 	aiService.SetOverview(overviewService)

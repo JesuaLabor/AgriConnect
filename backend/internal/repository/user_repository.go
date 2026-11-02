@@ -332,3 +332,18 @@ func (r *UserRepository) FindByPhone(ctx context.Context, phone string) (*models
 	}
 	return &u, nil
 }
+
+// WithOtherMFAKeyVersion lists people whose active two-step secret was sealed with a key other than version (for rotation).
+func (r *UserRepository) WithOtherMFAKeyVersion(ctx context.Context, version uint32) ([]models.User, error) {
+	return r.FindUsers(ctx, bson.M{"mfa.secret": bson.M{"$exists": true}, "mfa.secret.v": bson.M{"$ne": version}})
+}
+
+// ReplaceMFASecret swaps a sealed two-step secret for a re-sealed copy of the same secret, only if it still carries oldVersion
+// and the old nonce (a secret the person changed meanwhile is left alone).
+func (r *UserRepository) ReplaceMFASecret(ctx context.Context, id bson.ObjectID, old, sealed models.SealedValue) (bool, error) {
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "mfa.secret.v": old.Version, "mfa.secret.nonce": old.Nonce}, bson.M{"$set": bson.M{"mfa.secret": sealed}})
+	if err != nil {
+		return false, fmt.Errorf("re-seal mfa secret: %w", err)
+	}
+	return res.ModifiedCount == 1, nil
+}

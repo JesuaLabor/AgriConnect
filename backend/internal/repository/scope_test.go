@@ -128,13 +128,13 @@ func TestProgramsAreScoped(t *testing.T) {
 func TestBeneficiaryListFilesBelongToOneTenant(t *testing.T) {
 	ctx := context.Background()
 	repo := repository.NewProgramRepository(testdb.New(t))
-	fileA, _, err := repo.UploadListFile(ctx, tenA, "a.pdf", bytes.NewReader([]byte("%PDF A")))
-	if err != nil {
+	fileA, filePlat := bson.NewObjectID(), bson.NewObjectID()
+	if err := repo.UploadListFile(ctx, tenA, fileA, "a.pdf", bytes.NewReader([]byte("%PDF A")), nil); err != nil {
 		t.Fatal(err)
 	}
-	filePlat, _, _ := repo.UploadListFile(ctx, bson.ObjectID{}, "p.pdf", bytes.NewReader([]byte("%PDF P")))
+	_ = repo.UploadListFile(ctx, bson.ObjectID{}, filePlat, "p.pdf", bytes.NewReader([]byte("%PDF P")), nil)
 
-	rc, err := repo.OpenListFile(ctx, tenA, fileA)
+	rc, _, err := repo.OpenListFile(ctx, tenA, fileA)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,14 +147,14 @@ func TestBeneficiaryListFilesBelongToOneTenant(t *testing.T) {
 		"no tenant opens A's file":      {bson.ObjectID{}, fileA},
 		"tenant A opens a platform one": {tenA, filePlat},
 	} {
-		if rc, err := repo.OpenListFile(ctx, c.tenant, c.file); !errors.Is(err, repository.ErrListFileForeign) {
+		if rc, _, err := repo.OpenListFile(ctx, c.tenant, c.file); !errors.Is(err, repository.ErrListFileForeign) {
 			if rc != nil {
 				rc.Close()
 			}
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if rc, err := repo.OpenListFile(ctx, bson.ObjectID{}, filePlat); err != nil {
+	if rc, _, err := repo.OpenListFile(ctx, bson.ObjectID{}, filePlat); err != nil {
 		t.Errorf("platform file: %v", err)
 	} else {
 		rc.Close()

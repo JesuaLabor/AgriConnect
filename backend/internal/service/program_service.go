@@ -9,6 +9,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
+	"github.com/agriconnect/backend/internal/secret"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -17,6 +18,7 @@ type ProgramService struct {
 	userRepo  *repository.UserRepository
 	notifRepo *repository.NotificationRepository
 	audit     *AuditService
+	ring      *secret.Ring                 // seals beneficiary lists; nil = none can be stored
 	tenants   *repository.TenantRepository // optional; lets a suspended or cancelled municipality's governance close for its members
 	uploadURLs
 
