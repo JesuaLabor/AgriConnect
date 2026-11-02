@@ -2,13 +2,14 @@ package handler
 
 import (
 	"bytes"
-	"fmt"
+	"crypto/rand"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
-	"time"
 
+	"github.com/agriconnect/backend/internal/media"
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/storage"
 )
@@ -82,6 +83,7 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "image too large (max 10MB)")
 		return
 	}
+	body := io.MultiReader(bytes.NewReader(head), file)
 
 	// Detect MIME content type from extension
 	contentType := "application/octet-stream"
@@ -113,11 +115,27 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		fileType = "video"
 	}
 
-	// Generate safe, unique filename
-	filename := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), userID, ext)
+	// A picture is decoded and written out again, which removes camera metadata (location included), comments and anything hidden
+	// in the file, and refuses decompression bombs. (A video keeps its metadata: stripping it needs a media tool.)
+	if fileType == "image" {
+		clean, err := media.Clean(ext, io.LimitReader(body, maxImageBytes+1))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "the file is not a valid picture, or it is too large")
+			return
+		}
+		body, ext, contentType = bytes.NewReader(clean.Data), clean.Ext, clean.ContentType
+	}
+
+	// A random name: not guessable from the user or the time, and nothing the client sent is in it.
+	var rnd [16]byte
+	if _, err := rand.Read(rnd[:]); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to upload file")
+		return
+	}
+	filename := hex.EncodeToString(rnd[:]) + ext
 
 	// Upload via storage service (local disk or Cloudflare R2)
-	url, err := h.storage.Upload(r.Context(), filename, contentType, io.MultiReader(bytes.NewReader(head), file))
+	url, err := h.storage.Upload(r.Context(), filename, contentType, body)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to upload file")
 		return
