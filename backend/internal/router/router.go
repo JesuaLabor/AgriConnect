@@ -454,7 +454,8 @@ func New(
 
 	// Serve uploaded files
 	fileServer := http.StripPrefix("/uploads/", http.FileServer(http.Dir(uploadDir)))
-	r.Handle("/uploads/*", fileServer)
+	r.Get("/uploads/*", fileServer.ServeHTTP) // GET and HEAD only: the file server would answer any method
+	r.Head("/uploads/*", fileServer.ServeHTTP)
 
 	return r
 }

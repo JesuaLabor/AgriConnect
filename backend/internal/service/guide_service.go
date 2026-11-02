@@ -331,7 +331,7 @@ func (s *GuideService) Update(ctx context.Context, actorID, id string, req model
 		}
 	}
 	g.UpdatedAt = s.now()
-	if err := s.guides.SaveContent(ctx, g); err != nil {
+	if err := s.guides.SaveContent(ctx, repository.ScopeOf(actor), g); err != nil {
 		return nil, err
 	}
 	changes := map[string][2]string{}
@@ -385,9 +385,10 @@ func (s *GuideService) Publish(ctx context.Context, actorID, id string) (*models
 	}
 	name := strings.TrimSpace(actor.FirstName + " " + actor.LastName)
 	now := s.now()
-	err = s.guides.SetStatus(ctx, g.ID, models.GuideDraft, models.GuidePublished, now, actor.ID, name, actor.Position)
+	scope := repository.ScopeOf(actor)
+	err = s.guides.SetStatus(ctx, scope, g.ID, models.GuideDraft, models.GuidePublished, now, actor.ID, name, actor.Position)
 	if errors.Is(err, repository.ErrGuideNotFound) {
-		err = s.guides.SetStatus(ctx, g.ID, models.GuideArchived, models.GuidePublished, now, actor.ID, name, actor.Position)
+		err = s.guides.SetStatus(ctx, scope, g.ID, models.GuideArchived, models.GuidePublished, now, actor.ID, name, actor.Position)
 	}
 	if err != nil {
 		return nil, err
@@ -413,9 +414,10 @@ func (s *GuideService) Archive(ctx context.Context, actorID, id string) (*models
 		return &v, nil
 	}
 	now := s.now()
-	err = s.guides.SetStatus(ctx, g.ID, models.GuidePublished, models.GuideArchived, now, bson.ObjectID{}, "", "")
+	scope := repository.ScopeOf(actor)
+	err = s.guides.SetStatus(ctx, scope, g.ID, models.GuidePublished, models.GuideArchived, now, bson.ObjectID{}, "", "")
 	if errors.Is(err, repository.ErrGuideNotFound) {
-		err = s.guides.SetStatus(ctx, g.ID, models.GuideDraft, models.GuideArchived, now, bson.ObjectID{}, "", "")
+		err = s.guides.SetStatus(ctx, scope, g.ID, models.GuideDraft, models.GuideArchived, now, bson.ObjectID{}, "", "")
 	}
 	if err != nil {
 		return nil, err

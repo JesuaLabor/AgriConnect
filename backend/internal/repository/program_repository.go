@@ -121,14 +121,14 @@ func (r *ProgramRepository) GetProgramByID(ctx context.Context, id bson.ObjectID
 }
 
 // UpdateProgramStatus changes open/closed status.
-func (r *ProgramRepository) UpdateProgramStatus(ctx context.Context, id bson.ObjectID, status models.ProgramStatus) error {
+func (r *ProgramRepository) UpdateProgramStatus(ctx context.Context, scope Scope, id bson.ObjectID, status models.ProgramStatus) error {
 	update := bson.M{
 		"$set": bson.M{
 			"status":     status,
 			"updated_at": time.Now(),
 		},
 	}
-	res, err := r.progColl.UpdateOne(ctx, bson.M{"_id": id}, update)
+	res, err := r.progColl.UpdateOne(ctx, scope.Filter(bson.M{"_id": id}), update)
 	if err != nil {
 		return fmt.Errorf("update program status: %w", err)
 	}
@@ -164,9 +164,9 @@ func (r *ProgramRepository) CreateApplication(ctx context.Context, app *models.P
 }
 
 // ListApplicationsByProgram lists all applications for a given program (LGU view).
-func (r *ProgramRepository) ListApplicationsByProgram(ctx context.Context, programID bson.ObjectID) ([]models.ProgramApplication, error) {
+func (r *ProgramRepository) ListApplicationsByProgram(ctx context.Context, scope Scope, programID bson.ObjectID) ([]models.ProgramApplication, error) {
 	opts := options.Find().SetSort(bson.D{{Key: "submitted_at", Value: -1}})
-	cursor, err := r.appColl.Find(ctx, bson.M{"program_id": programID}, opts)
+	cursor, err := r.appColl.Find(ctx, scope.Filter(bson.M{"program_id": programID}), opts)
 	if err != nil {
 		return nil, fmt.Errorf("find applications by program: %w", err)
 	}
@@ -210,9 +210,9 @@ func (r *ProgramRepository) ListApplicationsByFarmer(ctx context.Context, farmer
 }
 
 // GetApplicationByID retrieves a single application by ID.
-func (r *ProgramRepository) GetApplicationByID(ctx context.Context, appID bson.ObjectID) (*models.ProgramApplication, error) {
+func (r *ProgramRepository) GetApplicationByID(ctx context.Context, scope Scope, appID bson.ObjectID) (*models.ProgramApplication, error) {
 	var app models.ProgramApplication
-	err := r.appColl.FindOne(ctx, bson.M{"_id": appID}).Decode(&app)
+	err := r.appColl.FindOne(ctx, scope.Filter(bson.M{"_id": appID})).Decode(&app)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, ErrApplicationNotFound
@@ -223,7 +223,7 @@ func (r *ProgramRepository) GetApplicationByID(ctx context.Context, appID bson.O
 }
 
 // UpdateApplicationStatus reviews and updates application status & remarks.
-func (r *ProgramRepository) UpdateApplicationStatus(ctx context.Context, appID bson.ObjectID, status models.ApplicationStatus, remarks string, reviewerID bson.ObjectID) error {
+func (r *ProgramRepository) UpdateApplicationStatus(ctx context.Context, scope Scope, appID bson.ObjectID, status models.ApplicationStatus, remarks string, reviewerID bson.ObjectID) error {
 	update := bson.M{
 		"$set": bson.M{
 			"status":      status,
@@ -232,7 +232,7 @@ func (r *ProgramRepository) UpdateApplicationStatus(ctx context.Context, appID b
 			"updated_at":  time.Now(),
 		},
 	}
-	res, err := r.appColl.UpdateOne(ctx, bson.M{"_id": appID}, update)
+	res, err := r.appColl.UpdateOne(ctx, scope.Filter(bson.M{"_id": appID}), update)
 	if err != nil {
 		return fmt.Errorf("update application status: %w", err)
 	}
@@ -244,8 +244,10 @@ func (r *ProgramRepository) UpdateApplicationStatus(ctx context.Context, appID b
 
 // UploadListFile streams r into GridFS and returns the new file's ID and size in bytes.
 // A failed copy aborts the upload so no partial file is left behind.
-func (r *ProgramRepository) UploadListFile(ctx context.Context, filename string, src io.Reader) (bson.ObjectID, int64, error) {
-	stream, err := r.lists.OpenUploadStream(ctx, filename)
+// The file carries its municipality in its metadata, and OpenListFile checks it, so a file id can never be used to read another
+// tenant's list (a platform-level program's list has no tenant).
+func (r *ProgramRepository) UploadListFile(ctx context.Context, tenantID bson.ObjectID, filename string, src io.Reader) (bson.ObjectID, int64, error) {
+	stream, err := r.lists.OpenUploadStream(ctx, filename, options.GridFSUpload().SetMetadata(bson.D{{Key: "tenant_id", Value: tenantID}}))
 	if err != nil {
 		return bson.ObjectID{}, 0, fmt.Errorf("open list upload: %w", err)
 	}
@@ -260,14 +262,25 @@ func (r *ProgramRepository) UploadListFile(ctx context.Context, filename string,
 	return stream.FileID.(bson.ObjectID), n, nil
 }
 
-// OpenListFile opens a stored list PDF for reading. The caller must Close it.
-func (r *ProgramRepository) OpenListFile(ctx context.Context, fileID bson.ObjectID) (io.ReadCloser, error) {
+// OpenListFile opens a stored list PDF for reading, only when the file belongs to tenantID (the zero id is the platform's own). The
+// caller must Close it.
+func (r *ProgramRepository) OpenListFile(ctx context.Context, tenantID, fileID bson.ObjectID) (io.ReadCloser, error) {
 	ds, err := r.lists.OpenDownloadStream(ctx, fileID)
 	if err != nil {
 		return nil, fmt.Errorf("open list file: %w", err)
 	}
+	var meta struct {
+		TenantID bson.ObjectID `bson:"tenant_id"`
+	}
+	if f := ds.GetFile(); f == nil || bson.Unmarshal(f.Metadata, &meta) != nil || meta.TenantID != tenantID {
+		_ = ds.Close()
+		return nil, ErrListFileForeign
+	}
 	return ds, nil
 }
+
+// ErrListFileForeign is returned when a stored file does not belong to the municipality asking for it.
+var ErrListFileForeign = errors.New("list file not found")
 
 // DeleteListFile removes a stored list PDF; a file that is already gone is not an error.
 func (r *ProgramRepository) DeleteListFile(ctx context.Context, fileID bson.ObjectID) error {
@@ -278,9 +291,9 @@ func (r *ProgramRepository) DeleteListFile(ctx context.Context, fileID bson.Obje
 }
 
 // ReplaceList swaps the program's list metadata and returns the previous one (nil if none).
-func (r *ProgramRepository) ReplaceList(ctx context.Context, id bson.ObjectID, list *models.ProgramList) (*models.ProgramList, error) {
+func (r *ProgramRepository) ReplaceList(ctx context.Context, scope Scope, id bson.ObjectID, list *models.ProgramList) (*models.ProgramList, error) {
 	var before models.Program
-	err := r.progColl.FindOneAndUpdate(ctx, bson.M{"_id": id},
+	err := r.progColl.FindOneAndUpdate(ctx, scope.Filter(bson.M{"_id": id}),
 		bson.M{"$set": bson.M{"list_file": list, "updated_at": time.Now()}},
 		options.FindOneAndUpdate().SetReturnDocument(options.Before),
 	).Decode(&before)
@@ -294,9 +307,9 @@ func (r *ProgramRepository) ReplaceList(ctx context.Context, id bson.ObjectID, l
 }
 
 // ClearList removes the program's list metadata and returns the previous one (nil if none).
-func (r *ProgramRepository) ClearList(ctx context.Context, id bson.ObjectID) (*models.ProgramList, error) {
+func (r *ProgramRepository) ClearList(ctx context.Context, scope Scope, id bson.ObjectID) (*models.ProgramList, error) {
 	var before models.Program
-	err := r.progColl.FindOneAndUpdate(ctx, bson.M{"_id": id},
+	err := r.progColl.FindOneAndUpdate(ctx, scope.Filter(bson.M{"_id": id}),
 		bson.M{"$unset": bson.M{"list_file": ""}, "$set": bson.M{"updated_at": time.Now()}},
 		options.FindOneAndUpdate().SetReturnDocument(options.Before),
 	).Decode(&before)

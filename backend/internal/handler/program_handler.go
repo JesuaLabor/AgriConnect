@@ -122,8 +122,8 @@ func (h *ProgramHandler) ListApplicationsByProgram(w http.ResponseWriter, r *htt
 			writeError(w, http.StatusForbidden, "unauthorized to view these applications")
 			return
 		}
-		if errors.Is(err, repository.ErrProgramNotFound) {
-			writeError(w, http.StatusNotFound, err.Error())
+		if errors.Is(err, repository.ErrProgramNotFound) || errors.Is(err, service.ErrOtherTenant) || invalidID.MatchString(err.Error()) {
+			writeError(w, http.StatusNotFound, "not found")
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "failed to fetch program applications")

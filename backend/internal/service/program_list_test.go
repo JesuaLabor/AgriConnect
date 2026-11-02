@@ -209,7 +209,7 @@ func TestListAccessControl(t *testing.T) {
 	}
 	denied := map[string]*models.User{"farmer other town": farmerB, "farmer same name other province": farmerOtherProv, "pending farmer": pending, "buyer": buyer, "staff other town": e.staffB, "staff without region": e.noRegion}
 	for name, u := range denied {
-		if _, err := e.read(u, p); err == nil || !strings.HasPrefix(err.Error(), "unauthorized to ") {
+		if _, err := e.read(u, p); err == nil || !isRefusal(err) {
 			t.Errorf("%s: err = %v, want 'unauthorized to ...'", name, err)
 		}
 	}
@@ -221,10 +221,10 @@ func TestListAccessControl(t *testing.T) {
 
 	// Managing: other town's staff, farmers and buyers are refused, audited as denied, and change nothing.
 	for name, u := range map[string]*models.User{"staff other town": e.staffB, "farmer": farmerA, "buyer": buyer} {
-		if _, err := e.upload(u, p, "x.pdf", pdfBytes(50)); err == nil || !strings.HasPrefix(err.Error(), "unauthorized to ") {
+		if _, err := e.upload(u, p, "x.pdf", pdfBytes(50)); err == nil || !isRefusal(err) {
 			t.Errorf("%s upload: %v", name, err)
 		}
-		if err := e.prog.RemoveList(e.ctx, u.ID.Hex(), p.ID.Hex()); err == nil || !strings.HasPrefix(err.Error(), "unauthorized to ") {
+		if err := e.prog.RemoveList(e.ctx, u.ID.Hex(), p.ID.Hex()); err == nil || !isRefusal(err) {
 			t.Errorf("%s remove: %v", name, err)
 		}
 	}

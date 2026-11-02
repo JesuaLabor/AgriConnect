@@ -607,7 +607,10 @@ func (s *TenantService) UpdateStaff(ctx context.Context, actorID, targetID strin
 		return nil, err
 	}
 	// Only plain staff of the caller's own tenant; admins are managed by the Platform Admin.
-	if target.Role != models.RoleLGUStaff || target.TenantID != t.ID {
+	if target.TenantID != t.ID {
+		return nil, ErrOtherTenant
+	}
+	if target.Role != models.RoleLGUStaff {
 		return nil, ErrForbidden
 	}
 	set := bson.M{}
@@ -695,7 +698,7 @@ func (s *TenantService) ResendInvite(ctx context.Context, actorID, targetID stri
 	if models.IsStaffRole(target.Role) {
 		perm = models.PermStaffManage
 	}
-	if err := authorize(actor, target.TenantID, perm); err != nil {
+	if err := authorizeRecord(actor, target.TenantID, perm); err != nil {
 		return nil, err
 	}
 	// A Municipal/City Admin's link is the Platform Admin's to reissue.

@@ -27,6 +27,19 @@ func canGovern(actor *models.User, tenantID bson.ObjectID) bool {
 	return false
 }
 
+// ErrOtherTenant answers a request for a governed record that belongs to another tenant (or that this person may not even know
+// of): the record "does not exist", so its existence is not confirmed. The HTTP layer answers 404 for it (handler.writeError).
+// A record of the person's own tenant that they lack the permission for is ErrForbidden (403) as before.
+var ErrOtherTenant = errors.New("not found")
+
+// authorizeRecord is authorize for a record fetched by an id the request supplied: another tenant's record is "not found".
+func authorizeRecord(actor *models.User, tenantID bson.ObjectID, perm string) error {
+	if !canGovern(actor, tenantID) {
+		return ErrOtherTenant
+	}
+	return authorize(actor, tenantID, perm)
+}
+
 // authorize is the single check used before a governed action: tenant scope plus permission.
 func authorize(actor *models.User, tenantID bson.ObjectID, perm string) error {
 	if !canGovern(actor, tenantID) || !models.HasPermission(actor, perm) {

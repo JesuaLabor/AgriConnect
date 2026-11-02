@@ -18,9 +18,9 @@ async function setup() {
 test('municipality B cannot read or change municipality A data through the API', async () => {
   const { s, priceId, requestId } = await setup();
 
-  expect((await call('PUT', `/market-prices/${priceId}`, { price: 1 }, s.tokens.staffB)).status).toBe(403);
-  expect((await call('DELETE', `/market-prices/${priceId}`, { reason: 'not mine' }, s.tokens.staffB)).status).toBe(403);
-  expect((await call('PUT', `/market-prices/${priceId}`, { price: 1 }, s.tokens.adminB)).status).toBe(403);
+  expect((await call('PUT', `/market-prices/${priceId}`, { price: 1 }, s.tokens.staffB)).status).toBe(404); // another municipality's record does not exist for them
+  expect((await call('DELETE', `/market-prices/${priceId}`, { reason: 'not mine' }, s.tokens.staffB)).status).toBe(404);
+  expect((await call('PUT', `/market-prices/${priceId}`, { price: 1 }, s.tokens.adminB)).status).toBe(404);
   expect((await call('PUT', `/market-prices/${priceId}`, { price: 1 }, s.tokens.super)).status).toBe(403); // the Platform Admin never edits prices
 
   const bRequests = (await call('GET', '/crop-requests', undefined, s.tokens.staffB)).body as { id: string }[];

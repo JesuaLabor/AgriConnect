@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -328,6 +329,9 @@ func (h *AuthHandler) RevokeOtherSessions(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]string{"message": "signed out everywhere else"})
 }
 
+// invalidID matches the services' "invalid program ID: ..." answers for a malformed id taken from the URL.
+var invalidID = regexp.MustCompile(`^invalid [a-z ]+ ID`)
+
 // writeJSON sends a JSON response with the given status code.
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
@@ -340,6 +344,10 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	// Services signal ownership failures with "unauthorized to ..."; surface them as 403.
 	if status == http.StatusBadRequest && strings.HasPrefix(message, "unauthorized to ") {
 		status = http.StatusForbidden
+	}
+	// A governed record of another tenant, or an id that is not even an id, is "not found": nothing is confirmed about it.
+	if message == service.ErrOtherTenant.Error() || (status == http.StatusBadRequest && invalidID.MatchString(message)) {
+		status = http.StatusNotFound
 	}
 	writeJSON(w, status, models.ErrorResponse{Error: message})
 }

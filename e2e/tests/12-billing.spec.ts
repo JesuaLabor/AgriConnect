@@ -36,7 +36,7 @@ test('billing is closed to staff, other municipalities and members, and a tenant
 
   // who can read it
   expect((await call('GET', `/billing/invoices/${id}`, undefined, s.tokens.adminA)).status).toBe(200);
-  expect((await call('GET', `/billing/invoices/${id}`, undefined, s.tokens.adminB)).status).toBe(403);
+  expect((await call('GET', `/billing/invoices/${id}`, undefined, s.tokens.adminB)).status).toBe(404); // another municipality's invoice does not exist for them
   const bView = (await call('GET', '/billing', undefined, s.tokens.adminB)).body;
   expect((bView.invoices as { id: string }[]).map((i) => i.id)).not.toContain(id);
   for (const role of ['staffA', 'viewerA', 'farmerA', 'staffB', 'super'] as const) {

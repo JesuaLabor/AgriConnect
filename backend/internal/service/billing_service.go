@@ -848,6 +848,9 @@ func (s *BillingService) GetInvoice(ctx context.Context, actorID, id string) (*m
 	if err != nil {
 		return nil, err
 	}
+	if !canGovern(actor, inv.TenantID) {
+		return nil, repository.ErrInvoiceNotFound // another tenant's invoice does not exist for this person
+	}
 	if err := authorize(actor, inv.TenantID, models.PermBillingView); err != nil {
 		return nil, err
 	}

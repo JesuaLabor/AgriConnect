@@ -198,7 +198,8 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		}
 	case models.RoleTenantAdmin, models.RoleLGUStaff:
 		if !canGovern(requester, target.TenantID) {
-			return deny("unauthorized to manage users outside of your municipality")
+			_ = deny("unauthorized to manage users outside of your municipality") // audited as denied
+			return ErrOtherTenant
 		}
 		if !models.HasPermission(requester, models.PermUsersApprove) {
 			return deny("unauthorized to approve or suspend accounts")

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -133,11 +134,15 @@ func listAuditEntry(prog *models.Program, action string) models.AuditEntry {
 // programs.manage permission) change its list. Platform-level programs are the Platform Admin's alone.
 // A refusal is written to the audit trail as "denied".
 func (s *ProgramService) authorizeListManagement(ctx context.Context, actor *models.User, prog *models.Program, entry models.AuditEntry) error {
-	if authorize(actor, prog.TenantID, models.PermProgramsManage) == nil {
+	err := authorizeRecord(actor, prog.TenantID, models.PermProgramsManage)
+	if err == nil {
 		return nil
 	}
 	entry.Outcome = models.AuditOutcomeDenied
 	s.audit.Log(ctx, actor, entry)
+	if errors.Is(err, ErrOtherTenant) {
+		return err
+	}
 	return errors.New("unauthorized to manage this program's list")
 }
 
@@ -180,7 +185,7 @@ func (s *ProgramService) UploadList(ctx context.Context, actorID, progID, filena
 	}
 
 	cleanup := context.WithoutCancel(ctx)
-	fileID, size, err := s.progRepo.UploadListFile(ctx, cleanListName(filename), io.MultiReader(bytes.NewReader(head), lr))
+	fileID, size, err := s.progRepo.UploadListFile(ctx, prog.TenantID, cleanListName(filename), io.MultiReader(bytes.NewReader(head), lr))
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +206,7 @@ func (s *ProgramService) UploadList(ctx context.Context, actorID, progID, filena
 		UploadedAt: timeNowMillis(),
 		UploadedBy: actor.ID,
 	}
-	prev, err := s.progRepo.ReplaceList(ctx, prog.ID, list)
+	prev, err := s.progRepo.ReplaceList(ctx, repository.ScopeOf(actor), prog.ID, list)
 	if err != nil {
 		_ = s.progRepo.DeleteListFile(cleanup, fileID)
 		return nil, err
@@ -240,12 +245,12 @@ func (s *ProgramService) OpenList(ctx context.Context, requesterID, progID strin
 		return nil, nil, err
 	}
 	if !canViewList(user, prog) {
-		return nil, nil, errors.New("unauthorized to view this list")
+		return nil, nil, ErrOtherTenant // anyone who may not read a list is told there is none: its existence is not confirmed
 	}
 	if prog.ListFile == nil {
 		return nil, nil, ErrNoList
 	}
-	rc, err := s.progRepo.OpenListFile(ctx, prog.ListFile.FileID)
+	rc, err := s.progRepo.OpenListFile(ctx, prog.TenantID, prog.ListFile.FileID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -262,7 +267,7 @@ func (s *ProgramService) RemoveList(ctx context.Context, actorID, progID string)
 	if err := s.authorizeListManagement(ctx, actor, prog, entry); err != nil {
 		return err
 	}
-	prev, err := s.progRepo.ClearList(ctx, prog.ID)
+	prev, err := s.progRepo.ClearList(ctx, repository.ScopeOf(actor), prog.ID)
 	if err != nil {
 		return err
 	}

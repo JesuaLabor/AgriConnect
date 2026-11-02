@@ -255,7 +255,7 @@ func (s *PriceService) UpdatePriceRecord(ctx context.Context, actorID, id string
 	}
 	if !models.IsStaffRole(actor.Role) || actor.Status != models.StatusApproved || p.TenantID.IsZero() || authorize(actor, p.TenantID, models.PermPricesRecord) != nil {
 		s.audit.Log(ctx, actor, withOutcome(priceEntry(models.AuditPriceUpdate, p, actor), models.AuditOutcomeDenied))
-		return nil, ErrForbidden
+		return nil, priceDenial(actor, p)
 	}
 
 	set := bson.M{}
@@ -338,7 +338,7 @@ func (s *PriceService) UpdatePriceRecord(ctx context.Context, actorID, id string
 	if p.OriginalPrice == nil && !p.Edited {
 		set["original_price"], set["original_unit"] = p.Price, p.Unit
 	}
-	if err := s.priceRepo.UpdateWith(ctx, oid, set, bson.M{"edit_count": 1}); err != nil {
+	if err := s.priceRepo.UpdateWith(ctx, repository.ScopeOf(actor), oid, set, bson.M{"edit_count": 1}); err != nil {
 		if errors.Is(err, repository.ErrPriceDeleted) {
 			return nil, ErrPriceNotFound
 		}
@@ -375,13 +375,13 @@ func (s *PriceService) DeletePriceRecord(ctx context.Context, actorID, id string
 		(models.IsStaffRole(actor.Role) && !p.TenantID.IsZero() && authorize(actor, p.TenantID, models.PermPricesRecord) == nil))
 	if !allowed {
 		s.audit.Log(ctx, actor, withOutcome(priceEntry(models.AuditPriceDelete, p, actor), models.AuditOutcomeDenied))
-		return ErrForbidden
+		return priceDenial(actor, p)
 	}
 	reason := clean(req.Reason, maxReasonLen)
 	if len([]rune(reason)) < 2 {
 		return errors.New("a reason is required to delete a price record")
 	}
-	if err := s.priceRepo.SoftDelete(ctx, oid, actor.ID, reason); err != nil {
+	if err := s.priceRepo.SoftDelete(ctx, repository.ScopeOf(actor), oid, actor.ID, reason); err != nil {
 		if errors.Is(err, repository.ErrPriceDeleted) {
 			return ErrPriceNotFound
 		}
@@ -483,4 +483,13 @@ func (s *PriceService) GetLatestPrice(ctx context.Context, q PriceQuery) (*model
 	}
 	s.cache.Set(cacheKey, resp, 2*time.Minute)
 	return resp, nil
+}
+
+// priceDenial is the refusal for a price record the person may not change: a record of another municipality does not exist for
+// them; one of their own that they lack the permission for is forbidden.
+func priceDenial(actor *models.User, p *models.MarketPrice) error {
+	if actor.Role != models.RoleSuperAdmin && (actor.TenantID.IsZero() || actor.TenantID != p.TenantID) {
+		return ErrOtherTenant
+	}
+	return ErrForbidden
 }

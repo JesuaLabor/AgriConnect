@@ -68,8 +68,8 @@ func (r *GuideRepository) List(ctx context.Context, filter bson.M) ([]models.Gui
 }
 
 // SaveContent replaces the editable fields of a guide.
-func (r *GuideRepository) SaveContent(ctx context.Context, g *models.Guide) error {
-	res, err := r.coll.UpdateByID(ctx, g.ID, bson.M{"$set": bson.M{
+func (r *GuideRepository) SaveContent(ctx context.Context, scope Scope, g *models.Guide) error {
+	res, err := r.coll.UpdateOne(ctx, scope.Filter(bson.M{"_id": g.ID}), bson.M{"$set": bson.M{
 		"title": g.Title, "summary": g.Summary, "topic": g.Topic, "language": g.Language, "overview": g.Overview, "materials": g.Materials,
 		"steps": g.Steps, "warning": g.Warning, "cover_url": g.CoverURL, "read_minutes": g.ReadMinutes, "updated_at": g.UpdatedAt,
 	}})
@@ -83,13 +83,13 @@ func (r *GuideRepository) SaveContent(ctx context.Context, g *models.Guide) erro
 }
 
 // SetStatus moves a guide from one status to another. It matches only a guide that is still in `from`, so a repeated request changes nothing.
-func (r *GuideRepository) SetStatus(ctx context.Context, id bson.ObjectID, from, to string, now time.Time, authorID bson.ObjectID, authorName, authorPosition string) error {
+func (r *GuideRepository) SetStatus(ctx context.Context, scope Scope, id bson.ObjectID, from, to string, now time.Time, authorID bson.ObjectID, authorName, authorPosition string) error {
 	set := bson.M{"status": to, "updated_at": now}
 	if to == models.GuidePublished {
 		set["published_at"] = now
 		set["author_id"], set["author_name"], set["author_position"] = authorID, authorName, authorPosition
 	}
-	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "status": from}, bson.M{"$set": set})
+	res, err := r.coll.UpdateOne(ctx, scope.Filter(bson.M{"_id": id, "status": from}), bson.M{"$set": set})
 	if err != nil {
 		return err
 	}

@@ -186,13 +186,16 @@ func (s *ProgramService) UpdateProgramStatus(ctx context.Context, actorID, idStr
 		Municipality: prog.Municipality,
 		Changes:      map[string][2]string{"status": {string(prog.Status), string(status)}},
 	}
-	if authorize(actor, prog.TenantID, models.PermProgramsManage) != nil {
+	if err := authorizeRecord(actor, prog.TenantID, models.PermProgramsManage); err != nil {
 		entry.Outcome = models.AuditOutcomeDenied
 		s.audit.Log(ctx, actor, entry)
+		if errors.Is(err, ErrOtherTenant) {
+			return err
+		}
 		return errors.New("unauthorized to update this program")
 	}
 
-	if err := s.progRepo.UpdateProgramStatus(ctx, id, status); err != nil {
+	if err := s.progRepo.UpdateProgramStatus(ctx, repository.ScopeOf(actor), id, status); err != nil {
 		return err
 	}
 	s.audit.Log(ctx, actor, entry)
@@ -284,13 +287,13 @@ func (s *ProgramService) ListApplicationsByProgram(ctx context.Context, actorID,
 		return nil, err
 	}
 	if !prog.TenantID.IsZero() {
-		if err := authorize(actor, prog.TenantID, models.PermApplicationsReview); err != nil {
+		if err := authorizeRecord(actor, prog.TenantID, models.PermApplicationsReview); err != nil {
 			return nil, err
 		}
 	} else if !models.HasPermission(actor, models.PermApplicationsReview) || !canGovern(actor, actor.TenantID) {
 		return nil, ErrForbidden
 	}
-	all, err := s.progRepo.ListApplicationsByProgram(ctx, prog.ID)
+	all, err := s.progRepo.ListApplicationsByProgram(ctx, repository.ScopeOf(actor), prog.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +336,8 @@ func (s *ProgramService) ReviewApplication(ctx context.Context, reviewerID strin
 	if err != nil {
 		return fmt.Errorf("fetch reviewer: %w", err)
 	}
-	app, err := s.progRepo.GetApplicationByID(ctx, aOID)
+	// shortcut: read unscoped so a probe at another tenant's application is audited as denied below; every write is scoped.
+	app, err := s.progRepo.GetApplicationByID(ctx, repository.PublicScope(), aOID)
 	if err != nil {
 		return err
 	}
@@ -342,7 +346,7 @@ func (s *ProgramService) ReviewApplication(ctx context.Context, reviewerID strin
 		return progErr
 	}
 	owner := applicationOwner(prog, app)
-	if err := authorize(reviewer, owner, models.PermApplicationsReview); err != nil {
+	if err := authorizeRecord(reviewer, owner, models.PermApplicationsReview); err != nil {
 		s.audit.Log(ctx, reviewer, models.AuditEntry{
 			Action:       models.AuditApplicationRev,
 			TenantID:     owner,
@@ -357,7 +361,7 @@ func (s *ProgramService) ReviewApplication(ctx context.Context, reviewerID strin
 		return err
 	}
 
-	if err := s.progRepo.UpdateApplicationStatus(ctx, aOID, req.Status, req.Remarks, rOID); err != nil {
+	if err := s.progRepo.UpdateApplicationStatus(ctx, repository.ScopeOf(reviewer), aOID, req.Status, req.Remarks, rOID); err != nil {
 		return err
 	}
 

@@ -82,7 +82,7 @@ func TestTenantExportIsScopedSafeAndAudited(t *testing.T) {
 
 	// who may
 	for who, u := range map[string]*models.User{"staff": b.staffA, "full-permission staff": b.staffA2, "farmer": b.farmerA, "tenant-less staff": b.noRegion} {
-		if _, err := b.exporter().PrepareTenantExport(b.ctx, u.ID.Hex(), b.tenantA.ID.Hex()); err == nil || !strings.HasPrefix(err.Error(), "unauthorized to ") {
+		if _, err := b.exporter().PrepareTenantExport(b.ctx, u.ID.Hex(), b.tenantA.ID.Hex()); err == nil || !isRefusal(err) {
 			t.Errorf("%s: %v", who, err)
 		}
 	}

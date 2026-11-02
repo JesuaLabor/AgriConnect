@@ -160,19 +160,14 @@ func (r *PriceRepository) FindByID(ctx context.Context, id bson.ObjectID) (*mode
 	return &price, nil
 }
 
-// Update applies a partial update to a visible record.
-func (r *PriceRepository) Update(ctx context.Context, id bson.ObjectID, set bson.M) error {
-	return r.UpdateWith(ctx, id, set, nil)
-}
-
-// UpdateWith is Update plus atomic increments (for example the edit count).
-func (r *PriceRepository) UpdateWith(ctx context.Context, id bson.ObjectID, set bson.M, inc bson.M) error {
+// UpdateWith applies a partial update to a visible record of the scope, plus atomic increments (for example the edit count).
+func (r *PriceRepository) UpdateWith(ctx context.Context, scope Scope, id bson.ObjectID, set bson.M, inc bson.M) error {
 	set["updated_at"] = time.Now()
 	update := bson.M{"$set": set}
 	if len(inc) > 0 {
 		update["$inc"] = inc
 	}
-	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "deleted_at": bson.M{"$exists": false}}, update)
+	res, err := r.coll.UpdateOne(ctx, scope.Filter(bson.M{"_id": id, "deleted_at": bson.M{"$exists": false}}), update)
 	if err != nil {
 		return fmt.Errorf("update market price: %w", err)
 	}
@@ -183,9 +178,9 @@ func (r *PriceRepository) UpdateWith(ctx context.Context, id bson.ObjectID, set 
 }
 
 // SoftDelete hides a record. It is a no-op error for a record that is already hidden.
-func (r *PriceRepository) SoftDelete(ctx context.Context, id, by bson.ObjectID, reason string) error {
+func (r *PriceRepository) SoftDelete(ctx context.Context, scope Scope, id, by bson.ObjectID, reason string) error {
 	now := time.Now()
-	return r.Update(ctx, id, bson.M{"deleted_at": now, "deleted_by": by, "delete_reason": reason})
+	return r.UpdateWith(ctx, scope, id, bson.M{"deleted_at": now, "deleted_by": by, "delete_reason": reason}, nil)
 }
 
 // CountByCrop counts visible price records of a crop.

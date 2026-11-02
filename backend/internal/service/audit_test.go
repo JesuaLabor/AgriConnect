@@ -216,7 +216,7 @@ func TestUserStatusChangesAreAuditedAndJurisdictionEnforced(t *testing.T) {
 
 	// Other municipality in the same region: refused (403-mapped message), logged as denied, target unchanged.
 	err := e.admin.ApproveUser(e.ctx, e.staffA.ID.Hex(), e.farmerB.ID.Hex())
-	if err == nil || !strings.HasPrefix(err.Error(), "unauthorized to ") {
+	if err == nil || !isRefusal(err) {
 		t.Fatalf("cross-municipality approve error = %v", err)
 	}
 	if e.count(models.AuditUserApprove, models.AuditOutcomeDenied) != 1 {
@@ -422,7 +422,7 @@ func TestProgramAudit(t *testing.T) {
 
 	// Staff of another municipality: refused, denied entry, status unchanged.
 	err = e.prog.UpdateProgramStatus(e.ctx, e.staffB.ID.Hex(), progA.ID.Hex(), models.ProgramStatusOpen)
-	if err == nil || !strings.HasPrefix(err.Error(), "unauthorized to ") {
+	if err == nil || !isRefusal(err) {
 		t.Fatalf("cross-municipality status change error = %v", err)
 	}
 	if p, _ := e.prog.GetProgramByID(e.ctx, progA.ID.Hex()); p.Status != models.ProgramStatusClosed {

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -8,14 +9,21 @@ import (
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/psgc"
+	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func tokenOf(link string) string { return link[strings.Index(link, "token=")+len("token="):] }
 
+// isRefusal reports whether err is the refusal of an action the person may not do: forbidden (own tenant, missing permission) or
+// "not found" (a record of another tenant).
+func isRefusal(err error) bool {
+	return err != nil && (strings.HasPrefix(err.Error(), "unauthorized to ") || errors.Is(err, ErrOtherTenant) || errors.Is(err, repository.ErrInvoiceNotFound))
+}
+
 func (e *auditEnv) wantForbidden(what string, err error) {
 	e.t.Helper()
-	if err == nil || !strings.HasPrefix(err.Error(), "unauthorized to ") {
+	if !isRefusal(err) {
 		e.t.Errorf("%s: err = %v, want 'unauthorized to ...'", what, err)
 	}
 }
