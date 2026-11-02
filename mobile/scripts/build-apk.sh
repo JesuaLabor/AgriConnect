@@ -13,6 +13,10 @@ fi
 export ANDROID_HOME ANDROID_SDK_ROOT="$ANDROID_HOME"
 echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 
+# plain http, mixed content and WebView debugging only when the API address is plain http (a LAN test build)
+case "${VITE_API_URL:-}" in http://*) export CAP_DEV=1 ;; esac
+if [ -z "${VITE_API_URL:-}" ] && grep -qs '^VITE_API_URL=http://' .env.production; then export CAP_DEV=1; fi
+
 npm run build
 npx cap sync android
 (cd android && ./gradlew assembleDebug)

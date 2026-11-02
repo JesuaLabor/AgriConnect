@@ -9,6 +9,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // plain http only for a development build (CAP_DEV=1, see capacitor.config.ts); a release build refuses it
+        manifestPlaceholders = [usesCleartext: (System.getenv("CAP_DEV") == "1") ? "true" : "false"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
