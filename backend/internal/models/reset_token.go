@@ -21,8 +21,9 @@ type PasswordResetToken struct {
 // What a stored link is for. A token of one purpose is never accepted for another.
 const (
 	TokenPurposeInvite = "invite"
-	TokenPurposeVerify = "verify" // proves the person controls their e-mail address
-	TokenPurposeReset  = "reset"  // a password reset (older ones are stored with no purpose)
+	TokenPurposeVerify = "verify"   // proves the person controls their e-mail address
+	TokenPurposeReset  = "reset"    // a password reset (older ones are stored with no purpose)
+	TokenPurposeUndo   = "undelete" // cancels a requested account deletion during the grace period
 )
 
 // ForgotPasswordRequest is the JSON body for POST /api/auth/forgot-password.

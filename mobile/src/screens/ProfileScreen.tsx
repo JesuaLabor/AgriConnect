@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../api';
 import type { SupplyOrder, PaymentMethod, PaymentStatus } from '../types/app';
 import { Spinner } from '../components/Spinner';
+import { MyDataCard } from '../components/auth/MyDataCard';
 import { LocationPicker } from '../components/LocationPicker';
 import { Icon } from '../components/Icon';
 
@@ -403,6 +404,8 @@ export const ProfileScreen: React.FC = () => {
           {saving ? <Spinner size={20} /> : 'Save changes'}
         </button>
       </form>
+
+      <MyDataCard />
     </div>
   );
 };

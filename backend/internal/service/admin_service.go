@@ -179,6 +179,10 @@ func (s *AdminService) changeStatus(ctx context.Context, requesterID, targetUser
 		return fmt.Errorf("target user not found: %w", err)
 	}
 
+	if target.AnonymizedAt != nil {
+		return errors.New("this account was deleted and cannot be restored")
+	}
+
 	// The audit action is derived from the transition (unsuspend = approve of a suspended account).
 	action := models.AuditUserApprove
 	switch newStatus {

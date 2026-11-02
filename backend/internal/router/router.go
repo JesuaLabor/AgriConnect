@@ -90,8 +90,9 @@ func New(
 		r.Post("/forgot-password", authHandler.ForgotPassword)
 		r.Post("/reset-password", authHandler.ResetPassword)
 		r.Post("/accept-invite", authHandler.AcceptInvite)
-		r.Post("/verify-email", authHandler.VerifyEmail) // the e-mailed link is the credential
-		r.Post("/mfa/verify", authHandler.MFAVerify)     // the challenge token in the body is the credential
+		r.Post("/verify-email", authHandler.VerifyEmail)       // the e-mailed link is the credential
+		r.Post("/cancel-deletion", authHandler.CancelDeletion) // the e-mailed link is the credential
+		r.Post("/mfa/verify", authHandler.MFAVerify)           // the challenge token in the body is the credential
 
 		// The refresh cookie is the credential of these two, so they need the custom header and an allowed Origin (no cross-site requests).
 		r.With(middleware.RequireIntent(corsOrigins)).Post("/refresh", authHandler.Refresh)
@@ -263,6 +264,8 @@ func New(
 	// The privacy notice is public; accepting it needs a session (and is allowed before the notice is accepted).
 	r.Get("/api/privacy", authHandler.PrivacyNotice)
 	r.With(middleware.JWTAuth(jwtSecret)).Post("/api/privacy/accept", authHandler.AcceptPrivacy)
+
+	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimit(5, time.Hour)).Post("/api/me/delete-request", authHandler.RequestDeletion)
 
 	// A copy of your own data (any role); a few a day is plenty.
 	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimit(5, time.Hour)).Get("/api/me/export", exportHandler.Mine)

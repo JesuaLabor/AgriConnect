@@ -40,3 +40,30 @@ test('the notice page can be read without signing in', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your rights' })).toBeVisible();
 });
+
+test('a member can download their data and ask for deletion; the closed account says so', async () => {
+  const s = readState();
+  const email = `gone.${stamp}@e2e.test`;
+  const reg = await call('POST', '/auth/register', { email, password: PASSWORD, role: 'farmer', firstName: 'Go', lastName: 'Ne', locationCode: s.tenants.A.barangayCode });
+  expect(reg.status).toBe(201);
+  // pending accounts cannot use the API yet: the municipality approves first
+  expect((await call('PUT', `/admin/users/${reg.body.user.id}/approve`, undefined, s.tokens.adminA)).status).toBe(200);
+  const login = await call('POST', '/auth/login', { email, password: PASSWORD });
+  expect(login.status).toBe(200);
+  const token = login.body.token as string;
+
+  const res = await fetch(`${process.env.E2E_API_URL ?? 'http://localhost:8091'}/api/me/export`, { headers: { Authorization: `Bearer ${token}` } });
+  expect(res.status).toBe(200);
+  expect(res.headers.get('content-type')).toContain('zip');
+  expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(100);
+
+  expect((await call('POST', '/me/delete-request', { password: 'not the password' }, token)).status).toBe(400);
+  expect((await call('POST', '/me/delete-request', { password: PASSWORD }, token)).status).toBe(200);
+  const after = await call('POST', '/auth/login', { email, password: PASSWORD });
+  expect(after.status).toBe(403);
+  expect(after.body.error).toContain('will be deleted on');
+  // the old session no longer works
+  expect((await call('GET', '/users/me', undefined, token)).status).toBe(401);
+  // staff cannot use the self-service route
+  expect((await call('POST', '/me/delete-request', { password: PASSWORD }, s.tokens.adminA)).status).toBe(409);
+});

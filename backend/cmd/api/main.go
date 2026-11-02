@@ -157,6 +157,7 @@ func main() {
 		// The same key seals the TOTP secrets of two-step sign-in, which admins and staff cannot do without.
 		log.Fatal("❌ AI_KEY_ENCRYPTION_KEY is not set. It encrypts the two-step sign-in secrets (and the AI keys). Create one with: openssl rand -base64 32")
 	}
+	authService.SetDeletion(repository.NewAnonymizeRepository(db))
 	authService.SetMFA(keyRing)
 	programService.SetRing(keyRing) // beneficiary lists are stored encrypted
 	aiRepo := repository.NewAIRepository(db)
@@ -165,7 +166,7 @@ func main() {
 	aiService := service.NewAIService(aiRepo, aiSettingsService, tenantService, adminService, programService, priceService, auditService, billingService)
 
 	jobRunRepo := repository.NewJobRunRepository(db)
-	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService), service.SecretsResealJob(keyRing, userRepo, programService))
+	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService), service.SecretsResealJob(keyRing, userRepo, programService), service.DeletionJob(authService))
 	overviewService.SetBilling(planRepo, invoiceRepo, jobsService)
 	overviewService.SetAI(aiSettingsService)
 	aiService.SetOverview(overviewService)

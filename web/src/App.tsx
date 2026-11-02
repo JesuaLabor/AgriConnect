@@ -11,6 +11,7 @@ import { RegisterPage } from './pages/RegisterPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { PrivacyNoticePage } from './pages/PrivacyNoticePage';
+import { CancelDeletionPage } from './pages/CancelDeletionPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { MessagesPage } from './pages/MessagesPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -61,6 +62,7 @@ export const App: React.FC = () => {
               <Route path="/accept-invite" element={<AcceptInvitePage />} />
               <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/privacy" element={<PrivacyNoticePage />} />
+              <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
               <Route
                 path="/dashboard"
                 element={

@@ -58,14 +58,29 @@ These copy the person's name or picture into the record, so a rename or deletion
 
 ## 5. What each right means here
 
-- **Export (`GET /api/me/export`)**: everything in sections 1 and 2 that is about the person, formula-safe CSV in a zip, without secrets (password hash, MFA material, recovery hashes, token version) and without the other party's contact details in orders and chats.
-- **Deletion**: the account is anonymized, not erased. Kept on purpose: financial records both sides need (orders, invoices) and the audit trail (legal and security obligation). In those records the person's name is replaced by "Deleted account". Everything else in section 2 is deleted or detached. Refused while the person has open paid orders or is a municipality's last admin.
-- **Retention**: see the last column above; chat and notifications are set by the retention policy in section 6.
+- **Export (`GET /api/me/export`, any signed-in person, 5 an hour, audited `me.export`)**: a zip of CSVs built from an allow-list of columns per collection (`service/my_export.go`, `mySources`). It never includes the password hash, two-step material, token version or other people's addresses and notes (the delivery address and payment notes of an order are included only for the buyer). Who you follow or block is shown in the app, not in the zip. A new collection with personal data needs a source here.
+- **Deletion (farmers, buyers, suppliers; `POST /api/me/delete-request`)**: confirmed with the password; refused while there are open orders. The account is deactivated at once (all sessions end) and a single-use link (`/cancel-deletion?token=`) is e-mailed. After 14 days the daily job `accounts.anonymize` runs `repository.AnonymizeRepository.Anonymize`:
+  - **deleted**: posts, comments, follows, blocks, notifications, sessions, tokens, assistant conversations and usage, price follows, farm finance entries, crop listings, supply products;
+  - **kept without the person**: orders (name replaced by "Deleted account", delivery address, contact message and payment proof removed, amounts and status stay), program applications (name, phone and RSBSA number removed), chat messages the person sent (text, name and photo removed), conversation entries, reports, guides;
+  - **the account row** stays as "Deleted account" with an unusable password and an `@deleted.invalid` address, so records still point at something; it can never be restored;
+  - **not changed**: the audit trail (insert-only, names as of the event); beneficiary-list PDFs uploaded by a municipality (the municipality's record); uploaded picture files (`/uploads/...`) are unlinked from every record but the files remain in storage until the storage is purged.
+  Staff, administrators and the Platform Admin cannot use the self-service route: their accounts are in municipal records and the security log, so an administrator decides.
+- **Retention**: see the last column above and section 6.
 - **Copies**: any new place that stores a person's name, phone, address or picture next to a record is a copy and must be listed in section 2 and handled by export and anonymization.
 
 ## 6. Retention and processing decisions
 
-Filled in as they are decided (see `PRIVACY_NOTICE_DRAFT.md` and the P6 commits): deletion model, re-consent behavior, retention for chat, notifications and AI, encryption of beneficiary lists.
+| Decision | Choice | Where |
+|---|---|---|
+| Beneficiary-list PDFs | encrypted at rest (AES-256-GCM, bound to municipality and file; older plain files are served until `secrets.reseal` seals them) | `service/program_list.go` |
+| Account deletion | self-service, 14-day grace, cancel by e-mailed link | `service/account_deletion.go` |
+| Privacy notice | accepted at sign-up and when accepting an invitation (version, time, address stored); a new version blocks the app until accepted | `internal/privacy`, `middleware.consentAllowed` |
+| Chat messages | deleted after 2 years | daily job `retention.sweep` |
+| Notifications | deleted after 90 days | daily job `retention.sweep` |
+| Assistant conversations | `AI_CONVERSATION_RETENTION_DAYS`, a municipality may choose less | AI settings |
+| Audit trail | `AUDIT_RETENTION_DAYS` (0 = keep) | audit repository |
+
+The notice text is `backend/internal/privacy/notice.txt`. **It is a draft: counsel must review it and the operator's legal name and the Data Protection Officer's contact must be filled in before launch.**
 
 ## 7. Outside processors
 

@@ -32,6 +32,7 @@ type AuthService struct {
 	attempts       *repository.LoginAttemptRepository
 	limits         LoginLimits
 	memberBaseURL  string
+	anonymizer     *repository.AnonymizeRepository // set with SetDeletion
 	sessions       *repository.SessionRepository
 	forgetUser     func(userID string)
 	forgetSession  func(sessionID string)
@@ -342,6 +343,12 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 			return nil, errors.New("Your account registration request was not approved. Reason: " + user.StatusReason)
 		}
 		return nil, errors.New("Your account registration request has been rejected.")
+	}
+	if user.Status == models.StatusDeactivated && user.AnonymizedAt != nil {
+		return nil, errors.New("This account was deleted.")
+	}
+	if user.Status == models.StatusDeactivated && user.DeletionRequestedAt != nil {
+		return nil, errors.New("Your account is closed and will be deleted on " + user.DeletionRequestedAt.Add(deletionGrace).In(phtZone).Format("2 January 2006") + ". To keep it, open the link in the e-mail we sent you when you asked for the deletion.")
 	}
 	if user.Status == models.StatusDeactivated {
 		return nil, errors.New("Your account has been deactivated. Please contact your municipality if this is a mistake.")

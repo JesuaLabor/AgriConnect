@@ -100,7 +100,10 @@ type User struct {
 	Invite *InviteInfo `bson:"invite,omitempty" json:"-"`
 	// EmailUnverified is set when the person accepted an invitation whose link had been revealed to the inviter (the e-mail was not
 	// delivered), so control of the address is not proven until they open the verification link sent to it.
-	EmailUnverified bool `bson:"email_unverified,omitempty" json:"emailUnverified,omitempty"`
+	// DeletionRequestedAt starts the grace period of a deletion the person asked for; AnonymizedAt is set when their data was removed.
+	DeletionRequestedAt *time.Time `bson:"deletion_requested_at,omitempty" json:"-"`
+	AnonymizedAt        *time.Time `bson:"anonymized_at,omitempty"         json:"-"`
+	EmailUnverified     bool       `bson:"email_unverified,omitempty" json:"emailUnverified,omitempty"`
 
 	// Privacy is the privacy-notice consent; PrivacyRequired is derived (see FillDerived): the person has not accepted the current version.
 	Privacy         *PrivacyConsent `bson:"privacy,omitempty" json:"-"`

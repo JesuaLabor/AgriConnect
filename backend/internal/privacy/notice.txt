@@ -17,7 +17,7 @@ The service is hosted on cloud infrastructure. E-mail is sent through Brevo. A b
 Your account data is kept while your account exists. Chat messages are deleted after 2 years and notifications after 90 days. Assistant conversations are deleted after the period your municipality sets. Orders and billing records and the audit trail are kept longer because the law and basic fairness between the two sides of an order require it; if you delete your account, your name is removed from them.
 
 # Your rights
-You can see and correct your details in the app, download a copy of your data, and ask to delete your account. After you ask, your account is closed at once and your personal data is removed after 14 days unless you sign in again to cancel. You may withdraw consent or complain to the National Privacy Commission at privacy.gov.ph. Contact the Data Protection Officer for any request.
+You can see and correct your details in the app, download a copy of your data, and ask to delete your account. After you ask, your account is closed at once and your personal data is removed after 14 days unless you cancel with the link we e-mail you. You cannot ask while you have open orders. You may withdraw consent or complain to the National Privacy Commission at privacy.gov.ph. Contact the Data Protection Officer for any request.
 
 # If something goes wrong
 We will tell you and the National Privacy Commission without undue delay if a security incident puts your personal data at risk.

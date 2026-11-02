@@ -130,6 +130,13 @@ export const api = {
   verifyEmail: async (token: string): Promise<void> => {
     await apiClient.post('/api/auth/verify-email', { token });
   },
+  exportMyData: async (): Promise<Blob> => (await apiClient.get('/api/me/export', { responseType: 'blob' })).data,
+  requestDeletion: async (password: string): Promise<void> => {
+    await apiClient.post('/api/me/delete-request', { password });
+  },
+  cancelDeletion: async (token: string): Promise<void> => {
+    await apiClient.post('/api/auth/cancel-deletion', { token });
+  },
   getPrivacyNotice: async (): Promise<{ version: number; text: string }> => (await apiClient.get('/api/privacy')).data,
   acceptPrivacy: async (): Promise<void> => {
     await apiClient.post('/api/privacy/accept');

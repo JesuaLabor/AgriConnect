@@ -335,6 +335,40 @@ func (h *AuthHandler) RevokeOtherSessions(w http.ResponseWriter, r *http.Request
 // invalidID matches the services' "invalid program ID: ..." answers for a malformed id taken from the URL.
 var invalidID = regexp.MustCompile(`^invalid [a-z ]+ ID`)
 
+// RequestDeletion handles POST /api/me/delete-request: the signed-in member asks for their account to be deleted.
+func (h *AuthHandler) RequestDeletion(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Password string `json:"password"`
+	}
+	if !decodeBodyMax(w, r, &req, 1<<12) {
+		return
+	}
+	if err := h.authService.RequestDeletion(r.Context(), middleware.GetUserID(r.Context()), req.Password); err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, service.ErrDeletionBlocked) {
+			status = http.StatusConflict
+		}
+		writeError(w, status, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "your account is closed and will be deleted after 14 days unless you cancel"})
+}
+
+// CancelDeletion handles POST /api/auth/cancel-deletion: the e-mailed link reopens the account during the grace period.
+func (h *AuthHandler) CancelDeletion(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if !decodeBodyMax(w, r, &req, 1<<12) {
+		return
+	}
+	if err := h.authService.CancelDeletion(r.Context(), req.Token); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "your account is open again"})
+}
+
 // VerifyEmail handles POST /api/auth/verify-email: the one-time link e-mailed to the address is the credential.
 func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	var req struct {

@@ -106,6 +106,7 @@ POST   /api/ai/actions/{id}/confirm                         role
 POST   /api/ai/chat                                         role
 POST   /api/ai/consent                                      role
 POST   /api/auth/accept-invite                              public
+POST   /api/auth/cancel-deletion                            public
 POST   /api/auth/forgot-password                            public
 POST   /api/auth/login                                      public
 POST   /api/auth/logout                                     public
@@ -135,6 +136,7 @@ POST   /api/guides/{id}/publish                             authenticated
 POST   /api/internal/jobs/run                               public
 POST   /api/market-prices                                   role
 POST   /api/market-prices/bulk                              role
+POST   /api/me/delete-request                               authenticated
 POST   /api/platform/ai/test                                role
 POST   /api/platform/crops                                  role
 POST   /api/platform/crops/unmatched/assign                 role
