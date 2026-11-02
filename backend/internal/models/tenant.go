@@ -202,8 +202,9 @@ type InviteResult struct {
 
 // AcceptInviteRequest is the JSON body for POST /api/auth/accept-invite.
 type AcceptInviteRequest struct {
-	Token    string `json:"token"`
-	Password string `json:"password"`
+	Token         string `json:"token"`
+	Password      string `json:"password"`
+	AcceptPrivacy bool   `json:"acceptPrivacy"` // must be true
 }
 
 // Invite job states.

@@ -38,6 +38,8 @@ export interface User {
   mustSetPassword?: boolean;
   /** The password came from someone else (the first Platform Admin): only changing it is possible until it has been. */
   mustChangePassword?: boolean;
+  /** The person has not accepted the current privacy notice. */
+  privacyRequired?: boolean;
   status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deactivated';
   createdAt: string;
   updatedAt: string;
@@ -69,6 +71,8 @@ export interface RegisterPayload {
   barangay?: string;
   /** PSGC code of the most specific place chosen; the server fills the names and codes of every level from it. */
   locationCode?: string;
+  /** The person ticked "I accept the privacy notice". */
+  acceptPrivacy: boolean;
 }
 
 export interface LoginPayload {

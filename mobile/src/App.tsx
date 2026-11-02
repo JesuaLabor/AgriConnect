@@ -17,6 +17,8 @@ import { FinancialTrackerScreen } from './screens/FinancialTrackerScreen';
 import { ProduceOrdersScreen } from './screens/ProduceOrdersScreen';
 import { AcceptInviteScreen } from './screens/AcceptInviteScreen';
 import { VerifyEmailScreen } from './screens/VerifyEmailScreen';
+import { PrivacyScreen } from './screens/PrivacyScreen';
+import { ConsentScreen } from './screens/ConsentScreen';
 import { PricesScreen } from './screens/PricesScreen';
 import { GuidesScreen } from './screens/GuidesScreen';
 import { Icon } from './components/Icon';
@@ -24,7 +26,7 @@ import { Icon } from './components/Icon';
 const TITLES: [RegExp, string][] = [
   [/^\/dashboard/, 'Home'], [/^\/marketplace/, 'Market'], [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
   [/^\/people\//, 'Profile'], [/^\/supply/, 'Supplies'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
-  [/^\/guides/, 'Field guides'], [/^\/verify-email/, 'Confirm your e-mail'],
+  [/^\/guides/, 'Field guides'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'],
 ];
 
 /** Each screen has its own title, so a screen reader (and the task switcher) says where you are. */
@@ -57,10 +59,14 @@ const AppRoutes: React.FC = () => {
         <Route path="/register" element={<RegisterScreen />} />
         <Route path="/accept-invite" element={<AcceptInviteScreen />} />
         <Route path="/verify-email" element={<VerifyEmailScreen />} />
+        <Route path="/privacy" element={<PrivacyScreen />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
   }
+
+  // Until the current privacy notice is accepted, only the notice is shown (the server refuses everything else too).
+  if (user.privacyRequired) return <ConsentScreen />;
 
   return (
     <div className="app-shell">

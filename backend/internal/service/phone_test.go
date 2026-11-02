@@ -1,8 +1,11 @@
 package service
 
 import (
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
@@ -108,5 +111,65 @@ func TestInviteApprovesAWaitingRegistration(t *testing.T) {
 	}
 	if g, _ := e.users.FindByID(e.ctx, far.ID); g.Status != models.StatusPending {
 		t.Error("another municipality's registration changed")
+	}
+}
+
+func TestPrivacyConsentIsRecordedWithVersionTimeAndAddress(t *testing.T) {
+	e := newAuditEnv(t)
+	u := e.approve(e.farmerA)
+	got, _ := e.users.FindByID(e.ctx, u.ID)
+	got.FillDerived()
+	if !got.PrivacyRequired {
+		t.Fatal("an account with no consent record is not asked to accept")
+	}
+	if err := e.auth.AcceptPrivacy(e.ctx, u.ID.Hex(), "203.0.113.9"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = e.users.FindByID(e.ctx, u.ID)
+	got.FillDerived()
+	if got.PrivacyRequired || got.Privacy == nil || got.Privacy.Version != models.PrivacyCurrent || got.Privacy.IP != "203.0.113.9" || got.Privacy.At.IsZero() {
+		t.Fatalf("consent: %+v", got.Privacy)
+	}
+	if e.count(models.AuditPrivacyAccept, models.AuditOutcomeSuccess) != 1 {
+		t.Error("the acceptance was not audited")
+	}
+	// a newer notice asks again
+	models.PrivacyCurrent++
+	defer func() { models.PrivacyCurrent-- }()
+	got.FillDerived()
+	if !got.PrivacyRequired {
+		t.Error("a new version did not ask again")
+	}
+	// the consent record never reaches a client
+	b, _ := json.Marshal(got)
+	if strings.Contains(string(b), "203.0.113.9") || strings.Contains(string(b), `"privacy"`) {
+		t.Errorf("consent leaked into the user JSON: %s", b)
+	}
+}
+
+func TestConsentGivenOnTheFormIsStoredWithTheAccount(t *testing.T) {
+	e := newAuditEnv(t)
+	admin := e.adminOf(e.tenantA, "privadmin@x.com")
+	res, err := e.tsvc.InviteMember(e.ctx, admin.ID.Hex(), models.InviteMemberRequest{Email: "formconsent@x.com", FirstName: "F", LastName: "C", Role: models.RoleFarmer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := WithPrivacyConsent(e.ctx, models.PrivacyConsent{Version: models.PrivacyCurrent, At: time.Now(), IP: "198.51.100.4"})
+	out, err := e.auth.AcceptInvite(ctx, tokenOf(res.InviteLink), "Orchid-Seven-9910")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.User.PrivacyRequired {
+		t.Error("an account that ticked the box is asked again")
+	}
+	got, _ := e.users.FindByEmail(e.ctx, "formconsent@x.com")
+	if got.Privacy == nil || got.Privacy.IP != "198.51.100.4" || got.Privacy.Version != models.PrivacyCurrent {
+		t.Errorf("stored consent: %+v", got.Privacy)
+	}
+	// an invitation accepted without consent in the context stores none (the handler refuses before this point)
+	res2, _ := e.tsvc.InviteMember(e.ctx, admin.ID.Hex(), models.InviteMemberRequest{Email: "noconsent@x.com", FirstName: "N", LastName: "C", Role: models.RoleFarmer})
+	out2, err := e.auth.AcceptInvite(e.ctx, tokenOf(res2.InviteLink), "Orchid-Seven-9910")
+	if err != nil || !out2.User.PrivacyRequired {
+		t.Errorf("no consent in the form must leave the account asked: %v", err)
 	}
 }

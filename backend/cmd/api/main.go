@@ -15,6 +15,7 @@ import (
 	"github.com/agriconnect/backend/internal/logmask"
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/privacy"
 	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/router"
@@ -33,6 +34,7 @@ func main() {
 
 	// Load configuration
 	cfg := config.Load()
+	models.PrivacyCurrent = privacy.Version
 	if len(cfg.JWTSecret) < 32 {
 		log.Fatal("❌ JWT_SECRET must be set to a random string of at least 32 characters")
 	}

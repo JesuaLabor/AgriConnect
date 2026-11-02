@@ -109,8 +109,12 @@ export const api = {
   verifyEmail: async (token: string): Promise<void> => {
     await apiClient.post('/api/auth/verify-email', { token });
   },
-  acceptInvite: async (token: string, password: string): Promise<AuthResponse> => {
-    const res = await apiClient.post<AuthResponse>('/api/auth/accept-invite', { token, password });
+  getPrivacyNotice: async (): Promise<{ version: number; text: string }> => (await apiClient.get('/api/privacy')).data,
+  acceptPrivacy: async (): Promise<void> => {
+    await apiClient.post('/api/privacy/accept');
+  },
+  acceptInvite: async (token: string, password: string, acceptPrivacy: boolean): Promise<AuthResponse> => {
+    const res = await apiClient.post<AuthResponse>('/api/auth/accept-invite', { token, password, acceptPrivacy });
     return res.data;
   },
   // Two-step sign-in. The enrollment token is passed explicitly: before the first session there is no stored token.

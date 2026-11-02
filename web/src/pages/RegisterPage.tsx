@@ -7,6 +7,7 @@ import type { Role } from '../types/auth';
 import { LocationSelector } from '../components/LocationSelector';
 import agriConnectLogo from '../assets/AgriConnect.png';
 import { Icon } from '../components/Icon';
+import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 
 const rolesList: { role: Role; title: string; desc: string; icon: React.ReactNode }[] = [
   { role: 'farmer', title: 'Farmer', desc: 'Sell produce and access live market rates', icon: <Icon name="farmer" /> },
@@ -43,6 +44,7 @@ export const RegisterPage: React.FC = () => {
   const [barangay, setBarangay] = useState('');
   const [locationCode, setLocationCode] = useState('');
 
+  const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isPendingApproval, setIsPendingApproval] = useState(false);
 
@@ -56,6 +58,11 @@ export const RegisterPage: React.FC = () => {
 
     if (!locationCode || !region || !municipality || !barangay) {
       toastWarning('Incomplete Location', 'Please select your region, municipality or city, and barangay.');
+      return;
+    }
+
+    if (!accepted) {
+      toastWarning('Privacy Notice', 'Please read and accept the privacy notice to register.');
       return;
     }
 
@@ -78,6 +85,7 @@ export const RegisterPage: React.FC = () => {
         municipality,
         barangay,
         locationCode,
+        acceptPrivacy: accepted,
       });
       if (res && (res as any).token) {
         toastSuccess('Registration Successful!', 'Welcome to AgriConnect!');
@@ -382,6 +390,8 @@ export const RegisterPage: React.FC = () => {
               className="form-input"
             />
           </div>
+
+          <PrivacyCheckbox id="register-privacy" checked={accepted} onChange={setAccepted} />
 
           <button
             type="submit"

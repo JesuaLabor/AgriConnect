@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import agriConnectLogo from '../assets/AgriConnect.png';
+import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 import { TwoStepDialog } from '../components/auth/TwoStepDialog';
 import { nextStep } from '../components/auth/twoStep';
 import type { TwoStep } from '../components/auth/twoStep';
@@ -19,6 +20,7 @@ export const AcceptInvitePage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const [problem, setProblem] = useState('');
   const [step, setStep] = useState<TwoStep | null>(null); // admins and some staff set up two-step sign-in right after choosing a password
 
@@ -33,9 +35,13 @@ export const AcceptInvitePage: React.FC = () => {
       setProblem('The two passwords do not match.');
       return;
     }
+    if (!accepted) {
+      setProblem('Please read and accept the privacy notice to continue.');
+      return;
+    }
     setBusy(true);
     try {
-      const res = await api.acceptInvite(token, password);
+      const res = await api.acceptInvite(token, password, accepted);
       const next = nextStep(res);
       if (next) {
         setStep(next);
@@ -78,6 +84,7 @@ export const AcceptInvitePage: React.FC = () => {
               <label className="form-label" htmlFor="invite-confirm">Confirm password</label>
               <input id="invite-confirm" className="form-input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             </div>
+            <PrivacyCheckbox id="invite-privacy" checked={accepted} onChange={setAccepted} />
             {problem && (
               <div role="alert" style={{ marginBottom: '14px', padding: '10px 12px', borderRadius: '10px', background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', fontSize: '13px', fontWeight: 600 }}>
                 {problem}

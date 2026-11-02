@@ -142,6 +142,7 @@ func (s *AuthService) StartSession(ctx context.Context, userID string) (*models.
 	if err != nil {
 		return nil, err
 	}
+	u.FillDerived()
 	return &models.AuthResponse{Token: access, User: *u, RefreshToken: refresh}, nil
 }
 
@@ -239,7 +240,8 @@ func (s *AuthService) UserState(ctx context.Context, userID string) (middleware.
 	if err != nil {
 		return middleware.UserInfo{}, err
 	}
-	info := middleware.UserInfo{TokenVersion: u.TokenVersion, MustChangePassword: u.MustChangePassword}
+	u.FillDerived()
+	info := middleware.UserInfo{TokenVersion: u.TokenVersion, MustChangePassword: u.MustChangePassword, PrivacyRequired: u.PrivacyRequired}
 	if u.Status != models.StatusApproved || u.MustSetPassword {
 		return info, nil
 	}

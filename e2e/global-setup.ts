@@ -34,6 +34,10 @@ export default async function globalSetup() {
   if (blocked.status !== 403 || blocked.body?.error !== 'password_change_required') throw new Error(`the seeded admin was not asked to change its password: ${blocked.status} ${JSON.stringify(blocked.body)}`);
   const changed = await call('PUT', '/users/me/password', { currentPassword: process.env.E2E_ADMIN_PASSWORD ?? 'E2e-Admin-Pass-1', newPassword: ADMIN_PASSWORD }, signedIn.token);
   if (changed.status !== 200 || !changed.body.session?.token) throw new Error(`changing the admin password failed: ${changed.status} ${JSON.stringify(changed.body)}`);
+  // ...and then it must accept the privacy notice, like everyone who has not yet.
+  const gated = await call('GET', '/platform/tenants', undefined, changed.body.session.token);
+  if (gated.status !== 403 || gated.body?.error !== 'privacy_consent_required') throw new Error(`the seeded admin was not asked to accept the privacy notice: ${gated.status} ${JSON.stringify(gated.body)}`);
+  if ((await call('POST', '/privacy/accept', undefined, changed.body.session.token)).status !== 200) throw new Error('accepting the privacy notice failed');
   const tokens: Partial<Record<Role, string>> = { super: changed.body.session.token as string };
   const emails: Partial<Record<Role, string>> = { super: process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@agriconnect.local' };
 

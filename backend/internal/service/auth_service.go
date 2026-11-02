@@ -238,6 +238,7 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 		LastName:   req.LastName,
 		Status:     status,
 		IsVerified: isVerified,
+		Privacy:    consentFrom(ctx),
 	}
 	// The place is chosen from the PSGC list and brings its official names and codes.
 	loc, err := locate(req.LocationCode)
@@ -268,6 +269,7 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 
 	// If pending approval, return response without token
 	if created.Status != models.StatusApproved {
+		created.FillDerived()
 		return &models.AuthResponse{Token: "", User: *created}, nil
 	}
 
@@ -276,6 +278,7 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 		return nil, err
 	}
 
+	created.FillDerived()
 	return &models.AuthResponse{Token: access, User: *created, RefreshToken: refresh}, nil
 }
 
@@ -396,6 +399,9 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 	// An emailed link proves the person controls the address. A link that was shown to the inviter and passed on some other way does
 	// not: the account works, but the address stays unverified until the person opens the link we e-mail them now.
 	needsVerify := user.Invite != nil && user.Invite.LinkRevealedAt != nil
+	if c := consentFrom(ctx); c != nil {
+		set["privacy"] = *c
+	}
 	if needsVerify {
 		set["email_unverified"] = true
 	}

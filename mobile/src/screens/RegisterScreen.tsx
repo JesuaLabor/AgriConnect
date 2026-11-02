@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import type { Role } from '../types/auth';
 import { Spinner } from '../components/Spinner';
+import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 import { LocationPicker } from '../components/LocationPicker';
 import { Icon } from '../components/Icon';
 
@@ -28,6 +29,7 @@ export const RegisterScreen: React.FC = () => {
 
   const [role, setRole] = useState<Role>('farmer');
   const [error, setError] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submittedPending, setSubmittedPending] = useState(false);
 
@@ -42,11 +44,14 @@ export const RegisterScreen: React.FC = () => {
     if (!locationCode || !municipality || !barangay) {
       setError('Please choose your region, city or municipality, and barangay.'); return;
     }
+    if (!accepted) {
+      setError('Please read and accept the privacy notice to register.'); return;
+    }
     setError('');
     setLoading(true);
 
     try {
-      const res = await register({ email, password, role, firstName, lastName, region, province, municipality, barangay, locationCode });
+      const res = await register({ email, password, role, firstName, lastName, region, province, municipality, barangay, locationCode, acceptPrivacy: accepted });
       if (res.token) {
         navigate('/dashboard');
       } else {
@@ -197,6 +202,8 @@ export const RegisterScreen: React.FC = () => {
             autoComplete="new-password"
           />
         </div>
+
+        <PrivacyCheckbox id="reg-privacy" checked={accepted} onChange={setAccepted} />
 
         <button className="btn btn-primary" type="submit" disabled={loading}>
           {loading ? <Spinner size={20} /> : 'Create account'}

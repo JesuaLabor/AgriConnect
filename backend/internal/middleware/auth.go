@@ -32,6 +32,8 @@ type UserInfo struct {
 	Active             bool
 	TokenVersion       int64
 	MustChangePassword bool
+	// PrivacyRequired: the person has not accepted the current privacy notice, so they may only read it, accept it and sign out.
+	PrivacyRequired bool
 }
 
 // UserState looks an account up.
@@ -123,16 +125,25 @@ func verify(raw, jwtSecret string) (identity, bool) {
 }
 
 // check applies the per-request account and session rules to a verified identity.
-func (id identity) check(ctx context.Context, fresh bool) (ok, mustChange bool, err error) {
-	st, err := state(ctx, id.userID, fresh)
+func (id identity) check(ctx context.Context, fresh bool) (ok bool, st UserInfo, err error) {
+	st, err = state(ctx, id.userID, fresh)
 	if err != nil {
-		return false, false, err
+		return false, st, err
 	}
 	if !st.Active || (st.TokenVersion >= 0 && st.TokenVersion != id.tv) {
-		return false, false, nil
+		return false, st, nil
 	}
 	ok, err = live(ctx, id.sid, fresh)
-	return ok, st.MustChangePassword, err
+	return ok, st, err
+}
+
+// consentAllowed lists what a person who has not accepted the current privacy notice may still do: see their own account, accept the
+// notice, change their password (an account can need both), and the sign-in routes (sessions, sign-out). Everything else answers 403
+// until they have.
+func consentAllowed(r *http.Request) bool {
+	p := r.URL.Path
+	return (p == "/api/users/me" && r.Method == http.MethodGet) || (p == "/api/privacy/accept" && r.Method == http.MethodPost) ||
+		(p == "/api/users/me/password" && r.Method == http.MethodPut) || strings.HasPrefix(p, "/api/auth/")
 }
 
 // passwordChangeAllowed lists what an account that must choose a new password may still do: see its own account, change the password,
@@ -178,7 +189,7 @@ func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 				invalidToken(w, "invalid or expired token")
 				return
 			}
-			ok, mustChange, err := id.check(r.Context(), false)
+			ok, st, err := id.check(r.Context(), false)
 			if err != nil {
 				http.Error(w, `{"error":"unable to verify account"}`, http.StatusServiceUnavailable)
 				return
@@ -187,8 +198,12 @@ func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 				invalidToken(w, "account is not active")
 				return
 			}
-			if mustChange && !passwordChangeAllowed(r) {
+			if st.MustChangePassword && !passwordChangeAllowed(r) {
 				http.Error(w, `{"error":"password_change_required"}`, http.StatusForbidden)
+				return
+			}
+			if st.PrivacyRequired && !consentAllowed(r) {
+				http.Error(w, `{"error":"privacy_consent_required"}`, http.StatusForbidden)
 				return
 			}
 

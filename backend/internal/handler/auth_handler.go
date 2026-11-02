@@ -32,6 +32,11 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	if !decodeBodyMax(w, r, &req, 1<<14) {
 		return
 	}
+	if !req.AcceptPrivacy {
+		writeError(w, http.StatusBadRequest, errPrivacyRequired)
+		return
+	}
+	r = consentCtx(r)
 
 	resp, err := h.authService.Register(r.Context(), req)
 	if err != nil {
@@ -99,6 +104,11 @@ func (h *AuthHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	if !decodeBodyMax(w, r, &req, 1<<16) {
 		return
 	}
+	if !req.AcceptPrivacy {
+		writeError(w, http.StatusBadRequest, errPrivacyRequired)
+		return
+	}
+	r = consentCtx(r)
 	resp, err := h.authService.AcceptInvite(r.Context(), req.Token, req.Password)
 	if err != nil {
 		status := http.StatusBadRequest

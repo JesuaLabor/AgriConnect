@@ -90,6 +90,7 @@ func (s *AuthService) fullSession(ctx context.Context, user *models.User) (*mode
 	}
 	s.touchLogin(ctx, user.ID)
 	s.logAuth(ctx, user, models.AuditLogin, models.AuditOutcomeSuccess, "")
+	user.FillDerived()
 	return &models.AuthResponse{Token: access, User: *user, RefreshToken: refresh}, nil
 }
 

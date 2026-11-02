@@ -260,6 +260,10 @@ func New(
 		r.Put("/read-all", notifHandler.MarkAllAsRead)
 	})
 
+	// The privacy notice is public; accepting it needs a session (and is allowed before the notice is accepted).
+	r.Get("/api/privacy", authHandler.PrivacyNotice)
+	r.With(middleware.JWTAuth(jwtSecret)).Post("/api/privacy/accept", authHandler.AcceptPrivacy)
+
 	// User routes
 	r.Route("/api/users", func(r chi.Router) {
 		r.Use(middleware.JWTAuth(jwtSecret))

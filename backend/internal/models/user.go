@@ -102,6 +102,10 @@ type User struct {
 	// delivered), so control of the address is not proven until they open the verification link sent to it.
 	EmailUnverified bool `bson:"email_unverified,omitempty" json:"emailUnverified,omitempty"`
 
+	// Privacy is the privacy-notice consent; PrivacyRequired is derived (see FillDerived): the person has not accepted the current version.
+	Privacy         *PrivacyConsent `bson:"privacy,omitempty" json:"-"`
+	PrivacyRequired bool            `bson:"-"                 json:"privacyRequired,omitempty"`
+
 	// MFA is the person's two-step sign-in set-up (internal).
 	MFA *MFASettings `bson:"mfa,omitempty" json:"-"`
 
@@ -141,6 +145,8 @@ type RegisterRequest struct {
 	// LocationCode is the PSGC code of the most specific place chosen; when set, the server fills the names and
 	// codes of every level from it and ignores the names above.
 	LocationCode string `json:"locationCode,omitempty"`
+	// AcceptPrivacy must be true: the person has read and accepted the privacy notice.
+	AcceptPrivacy bool `json:"acceptPrivacy"`
 }
 
 // LoginRequest is the JSON body for POST /api/auth/login.
@@ -231,4 +237,19 @@ type PublicUserProfile struct {
 	HasGCash bool `json:"hasGcash"`
 	HasMaya  bool `json:"hasMaya"`
 	HasBank  bool `json:"hasBank"`
+}
+
+// PrivacyConsent records that a person accepted the privacy notice: which version, when, and from which address. Internal: never sent to clients.
+type PrivacyConsent struct {
+	Version int       `bson:"version"`
+	At      time.Time `bson:"at"`
+	IP      string    `bson:"ip,omitempty"`
+}
+
+// PrivacyCurrent is the notice version people must have accepted (set from the privacy package at start-up).
+var PrivacyCurrent = 1
+
+// FillDerived sets the fields computed from stored ones, before a user is sent to a client.
+func (u *User) FillDerived() {
+	u.PrivacyRequired = u.Privacy == nil || u.Privacy.Version < PrivacyCurrent
 }

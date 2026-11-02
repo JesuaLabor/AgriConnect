@@ -110,6 +110,9 @@ func run(api, adminEmail, adminPass, adminTOTP, places string, notProd bool) err
 		MunicipalityCode string `json:"municipalityCode"`
 	}
 	if err := s.must("GET", "/api/platform/tenants", super, nil, &existing); err != nil {
+		if strings.Contains(err.Error(), "privacy_consent_required") {
+			return errors.New("the Platform Admin has not accepted the privacy notice yet: sign in to the web app once and accept it, then run the seed again")
+		}
 		if strings.Contains(err.Error(), "password_change_required") {
 			return errors.New("the Platform Admin has not chosen a new password yet: sign in to the web app once, set it, and pass that password as -admin-password")
 		}
@@ -282,7 +285,7 @@ func (s *seeder) accept(link, role, note string) (account, error) {
 		return account{}, err
 	}
 	var res session
-	if err := s.must("POST", "/api/auth/accept-invite", "", map[string]string{"token": u.Query().Get("token"), "password": s.password}, &res); err != nil {
+	if err := s.must("POST", "/api/auth/accept-invite", "", map[string]any{"token": u.Query().Get("token"), "password": s.password, "acceptPrivacy": true}, &res); err != nil {
 		return account{}, err
 	}
 	if res.EnrollmentRequired {
@@ -478,7 +481,7 @@ func (s *seeder) municipality(super string, p place, n int, crops map[string]cro
 	for k := 0; k < 2; k++ {
 		first, last := name(i + 7)
 		email := fmt.Sprintf("%s.pending%s%d@demo.test", strings.ToLower(first), tag, k)
-		if err := s.must("POST", "/api/auth/register", "", map[string]any{"email": email, "password": s.password, "role": "farmer", "firstName": first, "lastName": last, "locationCode": p.barangay}, nil); err != nil {
+		if err := s.must("POST", "/api/auth/register", "", map[string]any{"email": email, "password": s.password, "role": "farmer", "firstName": first, "lastName": last, "locationCode": p.barangay, "acceptPrivacy": true}, nil); err != nil {
 			return nil, err
 		}
 		s.accounts = append(s.accounts, [3]string{"farmer (pending approval)", email, ""})

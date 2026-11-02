@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { Spinner } from '../components/Spinner';
+import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 import { TwoStepSheet } from '../components/auth/TwoStepSheet';
 import { nextStep } from '../components/auth/twoStep';
 import type { TwoStep } from '../components/auth/twoStep';
@@ -16,6 +17,7 @@ export const AcceptInviteScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState<TwoStep | null>(null);
 
@@ -24,9 +26,10 @@ export const AcceptInviteScreen: React.FC = () => {
     setError('');
     if (password.length < 12) { setError('Your password must be at least 12 characters.'); return; }
     if (password !== confirm) { setError('The two passwords do not match.'); return; }
+    if (!accepted) { setError('Please read and accept the privacy notice to continue.'); return; }
     setLoading(true);
     try {
-      const res = await api.acceptInvite(token, password);
+      const res = await api.acceptInvite(token, password, accepted);
       const next = nextStep(res);
       if (next) { setStep(next); return; }
       startSession(res);
@@ -61,6 +64,8 @@ export const AcceptInviteScreen: React.FC = () => {
           <label className="label" htmlFor="invite-confirm">Confirm password</label>
           <input id="invite-confirm" className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
         </div>
+
+        <PrivacyCheckbox id="invite-privacy" checked={accepted} onChange={setAccepted} />
 
         <button className="btn btn-primary" type="submit" disabled={loading || !token}>
           {loading ? <Spinner size={20} /> : 'Set password and sign in'}

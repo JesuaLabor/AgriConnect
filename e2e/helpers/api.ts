@@ -12,11 +12,17 @@ export interface Reply<T = any> {
   body: T;
 }
 
+function consenting(path: string, body: unknown): unknown {
+  if ((path === '/auth/register' || path === '/auth/accept-invite') && body && typeof body === 'object' && !('acceptPrivacy' in body)) return { ...body, acceptPrivacy: true };
+  return body;
+}
+
 export async function call<T = any>(method: string, path: string, body?: unknown, token?: string): Promise<Reply<T>> {
   const res = await fetch(`${API}/api${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    // sign-up and accepting an invitation need the privacy notice accepted (a test that checks the refusal sends acceptPrivacy: false)
+    body: body === undefined ? undefined : JSON.stringify(consenting(path, body)),
   });
   let parsed: any = null;
   try {

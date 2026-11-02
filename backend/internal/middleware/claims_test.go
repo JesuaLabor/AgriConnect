@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,5 +192,42 @@ func TestMustChangePasswordLimitsWhatCanBeDone(t *testing.T) {
 	must = false
 	if got := call("GET", "/api/platform/tenants"); got != 200 {
 		t.Errorf("after the change: %d", got)
+	}
+}
+
+func TestUnacceptedPrivacyNoticeLimitsWhatCanBeDone(t *testing.T) {
+	need := true
+	SetAuthChecks(func(context.Context, string) (UserInfo, error) {
+		return UserInfo{Active: true, TokenVersion: 3, PrivacyRequired: need}, nil
+	}, nil)
+	defer SetAuthChecks(nil, nil)
+	h := JWTAuth(secret)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	tok := signed(t, jwt.SigningMethodHS256, []byte(secret), nil)
+	call := func(method, path string) (int, string) {
+		Forget("u-claims")
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	for _, c := range []struct {
+		method, path string
+		want         int
+	}{
+		{"GET", "/api/users/me", 200}, {"POST", "/api/privacy/accept", 200}, {"PUT", "/api/users/me/password", 200}, {"POST", "/api/auth/logout", 200}, {"GET", "/api/auth/sessions", 200},
+		{"PUT", "/api/users/me", 403}, {"GET", "/api/produce/listings", 403}, {"POST", "/api/chat/conversations", 403}, {"GET", "/api/privacy/accept", 403},
+	} {
+		got, body := call(c.method, c.path)
+		if got != c.want {
+			t.Errorf("%s %s before accepting the notice: %d, want %d", c.method, c.path, got, c.want)
+		}
+		if got == 403 && !strings.Contains(body, "privacy_consent_required") {
+			t.Errorf("%s %s: the refusal does not say why: %s", c.method, c.path, body)
+		}
+	}
+	need = false
+	if got, _ := call("GET", "/api/produce/listings"); got != 200 {
+		t.Errorf("after accepting: %d", got)
 	}
 }

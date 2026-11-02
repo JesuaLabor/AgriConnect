@@ -56,7 +56,11 @@ func (s *UserService) GetProfile(ctx context.Context, userID string) (*models.Us
 	if err != nil {
 		return nil, fmt.Errorf("invalid user ID: %w", err)
 	}
-	return s.repo.FindByID(ctx, oid)
+	u, err := s.repo.FindByID(ctx, oid)
+	if err == nil {
+		u.FillDerived()
+	}
+	return u, err
 }
 
 // SetRelations tells the service how to tell whether two people are the two sides of an order (produce or supply).

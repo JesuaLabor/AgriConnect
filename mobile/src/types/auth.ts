@@ -18,6 +18,8 @@ export interface User {
   address?: string;
   photoUrl?: string;
   status: 'pending' | 'approved' | 'rejected';
+  /** The person has not accepted the current privacy notice. */
+  privacyRequired?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -48,6 +50,8 @@ export interface RegisterPayload {
   barangay?: string;
   /** PSGC code of the most specific place chosen; the server fills the names and codes of every level from it. */
   locationCode?: string;
+  /** The person ticked "I accept the privacy notice". */
+  acceptPrivacy: boolean;
 }
 
 export interface LoginPayload {

@@ -1,0 +1,26 @@
+# Who we are
+AgriConnect is run for your municipality or city (the "LGU") on a platform operated by the AgriConnect operator. For the information in your account, your municipality decides what is collected for its programs and the operator runs the service for it. [DRAFT: the operator's legal name, address and the contact of the Data Protection Officer go here before launch.]
+
+# What we collect
+Account details: your name, e-mail, mobile number, address and barangay, photo, and, if you choose to add them, the GCash, Maya or bank details you accept payments with. What you do in the app: crop listings, orders, messages with other members, posts and comments, program applications (including your RSBSA number if you give one), farm finance notes, price follow settings, and your questions to the AgriBot assistant if your municipality turns it on. How you sign in: the devices and addresses you sign in from, and the time of your last sign-in.
+
+# Why we use it (purpose)
+To run your account and the marketplace, to let your municipality review registrations and run programs for farmers, to keep the service secure (sign-in checks, abuse prevention, an audit trail of staff actions), and to send you notices about your account and orders. We do not sell your information and we do not use it for advertising.
+
+# Who can see it
+Other members see what you choose to show on your public profile and listings, never your payment numbers or phone until you have an order together. Your municipality's team can see your registration details and your program applications. A beneficiary list a municipality uploads can be opened by the staff of that municipality and by approved farmers of that town. The platform operator can see account records to run and protect the service.
+
+# Who processes it for us
+The service is hosted on cloud infrastructure. E-mail is sent through Brevo. A breached-password check sends only the first five characters of a one-way fingerprint of a password, never the password. If your municipality connects an AI assistant, the questions you ask it go to the provider your municipality chose, without your name, e-mail or phone.
+
+# How long we keep it
+Your account data is kept while your account exists. Chat messages are deleted after 2 years and notifications after 90 days. Assistant conversations are deleted after the period your municipality sets. Orders and billing records and the audit trail are kept longer because the law and basic fairness between the two sides of an order require it; if you delete your account, your name is removed from them.
+
+# Your rights
+You can see and correct your details in the app, download a copy of your data, and ask to delete your account. After you ask, your account is closed at once and your personal data is removed after 14 days unless you sign in again to cancel. You may withdraw consent or complain to the National Privacy Commission at privacy.gov.ph. Contact the Data Protection Officer for any request.
+
+# If something goes wrong
+We will tell you and the National Privacy Commission without undue delay if a security incident puts your personal data at risk.
+
+# Changes
+When this notice changes in a way that matters, we show it to you again and ask you to accept the new version before you continue.

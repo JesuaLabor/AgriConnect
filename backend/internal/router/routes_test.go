@@ -50,6 +50,7 @@ func classify(chain []string) string {
 // publicWhy lists the routes that need no sign-in and why. A route missing here that has no guard fails the test.
 var publicWhy = map[string]string{
 	"GET /api/health":                         "liveness probe",
+	"GET /api/privacy":                        "the privacy notice is public",
 	"POST /api/auth/register":                 "sign-up",
 	"POST /api/auth/login":                    "sign-in",
 	"POST /api/auth/forgot-password":          "password reset request",

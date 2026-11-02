@@ -74,6 +74,7 @@ GET    /api/platform/tenants/{id}/export                    role
 GET    /api/platform/tenants/{id}/quote                     role
 GET    /api/platform/tenants/{id}/staff                     role
 GET    /api/price-watches                                   role
+GET    /api/privacy                                         public
 GET    /api/produce/listings                                public
 GET    /api/produce/listings/{id}                           public
 GET    /api/produce/transactions                            authenticated
@@ -146,6 +147,7 @@ POST   /api/platform/tenants/{id}/admin                     role
 POST   /api/platform/tenants/{id}/convert-pilot             role
 POST   /api/platform/tenants/{id}/invoices                  role
 POST   /api/price-watches                                   role
+POST   /api/privacy/accept                                  authenticated
 POST   /api/produce/listings                                role
 POST   /api/produce/transactions                            role
 POST   /api/produce/transactions/{id}/quote-decision        authenticated
