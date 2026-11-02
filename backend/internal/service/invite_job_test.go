@@ -175,3 +175,23 @@ func TestSuspendedMunicipalityClosesProgramsForItsMembersOnly(t *testing.T) {
 		t.Errorf("the member could not apply once the municipality was active again: %v", err)
 	}
 }
+
+func TestResendRestartsTheInvitationClock(t *testing.T) {
+	e := newAuditEnv(t)
+	admin := e.adminOf(e.tenantA, "resendadmin@x.com")
+	res, err := e.tsvc.InviteMember(e.ctx, admin.ID.Hex(), models.InviteMemberRequest{Email: "resendme@x.com", FirstName: "R", LastName: "M", Role: models.RoleFarmer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oid, _ := bson.ObjectIDFromHex(res.UserID)
+	if err := e.users.Update(e.ctx, oid, bson.M{"invite.invited_at": time.Now().Add(-29 * 24 * time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.tsvc.ResendInvite(e.ctx, admin.ID.Hex(), res.UserID); err != nil {
+		t.Fatal(err)
+	}
+	// a day later the invitation is 30 days after the FIRST invite but one day after the resend: it stays
+	if n, _ := e.tsvc.ExpireInvites(e.ctx, time.Now().Add(48*time.Hour)); n != 0 {
+		t.Error("a resent invitation expired on the old clock")
+	}
+}

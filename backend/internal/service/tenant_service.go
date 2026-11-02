@@ -764,6 +764,8 @@ func (s *TenantService) ResendInvite(ctx context.Context, actorID, targetID stri
 	if err != nil && link == "" {
 		return nil, err
 	}
+	// A resent invitation starts its 30 days again (see ExpireInvites).
+	_ = s.users.Update(ctx, target.ID, bson.M{"invite.invited_at": time.Now()})
 	if !emailed {
 		res.InviteLink = link
 		s.revealLink(ctx, target.ID, actor.ID)
