@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -221,5 +222,15 @@ func TestGuidesAreScoped(t *testing.T) {
 	}
 	if err := repo.SetStatus(ctx, repository.ScopeOf(admin), plat.ID, models.GuideDraft, models.GuidePublished, now, bson.NewObjectID(), "x", ""); err != nil {
 		t.Errorf("Platform Admin publish: %v", err)
+	}
+}
+
+func TestSearchTextIsLiteralAndShort(t *testing.T) {
+	if got := repository.QuoteSearch("a.*(b)+"); got != `a\.\*\(b\)\+` {
+		t.Errorf("operators were not made literal: %q", got)
+	}
+	long := strings.Repeat("é", 500)
+	if got := repository.QuoteSearch(long); len([]rune(got)) != repository.MaxSearchRunes {
+		t.Errorf("a %d-character search was not cut to %d: %d", 500, repository.MaxSearchRunes, len([]rune(got)))
 	}
 }

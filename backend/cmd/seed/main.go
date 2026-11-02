@@ -135,7 +135,7 @@ func run(api, adminEmail, adminPass, adminTOTP, places string, force bool) error
 	return nil
 }
 
-type place struct{ name, code, barangay string }
+type place struct{ name, code, barangay, barangayName string }
 
 type account struct{ id, email, token string }
 
@@ -212,7 +212,7 @@ func (s *seeder) place(name string) (place, error) {
 			if err := s.must("GET", "/api/locations?parent="+k.Code, "", nil, &brgys); err != nil || len(brgys) == 0 {
 				return place{}, fmt.Errorf("no barangays found for %s", name)
 			}
-			return place{name: name, code: k.Code, barangay: brgys[0].Code}, nil
+			return place{name: name, code: k.Code, barangay: brgys[0].Code, barangayName: brgys[0].Name}, nil
 		}
 	}
 	return place{}, fmt.Errorf("%q is not a city or municipality of Bukidnon in the official list", name)
@@ -452,7 +452,7 @@ func (s *seeder) municipality(super string, p place, n int, crops map[string]cro
 	for _, grp := range people {
 		for k := 0; k < grp.count; k++ {
 			first, last := name(i)
-			acc, err := s.member(m.admin.token, first, last, grp.role, "Poblacion", fmt.Sprintf("%s%d", tag, i))
+			acc, err := s.member(m.admin.token, first, last, grp.role, m.place.barangayName, fmt.Sprintf("%s%d", tag, i))
 			if err != nil {
 				return nil, err
 			}

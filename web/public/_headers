@@ -1,0 +1,13 @@
+# Security headers for the static host (Cloudflare Pages / Netlify format). The API sets its own.
+#
+# The Content-Security-Policy is REPORT-ONLY for now: the apps still use inline styles (style-src 'unsafe-inline'), and violations are
+# reported to the browser console instead of blocking anything. Fix what the console shows, then rename the header to
+# Content-Security-Policy to enforce it. 'self' covers the API when it is served under /api on the same origin; add the API's own
+# origin to connect-src if it is on another one.
+/*
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com https://*.r2.dev; media-src 'self' blob: https://res.cloudinary.com https://*.r2.dev; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

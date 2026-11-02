@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -28,8 +29,7 @@ func NewAuthHandler(authService *service.AuthService) *AuthHandler {
 // Register handles POST /api/auth/register.
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req models.RegisterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 1<<14) {
 		return
 	}
 
@@ -61,8 +61,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 // Login handles POST /api/auth/login.
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req models.LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 1<<14) {
 		return
 	}
 
@@ -97,8 +96,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 // AcceptInvite handles POST /api/auth/accept-invite: an invited person chooses their password.
 func (h *AuthHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	var req models.AcceptInviteRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 1<<16) {
 		return
 	}
 	resp, err := h.authService.AcceptInvite(r.Context(), req.Token, req.Password)
@@ -120,8 +118,7 @@ func (h *AuthHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 // Always returns 200 OK with a generic message to prevent email enumeration.
 func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	var req models.ForgotPasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 1<<14) {
 		return
 	}
 
@@ -141,8 +138,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 // ResetPassword handles POST /api/auth/reset-password.
 func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	var req models.ResetPasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 1<<14) {
 		return
 	}
 
@@ -191,8 +187,7 @@ func mfaError(w http.ResponseWriter, err error) {
 // MFAVerify handles POST /api/auth/mfa/verify: the second sign-in step.
 func (h *AuthHandler) MFAVerify(w http.ResponseWriter, r *http.Request) {
 	var req models.MFAVerifyRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 1<<14) {
 		return
 	}
 	resp, err := h.authService.MFAVerify(r.Context(), req)
@@ -217,8 +212,7 @@ func (h *AuthHandler) MFASetup(w http.ResponseWriter, r *http.Request) {
 // MFAEnable handles POST /api/auth/mfa/enable. When the caller had only an enrollment token, the answer also carries the new session.
 func (h *AuthHandler) MFAEnable(w http.ResponseWriter, r *http.Request) {
 	var req models.MFACodeRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 1<<14) {
 		return
 	}
 	codes, user, err := h.authService.MFAEnable(r.Context(), middleware.GetUserID(r.Context()), req.Code)
@@ -244,8 +238,7 @@ func (h *AuthHandler) MFADisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req models.MFACodeRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 1<<14) {
 		return
 	}
 	if err := h.authService.MFADisable(r.Context(), middleware.GetUserID(r.Context()), req); err != nil {
@@ -269,7 +262,7 @@ func (h *AuthHandler) MFAStatus(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	var req models.RefreshRequest
 	if nativeClient(r) {
-		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req)
+		_ = readJSON(r, w, &req, 1<<14) // the Android app sends the refresh token in the body; others send none
 	}
 	resp, err := h.authService.Refresh(r.Context(), presentedRefresh(r, req.RefreshToken))
 	if err != nil {
@@ -289,7 +282,7 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	var req models.RefreshRequest
 	if nativeClient(r) {
-		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req)
+		_ = readJSON(r, w, &req, 1<<14) // the Android app sends the refresh token in the body; others send none
 	}
 	h.authService.Logout(r.Context(), presentedRefresh(r, req.RefreshToken))
 	clearRefreshCookie(w, r)
@@ -349,5 +342,12 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	if message == service.ErrOtherTenant.Error() || (status == http.StatusBadRequest && invalidID.MatchString(message)) {
 		status = http.StatusNotFound
 	}
-	writeJSON(w, status, models.ErrorResponse{Error: message})
+	id := w.Header().Get("X-Request-ID")
+	if status == http.StatusInternalServerError {
+		// What went wrong stays in the log, with the request's id; the person gets a plain sentence and the same id, never the
+		// database or library error text.
+		log.Printf("internal error [%s]: %s", id, message)
+		message = "something went wrong on our side; please try again"
+	}
+	writeJSON(w, status, models.ErrorResponse{Error: message, RequestID: id})
 }

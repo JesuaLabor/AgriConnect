@@ -175,6 +175,8 @@ type ChangePasswordRequest struct {
 // ErrorResponse is a standard error payload.
 type ErrorResponse struct {
 	Error string `json:"error"`
+	// RequestID names the request in the server's log and audit trail: a person reporting a problem quotes it.
+	RequestID string `json:"requestId,omitempty"`
 }
 
 // PublicUserProfile contains non-sensitive public seller/farmer details and payment accounts.

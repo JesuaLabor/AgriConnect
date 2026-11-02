@@ -1390,7 +1390,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                           const target = e.currentTarget;
                           target.style.display = 'none';
                           if (target.parentElement) {
-                            target.parentElement.innerHTML = `<span style="font-size: 28px;">${cropIcon}</span>`;
+                            { const icon = document.createElement('span'); icon.style.fontSize = '28px'; icon.textContent = cropIcon; target.parentElement.replaceChildren(icon); }
                           }
                         }}
                       />
@@ -2300,7 +2300,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                             const target = e.currentTarget;
                             target.style.display = 'none';
                             if (target.parentElement) {
-                              target.parentElement.innerHTML = `<span style="font-size: 26px;">${modalCropIcon}</span>`;
+                              { const icon = document.createElement('span'); icon.style.fontSize = '26px'; icon.textContent = modalCropIcon; target.parentElement.replaceChildren(icon); }
                             }
                           }}
                         />

@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -355,6 +357,36 @@ func TestReportsRoutesArePlatformAdminOnly(t *testing.T) {
 			if rec.Code != http.StatusForbidden {
 				t.Errorf("%s %s %s: %d, want 403", role, rt[0], rt[1], rec.Code)
 			}
+		}
+	}
+}
+
+// The uploads folder is served as files only: no directory listing (which would name every upload), and no method but GET and HEAD.
+func TestUploadsAreServedWithoutListing(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "0123abcd.png"), []byte("png-bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, dir, "")
+	get := func(method, path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+		return rec
+	}
+	if rec := get("GET", "/uploads/0123abcd.png"); rec.Code != 200 || rec.Body.String() != "png-bytes" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("file: %d %q %v", rec.Code, rec.Body.String(), rec.Header())
+	}
+	for _, p := range []string{"/uploads/", "/uploads", "/uploads/sub/", "/uploads/sub"} {
+		if rec := get("GET", p); rec.Code == 200 || strings.Contains(rec.Body.String(), "0123abcd") {
+			t.Errorf("%s listed the folder: %d %q", p, rec.Code, rec.Body.String())
+		}
+	}
+	for _, m := range []string{"POST", "PUT", "DELETE", "PATCH"} {
+		if rec := get(m, "/uploads/0123abcd.png"); rec.Code == 200 {
+			t.Errorf("%s was served", m)
 		}
 	}
 }

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -30,8 +29,7 @@ func (h *ProduceHandler) CreateListing(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.CreateProduceListingRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -93,8 +91,7 @@ func (h *ProduceHandler) UpdateListing(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
 	var req models.UpdateProduceListingRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -125,8 +122,7 @@ func (h *ProduceHandler) InitiateTransaction(w http.ResponseWriter, r *http.Requ
 	buyerID := middleware.GetUserID(r.Context())
 
 	var req models.CreateProduceTransactionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -164,8 +160,7 @@ func (h *ProduceHandler) UpdateTransactionStatus(w http.ResponseWriter, r *http.
 	txID := chi.URLParam(r, "id")
 
 	var req models.UpdateTransactionStatusRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -184,8 +179,7 @@ func (h *ProduceHandler) RespondToQuote(w http.ResponseWriter, r *http.Request) 
 	txID := chi.URLParam(r, "id")
 
 	var req models.BuyerQuoteDecisionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 

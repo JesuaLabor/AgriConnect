@@ -62,7 +62,8 @@ try {
       ...process.env, MONGO_URI: mongo, DB_NAME: dbName, PORT: API_PORT, UPLOAD_DIR: join(work, 'uploads'),
       JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-1234', APP_BASE_URL: webUrl, CORS_ORIGINS: `${webUrl},${mobileUrl}`,
       SEED_ADMIN_EMAIL: 'e2e-admin@agriconnect.local', SEED_ADMIN_PASSWORD: 'E2e-Admin-Pass-1', BREVO_API_KEY: '',
-      BILLING_PRICES_CONFIRMED: 'true', HIBP_ENABLED: 'false', LOGIN_MAX_FAILURES_IP: '500', AUTH_RATE_LIMIT_PER_MIN: '1000', JWT_ACCESS_MINUTES: '120', JOBS_SECRET: 'e2e-jobs-secret',
+      BILLING_PRICES_CONFIRMED: 'true', HIBP_ENABLED: 'false', LOGIN_MAX_FAILURES_IP: '500', AUTH_RATE_LIMIT_PER_MIN: '1000', JWT_ACCESS_MINUTES: '120', STRICT_JSON: 'true', // our own clients must not send fields the API does not know
+      JOBS_SECRET: 'e2e-jobs-secret',
       AI_KEY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), AI_ALLOW_PRIVATE_URLS: 'true', // the fake provider is on localhost
     },
   });

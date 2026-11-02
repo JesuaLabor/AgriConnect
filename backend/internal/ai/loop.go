@@ -24,11 +24,12 @@ type Limits struct {
 	MaxToolBytes    int
 	MaxTokens       int // input plus output over the whole message
 	MaxAnswerChars  int
+	TotalTimeout    time.Duration // the whole message, whatever the provider does
 }
 
 // DefaultLimits are the limits of the plan: 6 steps, 4 calls a step, 30 s a tool, 8 KB a result.
 func DefaultLimits() Limits {
-	return Limits{MaxSteps: 6, MaxCallsPerStep: 4, ToolTimeout: 30 * time.Second, MaxToolBytes: 8 * 1024, MaxTokens: 60_000, MaxAnswerChars: 16_000}
+	return Limits{MaxSteps: 6, MaxCallsPerStep: 4, ToolTimeout: 30 * time.Second, MaxToolBytes: 8 * 1024, MaxTokens: 60_000, MaxAnswerChars: 16_000, TotalTimeout: 3 * time.Minute}
 }
 
 // Agent runs one user message to completion.
@@ -58,6 +59,11 @@ func (a *Agent) Run(ctx context.Context, history []Message, userText string, onT
 	lim := a.Limits
 	if lim.MaxSteps == 0 {
 		lim = DefaultLimits()
+	}
+	if lim.TotalTimeout > 0 { // a provider that stalls or trickles bytes cannot hold the request open
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, lim.TotalTimeout)
+		defer cancel()
 	}
 	byName := map[string]Tool{}
 	defs := make([]ToolDef, 0, len(a.Tools))

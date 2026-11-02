@@ -138,6 +138,22 @@ test.describe('Municipal Admin in the browser', () => {
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
   });
+
+  test('an answer with HTML in it is shown as text: nothing runs, no picture loads, a javascript: link is not a link', async ({ page }) => {
+    const loaded: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('evil.example')) loaded.push(r.url()); });
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Open AgriBot' }).click();
+    const drawer = page.getByRole('complementary', { name: 'AgriBot' });
+    await drawer.getByLabel('Your message').fill('please send hostile html');
+    await drawer.getByRole('button', { name: 'Send' }).click();
+    await expect(drawer.getByText('<script>window.__pwned=1</script>', { exact: false })).toBeVisible(); // the markup is the text
+    await expect(drawer.getByText('bold words')).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+    expect(await drawer.locator('script, img[src="x"], img[src*="evil"]').count()).toBe(0);
+    expect(await drawer.locator('a[href^="javascript:" i]').count()).toBe(0);
+    expect(loaded, 'a request went to the picture in the answer').toEqual([]);
+  });
 });
 
 test('answers stream as they are written, through the real server', async () => {
@@ -160,7 +176,7 @@ test('lookups return this municipality\'s own figures, never another\'s, and no 
     for (let i = 0; i < n; i++) {
       const res = await call('POST', '/auth/register', {
         email: `ai.${label}${i}.${s.run}@e2e.test`, password: 'Sunrise-Harvest-2026', role: 'farmer', firstName: `Secretname${label}${i}`, lastName: 'Zzyzx',
-        locationCode: barangayCode, phone: `0917555010${i}`,
+        locationCode: barangayCode,
       });
       expect(res.status).toBe(201);
     }

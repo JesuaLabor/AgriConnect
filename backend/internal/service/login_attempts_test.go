@@ -8,6 +8,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
+	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func fromIP(ctx context.Context, ip string) context.Context {
@@ -79,5 +80,32 @@ func TestSuccessfulLoginClearsAccountFailures(t *testing.T) {
 		if _, err := e.auth.Login(ctx, models.LoginRequest{Email: "clr@x.com", Password: "password1"}); err != nil {
 			t.Fatalf("round %d: %v", round, err)
 		}
+	}
+}
+
+// A mailbox cannot be filled with reset e-mails: after 3 an hour to one address nothing more is sent, and the answer does not change.
+func TestPasswordResetEmailsAreLimitedPerAddress(t *testing.T) {
+	e := newAuditEnv(t)
+	e.auth.SetLoginAttempts(repository.NewLoginAttemptRepository(e.db), LoginLimits{Account: 5, IP: 50, Window: time.Hour})
+	e.auth.emailService = NewEmailService("") // no provider key: it only logs
+	u := e.mk("flood@x.com", "Flo", models.RoleFarmer, models.StatusApproved, "", "", "")
+	tokenID := func() bson.ObjectID {
+		var doc struct {
+			ID bson.ObjectID `bson:"_id"`
+		}
+		_ = e.db.Collection("password_reset_tokens").FindOne(e.ctx, map[string]any{"user_id": u.ID}).Decode(&doc)
+		return doc.ID
+	}
+	var after3 bson.ObjectID
+	for i := 1; i <= 6; i++ {
+		if err := e.auth.ForgotPassword(e.ctx, " Flood@X.com "); err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+		if i == 3 {
+			after3 = tokenID()
+		}
+	}
+	if after3.IsZero() || tokenID() != after3 {
+		t.Error("a 4th to 6th request still issued a new link")
 	}
 }

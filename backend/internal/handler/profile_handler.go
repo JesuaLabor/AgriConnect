@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -71,8 +70,7 @@ func (h *ProfileHandler) UpdateMine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req models.UpdatePublicProfileRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 16<<10) {
 		return
 	}
 	p, err := h.profiles.Update(r.Context(), id, req)
@@ -186,8 +184,7 @@ func (h *ProfileHandler) Report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req models.CreateReportRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 16<<10) {
 		return
 	}
 	if err := h.profiles.Report(r.Context(), id, req); err != nil {
@@ -218,8 +215,7 @@ func (h *ProfileHandler) ResolveReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req models.ResolveReportRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBodyMax(w, r, &req, 16<<10) {
 		return
 	}
 	rep, err := h.profiles.ResolveReport(r.Context(), id, chi.URLParam(r, "id"), req)

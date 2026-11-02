@@ -100,7 +100,9 @@ func main() {
 		policy.Breaches = service.NewHIBPChecker()
 	}
 	authService.SetPasswordPolicy(policy)
-	authService.SetLoginAttempts(repository.NewLoginAttemptRepository(db), service.LoginLimits{
+	attemptRepo := repository.NewLoginAttemptRepository(db)
+	middleware.SetRateLimitStore(attemptRepo) // limits hold across API instances
+	authService.SetLoginAttempts(attemptRepo, service.LoginLimits{
 		Account: max(cfg.LoginMaxAccount, 1), IP: max(cfg.LoginMaxIP, 1), Window: time.Duration(max(cfg.LoginWindowMinutes, 1)) * time.Minute,
 	})
 	userService := service.NewUserService(userRepo, storageSvc, auditService)
@@ -244,6 +246,7 @@ func main() {
 	guideHandler := handler.NewGuideHandler(guideService)
 
 	// Build router
+	handler.StrictJSON = cfg.StrictJSON
 	router.AuthRatePerMinute = max(cfg.AuthRatePerMinute, 1)
 	r := router.New(
 		authHandler,

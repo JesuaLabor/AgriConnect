@@ -184,7 +184,7 @@ func (s *AuditService) filterConds(ctx context.Context, requester *models.User, 
 			return nil, false, errors.New("invalid action filter")
 		}
 		if strings.HasSuffix(a, ".*") {
-			conds = append(conds, bson.M{"action": bson.M{"$regex": "^" + regexp.QuoteMeta(strings.TrimSuffix(a, "*"))}})
+			conds = append(conds, bson.M{"action": bson.M{"$regex": "^" + repository.QuoteSearch(strings.TrimSuffix(a, "*"))}})
 		} else {
 			conds = append(conds, bson.M{"action": a})
 		}
@@ -227,7 +227,7 @@ func (s *AuditService) filterConds(ctx context.Context, requester *models.User, 
 
 	if text := strings.TrimSpace(q.Q); text != "" {
 		text = clip(text, 100)
-		re := bson.M{"$regex": regexp.QuoteMeta(text), "$options": "i"}
+		re := bson.M{"$regex": repository.QuoteSearch(text), "$options": "i"}
 		conds = append(conds, bson.M{"$or": []bson.M{{"actor_name": re}, {"target_label": re}}})
 	}
 
@@ -260,7 +260,7 @@ func decodeAuditCursor(c string) (time.Time, bson.ObjectID, error) {
 
 // ciEq matches a field case-insensitively and exactly (jurisdiction values are free text).
 func ciEq(v string) bson.M {
-	return bson.M{"$regex": "^" + regexp.QuoteMeta(v) + "$", "$options": "i"}
+	return bson.M{"$regex": "^" + repository.QuoteSearch(v) + "$", "$options": "i"}
 }
 
 func clip(s string, n int) string {

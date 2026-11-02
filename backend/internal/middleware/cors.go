@@ -19,8 +19,10 @@ func CORS(allowed string) func(http.Handler) http.Handler {
 			if origin := r.Header.Get("Origin"); origin != "" && ok(origin) {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type, X-Requested-With, X-Client-Type")
+				w.Header().Set("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type, X-Requested-With, X-Client-Type, X-Request-ID")
 				w.Header().Set("Access-Control-Max-Age", "3600")
+				// readable by the app's script across origins: the "refresh me" marker, the wait after a 429, the id to quote in a report
+				w.Header().Set("Access-Control-Expose-Headers", "WWW-Authenticate, Retry-After, X-Request-ID")
 				if explicit { // cookies (the refresh token) only for origins named in CORS_ORIGINS, never for the dev fallback
 					w.Header().Set("Access-Control-Allow-Credentials", "true")
 				}

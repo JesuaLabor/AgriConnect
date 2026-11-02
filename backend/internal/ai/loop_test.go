@@ -216,3 +216,23 @@ func TestErrorsAndCancellationPropagate(t *testing.T) {
 		t.Errorf("onText error: %v", err)
 	}
 }
+
+// A provider that never answers cannot hold a request open: the whole message has a deadline.
+type hangs struct{}
+
+func (hangs) Models(context.Context) ([]string, error) { return nil, nil }
+func (hangs) Stream(ctx context.Context, _ ChatRequest, _ func(Event) error) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestAProviderThatStallsIsCutOff(t *testing.T) {
+	lim := DefaultLimits()
+	lim.TotalTimeout = 80 * time.Millisecond
+	a := &Agent{Provider: hangs{}, Model: "m", Limits: lim}
+	start := time.Now()
+	_, err := a.Run(context.Background(), nil, "hi", func(string) error { return nil }, func(string) {})
+	if err == nil || time.Since(start) > 2*time.Second {
+		t.Fatalf("err=%v after %v", err, time.Since(start))
+	}
+}

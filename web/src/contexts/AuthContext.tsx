@@ -20,6 +20,13 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/** Deletes cached API answers an older version of the app may have left in Cache Storage (the app's own precached files stay). */
+async function forgetCachedAnswers(): Promise<void> {
+  try {
+    if ('caches' in window) await Promise.all((await caches.keys()).filter((k) => !k.startsWith('workbox-precache')).map((k) => caches.delete(k)));
+  } catch { /* no Cache Storage */ }
+}
+
 /** The people who run a municipality (and the Platform Admin) are signed out after this long without touching the page. */
 const IDLE_LIMIT_MS = 30 * 60 * 1000;
 const isTeam = (u: User | null) => u?.role === 'super_admin' || u?.role === 'tenant_admin' || u?.role === 'lgu_staff';
@@ -80,7 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleLogout = (reason?: string) => {
     hadSession.current = false;
-    void signOut();
+    void signOut().then(forgetCachedAnswers);
     setUser(null);
     setToken(null);
     setEndedReason(reason ?? null);

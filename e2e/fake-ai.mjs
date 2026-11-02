@@ -46,6 +46,12 @@ export function startFakeAi(port) {
         return res.end('data: [DONE]\n\n');
       }
       const t = String(userText).toLowerCase();
+      if (t.includes('hostile html')) { // an answer that tries to run script, load a picture and follow a javascript: link
+        sse(res, chunk({ content: '<script>window.__pwned=1</script><img src=x onerror="window.__pwned=2"> [click me](javascript:window.__pwned=3) **bold words** ![tracker](https://evil.example/p.png)' }));
+        sse(res, chunk({}, 'stop'));
+        usage();
+        return res.end('data: [DONE]\n\n');
+      }
       const goto = /take me to ([a-z_]+)/.exec(t);
       if (tools.includes('ping') && t.includes('ping')) call = ['ping', '{}'];
       else if (goto) call = ['open_page', JSON.stringify({ page: goto[1] })];

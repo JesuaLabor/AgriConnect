@@ -20,6 +20,25 @@ func locate(code string) (psgc.Location, error) {
 	return l, nil
 }
 
+// ErrBadBarangay is returned for a barangay name that is not one of the municipality's barangays in the PSGC.
+var ErrBadBarangay = errors.New("that barangay is not in the municipality's official list; pick it from the list")
+
+// barangayOf finds the barangay of the tenant's municipality that goes by name (spelling, case, accents and "Sto."/"Santo" do not
+// matter). An empty name means "not given" and is not an error.
+func barangayOf(municipalityCode, name string) (*psgc.Place, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, nil
+	}
+	want := psgc.Normalize(name)
+	for _, b := range psgc.MustDefault().Children(municipalityCode) {
+		if b.Level == "barangay" && psgc.Normalize(b.Name) == want {
+			return b, nil
+		}
+	}
+	return nil, ErrBadBarangay
+}
+
 func codesOf(l psgc.Location) models.PlaceCodes {
 	return models.PlaceCodes{RegionCode: l.RegionCode, ProvinceCode: l.ProvinceCode, MunicipalityCode: l.MunicipalityCode, BarangayCode: l.BarangayCode}
 }

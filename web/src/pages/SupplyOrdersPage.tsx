@@ -1091,7 +1091,7 @@ export const SupplyOrdersPage: React.FC = () => {
                                 const target = e.currentTarget;
                                 target.style.display = 'none';
                                 if (target.parentElement) {
-                                  target.parentElement.innerHTML = '<span style="font-size: 20px;">📦</span>'; // emoji-ok: image-error fallback via DOM
+                                  { const icon = document.createElement('span'); icon.style.fontSize = '20px'; icon.textContent = '📦'; target.parentElement.replaceChildren(icon); } // emoji-ok: image-error fallback via DOM
                                 }
                               }}
                             />

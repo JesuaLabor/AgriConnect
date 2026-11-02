@@ -788,7 +788,16 @@ func (s *TenantService) inviteOne(ctx context.Context, actor *models.User, t *mo
 	if first == "" || last == "" {
 		return nil, errors.New("first name and last name are required")
 	}
-	res, err := s.createInvited(ctx, t, newInvitedUser(t, req.Role, email, first, last, clean(req.Barangay, 100), "", actor.ID))
+	// A barangay is a place of the official list inside this municipality: it is stored by its PSGC name and code, not as typed.
+	brgy, err := barangayOf(t.MunicipalityCode, clean(req.Barangay, 100))
+	if err != nil {
+		return nil, err
+	}
+	invited := newInvitedUser(t, req.Role, email, first, last, "", "", actor.ID)
+	if brgy != nil {
+		invited.Barangay, invited.BarangayCode = brgy.Name, brgy.Code
+	}
+	res, err := s.createInvited(ctx, t, invited)
 	if err != nil {
 		return nil, err
 	}

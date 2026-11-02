@@ -465,10 +465,18 @@ func CheckPassword(password, hash string) bool {
 // ForgotPassword generates a reset token, stores its hash, and emails the raw token link.
 // Always returns nil so the handler can respond with a generic 200 (prevents email enumeration).
 func (s *AuthService) ForgotPassword(ctx context.Context, email string) error {
+	// At most 3 reset e-mails an hour to one address, so nobody can fill a mailbox through us. Over the limit the answer is the same
+	// as for an unknown address (the handler always says "if an account exists...").
+	if s.attempts != nil {
+		if n, err := s.attempts.Fail(ctx, "reset:"+strings.ToLower(strings.TrimSpace(email)), time.Hour, time.Now()); err == nil && n > 3 {
+			return nil
+		}
+	}
+
 	user, err := s.repo.FindByEmail(ctx, email)
 	if err != nil {
 		// User not found — silently succeed to prevent enumeration.
-		log.Printf("⚠️  ForgotPassword: no user for email %s (silent success)\n", email)
+		log.Printf("⚠️  ForgotPassword: no user for an unknown email (silent success)\n") // the address itself is not logged
 		return nil
 	}
 

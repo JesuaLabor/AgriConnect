@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -29,8 +28,7 @@ func (h *SupplyHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.CreateSupplyProductRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -84,8 +82,7 @@ func (h *SupplyHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
 	var req models.UpdateSupplyProductRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -116,8 +113,7 @@ func (h *SupplyHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	buyerID := middleware.GetUserID(r.Context())
 
 	var req models.CreateSupplyOrderRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -154,8 +150,7 @@ func (h *SupplyHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request
 	orderID := chi.URLParam(r, "id")
 
 	var req models.UpdateSupplyOrderStatusRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -176,8 +171,7 @@ func (h *SupplyHandler) UpdatePaymentStatus(w http.ResponseWriter, r *http.Reque
 	orderID := chi.URLParam(r, "id")
 
 	var req models.UpdatePaymentStatusRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -201,8 +195,7 @@ func (h *SupplyHandler) RespondToQuote(w http.ResponseWriter, r *http.Request) {
 	orderID := chi.URLParam(r, "id")
 
 	var req models.BuyerQuoteDecisionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -221,8 +214,7 @@ func (h *SupplyHandler) SubmitPaymentRef(w http.ResponseWriter, r *http.Request)
 	orderID := chi.URLParam(r, "id")
 
 	var req models.SubmitPaymentRefRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 

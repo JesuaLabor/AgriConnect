@@ -72,6 +72,9 @@ type Config struct {
 	LoginMaxAccount, LoginMaxIP, LoginWindowMinutes int
 	TrustedProxies                                  string
 	AuthRatePerMinute                               int // requests a minute per address to the public sign-in routes
+	// StrictJSON refuses request bodies that carry a field the endpoint does not know. Off (log only) for the first release after the
+	// rule was added, so old PWA versions and phones with queued requests keep working; turn it on one release later.
+	StrictJSON bool
 	// HIBPEnabled turns the breached-password check on (Pwned Passwords range API, k-anonymity; fails open).
 	HIBPEnabled bool
 
@@ -122,6 +125,7 @@ func Load() *Config {
 		LoginWindowMinutes:     getEnvInt("LOGIN_WINDOW_MINUTES", 15),
 		TrustedProxies:         getEnv("TRUSTED_PROXIES", ""),
 		AuthRatePerMinute:      getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
+		StrictJSON:             getEnv("STRICT_JSON", "") == "true",
 		HIBPEnabled:            getEnv("HIBP_ENABLED", "true") != "false",
 		SeedAdminEmail:         getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword:      getEnv("SEED_ADMIN_PASSWORD", ""),

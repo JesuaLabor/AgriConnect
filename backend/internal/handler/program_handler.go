@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -29,8 +28,7 @@ func (h *ProgramHandler) CreateProgram(w http.ResponseWriter, r *http.Request) {
 	creatorID := middleware.GetUserID(r.Context())
 
 	var req models.CreateProgramRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -79,8 +77,7 @@ func (h *ProgramHandler) UpdateProgramStatus(w http.ResponseWriter, r *http.Requ
 	var payload struct {
 		Status models.ProgramStatus `json:"status"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &payload) {
 		return
 	}
 
@@ -98,8 +95,7 @@ func (h *ProgramHandler) SubmitApplication(w http.ResponseWriter, r *http.Reques
 	programID := chi.URLParam(r, "id")
 
 	var req models.SubmitApplicationRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -152,8 +148,7 @@ func (h *ProgramHandler) ReviewApplication(w http.ResponseWriter, r *http.Reques
 	appID := chi.URLParam(r, "appId")
 
 	var req models.UpdateApplicationStatusRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 

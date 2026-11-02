@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -35,13 +34,7 @@ func writeTenantError(w http.ResponseWriter, err error) {
 }
 
 // decode reads a small JSON body (1 MB max).
-func decode(w http.ResponseWriter, r *http.Request, v interface{}) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
-		return false
-	}
-	return true
-}
+func decode(w http.ResponseWriter, r *http.Request, v interface{}) bool { return decodeBody(w, r, v) }
 
 func actor(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := middleware.GetUserID(r.Context())

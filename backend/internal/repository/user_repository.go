@@ -66,7 +66,7 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*models
 	trimmed := strings.ToLower(strings.TrimSpace(email))
 	var user models.User
 	// Case-insensitive regex matching for email lookup
-	pattern := bson.M{"$regex": "^" + regexp.QuoteMeta(trimmed) + "$", "$options": "i"}
+	pattern := bson.M{"$regex": "^" + regexp.QuoteMeta(trimmed) + "$", "$options": "i"} // exact: a cut-short address must not match
 	err := r.coll.FindOne(ctx, bson.M{"email": pattern}).Decode(&user)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
@@ -150,7 +150,7 @@ func (r *UserRepository) FindUsers(ctx context.Context, filter bson.M) ([]models
 
 // SearchMembersByName finds approved members whose first or last name starts with prefix (case-insensitive), at most limit of them.
 func (r *UserRepository) SearchMembersByName(ctx context.Context, prefix string, exclude []bson.ObjectID, limit int64) ([]models.User, error) {
-	re := bson.Regex{Pattern: "^" + regexp.QuoteMeta(prefix), Options: "i"}
+	re := bson.Regex{Pattern: "^" + QuoteSearch(prefix), Options: "i"}
 	filter := bson.M{
 		"status": models.StatusApproved,
 		"role":   bson.M{"$in": []models.Role{models.RoleFarmer, models.RoleBuyer, models.RoleSupplier}},

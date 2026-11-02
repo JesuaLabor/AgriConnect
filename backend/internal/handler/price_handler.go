@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -25,8 +24,7 @@ func (h *PriceHandler) CreateRecord(w http.ResponseWriter, r *http.Request) {
 	recorderID := middleware.GetUserID(r.Context())
 
 	var req models.CreateMarketPriceRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 

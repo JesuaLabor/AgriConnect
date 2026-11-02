@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/middleware"
@@ -27,8 +26,7 @@ func (h *FinancialHandler) CreateEntry(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.CreateFinancialEntryRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 

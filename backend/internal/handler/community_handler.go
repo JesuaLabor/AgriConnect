@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -24,8 +23,7 @@ func (h *CommunityHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	authorID := middleware.GetUserID(r.Context())
 
 	var req models.CreatePostRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -76,7 +74,7 @@ func (h *CommunityHandler) ReactToPost(w http.ResponseWriter, r *http.Request) {
 	postID := chi.URLParam(r, "id")
 
 	var req models.ReactPostRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := readJSON(r, w, &req, 1<<12); err != nil {
 		req.Reaction = models.ReactionLike
 	}
 
@@ -122,8 +120,7 @@ func (h *CommunityHandler) CreateComment(w http.ResponseWriter, r *http.Request)
 	postID := chi.URLParam(r, "id")
 
 	var req models.CreateCommentRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -156,8 +153,7 @@ func (h *CommunityHandler) UpdatePost(w http.ResponseWriter, r *http.Request) {
 	postID := chi.URLParam(r, "id")
 
 	var req models.UpdatePostRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 

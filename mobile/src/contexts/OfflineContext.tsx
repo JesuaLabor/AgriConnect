@@ -50,14 +50,17 @@ export const OfflineProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       for (const item of queue) {
         try {
+          // tempId is local bookkeeping (it names the placeholder row in the cache): it is never part of the request. Queued items
+          // from before this rule still carry it, which is why it is dropped here, at send time.
+          const { tempId: _local, ...body } = item.payload ?? {};
           if (item.type === 'FINANCIAL_ENTRY') {
-            await api.createFinancialEntry(item.payload);
+            await api.createFinancialEntry(body as Parameters<typeof api.createFinancialEntry>[0]);
             // Remove pending item from cache and queue
             if (item.payload.tempId) {
               await db.financialCache.delete(item.payload.tempId);
             }
           } else if (item.type === 'PRODUCE_LISTING') {
-            await api.createProduceListing(item.payload);
+            await api.createProduceListing(body as Parameters<typeof api.createProduceListing>[0]);
             if (item.payload.tempId) {
               await db.produceCache.delete(item.payload.tempId);
             }

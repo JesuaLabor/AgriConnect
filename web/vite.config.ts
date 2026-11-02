@@ -43,23 +43,8 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg}'],
-        runtimeCaching: [
-          {
-            // The beneficiary-list PDF is private to the logged-in user, so it is never kept in the cache.
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/') && !/^\/api\/programs\/[^/]+\/list$/.test(url.pathname),
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24, // 24 hours
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-        ],
+        // No runtime cache for /api/: authenticated answers (personal data, beneficiary lists) must not sit in Cache Storage where the
+        // next person on a shared computer could read them. Only the app's own files are precached.
       },
     }),
   ],

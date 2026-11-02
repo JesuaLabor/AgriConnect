@@ -1,11 +1,14 @@
 package service
 
 import (
+	"errors"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/agriconnect/backend/internal/ai"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -171,4 +174,35 @@ func TestAKeyIsNeverUsedForAnotherTenant(t *testing.T) {
 		t.Error("a person of an unknown municipality got an answer from some other municipality's connection")
 	}
 	_ = repository.ErrUserNotFound
+}
+
+// A barangay on an invitation is one of the tenant's municipality in the official list; it is stored by its code.
+func TestInvitedBarangayMustBelongToTheMunicipality(t *testing.T) {
+	e := newAuditEnv(t)
+	adminA := e.adminOf(e.tenantA, "adm-b@x.com") // Malaybalay City
+	invite := func(email, barangay string) (*models.InviteResult, error) {
+		return e.tsvc.InviteMember(e.ctx, adminA.ID.Hex(), models.InviteMemberRequest{Email: email, FirstName: "B", LastName: "Rgy", Role: models.RoleFarmer, Barangay: barangay})
+	}
+	res, err := invite("brgy1@x.com", "  casisang ")
+	if err != nil {
+		t.Fatalf("a real barangay of the municipality, in other case: %v", err)
+	}
+	u, _ := e.users.FindByID(e.ctx, mustOID(t, res.UserID))
+	if u.Barangay != "Casisang" || u.BarangayCode == "" || u.MunicipalityCode != e.tenantA.MunicipalityCode {
+		t.Errorf("stored place %q %q %q", u.Barangay, u.BarangayCode, u.MunicipalityCode)
+	}
+	if _, err := invite("brgy2@x.com", ""); err != nil {
+		t.Errorf("no barangay is allowed: %v", err)
+	}
+	// a made-up barangay, and a real one of another municipality (Valencia's), are refused
+	other := ""
+	for _, c := range psgc.MustDefault().Children(e.tenantB.MunicipalityCode) {
+		other = c.Name
+		break
+	}
+	for _, bad := range []string{"Atlantis", "<script>alert(1)</script>", other} {
+		if _, err := invite("bad-"+strings.ReplaceAll(strings.ToLower(bad[:3]), "<", "")+"@x.com", bad); !errors.Is(err, ErrBadBarangay) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
 }

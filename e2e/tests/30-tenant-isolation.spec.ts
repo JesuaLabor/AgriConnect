@@ -27,7 +27,7 @@ test('a malformed id is "not found", not an error page', async () => {
     ['PUT', '/programs/nope/status'], ['GET', '/programs/nope/applications'], ['PUT', '/programs/applications/nope/status'], ['GET', '/programs/nope/list'],
     ['PUT', '/market-prices/nope'], ['DELETE', '/market-prices/nope'], ['GET', '/guides/nope'], ['GET', '/billing/invoices/nope'],
   ] as const) {
-    await refused(`adminA: ${method} ${path}`, call(method, path, method === 'GET' ? undefined : { status: 'open', price: 1, reason: 'x' }, s.tokens.adminA));
+    await refused(`adminA: ${method} ${path}`, call(method, path, method === 'GET' ? undefined : {} /* an empty body: the id is what is wrong */, s.tokens.adminA));
   }
 });
 

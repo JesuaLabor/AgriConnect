@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -73,7 +72,7 @@ func (r *PriceRepository) ListPriceHistory(ctx context.Context, filter PriceFilt
 	if !filter.CropID.IsZero() {
 		query["crop_id"] = filter.CropID
 	} else if filter.CropName != "" {
-		query["crop_name"] = bson.M{"$regex": regexp.QuoteMeta(filter.CropName), "$options": "i"}
+		query["crop_name"] = bson.M{"$regex": QuoteSearch(filter.CropName), "$options": "i"}
 	}
 	if !filter.TenantID.IsZero() {
 		query["tenant_id"] = filter.TenantID
@@ -116,7 +115,7 @@ func (r *PriceRepository) GetLatestPrice(ctx context.Context, cropID bson.Object
 	if !cropID.IsZero() {
 		query["crop_id"] = cropID
 	} else {
-		query["crop_name"] = bson.M{"$regex": "^" + regexp.QuoteMeta(cropName) + "$", "$options": "i"}
+		query["crop_name"] = bson.M{"$regex": "^" + QuoteSearch(cropName) + "$", "$options": "i"}
 	}
 	if regionCode != "" {
 		query["region_code"] = regionCode
@@ -230,7 +229,7 @@ func (r *PriceRepository) UnmatchedNames(ctx context.Context) ([]models.Unmatche
 func (r *PriceRepository) AssignCrop(ctx context.Context, name string, crop *models.Crop) (int64, error) {
 	res, err := r.coll.UpdateMany(ctx,
 		bson.M{"crop_id": bson.M{"$exists": false}, "deleted_at": bson.M{"$exists": false},
-			"crop_name": bson.M{"$regex": "^" + regexp.QuoteMeta(name) + "$", "$options": "i"}},
+			"crop_name": bson.M{"$regex": "^" + QuoteSearch(name) + "$", "$options": "i"}},
 		bson.M{"$set": bson.M{"crop_id": crop.ID, "crop_name": crop.Name, "category": crop.Category.Label()}})
 	if err != nil {
 		return 0, fmt.Errorf("assign crop to prices: %w", err)
@@ -296,7 +295,7 @@ func (r *PriceRepository) ExistsSameDay(ctx context.Context, tenantID, cropID bs
 	n, err := r.coll.CountDocuments(ctx, bson.M{
 		"tenant_id": tenantID, "crop_id": cropID, "unit": unit,
 		"recorded_at":     bson.M{"$gte": day, "$lt": day.Add(24 * time.Hour)},
-		"market_location": bson.M{"$regex": "^" + regexp.QuoteMeta(market) + "$", "$options": "i"},
+		"market_location": bson.M{"$regex": "^" + QuoteSearch(market) + "$", "$options": "i"},
 		"deleted_at":      bson.M{"$exists": false},
 	}, options.Count().SetLimit(1))
 	if err != nil {

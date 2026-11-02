@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -94,7 +93,7 @@ func (r *CropRepository) List(ctx context.Context, f models.CropFilter, activeOn
 		q["category"] = f.Category
 	}
 	if t := strings.TrimSpace(f.Q); t != "" {
-		re := bson.M{"$regex": regexp.QuoteMeta(t), "$options": "i"}
+		re := bson.M{"$regex": QuoteSearch(t), "$options": "i"}
 		q["$or"] = []bson.M{{"name": re}, {"local_names": re}}
 	}
 	cur, err := r.coll.Find(ctx, q, options.Find().SetSort(bson.D{{Key: "category", Value: 1}, {Key: "name", Value: 1}}))

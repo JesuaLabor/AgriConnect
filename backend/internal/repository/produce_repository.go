@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -101,13 +100,13 @@ func (r *ProduceRepository) ListListings(ctx context.Context, filter ProduceFilt
 	}
 	// Search text is matched as text, never as a pattern (an unescaped pattern is a slow-query and regex-injection risk).
 	if filter.CropName != "" {
-		query["crop_name"] = bson.M{"$regex": regexp.QuoteMeta(filter.CropName), "$options": "i"}
+		query["crop_name"] = bson.M{"$regex": QuoteSearch(filter.CropName), "$options": "i"}
 	}
 	if filter.Category != "" {
 		query["category"] = filter.Category
 	}
 	if filter.Location != "" {
-		query["location"] = bson.M{"$regex": regexp.QuoteMeta(filter.Location), "$options": "i"}
+		query["location"] = bson.M{"$regex": QuoteSearch(filter.Location), "$options": "i"}
 	}
 	if filter.FarmerID != "" {
 		if oid, err := bson.ObjectIDFromHex(filter.FarmerID); err == nil {

@@ -4,10 +4,12 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -118,5 +120,50 @@ func TestRateLimit(t *testing.T) {
 	}
 	if last != 429 {
 		t.Errorf("4th request: got %d want 429", last)
+	}
+}
+
+func TestRequestIDIsEchoedAndNeverTakenFromAHostileHeader(t *testing.T) {
+	var seen string
+	h := RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { seen = chimiddleware.GetReqID(r.Context()) }))
+	run := func(sent string) string {
+		req := httptest.NewRequest("GET", "/", nil)
+		if sent != "" {
+			req.Header.Set("X-Request-ID", sent)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Header().Get("X-Request-ID") != seen || seen == "" {
+			t.Fatalf("header %q, context %q", rec.Header().Get("X-Request-ID"), seen)
+		}
+		return seen
+	}
+	if got := run("client-id-12345"); got != "client-id-12345" {
+		t.Errorf("a plain id was not kept: %q", got)
+	}
+	for _, bad := range []string{"x", "has space in it", "line\r\nbreak: x", "<script>alert(1)</script>", strings.Repeat("a", 200), "id; DROP"} {
+		if got := run(bad); got == bad || len(got) != 24 {
+			t.Errorf("%q was used as the request id (%q)", bad, got)
+		}
+	}
+	if a, b := run(""), run(""); a == b {
+		t.Error("two requests got the same id")
+	}
+}
+
+func TestSecurityAndExposedHeaders(t *testing.T) {
+	rec := httptest.NewRecorder()
+	SecurityHeaders(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	for _, h := range []string{"Strict-Transport-Security", "Permissions-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy"} {
+		if rec.Header().Get(h) == "" {
+			t.Errorf("%s is missing", h)
+		}
+	}
+	req := httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("Origin", "https://app.example")
+	rec = httptest.NewRecorder()
+	CORS("https://app.example")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, req)
+	if h := rec.Header().Get("Access-Control-Expose-Headers"); !strings.Contains(h, "WWW-Authenticate") || !strings.Contains(h, "X-Request-ID") {
+		t.Errorf("exposed headers %q: a cross-origin client could not read the refresh marker", h)
 	}
 }

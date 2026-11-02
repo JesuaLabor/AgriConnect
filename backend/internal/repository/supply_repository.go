@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -86,7 +85,7 @@ func (r *SupplyRepository) ListProducts(ctx context.Context, filter SupplyFilter
 		query["category"] = filter.Category
 	}
 	if filter.Query != "" {
-		query["name"] = bson.M{"$regex": regexp.QuoteMeta(filter.Query), "$options": "i"}
+		query["name"] = bson.M{"$regex": QuoteSearch(filter.Query), "$options": "i"}
 	}
 	if filter.SupplierID != "" {
 		if oid, err := bson.ObjectIDFromHex(filter.SupplierID); err == nil {

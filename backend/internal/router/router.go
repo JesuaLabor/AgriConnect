@@ -2,6 +2,7 @@ package router
 
 import (
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/agriconnect/backend/internal/handler"
@@ -15,11 +16,26 @@ import (
 // reset, accept-invite, two-step verify). Failed sign-ins are limited separately and more strictly (login_attempts). Set by main from AUTH_RATE_LIMIT_PER_MIN.
 var AuthRatePerMinute = 20
 
+// fileOnlyFS serves files and nothing else: a directory (which http.FileServer would list, naming every upload) is "not found".
+type fileOnlyFS struct{ fs http.FileSystem }
+
+func (f fileOnlyFS) Open(name string) (http.File, error) {
+	file, err := f.fs.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := file.Stat(); err != nil || st.IsDir() {
+		_ = file.Close()
+		return nil, os.ErrNotExist
+	}
+	return file, nil
+}
+
 // globalMiddleware is the chain every request goes through. It is a function so a test can prove that none of it hides
 // http.Flusher, which the AI chat's server-sent events need.
 func globalMiddleware(corsOrigins string) []func(http.Handler) http.Handler {
 	return []func(http.Handler) http.Handler{
-		chimiddleware.Logger, chimiddleware.Recoverer, chimiddleware.RequestID, middleware.ClientIP,
+		middleware.RequestID, chimiddleware.Logger, chimiddleware.Recoverer, middleware.ClientIP,
 		middleware.AuditMeta, middleware.SecurityHeaders, middleware.CORS(corsOrigins),
 	}
 }
@@ -302,7 +318,7 @@ func New(
 
 	// Philippine Standard Geographic Code (public read; cacheable by dataset version).
 	r.Route("/api/locations", func(r chi.Router) {
-		r.Use(middleware.RateLimit(240, time.Minute))
+		r.Use(middleware.RateLimitLocal(240, time.Minute)) // a busy public read: counted per process
 		r.Get("/", locationHandler.Children)
 		r.Get("/version", locationHandler.Version)
 		r.Get("/search", locationHandler.Search)
@@ -453,7 +469,7 @@ func New(
 	})
 
 	// Serve uploaded files
-	fileServer := http.StripPrefix("/uploads/", http.FileServer(http.Dir(uploadDir)))
+	fileServer := http.StripPrefix("/uploads/", http.FileServer(fileOnlyFS{http.Dir(uploadDir)}))
 	r.Get("/uploads/*", fileServer.ServeHTTP) // GET and HEAD only: the file server would answer any method
 	r.Head("/uploads/*", fileServer.ServeHTTP)
 
