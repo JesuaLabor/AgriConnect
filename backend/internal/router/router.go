@@ -264,6 +264,9 @@ func New(
 	r.Get("/api/privacy", authHandler.PrivacyNotice)
 	r.With(middleware.JWTAuth(jwtSecret)).Post("/api/privacy/accept", authHandler.AcceptPrivacy)
 
+	// A copy of your own data (any role); a few a day is plenty.
+	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimit(5, time.Hour)).Get("/api/me/export", exportHandler.Mine)
+
 	// User routes
 	r.Route("/api/users", func(r chi.Router) {
 		r.Use(middleware.JWTAuth(jwtSecret))

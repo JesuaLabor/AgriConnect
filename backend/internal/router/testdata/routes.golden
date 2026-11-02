@@ -55,6 +55,7 @@ GET    /api/locations/{code}                                public
 GET    /api/market-prices                                   public
 GET    /api/market-prices/latest                            public
 GET    /api/market-prices/reference                         public
+GET    /api/me/export                                       authenticated
 GET    /api/notifications                                   authenticated
 GET    /api/notifications/unread-count                      authenticated
 GET    /api/platform/ai/settings                            role

@@ -22,6 +22,7 @@ const (
 	AuditListRemove     = "program.list_remove"
 	AuditListView       = "program.list_view"
 	AuditPrivacyAccept  = "privacy.accept"
+	AuditMeExport       = "me.export"
 	AuditApplicationRev = "application.review"
 	AuditPriceRecord    = "price.record"
 	AuditPriceUpdate    = "price.update"
