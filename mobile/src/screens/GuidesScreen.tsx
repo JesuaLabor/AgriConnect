@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { api, getImageUrl } from '../api';
 import type { FieldGuide } from '../types/app';
 import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
 
 const TOPICS: Record<string, string> = { pest: 'Pest & disease', crop: 'Crop care', soil: 'Soil & fertilizer', water: 'Water & irrigation', postharvest: 'Post-harvest' };
-const API_URL = import.meta.env.VITE_API_URL || '';
-const img = (p?: string) => (!p ? '' : p.startsWith('http') || p.startsWith('data:') ? p : `${API_URL}${p}`);
+const img = (p?: string) => getImageUrl(p);
 
 /** Learn & Field Guides, read-only (writing and publishing are on the web app). */
 export const GuidesScreen: React.FC = () => {

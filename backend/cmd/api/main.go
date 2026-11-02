@@ -224,6 +224,11 @@ func main() {
 	profileService.SetSocial(socialRepo)
 	profileService.SetOffers(produceRepo, supplyRepo)
 	profileService.SetAudit(auditService)
+	uploadPrefixes := []string{"/uploads/", cfg.R2PublicURL, cloudinaryPrefix(cfg.CloudinaryCloudName)}
+	userService.SetImagePrefixes(uploadPrefixes...)
+	produceService.SetImagePrefixes(uploadPrefixes...)
+	supplyService.SetImagePrefixes(uploadPrefixes...)
+	programService.SetImagePrefixes(uploadPrefixes...)
 	profileService.SetImagePrefixes("/uploads/", cfg.R2PublicURL, cloudinaryPrefix(cfg.CloudinaryCloudName))
 	communityService.SetSocial(socialRepo)
 	chatService.SetSocial(socialRepo)

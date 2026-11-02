@@ -205,9 +205,9 @@ export const api = {
 
 export const getImageUrl = (path?: string, fallback: string = ''): string => {
   if (!path) return fallback;
-  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
-    return path;
-  }
+  if (/^https?:\/\//i.test(path) || /^data:image\/(png|jpe?g|webp|gif|svg\+xml)[;,]/i.test(path)) return path;
+  // Anything else that names a scheme ("javascript:", "data:text/html"), or a host without one ("//evil.example"), is not a picture address.
+  if (path.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(path)) return fallback;
   return `${API_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 };
 

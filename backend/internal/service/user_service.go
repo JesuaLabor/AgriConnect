@@ -18,10 +18,11 @@ import (
 
 // UserService handles user profile business logic.
 type UserService struct {
-	repo     *repository.UserRepository
-	storage  storage.StorageService
-	audit    *AuditService
-	policy   PasswordPolicy
+	repo    *repository.UserRepository
+	storage storage.StorageService
+	audit   *AuditService
+	policy  PasswordPolicy
+	uploadURLs
 	sessions interface {
 		SessionRevoker
 		StartSession(ctx context.Context, userID string) (*models.AuthResponse, error)
@@ -163,6 +164,11 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 	}
 	if req.GCashName != nil {
 		update["gcash_name"] = *req.GCashName
+	}
+	for _, u := range []*string{req.GCashQrURL, req.MayaQrURL, req.BankQrURL} {
+		if err := s.checkPtr(u); err != nil {
+			return nil, err
+		}
 	}
 	if req.GCashQrURL != nil {
 		update["gcash_qr_url"] = *req.GCashQrURL

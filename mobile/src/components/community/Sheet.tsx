@@ -15,7 +15,12 @@ export const Sheet: React.FC<{ title: string; onClose: () => void; children: Rea
 );
 
 const API_URL = import.meta.env.VITE_API_URL || '';
-export const img = (p?: string) => (!p ? '' : p.startsWith('http') || p.startsWith('data:') ? p : `${API_URL}${p}`);
+export const img = (p?: string) => {
+  if (!p) return '';
+  if (/^https?:\/\//i.test(p) || /^data:image\/(png|jpe?g|webp|gif|svg\+xml)[;,]/i.test(p)) return p;
+  if (p.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(p)) return ''; // "javascript:", "data:text/html", a host without a scheme: not a picture address
+  return `${API_URL}${p}`;
+};
 
 export const Avatar: React.FC<{ name: string; photoUrl?: string; size?: number }> = ({ name, photoUrl, size = 38 }) => (
   <div className="author-avatar" style={{ width: size, height: size, position: 'relative', overflow: 'hidden' }}>

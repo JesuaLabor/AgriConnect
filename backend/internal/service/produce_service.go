@@ -18,6 +18,7 @@ type ProduceService struct {
 	userRepo    *repository.UserRepository
 	notifRepo   *repository.NotificationRepository
 	cache       *cache.Cache
+	uploadURLs
 }
 
 func NewProduceService(produceRepo *repository.ProduceRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository) *ProduceService {
@@ -342,6 +343,10 @@ func (s *ProduceService) UpdateTransactionStatus(ctx context.Context, userID str
 
 	tx, err := s.produceRepo.GetTransactionByID(ctx, tOID)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := s.checkPtr(req.PaymentProofURL); err != nil {
 		return nil, err
 	}
 

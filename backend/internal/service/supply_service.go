@@ -18,6 +18,7 @@ type SupplyService struct {
 	userRepo   *repository.UserRepository
 	notifRepo  *repository.NotificationRepository
 	cache      *cache.Cache
+	uploadURLs
 }
 
 func NewSupplyService(supplyRepo *repository.SupplyRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository) *SupplyService {
@@ -214,6 +215,10 @@ func (s *SupplyService) CreateOrder(ctx context.Context, buyerID string, req mod
 	bOID, err := bson.ObjectIDFromHex(buyerID)
 	if err != nil {
 		return nil, fmt.Errorf("invalid buyer ID: %w", err)
+	}
+
+	if err := s.check(req.PaymentProofURL); err != nil {
+		return nil, err
 	}
 
 	buyer, err := s.userRepo.FindByID(ctx, bOID)
@@ -638,6 +643,9 @@ func (s *SupplyService) SubmitPaymentRef(ctx context.Context, userID string, ord
 
 	if strings.TrimSpace(req.PaymentRefNo) == "" {
 		return nil, errors.New("payment reference number is required")
+	}
+	if err := s.check(req.PaymentProofURL); err != nil {
+		return nil, err
 	}
 
 	if err := s.supplyRepo.SubmitPaymentRef(ctx, oOID, strings.TrimSpace(req.PaymentRefNo), req.PaymentProofURL); err != nil {

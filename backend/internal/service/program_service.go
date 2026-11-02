@@ -17,6 +17,7 @@ type ProgramService struct {
 	userRepo  *repository.UserRepository
 	notifRepo *repository.NotificationRepository
 	audit     *AuditService
+	uploadURLs
 
 	maxListBytes int64 // beneficiary-list PDF limit; 0 means the default (see SetListLimitMB)
 }
@@ -37,6 +38,9 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		return nil, fmt.Errorf("invalid creator ID: %w", err)
 	}
 
+	if err := s.check(req.ImageUrl); err != nil {
+		return nil, err
+	}
 	if req.Title == "" {
 		return nil, errors.New("program title is required")
 	}
