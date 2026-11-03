@@ -44,6 +44,16 @@ export interface CachedPriceRecord {
   updatedAt: string;
 }
 
+/** Keeps only the fields the app shows from a crop listing. Other people's details that an answer once carried (a phone number, say)
+ *  must not be kept on the phone. Used when listings are saved and by the v3 clean-up below. */
+export function slimListing(r: Record<string, any>): CachedProduceListing {
+  return {
+    id: r.id, farmerId: r.farmerId, farmerName: r.farmerName, cropName: r.cropName, category: r.category, quantity: r.quantity, unit: r.unit,
+    pricePerUnit: r.pricePerUnit, location: r.location, description: r.description, photos: r.photos, status: r.status, createdAt: r.createdAt,
+    pendingSync: r.pendingSync,
+  };
+}
+
 // Initialize Dexie IndexedDB instance
 export const db = new Dexie('AgriConnectDB') as Dexie & {
   offlineQueue: EntityTable<OfflineQueueItem, 'id'>;
@@ -63,3 +73,7 @@ db.version(1).stores({
 // v2: a small key-value table; it remembers whose data the offline tables hold, so one person's offline data is never shown or
 // sent as another's on a shared phone.
 db.version(2).stores({ meta: 'key' });
+
+// v3: crop listings saved by older versions may hold fields that are no longer kept (a seller's phone number, for example): rewrite
+// every saved listing with only the fields the app uses.
+db.version(3).stores({}).upgrade((tx) => tx.table('produceCache').toCollection().modify((row, ref) => { ref.value = slimListing(row); }));

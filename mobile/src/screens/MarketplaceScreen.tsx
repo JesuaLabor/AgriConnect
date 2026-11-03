@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, getImageUrl } from '../api';
-import { db, type CachedProduceListing } from '../db/db';
+import { db, slimListing, type CachedProduceListing } from '../db/db';
 import { useAuth } from '../contexts/AuthContext';
 import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
@@ -49,7 +49,7 @@ export const MarketplaceScreen: React.FC = () => {
         // Cache to IndexedDB for offline read
         if (!search && selectedCategory === 'All') {
           await db.produceCache.clear();
-          await db.produceCache.bulkPut(data);
+          await db.produceCache.bulkPut(data.map(slimListing));
         }
       } else {
         let cached = await db.produceCache.toArray();
