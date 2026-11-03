@@ -20,6 +20,7 @@ test('an invited approver sets a password, then must set up two-step sign-in', a
   await page.goto(made.body.inviteLink);
   await page.getByLabel('New password').fill(PASSWORD);
   await page.getByLabel('Confirm password').fill(PASSWORD);
+  await page.getByLabel('I have read and accept the privacy notice').check();
   await page.getByRole('button', { name: 'Set password and sign in' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Set up two-step sign-in' });

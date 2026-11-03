@@ -49,6 +49,7 @@ test('staff whose role requires it set it up on the phone', async ({ page }) => 
   await page.goto(`/accept-invite?token=${token}`);
   await page.getByLabel('New password').fill(PASSWORD);
   await page.getByLabel('Confirm password').fill(PASSWORD);
+  await page.getByLabel('I have read and accept the privacy notice').check();
   await page.getByRole('button', { name: 'Set password and sign in' }).click();
 
   const sheet = page.getByRole('dialog', { name: 'Set up two-step sign-in' });
