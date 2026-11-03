@@ -24,6 +24,13 @@ func Mask(s string) string {
 	return s
 }
 
+// Redact hides e-mail addresses and phone numbers in text that is about to be stored (assistant conversations), without touching other
+// words. Mask is for logs and is far more aggressive.
+func Redact(s string) string {
+	s = email.ReplaceAllString(s, "[e-mail removed]")
+	return phone.ReplaceAllString(s, "[number removed]")
+}
+
 // Writer masks every write before passing it on.
 type Writer struct{ W io.Writer }
 

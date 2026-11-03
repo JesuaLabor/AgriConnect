@@ -92,6 +92,14 @@ func NewAISettingsService(repo *repository.AIRepository, tenants *repository.Ten
 	return s
 }
 
+// retentionOf is how many days a municipality keeps assistant conversations: its own choice, never more than the platform's.
+func (s *AISettingsService) retentionOf(st *models.AISettings) int {
+	if st != nil && st.RetentionDays > 0 && st.RetentionDays < s.cfg.RetentionDays {
+		return st.RetentionDays
+	}
+	return s.cfg.RetentionDays
+}
+
 // availability says whether the assistant may run for a tenant, and if not, why (shown to the admin).
 func (s *AISettingsService) availability(ctx context.Context, t *models.Tenant) (bool, string) {
 	switch {
@@ -112,7 +120,7 @@ func (s *AISettingsService) availability(ctx context.Context, t *models.Tenant) 
 
 func (s *AISettingsService) view(ctx context.Context, t *models.Tenant, st *models.AISettings) models.AISettingsView {
 	ok, why := s.availability(ctx, t)
-	v := models.AISettingsView{Available: ok, UnavailableReason: why, DataMode: models.AIDataMinimal, DailyTokenCap: min(aiDefaultDailyCap, s.cfg.MaxDailyTokens), MaxDailyTokenCap: s.cfg.MaxDailyTokens, Presets: aiPresets,
+	v := models.AISettingsView{Available: ok, UnavailableReason: why, DataMode: models.AIDataMinimal, DailyTokenCap: min(aiDefaultDailyCap, s.cfg.MaxDailyTokens), MaxDailyTokenCap: s.cfg.MaxDailyTokens, RetentionDays: s.retentionOf(st), MaxRetentionDays: s.cfg.RetentionDays, Presets: aiPresets,
 		MemberRoles: []string{}, MemberDailyTokenCap: aiDefaultMemberDailyCap}
 	if st != nil {
 		v.Connected, v.Enabled = true, st.Enabled && ok
@@ -272,6 +280,16 @@ func (s *AISettingsService) Save(ctx context.Context, actorID string, req models
 	}
 	if st.DailyTokenCap > s.cfg.MaxDailyTokens {
 		st.DailyTokenCap = s.cfg.MaxDailyTokens
+	}
+	if req.RetentionDays != nil {
+		d := *req.RetentionDays
+		if d < 1 || d > s.cfg.RetentionDays {
+			return nil, fmt.Errorf("conversations can be kept for 1 to %d days", s.cfg.RetentionDays)
+		}
+		if d != s.retentionOf(st) {
+			changes["retentionDays"] = [2]string{fmt.Sprint(s.retentionOf(st)), fmt.Sprint(d)}
+		}
+		st.RetentionDays = d
 	}
 
 	if req.MemberRoles != nil && t.ID == models.PlatformAIOwnerID {

@@ -26,6 +26,7 @@ export const AiSettingsSection: React.FC<{ platform?: boolean }> = ({ platform =
   const [cap, setCap] = useState('');
   const [memberRoles, setMemberRoles] = useState<string[]>([]);
   const [memberCap, setMemberCap] = useState('');
+  const [keepDays, setKeepDays] = useState('');
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<AiTestResult | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -36,6 +37,7 @@ export const AiSettingsSection: React.FC<{ platform?: boolean }> = ({ platform =
     setBaseUrl(v.baseUrl ?? '');
     setModel(v.model ?? '');
     setCap(String(v.dailyTokenCap));
+    setKeepDays(String(v.retentionDays));
     setMemberRoles(v.memberRoles ?? []);
     setMemberCap(String(v.memberDailyTokenCap));
     setApiKey('');
@@ -75,7 +77,7 @@ export const AiSettingsSection: React.FC<{ platform?: boolean }> = ({ platform =
     setBusy(true);
     setTest(null);
     try {
-      const payload: Parameters<typeof aiSettingsApi.save>[0] = { preset, model: model.trim(), dailyTokenCap: Number(cap) || undefined };
+      const payload: Parameters<typeof aiSettingsApi.save>[0] = { preset, model: model.trim(), dailyTokenCap: Number(cap) || undefined, retentionDays: Number(keepDays) || undefined };
       if (custom) payload.baseUrl = baseUrl.trim();
       if (apiKey.trim()) payload.apiKey = apiKey.trim();
       adopt(await aiSettingsApi.save(payload));
@@ -182,6 +184,11 @@ export const AiSettingsSection: React.FC<{ platform?: boolean }> = ({ platform =
             <label htmlFor="ai-cap" style={label}>Daily limit (tokens, for your whole municipality)</label>
             <input id="ai-cap" className="form-input" type="number" min={1000} max={view.maxDailyTokenCap} value={cap} onChange={(e) => setCap(e.target.value)} style={{ width: '100%' }} />
             <p style={note}>When it is reached the assistant pauses until tomorrow.</p>
+          </div>
+          <div style={fieldBox}>
+            <label htmlFor="ai-keep" style={label}>Keep conversations for (days)</label>
+            <input id="ai-keep" className="form-input" type="number" min={1} max={view.maxRetentionDays} value={keepDays} onChange={(e) => setKeepDays(e.target.value)} style={{ width: '100%' }} />
+            <p style={note}>After this many days each conversation is deleted. The most the platform allows is {view.maxRetentionDays}. E-mail addresses and phone numbers are removed from what is kept.</p>
           </div>
           <button type="submit" className="btn btn-primary" data-guide="agribot-save" disabled={busy}>{busy ? 'Testing…' : 'Save and test connection'}</button>
         </form>

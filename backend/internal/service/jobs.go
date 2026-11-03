@@ -104,3 +104,36 @@ func (j inviteExpiryJob) Run(ctx context.Context, now time.Time) (map[string]int
 	n, err := j.t.ExpireInvites(ctx, now)
 	return map[string]int{"expired": n}, err
 }
+
+type retentionJob struct {
+	chat          *repository.ChatRepository
+	notifications *repository.NotificationRepository
+	chatDays      int
+	notifDays     int
+}
+
+// RetentionJob returns the daily job that deletes chat messages and notifications past their retention (0 days = keep).
+func RetentionJob(chat *repository.ChatRepository, notifications *repository.NotificationRepository, chatDays, notificationDays int) Job {
+	return retentionJob{chat, notifications, chatDays, notificationDays}
+}
+
+func (retentionJob) Name() string { return "retention.sweep" }
+
+func (j retentionJob) Run(ctx context.Context, now time.Time) (map[string]int, error) {
+	out := map[string]int{}
+	if j.chatDays > 0 {
+		n, err := j.chat.DeleteMessagesBefore(ctx, now.AddDate(0, 0, -j.chatDays))
+		out["chat"] = int(n)
+		if err != nil {
+			return out, err
+		}
+	}
+	if j.notifDays > 0 {
+		n, err := j.notifications.DeleteBefore(ctx, now.AddDate(0, 0, -j.notifDays))
+		out["notifications"] = int(n)
+		if err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}

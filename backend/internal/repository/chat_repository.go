@@ -311,3 +311,12 @@ func (r *ChatRepository) GetTotalUnreadCount(ctx context.Context, userID bson.Ob
 	}
 	return int(count), nil
 }
+
+// DeleteMessagesBefore deletes chat messages older than cutoff and returns how many (the retention sweep).
+func (r *ChatRepository) DeleteMessagesBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	res, err := r.messageCol.DeleteMany(ctx, bson.M{"created_at": bson.M{"$lt": cutoff}})
+	if err != nil {
+		return 0, fmt.Errorf("delete old chat messages: %w", err)
+	}
+	return res.DeletedCount, nil
+}

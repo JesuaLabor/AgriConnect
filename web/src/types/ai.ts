@@ -20,6 +20,9 @@ export interface AiSettings {
   dataMode: 'minimal';
   dailyTokenCap: number;
   maxDailyTokenCap: number;
+  /** Days assistant conversations are kept (the municipality's choice, at most maxRetentionDays). */
+  retentionDays: number;
+  maxRetentionDays: number;
   /** Member roles (farmer, buyer, supplier) the admin lets use the assistant. */
   memberRoles: string[];
   memberDailyTokenCap: number;
@@ -37,6 +40,7 @@ export interface AiSettingsPayload {
   apiKey?: string;
   enabled?: boolean;
   dailyTokenCap?: number;
+  retentionDays?: number;
   memberRoles?: string[];
   memberDailyTokenCap?: number;
 }

@@ -50,6 +50,8 @@ type AISettings struct {
 	MemberDailyTokenCap int      `bson:"member_daily_token_cap"`
 	// DailyTokenCap limits the tokens the tenant's team may use in a Philippine day (input and output together).
 	DailyTokenCap int `bson:"daily_token_cap"`
+	// RetentionDays is how long this municipality keeps assistant conversations; 0 = the platform default. Never more than the platform value.
+	RetentionDays int `bson:"retention_days,omitempty"`
 
 	LastTestAt *time.Time `bson:"last_test_at,omitempty"`
 	LastTestOK bool       `bson:"last_test_ok"`
@@ -77,6 +79,8 @@ type AISettingsView struct {
 	DataMode            string     `json:"dataMode"`
 	DailyTokenCap       int        `json:"dailyTokenCap"`
 	MaxDailyTokenCap    int        `json:"maxDailyTokenCap"`
+	RetentionDays       int        `json:"retentionDays"`
+	MaxRetentionDays    int        `json:"maxRetentionDays"`
 	MemberRoles         []string   `json:"memberRoles"`
 	MemberDailyTokenCap int        `json:"memberDailyTokenCap"`
 	LastTestAt          *time.Time `json:"lastTestAt,omitempty"`
@@ -102,6 +106,8 @@ type AISettingsRequest struct {
 	APIKey        *string `json:"apiKey,omitempty"`
 	Enabled       *bool   `json:"enabled,omitempty"`
 	DailyTokenCap *int    `json:"dailyTokenCap,omitempty"`
+	// RetentionDays: how many days assistant conversations are kept (1 to the platform maximum).
+	RetentionDays *int `json:"retentionDays,omitempty"`
 	// MemberRoles replaces the list of member roles allowed to use the assistant (nil = unchanged, empty = none).
 	MemberRoles         *[]string `json:"memberRoles,omitempty"`
 	MemberDailyTokenCap *int      `json:"memberDailyTokenCap,omitempty"`

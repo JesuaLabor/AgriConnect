@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agriconnect/backend/internal/ai"
+	"github.com/agriconnect/backend/internal/logmask"
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -328,7 +329,7 @@ func (s *AIService) Chat(ctx context.Context, actorID string, req models.AIChatR
 		if len(title) > 60 {
 			title = title[:60]
 		}
-		conv = &models.AIConversation{TenantID: t.ID, UserID: actor.ID, Title: string(title), CreatedAt: now, UpdatedAt: now, ExpiresAt: now.AddDate(0, 0, s.settings.cfg.RetentionDays)}
+		conv = &models.AIConversation{TenantID: t.ID, UserID: actor.ID, Title: logmask.Redact(string(title)), CreatedAt: now, UpdatedAt: now, ExpiresAt: now.AddDate(0, 0, s.settings.retentionOf(st))}
 		if err := s.repo.CreateConversation(ctx, conv); err != nil {
 			return nil, err
 		}
@@ -406,7 +407,7 @@ func (s *AIService) Chat(ctx context.Context, actorID string, req models.AIChatR
 	res, runErr := agent.Run(actx, history, text, sink.Text, onTool)
 
 	// Tokens are charged whatever happened: they were spent.
-	expires := now.AddDate(0, 0, s.settings.cfg.RetentionDays)
+	expires := now.AddDate(0, 0, s.settings.retentionOf(st))
 	if res.Usage.In+res.Usage.Out > 0 || runErr == nil {
 		_ = s.repo.AddUsage(context.WithoutCancel(ctx), t.ID, actor.ID, day, 1, res.Usage.In, res.Usage.Out, now.AddDate(1, 0, 0))
 	}
@@ -436,8 +437,8 @@ func (s *AIService) Chat(ctx context.Context, actorID string, req models.AIChatR
 		_ = sink.Text(answer[len(res.Text):])
 	}
 	if err := s.repo.AddMessages(context.WithoutCancel(ctx),
-		models.AIMessage{ConversationID: conv.ID, TenantID: t.ID, UserID: actor.ID, Role: "user", Text: text, CreatedAt: now, ExpiresAt: expires},
-		models.AIMessage{ConversationID: conv.ID, TenantID: t.ID, UserID: actor.ID, Role: "assistant", Text: answer, Tools: res.ToolsUsed, Actions: redactActions(actions), TokensIn: res.Usage.In, TokensOut: res.Usage.Out, CreatedAt: now.Add(time.Millisecond), ExpiresAt: expires},
+		models.AIMessage{ConversationID: conv.ID, TenantID: t.ID, UserID: actor.ID, Role: "user", Text: logmask.Redact(text), CreatedAt: now, ExpiresAt: expires},
+		models.AIMessage{ConversationID: conv.ID, TenantID: t.ID, UserID: actor.ID, Role: "assistant", Text: logmask.Redact(answer), Tools: res.ToolsUsed, Actions: redactActions(actions), TokensIn: res.Usage.In, TokensOut: res.Usage.Out, CreatedAt: now.Add(time.Millisecond), ExpiresAt: expires},
 	); err != nil {
 		return nil, err
 	}

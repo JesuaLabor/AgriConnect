@@ -108,3 +108,12 @@ func (r *NotificationRepository) CreateMany(ctx context.Context, notifs []models
 	}
 	return nil
 }
+
+// DeleteBefore deletes notifications older than cutoff and returns how many (the retention sweep).
+func (r *NotificationRepository) DeleteBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	res, err := r.coll.DeleteMany(ctx, bson.M{"created_at": bson.M{"$lt": cutoff}})
+	if err != nil {
+		return 0, fmt.Errorf("delete old notifications: %w", err)
+	}
+	return res.DeletedCount, nil
+}

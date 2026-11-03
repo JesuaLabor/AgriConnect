@@ -31,3 +31,11 @@ func TestWriterMasksTheStandardLogger(t *testing.T) {
 		t.Errorf("log line: %q", buf.String())
 	}
 }
+
+func TestRedactOnlyTouchesAddressesAndNumbers(t *testing.T) {
+	in := "Write to maria@example.ph or call 0917 123 4567. The key point is 1,500 pesos for 20 kg of rice, order 6543a1b2c3d4e5f607182930."
+	want := "Write to [e-mail removed] or call [number removed]. The key point is 1,500 pesos for 20 kg of rice, order 6543a1b2c3d4e5f607182930."
+	if got := Redact(in); got != want {
+		t.Errorf("Redact = %q", got)
+	}
+}

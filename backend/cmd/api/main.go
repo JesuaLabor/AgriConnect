@@ -166,7 +166,7 @@ func main() {
 	aiService := service.NewAIService(aiRepo, aiSettingsService, tenantService, adminService, programService, priceService, auditService, billingService)
 
 	jobRunRepo := repository.NewJobRunRepository(db)
-	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService), service.SecretsResealJob(keyRing, userRepo, programService), service.DeletionJob(authService))
+	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService), service.SecretsResealJob(keyRing, userRepo, programService), service.DeletionJob(authService), service.RetentionJob(repository.NewChatRepository(db), notifRepo, cfg.ChatRetentionDays, cfg.NotificationRetentionDays))
 	overviewService.SetBilling(planRepo, invoiceRepo, jobsService)
 	overviewService.SetAI(aiSettingsService)
 	aiService.SetOverview(overviewService)
