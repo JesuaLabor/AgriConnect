@@ -623,12 +623,6 @@ func TestAuditLimitIsCapped(t *testing.T) {
 func newAnalyticsRepo(e *auditEnv) *repository.AnalyticsRepository {
 	return repository.NewAnalyticsRepository(e.db)
 }
-func newProgRepo(e *auditEnv) *repository.ProgramRepository {
-	return repository.NewProgramRepository(e.db)
-}
-func newPriceRepo(e *auditEnv) *repository.PriceRepository {
-	return repository.NewPriceRepository(e.db)
-}
 func newCommunityRepo(e *auditEnv) *repository.CommunityRepository {
 	return repository.NewCommunityRepository(e.db)
 }

@@ -521,7 +521,7 @@ func (s *ProduceService) RespondToQuote(ctx context.Context, userID string, txID
 	var newStatus models.TransactionStatus
 	deliveryMethod := tx.DeliveryMethod
 	shippingFee := tx.ShippingFee
-	totalPrice := tx.TotalPrice
+	var totalPrice float64
 
 	subtotal := tx.Subtotal
 	if subtotal <= 0 {

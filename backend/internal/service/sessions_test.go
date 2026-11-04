@@ -125,10 +125,10 @@ func TestSessionsExpireByRoleAndAreChecked(t *testing.T) {
 	farmer := e.approve(e.farmerA)
 	_, rf := e.sign(farmer)
 	_, rs := e.sign(e.staffA)
-	if d := e.sessionOf(rf).ExpiresAt.Sub(time.Now()); d < 13*24*time.Hour || d > 14*24*time.Hour {
+	if d := time.Until(e.sessionOf(rf).ExpiresAt); d < 13*24*time.Hour || d > 14*24*time.Hour {
 		t.Errorf("member session expires in %v", d)
 	}
-	if d := e.sessionOf(rs).ExpiresAt.Sub(time.Now()); d < 11*time.Hour || d > 12*time.Hour {
+	if d := time.Until(e.sessionOf(rs).ExpiresAt); d < 11*time.Hour || d > 12*time.Hour {
 		t.Errorf("staff session expires in %v", d)
 	}
 	// an expired session cannot refresh

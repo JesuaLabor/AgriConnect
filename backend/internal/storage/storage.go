@@ -29,14 +29,23 @@ type LocalStorage struct {
 
 // NewLocalStorage creates a new local filesystem storage service.
 func NewLocalStorage(uploadDir string) *LocalStorage {
-	_ = os.MkdirAll(uploadDir, os.ModePerm)
+	_ = os.MkdirAll(uploadDir, 0o750)
 	return &LocalStorage{uploadDir: uploadDir}
+}
+
+// plainFileName reports whether name is a single file name: no directory part, no "..", not empty.
+func plainFileName(name string) bool {
+	return name != "" && name != "." && name != ".." && name == filepath.Base(name) && !strings.ContainsAny(name, `/\`+"\x00")
 }
 
 // Upload writes the file to the local uploads directory and returns its relative path.
 func (s *LocalStorage) Upload(_ context.Context, filename string, _ string, reader io.Reader) (string, error) {
+	if !plainFileName(filename) {
+		return "", fmt.Errorf("local storage: %q is not a plain file name", filename)
+	}
 	savePath := filepath.Join(s.uploadDir, filename)
-	dst, err := os.Create(savePath)
+	// never overwrites an existing file (the names are random, so a clash is a bug or an attack)
+	dst, err := os.OpenFile(savePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- plainFileName() above allows no directory part
 	if err != nil {
 		return "", fmt.Errorf("local storage create file: %w", err)
 	}
@@ -51,6 +60,9 @@ func (s *LocalStorage) Upload(_ context.Context, filename string, _ string, read
 
 // Delete removes the file from the local filesystem.
 func (s *LocalStorage) Delete(_ context.Context, filename string) error {
+	if !plainFileName(filename) {
+		return fmt.Errorf("local storage: %q is not a plain file name", filename)
+	}
 	savePath := filepath.Join(s.uploadDir, filename)
 	if err := os.Remove(savePath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("local storage delete file: %w", err)

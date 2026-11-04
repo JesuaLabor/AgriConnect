@@ -207,9 +207,9 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 	started := false
 	send := func(event string, v any) {
 		b, _ := json.Marshal(v)
-		w.Write([]byte("event: " + event + "\ndata: "))
-		w.Write(b)
-		w.Write([]byte("\n\n"))
+		_, _ = w.Write([]byte("event: " + event + "\ndata: "))
+		_, _ = w.Write(b)
+		_, _ = w.Write([]byte("\n\n"))
 		fl.Flush()
 	}
 	start := func() {

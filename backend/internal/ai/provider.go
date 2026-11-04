@@ -54,8 +54,8 @@ func doJSON(ctx context.Context, c *http.Client, method, url string, headers map
 		return nil, networkError(err)
 	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		io.Copy(io.Discard, io.LimitReader(res.Body, 1<<16))
-		res.Body.Close()
+		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 1<<16))
+		_ = res.Body.Close()
 		return nil, statusError(res.StatusCode)
 	}
 	return res, nil

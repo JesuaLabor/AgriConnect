@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -133,7 +134,7 @@ func (o *openAI) Stream(ctx context.Context, req ChatRequest, emit func(Event) e
 			}
 			id := c.id
 			if id == "" {
-				id = "call_" + string(rune('a'+i))
+				id = fmt.Sprintf("call_%d", i)
 			}
 			if err := emit(Event{Kind: EventToolCall, Call: &ToolCall{ID: id, Name: c.name, Args: json.RawMessage(args)}}); err != nil {
 				return err

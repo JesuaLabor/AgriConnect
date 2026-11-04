@@ -57,7 +57,13 @@ func (r *AuditRepository) applyRetention(ctx context.Context, days int) {
 			exists, current = true, sp.ExpireAfterSeconds
 		}
 	}
-	want := int32(days) * 86400
+	if days < 0 {
+		days = 0 // no retention, as before
+	}
+	if days > 24855 { // the most an int32 count of seconds can hold
+		days = 24855
+	}
+	want := int32(days) * 86400 // #nosec G115 -- days is clamped to 0..24855 just above
 	switch {
 	case days <= 0 && exists:
 		_ = r.coll.Indexes().DropOne(ctx, ttlIndexName)

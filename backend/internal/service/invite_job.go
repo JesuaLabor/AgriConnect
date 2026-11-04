@@ -52,7 +52,7 @@ func (s *TenantService) StartBulkInvite(ctx context.Context, actorID string, req
 	if err := s.jobs.Create(ctx, j); err != nil {
 		return nil, err
 	}
-	go s.RunInviteJob(context.Background(), j.ID)
+	go s.RunInviteJob(context.Background(), j.ID) // #nosec G118 -- the job outlives the request on purpose; it is stored and resumable
 	return j, nil
 }
 
@@ -117,7 +117,7 @@ func (s *TenantService) ResumeInviteJobs(ctx context.Context) (int, error) {
 	}
 	ids, err := s.jobs.Unfinished(ctx)
 	for _, id := range ids {
-		go s.RunInviteJob(context.Background(), id)
+		go s.RunInviteJob(context.Background(), id) // #nosec G118 -- resumed jobs outlive the caller on purpose
 	}
 	return len(ids), err
 }

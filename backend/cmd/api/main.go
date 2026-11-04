@@ -62,7 +62,7 @@ func main() {
 		log.Fatal("❌ Failed to connect to MongoDB:", err)
 	}
 	defer func() {
-		if err := mongoClient.Disconnect(nil); err != nil {
+		if err := mongoClient.Disconnect(context.Background()); err != nil {
 			log.Println("Error disconnecting from MongoDB:", err)
 		}
 	}()
@@ -70,7 +70,7 @@ func main() {
 	db := mongoClient.Database(cfg.DBName)
 
 	// Ensure local upload directory exists (used as fallback when R2 is not configured)
-	if err := os.MkdirAll(cfg.UploadDir, os.ModePerm); err != nil {
+	if err := os.MkdirAll(cfg.UploadDir, 0o750); err != nil {
 		log.Fatal("❌ Failed to create upload directory:", err)
 	}
 

@@ -269,20 +269,3 @@ func clip(s string, n int) string {
 	}
 	return s
 }
-
-// inJurisdiction reports whether an item located at (region, province, municipality) is within the
-// jurisdiction of an LGU staff member. Region is mandatory; province and municipality are compared only
-// when the staff profile sets them (same semantics as AdminService.ListUsers).
-func inJurisdiction(staff *models.User, region, province, municipality string) bool {
-	eq := func(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
-	if strings.TrimSpace(staff.Region) == "" || !eq(staff.Region, region) {
-		return false
-	}
-	if strings.TrimSpace(staff.Province) != "" && !eq(staff.Province, province) {
-		return false
-	}
-	if strings.TrimSpace(staff.Municipality) != "" && !eq(staff.Municipality, municipality) {
-		return false
-	}
-	return true
-}

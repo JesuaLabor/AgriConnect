@@ -26,6 +26,7 @@ func RequestLog(next http.Handler) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
+		// #nosec G706 -- the id is a validated token, the method a Go-validated token, the route a pattern from our own router
 		log.Printf("req %s %s %s %d %dB %s", chimiddleware.GetReqID(r.Context()), r.Method, route, status, ww.BytesWritten(), time.Since(start).Round(time.Millisecond))
 	})
 }

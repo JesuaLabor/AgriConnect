@@ -404,7 +404,7 @@ func (s *ProgramService) ResealLists(ctx context.Context) (int, error) {
 			continue // its key is gone from the ring: the list must be uploaded again
 		}
 		plain, err := io.ReadAll(rc)
-		rc.Close()
+		_ = rc.Close()
 		if err != nil {
 			continue
 		}

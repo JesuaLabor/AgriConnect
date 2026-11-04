@@ -190,7 +190,7 @@ func (s *ChatService) withPositions(ctx context.Context, convs []models.Conversa
 	}
 	for i := range convs {
 		for j := range convs[i].Participants {
-			convs[i].Participants[j].Position = position[convs[i].Participants[j].UserID]
+			convs[i].Participants[j].Position = position[convs[i].Participants[j].UserID] // #nosec G602 -- j ranges over this very slice
 		}
 	}
 }

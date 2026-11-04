@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"crypto/sha1" //nolint:gosec // the Pwned Passwords range API is defined over SHA-1; only 5 hex characters leave the server
+	"crypto/sha1" // #nosec G505 -- the Pwned Passwords range API is defined over SHA-1; only 5 hex characters leave the server
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -82,7 +82,7 @@ func NewHIBPChecker() *HIBPChecker {
 
 // Pwned implements BreachChecker.
 func (h *HIBPChecker) Pwned(ctx context.Context, password string) (bool, error) {
-	sum := sha1.Sum([]byte(password)) //nolint:gosec // see import
+	sum := sha1.Sum([]byte(password)) // #nosec G401 -- see the import: the range API is defined over SHA-1
 	full := strings.ToUpper(hex.EncodeToString(sum[:]))
 	prefix, suffix := full[:5], full[5:]
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, h.BaseURL+"/range/"+prefix, nil)

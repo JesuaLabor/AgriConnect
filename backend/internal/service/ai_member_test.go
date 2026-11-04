@@ -201,11 +201,10 @@ func TestTheMemberAssistantIsSmallAndPublic(t *testing.T) {
 	if err != nil || !strings.Contains(s.text.String(), "not available") {
 		t.Errorf("a member reached a staff tool: %q %v", s.text.String(), err)
 	}
-	for _, tool := range a.chat.memberToolsFor(farmer, a.tenantA) {
-		if _, err := (&aiTool{allowed: hasPerm(models.PermUsersApprove), actor: farmer, run: tool.(*aiTool).run}).Run(a.ctx, nil); !errors.Is(err, ErrForbidden) {
+	if tools := a.chat.memberToolsFor(farmer, a.tenantA); len(tools) > 0 { // one tool is enough to prove the gate
+		if _, err := (&aiTool{allowed: hasPerm(models.PermUsersApprove), actor: farmer, run: tools[0].(*aiTool).run}).Run(a.ctx, nil); !errors.Is(err, ErrForbidden) {
 			t.Errorf("a member ran a staff-gated tool: %v", err)
 		}
-		break
 	}
 	// the prompt: the member's rules and help, none of the municipality's governance
 	a.fake.fn = nil

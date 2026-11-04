@@ -36,6 +36,7 @@ func readJSON(r *http.Request, w http.ResponseWriter, v any, max int64) error {
 		if StrictJSON {
 			return err
 		}
+		// #nosec G706 -- the field name is already quoted by encoding/json (control characters are escaped); the route is our own pattern
 		log.Printf("request has a field the endpoint does not know (%s) on %s %s", strings.TrimPrefix(err.Error(), "json: unknown field "), r.Method, routeOf(r))
 		reflect.ValueOf(v).Elem().Set(reflect.Zero(reflect.TypeOf(v).Elem())) // the strict pass stopped half way
 		dec = json.NewDecoder(bytes.NewReader(body))

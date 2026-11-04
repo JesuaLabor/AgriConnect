@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -289,6 +290,10 @@ func (r *ProgramRepository) OpenListFile(ctx context.Context, tenantID, fileID b
 	}
 	var enc *ListEnc
 	if len(meta.EncNonce) > 0 {
+		if meta.EncV < 0 || meta.EncV > math.MaxUint32 {
+			_ = ds.Close()
+			return nil, nil, fmt.Errorf("open list file: the key version is damaged")
+		}
 		enc = &ListEnc{Version: uint32(meta.EncV), Nonce: meta.EncNonce}
 	}
 	return ds, enc, nil

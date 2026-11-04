@@ -66,7 +66,7 @@ func main() {
 	if *check {
 		return
 	}
-	fail(os.WriteFile(*out, buf.Bytes(), 0o644))
+	fail(os.WriteFile(*out, buf.Bytes(), 0o600))
 	fmt.Printf("wrote %s (%d bytes)\n", *out, buf.Len())
 }
 

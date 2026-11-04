@@ -388,7 +388,7 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(data)
+	_ = json.NewEncoder(w).Encode(data) // the status line is sent; a write error means the client left
 }
 
 // writeError sends a standardized JSON error response.
@@ -405,6 +405,7 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	if status == http.StatusInternalServerError {
 		// What went wrong stays in the log, with the request's id; the person gets a plain sentence and the same id, never the
 		// database or library error text.
+		// #nosec G706 -- id is a validated token (middleware.RequestID); message is our own text, the log writer masks personal data
 		log.Printf("internal error [%s]: %s", id, message)
 		message = "something went wrong on our side; please try again"
 	}

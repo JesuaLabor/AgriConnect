@@ -2,7 +2,7 @@ package storage
 
 import (
 	"context"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- Cloudinary's upload signature is defined as SHA-1
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -47,7 +47,7 @@ func (s *CloudinaryStorage) sign(params map[string]string) string {
 	for i, k := range keys {
 		parts[i] = k + "=" + params[k]
 	}
-	sum := sha1.Sum([]byte(strings.Join(parts, "&") + s.secret))
+	sum := sha1.Sum([]byte(strings.Join(parts, "&") + s.secret)) // #nosec G401 -- SHA-1 is what the Cloudinary API requires
 	return hex.EncodeToString(sum[:])
 }
 
@@ -59,19 +59,30 @@ func (s *CloudinaryStorage) Upload(ctx context.Context, filename, _ string, read
 	pr, pw := io.Pipe()
 	mw := multipart.NewWriter(pw)
 	go func() {
+		// a failed field aborts the whole upload (the pipe is closed with the error), instead of sending a body without a signature
+		var err error
 		for k, v := range params {
-			mw.WriteField(k, v)
+			if err == nil {
+				err = mw.WriteField(k, v)
+			}
 		}
-		mw.WriteField("api_key", s.key)
-		mw.WriteField("signature", s.sign(params))
-		part, err := mw.CreateFormFile("file", filename)
+		if err == nil {
+			err = mw.WriteField("api_key", s.key)
+		}
+		if err == nil {
+			err = mw.WriteField("signature", s.sign(params))
+		}
+		var part io.Writer
+		if err == nil {
+			part, err = mw.CreateFormFile("file", filename)
+		}
 		if err == nil {
 			_, err = io.Copy(part, reader)
 		}
 		if err == nil {
 			err = mw.Close()
 		}
-		pw.CloseWithError(err)
+		_ = pw.CloseWithError(err)
 	}()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/auto/upload", pr)
@@ -114,7 +125,7 @@ func (s *CloudinaryStorage) Delete(ctx context.Context, filename string) error {
 	if err != nil {
 		return fmt.Errorf("cloudinary delete: %w", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	return nil
 }
 

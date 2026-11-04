@@ -512,7 +512,7 @@ func (s *SupplyService) RespondToQuote(ctx context.Context, userID string, order
 	var newStatus models.SupplyOrderStatus
 	deliveryMethod := order.DeliveryMethod
 	shippingFee := order.ShippingFee
-	totalAmount := order.TotalAmount
+	var totalAmount float64
 
 	subtotal := order.Subtotal
 	if subtotal <= 0 {

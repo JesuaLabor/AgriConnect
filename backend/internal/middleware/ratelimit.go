@@ -29,7 +29,7 @@ func tooMany(w http.ResponseWriter, retry time.Duration) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
 	w.WriteHeader(http.StatusTooManyRequests)
-	w.Write([]byte(`{"error":"too many requests, please try again later"}`))
+	_, _ = w.Write([]byte(`{"error":"too many requests, please try again later"}`))
 }
 
 // RateLimit allows at most n requests per window for each client address (fixed window). Each limiter is named by the order the routes

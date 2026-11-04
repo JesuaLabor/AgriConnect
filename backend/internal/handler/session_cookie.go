@@ -25,6 +25,7 @@ func deliver(w http.ResponseWriter, r *http.Request, resp *models.AuthResponse) 
 	if resp == nil || resp.RefreshToken == "" || nativeClient(r) {
 		return
 	}
+	// #nosec G124 -- Secure follows the request (https in production; plain http only on a developer's machine); HttpOnly and SameSite are set
 	http.SetCookie(w, &http.Cookie{
 		Name: refreshCookie, Value: resp.RefreshToken, Path: "/api/auth", HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: secureRequest(r), MaxAge: int(service.RefreshLifetime(resp.User.Role) / time.Second),
@@ -33,6 +34,7 @@ func deliver(w http.ResponseWriter, r *http.Request, resp *models.AuthResponse) 
 }
 
 func clearRefreshCookie(w http.ResponseWriter, r *http.Request) {
+	// #nosec G124 -- same as above: Secure follows the request
 	http.SetCookie(w, &http.Cookie{Name: refreshCookie, Value: "", Path: "/api/auth", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secureRequest(r), MaxAge: -1})
 }
 

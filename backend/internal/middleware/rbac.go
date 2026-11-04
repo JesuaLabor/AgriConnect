@@ -20,7 +20,7 @@ func RequireRole(roles ...models.Role) func(http.Handler) http.Handler {
 			if !allowed[role] {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusForbidden)
-				w.Write([]byte(`{"error":"insufficient permissions"}`))
+				_, _ = w.Write([]byte(`{"error":"insufficient permissions"}`))
 				return
 			}
 			next.ServeHTTP(w, r)
