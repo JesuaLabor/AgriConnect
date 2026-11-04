@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/agriconnect/backend/internal/config"
@@ -102,6 +103,16 @@ func main() {
 	auditService := service.NewAuditService(auditRepo, userRepo)
 	auditService.SetTenantRepo(tenantRepo)
 	emailService := service.NewEmailService(cfg.BrevoAPIKey)
+	var alertTo []string
+	for _, a := range strings.Split(cfg.AlertEmailTo, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			alertTo = append(alertTo, a)
+		}
+	}
+	if len(alertTo) == 0 && cfg.Production {
+		log.Println("⚠️  ALERT_EMAIL_TO is not set: security alerts are written to the log but nobody is e-mailed")
+	}
+	auditService.SetAlerts(service.NewAlertService(repository.NewAlertRepository(db), auditRepo, emailService, alertTo))
 	authService := service.NewAuthService(userRepo, resetTokenRepo, emailService, cfg.JWTSecret, time.Duration(cfg.AccessTokenMinutes)*time.Minute, cfg.AppBaseURL, auditService)
 	authService.SetSessions(repository.NewSessionRepository(db), time.Duration(cfg.AccessTokenMinutes)*time.Minute)
 	authService.SetRevokeHooks(middleware.Forget, middleware.ForgetSession)

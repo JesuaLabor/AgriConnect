@@ -73,9 +73,11 @@ type Config struct {
 	// Failed sign-ins allowed per account and per client address in one window (minutes). TrustedProxies lists the proxies
 	// whose forwarded client address is believed (comma-separated addresses or CIDR ranges); empty = the connecting address.
 	LoginMaxAccount, LoginMaxIP, LoginWindowMinutes int
-	PlatformAllowedCIDRs                            string // PLATFORM_ALLOWED_CIDRS: optional; the Platform Admin API answers 404 to clients outside these ranges
-	TrustedProxies                                  string
-	AuthRatePerMinute                               int // requests a minute per address to the public sign-in routes
+	// AlertEmailTo: comma-separated operator addresses that get a security alert. Empty = alerts are only logged.
+	AlertEmailTo         string
+	PlatformAllowedCIDRs string // PLATFORM_ALLOWED_CIDRS: optional; the Platform Admin API answers 404 to clients outside these ranges
+	TrustedProxies       string
+	AuthRatePerMinute    int // requests a minute per address to the public sign-in routes
 	// StrictJSON refuses request bodies that carry a field the endpoint does not know. Off (log only) for the first release after the
 	// rule was added, so old PWA versions and phones with queued requests keep working; turn it on one release later.
 	StrictJSON bool
@@ -137,6 +139,7 @@ func Load() *Config {
 		StrictJSON:                getEnv("STRICT_JSON", "") == "true",
 		Production:                getEnv("APP_ENV", "") == "production",
 		PlatformAllowedCIDRs:      getEnv("PLATFORM_ALLOWED_CIDRS", ""),
+		AlertEmailTo:              getEnv("ALERT_EMAIL_TO", ""),
 		HIBPEnabled:               getEnv("HIBP_ENABLED", "true") != "false",
 		SeedAdminEmail:            getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword:         getEnv("SEED_ADMIN_PASSWORD", ""),

@@ -79,7 +79,6 @@ const (
 	AuditAIBudget             = "ai.budget_reached"
 	AuditAuthLockout          = "auth.lockout"
 	AuditEmailVerify          = "auth.email_verify"
-	AuditAlert                = "system.alert"
 )
 
 // AuditActions is the set of valid action keys (tests refuse an entry whose action is not in it).
@@ -160,5 +159,4 @@ var AuditActions = map[string]bool{
 	AuditAIBudget:             true,
 	AuditAuthLockout:          true,
 	AuditEmailVerify:          true,
-	AuditAlert:                true,
 }

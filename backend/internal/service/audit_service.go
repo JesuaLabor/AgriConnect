@@ -36,12 +36,16 @@ type AuditService struct {
 	repo     *repository.AuditRepository
 	userRepo *repository.UserRepository
 	tenants  *repository.TenantRepository // optional; set with SetTenantRepo
+	alerts   *AlertService                // optional; set with SetAlerts
 }
 
 // NewAuditService creates an AuditService.
 func NewAuditService(repo *repository.AuditRepository, userRepo *repository.UserRepository) *AuditService {
 	return &AuditService{repo: repo, userRepo: userRepo}
 }
+
+// SetAlerts lets the operator be told about entries that need a human (see AlertService). Optional.
+func (s *AuditService) SetAlerts(a *AlertService) { s.alerts = a }
 
 // SetTenantRepo lets tenant staff also see their tenant's entries written before tenants existed (no tenant ID).
 func (s *AuditService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
@@ -81,7 +85,9 @@ func (s *AuditService) Log(ctx context.Context, actor *models.User, e models.Aud
 	defer cancel()
 	if err := s.repo.Insert(wctx, &e); err != nil {
 		log.Printf("❌ AUDIT WRITE FAILED action=%s actor=%s target=%s: %v", e.Action, e.ActorID.Hex(), e.TargetID, err)
+		return
 	}
+	s.alerts.OnAudit(ctx, e)
 }
 
 // List returns one page of audit entries visible to the requester.
