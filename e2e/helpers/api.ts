@@ -55,7 +55,7 @@ export interface State {
 /** A municipality created by global setup: its official name and the PSGC codes of its place (and of one barangay in it). */
 export interface TenantInfo { id: string; name: string; municipality: string; code: string; barangayCode: string }
 
-export type Role = 'super' | 'adminA' | 'staffA' | 'viewerA' | 'farmerA' | 'adminB' | 'staffB';
+export type Role = 'super' | 'adminA' | 'staffA' | 'viewerA' | 'farmerA' | 'supplierA' | 'adminB' | 'staffB';
 
 /** The API key the fake AI provider (fake-ai.mjs) accepts. */
 export const FAKE_KEY = 'e2e-ai-key-1234567890';

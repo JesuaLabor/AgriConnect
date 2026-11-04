@@ -303,7 +303,7 @@ export const SupplyStoreScreen: React.FC = () => {
 
       {/* ── Success / Error Flash ──────────────────────────────── */}
       {orderMsg && (
-        <div style={{
+        <div role="status" style={{
           margin: '12px 16px 0',
           padding: '12px 14px',
           borderRadius: 10,
@@ -442,11 +442,11 @@ export const SupplyStoreScreen: React.FC = () => {
                 ₱{addingItem.price.toLocaleString()} / {addingItem.unit} · by <Link to={`/seller/${addingItem.supplierId}`}>{addingItem.supplierName}</Link>
               </div>
 
-              <label className="label">Quantity</label>
+              <div className="label">Quantity</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                <button onClick={() => setAddQty((q) => Math.max(1, q - 1))} style={{ padding: '8px 14px', border: '1.5px solid #e2e8f0', borderRadius: 8, background: '#f8fafc', fontWeight: 700, cursor: 'pointer' }}>−</button>
-                <span style={{ fontWeight: 800, fontSize: 16, minWidth: 32, textAlign: 'center' }}>{addQty}</span>
-                <button onClick={() => setAddQty((q) => Math.min(addingItem.stockQuantity, q + 1))} style={{ padding: '8px 14px', border: '1.5px solid #e2e8f0', borderRadius: 8, background: '#f8fafc', fontWeight: 700, cursor: 'pointer' }}>+</button>
+                <button type="button" aria-label="Decrease quantity" onClick={() => setAddQty((q) => Math.max(1, q - 1))} style={{ padding: '8px 14px', border: '1.5px solid #e2e8f0', borderRadius: 8, background: '#f8fafc', fontWeight: 700, cursor: 'pointer' }}>−</button>
+                <span role="status" aria-label="Quantity" style={{ fontWeight: 800, fontSize: 16, minWidth: 32, textAlign: 'center' }}>{addQty}</span>
+                <button type="button" aria-label="Increase quantity" onClick={() => setAddQty((q) => Math.min(addingItem.stockQuantity, q + 1))} style={{ padding: '8px 14px', border: '1.5px solid #e2e8f0', borderRadius: 8, background: '#f8fafc', fontWeight: 700, cursor: 'pointer' }}>+</button>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: 16, fontSize: 14 }}>
@@ -509,10 +509,12 @@ export const SupplyStoreScreen: React.FC = () => {
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                   Fulfillment
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div role="group" aria-label="Fulfillment" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   {(['delivery', 'pickup'] as const).map((m) => (
                     <button
                       key={m}
+                      type="button"
+                      aria-pressed={deliveryMethod === m}
                       onClick={() => setDeliveryMethod(m)}
                       style={{
                         padding: '10px 8px',
@@ -537,6 +539,7 @@ export const SupplyStoreScreen: React.FC = () => {
                     Delivery Address
                   </div>
                   <textarea
+                    aria-label="Delivery address"
                     className="input input-textarea"
                     rows={3}
                     value={deliveryAddress}
@@ -552,12 +555,16 @@ export const SupplyStoreScreen: React.FC = () => {
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                   Payment Method
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div role="radiogroup" aria-label="Payment method" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {visiblePaymentOptions.map((opt) => {
                     const isActive = paymentMethod === opt.id;
                     return (
                       <button
                         key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isActive}
+                        aria-disabled={opt.comingSoon || undefined}
                         onClick={() => !opt.comingSoon && setPaymentMethod(opt.id)}
                         style={{
                           display: 'flex',
@@ -604,7 +611,7 @@ export const SupplyStoreScreen: React.FC = () => {
 
               {/* Error */}
               {orderMsg && !orderMsg.ok && (
-                <div style={{ padding: '10px 12px', borderRadius: 8, backgroundColor: '#fee2e2', color: '#991b1b', fontSize: 13, marginBottom: 14, fontWeight: 600 }}>
+                <div role="alert" style={{ padding: '10px 12px', borderRadius: 8, backgroundColor: '#fee2e2', color: '#991b1b', fontSize: 13, marginBottom: 14, fontWeight: 600 }}>
                   {orderMsg.text}
                 </div>
               )}

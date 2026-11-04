@@ -11,7 +11,7 @@ test('phone marketplace screens have no serious accessibility findings', async (
   const made = await call('POST', '/produce/listings', { cropName: 'Axe Corn', category: 'Grains & Cereals', quantity: 50, unit: 'kg', pricePerUnit: 21, location: 'Poblacion' }, s.tokens.farmerA);
   const id = made.body?.id as string;
   const me = (await call('GET', '/users/me', undefined, s.tokens.farmerA)).body;
-  const paths = ['/messages', '/produce/orders', '/supply/orders', '/produce/cart', '/marketplace', `/market/${id}`, '/supply', `/seller/${me.id}`];
+  const paths = ['/supply/orders', '/messages', '/produce/orders', '/supply/orders', '/produce/cart', '/marketplace', `/market/${id}`, '/supply', `/seller/${me.id}`];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');

@@ -23,7 +23,7 @@ test('a buyer messages a farmer from a crop; the farmer sees it unread, reads it
 
   await signIn(context, s.tokens.farmerA);
   await page.goto('/dashboard');
-  await expect(page.getByRole('button', { name: /^Chat, \d+ unread$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Chat ?, ?\d+ unread$/ })).toBeVisible();
   await page.getByRole('button', { name: /^Chat/ }).click();
   await page.getByRole('link', { name: /Chat Buyer.*Is it still fresh/ }).click();
   await expect(page.getByRole('log').getByText('Is it still fresh?')).toBeVisible();
@@ -31,7 +31,7 @@ test('a buyer messages a farmer from a crop; the farmer sees it unread, reads it
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('log').getByText('Yes, harvested today.')).toBeVisible();
   await page.goto('/messages');
-  await expect(page.getByRole('button', { name: /^Chat, \d+ unread$/ })).toHaveCount(0); // reading cleared it
+  await expect(page.getByRole('button', { name: /^Chat ?, ?\d+ unread$/ })).toHaveCount(0); // reading cleared it
 });
 
 test('the platform admin is refused a chat about a listing', async () => {
@@ -40,4 +40,31 @@ test('the platform admin is refused a chat about a listing', async () => {
   const farmer = (await call('GET', '/users/me', undefined, s.tokens.farmerA)).body.id;
   const r = await call('POST', '/chat/conversations', { recipientId: farmer, context: { type: 'produce', referenceId: listing.body.id, title: 'x' } }, s.tokens.super);
   expect(r.status).toBeGreaterThanOrEqual(400);
+});
+
+test('a blocked person cannot start a chat, and a long thread loads earlier messages on request', async ({ page, context }) => {
+  const s = readState();
+  const farmer = (await call('GET', '/users/me', undefined, s.tokens.farmerA)).body.id as string;
+  const inv = await call('POST', '/tenant/invites', { email: `m13b.${Date.now()}@e2e.test`, firstName: 'Block', lastName: 'Buyer', role: 'buyer' }, s.tokens.adminB);
+  const buyer = (await call('POST', '/auth/accept-invite', { token: new URL(inv.body.inviteLink).searchParams.get('token'), password: PASSWORD, acceptPrivacy: true })).body.token as string;
+  const buyerId = (await call('GET', '/users/me', undefined, buyer)).body.id as string;
+
+  // 40 messages, so the newest page (30) leaves 10 earlier ones.
+  const conv = (await call('POST', '/chat/conversations', { recipientId: farmer }, buyer)).body.id as string;
+  for (let i = 1; i <= 40; i++) await call('POST', `/chat/conversations/${conv}/messages`, { content: `msg number ${i}` }, buyer);
+  await signIn(context, buyer);
+  await page.goto(`/messages/${conv}`);
+  await expect(page.getByRole('log').getByText('msg number 40')).toBeVisible();
+  await expect(page.getByRole('log').getByText(/msg number 1(?!\d)/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show earlier messages' }).click();
+  await expect(page.getByRole('log').getByText(/msg number 1(?!\d)/)).toBeVisible();
+
+  // The farmer blocks the buyer: a new chat from the buyer is refused and the message button says so.
+  expect((await call('POST', `/community/blocks/${buyerId}`, undefined, s.tokens.farmerA)).status).toBeLessThan(300);
+  const listing = await call('POST', '/produce/listings', { cropName: 'Blocked Corn', category: 'Grains & Cereals', quantity: 5, unit: 'kg', pricePerUnit: 5, location: 'Poblacion' }, s.tokens.farmerA);
+  await page.goto(`/market/${listing.body.id}`);
+  const open = page.getByRole('button', { name: 'Message the farmer' });
+  if (await open.count()) { await open.click(); await expect(page.getByRole('status').filter({ hasText: /./ }).first()).toBeVisible(); }
+  expect((await call('POST', '/chat/conversations', { recipientId: farmer, context: { type: 'produce', referenceId: listing.body.id, title: 'x' } }, buyer)).status).toBeGreaterThanOrEqual(400);
+  await call('DELETE', `/community/blocks/${buyerId}`, undefined, s.tokens.farmerA);
 });

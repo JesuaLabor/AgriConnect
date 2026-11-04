@@ -1,5 +1,6 @@
 import { expect, test } from '../../helpers/fixtures';
-import { storage } from '../../helpers/state';
+import { call } from '../../helpers/api';
+import { readState, storage } from '../../helpers/state';
 
 test.describe('farmer browsing the phone marketplace', () => {
   test.use({ storageState: storage('farmerA') });
@@ -20,10 +21,10 @@ test.describe('municipal admin browsing', () => {
   test.use({ storageState: storage('adminA') });
 
   test('sees no order form on a listing', async ({ page }) => {
+    const s = readState();
+    await call('POST', '/produce/listings', { cropName: 'Admin View Corn', category: 'Grains & Cereals', quantity: 5, unit: 'kg', pricePerUnit: 5, location: 'Poblacion' }, s.tokens.farmerA);
     await page.goto('/marketplace');
-    const open = page.getByRole('button', { name: /View Details/ }).first();
-    if (!(await open.count())) test.skip(true, 'no listings in this run');
-    await open.click();
+    await page.getByRole('button', { name: /View Details/ }).first().click();
     await expect(page.getByText(/Only registered/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Submit Order Request/ })).toHaveCount(0);
   });

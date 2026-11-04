@@ -70,6 +70,10 @@ export default async function globalSetup() {
   if (farmerInvite.status !== 201 && farmerInvite.status !== 200) throw new Error(`invite farmer: ${farmerInvite.status} ${JSON.stringify(farmerInvite.body)}`);
   tokens.farmerA = await acceptInvite(farmerInvite.body.inviteLink);
   emails.farmerA = email('farmerA');
+  const supplierInvite = await call('POST', '/tenant/invites', { email: email('supplierA'), firstName: 'Supplier', lastName: 'E2E', role: 'supplier' }, tokens.adminA);
+  if (supplierInvite.status !== 201 && supplierInvite.status !== 200) throw new Error(`invite supplier: ${supplierInvite.status} ${JSON.stringify(supplierInvite.body)}`);
+  tokens.supplierA = await acceptInvite(supplierInvite.body.inviteLink);
+  emails.supplierA = email('supplierA');
 
   // The apps keep no token in browser storage, so a role's storage file is empty: it only names the role. The browser gets its session
   // from the access token in the shared state (see helpers/fixtures.ts), which stubs the refresh call of the test browser.

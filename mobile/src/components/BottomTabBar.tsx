@@ -35,12 +35,11 @@ export const BottomTabBar: React.FC = () => {
             key={t.key}
             className={`tab-btn ${isActive ? 'active' : ''}`}
             aria-current={isActive ? 'page' : undefined}
-            aria-label={t.key === '/messages' && unread > 0 ? `Chat, ${unread} unread` : undefined}
             onClick={() => navigate(t.key)}
           >
             {isActive && <div className="tab-active-bar" />}
             <span className="tab-icon">{t.icon}{t.key === '/messages' && unread > 0 && <span aria-hidden="true" style={{ position: 'absolute', marginLeft: 8, background: '#b91c1c', color: '#fff', borderRadius: 9, fontSize: 10, padding: '0 5px' }}>{unread > 9 ? '9+' : unread}</span>}</span>
-            <span className="tab-label">{t.label}</span>
+            <span className="tab-label">{t.label}</span>{t.key === '/messages' && unread > 0 && <span className="sr-only">, {unread} unread</span>}
           </button>
         );
       })}

@@ -48,3 +48,31 @@ test('buyer reports a GCash payment with proof and the seller confirms it', asyn
   await expect(page.getByText('Marked as paid')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Payment received' })).toHaveCount(0);
 });
+
+test('a payment the seller did not receive can be sent again', async ({ page, context }) => {
+  const s = readState();
+  await call('PUT', '/users/me', { gcashNumber: GCASH, gcashName: 'Farmer E2E' }, s.tokens.farmerA);
+  const listing = await call('POST', '/produce/listings', { cropName: 'Resend Corn', category: 'Grains & Cereals', quantity: 30, unit: 'kg', pricePerUnit: 12, location: 'Poblacion' }, s.tokens.farmerA);
+  const inv = await call('POST', '/tenant/invites', { email: `m12b.${Date.now()}@e2e.test`, firstName: 'Re', lastName: 'Send', role: 'buyer' }, s.tokens.adminB);
+  const buyer = (await call('POST', '/auth/accept-invite', { token: new URL(inv.body.inviteLink).searchParams.get('token'), password: PASSWORD, acceptPrivacy: true })).body.token as string;
+  const id = (await call('POST', '/produce/transactions', { listingId: listing.body.id, quantity: 1, contactMessage: 'm12b', deliveryMethod: 'pickup', paymentMethod: 'gcash' }, buyer)).body.id as string;
+  expect((await call('PUT', `/produce/transactions/${id}/status`, { paymentRefNo: 'WRONG-1', paymentStatus: 'pending_verification' }, buyer)).status).toBeLessThan(300);
+
+  await signIn(context, s.tokens.farmerA);
+  await page.goto(`/orders/produce/${id}`);
+  await page.getByRole('button', { name: 'Payment not received' }).click();
+  await expect(page.getByText('Marked as not received')).toBeVisible();
+
+  await signIn(context, buyer);
+  await page.goto(`/orders/produce/${id}`);
+  await expect(page.getByText('did not receive it')).toBeVisible();
+  await page.getByLabel('Payment reference number').fill('RIGHT-2');
+  await page.getByRole('button', { name: 'I have paid' }).click();
+  await expect(page.getByText('Payment reported')).toBeVisible();
+
+  await signIn(context, s.tokens.farmerA);
+  await page.goto(`/orders/produce/${id}`);
+  await expect(page.getByText('RIGHT-2')).toBeVisible();
+  await page.getByRole('button', { name: 'Payment received' }).click();
+  await expect(page.getByText('Marked as paid')).toBeVisible();
+});
