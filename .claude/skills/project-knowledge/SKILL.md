@@ -16,7 +16,7 @@ Agri marketplace/community platform: produce listings, supply, prices, financial
 - `render.yaml` — Render deploy (Docker backend, Singapore; `MONGO_URI` set in dashboard).
 
 ## Run / build
-- Everything: `./run_mobile_web_backend_locally.sh` (frees ports 8080/5173/8081, checks MongoDB on 27017, starts API on 8080, optional cloudflared tunnel, writes `mobile/.env` `VITE_API_URL`).
+- Everything: `./run_project.sh` (frees ports 8080/5173/8081, checks MongoDB on 27017, starts API on 8080, optional cloudflared tunnel, writes `mobile/.env` `VITE_API_URL`).
 - Backend: `cd backend && go run ./cmd/api/main.go`; check with `go build ./... && go vet ./...`.
 - Web: `cd web && npm run dev | build | lint` (oxlint). Mobile: `cd mobile && npm run dev | build`.
 
@@ -54,6 +54,9 @@ Backend: `internal/{secret,netguard}`, `internal/ai/{types,provider,anthropic,op
 
 ## Beneficiary-list programs
 `ProgramType` (`application` | `beneficiary_list`) on `Program`; list metadata in `Program.ListFile` (file ID and uploader are `json:"-"`). Backend: `service/program_list.go` (`UploadList`, `OpenList`, `RemoveList`, `canViewList`, notifications), GridFS methods in `repository/program_repository.go`, routes `PUT/GET/DELETE /api/programs/{id}/list`. Web: `components/ProgramListViewer.tsx` (fetches the PDF as a Blob with the login token), staff UI in `ManageGovernmentProgramsPage.tsx`, farmer UI in `GovernmentProgramsPage.tsx`. Audit actions: `program.list_upload|list_replace|list_remove`.
+
+## Phone marketplace (`mobile/src`)
+Screens: `MarketplaceScreen` (`/marketplace`, `/market/:id`), `SupplyStoreScreen` (`/supply`, `/store/:id`), `SellerScreen`, `ProduceCartScreen`, `OrdersScreen` (crop and supply orders), `OrderDetailScreen`, `ConversationsScreen`, `ChatScreen`. Logic lives in `utils/access.ts` (`isPurchaser`), `utils/orders.ts` (one order shape, `actionsFor`), `utils/produceCart.ts`, `utils/usePolling.ts`, `db/apiCache.ts` (saved copies for offline), `api/chat.ts`; shared UI in `components/` (`Sheet`, `Gallery`, `StatusPill`, `CheckoutFields`, `OrderPayment`, `MessageButton`, `CacheNote`). Orders, payments, chat sends and edits are online only. Specs: `e2e/tests/mobile/m8` to `m14`. Rules and details: CLAUDE.md "Phone marketplace".
 
 ## Adding a backend feature
 Model → repository → service → handler → register route in `router/router.go` (apply auth/rbac middleware) → add the call to `web/src/api` and/or `mobile/src/api`.
