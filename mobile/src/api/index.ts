@@ -232,8 +232,14 @@ export const api = {
     const res = await apiClient.get('/api/produce/transactions');
     return res.data;
   },
-  updateProduceTransactionStatus: async (txId: string, status: string) => {
-    const res = await apiClient.put(`/api/produce/transactions/${txId}/status`, { status });
+  getProduceTransaction: async (id: string) => (await apiClient.get(`/api/produce/transactions/${encodeURIComponent(id)}`)).data,
+  quoteProduce: async (id: string, action: string) => (await apiClient.post(`/api/produce/transactions/${encodeURIComponent(id)}/quote-decision`, { action })).data,
+  getSupplyOrder: async (id: string): Promise<SupplyOrder> => (await apiClient.get(`/api/supply/orders/${encodeURIComponent(id)}`)).data,
+  updateSupplyOrderStatus: async (id: string, status: string, shippingFee?: number): Promise<SupplyOrder> =>
+    (await apiClient.put(`/api/supply/orders/${encodeURIComponent(id)}/status`, { status, shippingFee })).data,
+  quoteSupply: async (id: string, action: string): Promise<SupplyOrder> => (await apiClient.post(`/api/supply/orders/${encodeURIComponent(id)}/quote-decision`, { action })).data,
+  updateProduceTransactionStatus: async (txId: string, status: string, shippingFee?: number) => {
+    const res = await apiClient.put(`/api/produce/transactions/${txId}/status`, { status, shippingFee });
     return res.data;
   },
   listSupply: async (category?: string, q?: string, supplierId?: string) => {

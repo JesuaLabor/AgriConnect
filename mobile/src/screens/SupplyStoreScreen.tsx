@@ -267,6 +267,7 @@ export const SupplyStoreScreen: React.FC = () => {
         <div className="top-bar-title">Agri-Supply Store</div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button className="btn-action" onClick={() => navigate('/supply/orders')}><Icon name="package" /> Orders</button>
           {user?.role === 'supplier' && (
             <button className="btn-action" onClick={() => setShowAddModal(true)}>+ Product</button>
           )}
