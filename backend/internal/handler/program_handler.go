@@ -11,6 +11,7 @@ import (
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
+	"github.com/agriconnect/backend/internal/scan"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/go-chi/chi/v5"
 )
@@ -169,6 +170,10 @@ func (h *ProgramHandler) writeListError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("file is too large (max %d MB)", h.progService.ListLimitBytes()>>20))
 	case errors.Is(err, service.ErrListTooLarge):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+	case errors.Is(err, scan.ErrInfected):
+		writeError(w, http.StatusUnprocessableEntity, scan.ErrInfected.Error())
+	case errors.Is(err, scan.ErrUnavailable):
+		writeError(w, http.StatusServiceUnavailable, scan.ErrUnavailable.Error())
 	case errors.Is(err, repository.ErrProgramNotFound), errors.Is(err, service.ErrNoList):
 		writeError(w, http.StatusNotFound, err.Error())
 	default:

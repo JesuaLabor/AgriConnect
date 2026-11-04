@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/scan"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -370,5 +372,38 @@ func TestPlatformTownListIsForThatTownsFarmersOnly(t *testing.T) {
 	}
 	if _, err := e.read(e.staffB, p); err == nil {
 		t.Error("another town's staff read a town-level list")
+	}
+}
+
+type listScanner struct {
+	err   error
+	calls int
+}
+
+func (l *listScanner) Scan(context.Context, []byte) error { l.calls++; return l.err }
+
+// A beneficiary list the scanner refuses, or cannot check, is never stored; with a clean verdict it is kept as before.
+func TestListUploadGoesThroughTheMalwareScanner(t *testing.T) {
+	e := newAuditEnv(t)
+	p := e.listProgram(e.staffA, "")
+
+	for name, want := range map[string]error{"infected": scan.ErrInfected, "scanner down": scan.ErrUnavailable} {
+		sc := &listScanner{err: want}
+		e.prog.SetScanner(sc)
+		if _, err := e.upload(e.staffA, p, "bad.pdf", pdfBytes(300)); !errors.Is(err, want) || sc.calls != 1 {
+			t.Errorf("%s: err %v scans %d", name, err, sc.calls)
+		}
+		if e.gridFiles() != 0 {
+			t.Errorf("%s: %d files stored", name, e.gridFiles())
+		}
+		if after, _ := e.prog.GetProgramByID(e.ctx, p.ID.Hex()); after.ListFile != nil {
+			t.Errorf("%s: the program was changed", name)
+		}
+	}
+
+	clean := &listScanner{}
+	e.prog.SetScanner(clean)
+	if got, err := e.upload(e.staffA, p, "ok.pdf", pdfBytes(300)); err != nil || got.ListFile == nil || clean.calls != 1 {
+		t.Fatalf("clean list: %v scans %d", err, clean.calls)
 	}
 }

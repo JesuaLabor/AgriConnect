@@ -9,6 +9,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
+	"github.com/agriconnect/backend/internal/scan"
 	"github.com/agriconnect/backend/internal/secret"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -23,6 +24,7 @@ type ProgramService struct {
 	uploadURLs
 
 	maxListBytes int64 // beneficiary-list PDF limit; 0 means the default (see SetListLimitMB)
+	scanner      scan.Scanner
 }
 
 func NewProgramService(progRepo *repository.ProgramRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository, audit *AuditService) *ProgramService {

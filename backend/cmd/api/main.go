@@ -22,6 +22,7 @@ import (
 	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/router"
+	"github.com/agriconnect/backend/internal/scan"
 	"github.com/agriconnect/backend/internal/secret"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/agriconnect/backend/internal/storage"
@@ -271,7 +272,18 @@ func main() {
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)
 	notifHandler := handler.NewNotificationHandler(notifService)
+	var scanner scan.Scanner // videos and beneficiary lists are checked for malware when a ClamAV address is set
+	switch cfg.VirusScanAddr {
+	case "":
+		log.Printf("⚠️ VIRUS_SCAN_ADDR is not set: uploaded videos and beneficiary lists are not scanned for malware")
+	case "off":
+		log.Printf("⚠️ malware scanning is switched off (VIRUS_SCAN_ADDR=off)")
+	default:
+		scanner = scan.NewClam(cfg.VirusScanAddr, time.Duration(cfg.VirusScanTimeoutSec)*time.Second)
+	}
+	programService.SetScanner(scanner)
 	uploadHandler := handler.NewUploadHandler(storageSvc)
+	uploadHandler.SetScanner(scanner)
 	uploadHandler.SetPrivate(handler.NewPrivateFileHandler(privateFiles)) // payment proofs and QR codes
 	chatHandler := handler.NewChatHandler(chatService)
 	auditHandler := handler.NewAuditHandler(auditService)

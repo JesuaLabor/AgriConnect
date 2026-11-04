@@ -38,12 +38,22 @@ Set these environment variables. **With `APP_ENV=production` the API refuses to 
 | `PLATFORM_ALLOWED_CIDRS` | optional, section 1, step 7 |
 | `ALERT_EMAIL_TO` | **set this**: the address(es) that get security alerts (section 8). Production warns at start when it is empty |
 | `SENTRY_DSN` | optional; crash reports without request data or people (section 8) |
+| `VIRUS_SCAN_ADDR` | `host:port` of the ClamAV daemon (section 2a), or `off` to run without scanning on purpose. **Production refuses to start when it is empty** |
+| `VIRUS_SCAN_TIMEOUT_SEC` | optional, 30 by default (one file) |
 | `STRICT_JSON` | leave `false` for the first release, set `true` one release later |
 | `BILLING_PRICES_CONFIRMED` | `true` only after you replaced the placeholder plan prices |
 
 The container image (`backend/Dockerfile`) is distroless, runs as a non-root user, has no shell, and is pinned by digest. The API closes slow connections (header 10 s, read and write 2 minutes; the AI chat stream extends its own limit).
 
 Egress: the API must reach MongoDB Atlas, Brevo, `api.pwnedpasswords.com` (breached-password check, 3 s timeout, fails open), Cloudinary or R2, and the AI providers municipalities connect.
+
+## 2a. Malware scanning (ClamAV)
+Pictures are decoded and written again, so nothing hidden in them survives. **Videos** (community posts) and **beneficiary-list PDFs** are kept as they come, so they are checked by a ClamAV daemon before they are stored.
+1. Run ClamAV as its own small service on a private network next to the API (the official image `clamav/clamav` runs `clamd` on port 3310; it needs about 1 GB of memory and downloads its signatures when it starts). Do not expose port 3310 to the internet: anyone who can reach it can use it.
+2. In clamd's configuration set `StreamMaxLength 64M` (the default 25M would refuse a long video) and keep the signatures updating (`freshclam`, the image does it).
+3. Set `VIRUS_SCAN_ADDR=<private host name>:3310` on the API. A video or PDF with malware answers 422; if the daemon is down or too slow the upload answers 503 (nothing is kept unchecked). Pictures are never sent to it.
+4. Checking it works: upload the harmless EICAR test string (https://www.eicar.org/download-anti-malware-testfile/) inside a file named `.mp4` that starts with a video header (or as a PDF on a beneficiary-list program); expect 422. Then stop the ClamAV service and upload a video: expect 503.
+5. Running without a scanner is a decision, not a default: set `VIRUS_SCAN_ADDR=off` and write the reason in this file. Locally (`APP_ENV` not production) an empty value just logs a warning.
 
 ## 3. MongoDB (Atlas)
 1. A dedicated cluster (not shared with anything else), MongoDB 7, **TLS required** (Atlas does this).

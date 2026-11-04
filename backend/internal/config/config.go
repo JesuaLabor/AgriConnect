@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config holds all configuration for the application.
@@ -36,6 +37,11 @@ type Config struct {
 
 	// ProgramListMaxMB caps the beneficiary-list PDF a staff member may upload (1-100).
 	ProgramListMaxMB int
+
+	// VirusScanAddr is the host:port of a ClamAV daemon that checks videos and beneficiary-list PDFs. Empty = not scanned (development);
+	// "off" = scanning switched off on purpose (production accepts that only when written down). VirusScanTimeoutSec is per file.
+	VirusScanAddr       string
+	VirusScanTimeoutSec int
 
 	// AuditRetentionDays > 0 expires audit entries after that many days; 0 keeps them forever.
 	AuditRetentionDays int
@@ -117,6 +123,8 @@ func Load() *Config {
 		CORSOrigins:               getEnv("CORS_ORIGINS", ""),
 		AuditRetentionDays:        getEnvInt("AUDIT_RETENTION_DAYS", 0),
 		ProgramListMaxMB:          getEnvInt("PROGRAM_LIST_MAX_MB", 10),
+		VirusScanAddr:             strings.TrimSpace(getEnv("VIRUS_SCAN_ADDR", "")),
+		VirusScanTimeoutSec:       getEnvInt("VIRUS_SCAN_TIMEOUT_SEC", 30),
 		BillingPricesConfirmed:    getEnv("BILLING_PRICES_CONFIRMED", "") == "true",
 		BillingVATPercent:         getEnvFloat("BILLING_VAT_PERCENT", 0),
 		SellerName:                getEnv("SELLER_NAME", "AgriConnect"),

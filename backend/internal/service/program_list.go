@@ -15,6 +15,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
+	"github.com/agriconnect/backend/internal/scan"
 	"github.com/agriconnect/backend/internal/secret"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -33,6 +34,9 @@ var (
 
 	unsafeNameChars = regexp.MustCompile(`[^\p{L}\p{N} ._()\-]+`)
 )
+
+// SetScanner makes uploaded beneficiary lists go through a malware scanner; without one they are not scanned.
+func (s *ProgramService) SetScanner(sc scan.Scanner) { s.scanner = sc }
 
 // SetListLimitMB sets the maximum beneficiary-list PDF size in megabytes (values below 1 are ignored).
 func (s *ProgramService) SetListLimitMB(mb int) {
@@ -193,6 +197,14 @@ func (s *ProgramService) UploadList(ctx context.Context, actorID, progID, filena
 	size := int64(len(plain))
 	if size > limit {
 		return nil, tooLarge
+	}
+	if s.scanner != nil { // a list that cannot be checked is not kept
+		if err := s.scanner.Scan(ctx, plain); err != nil {
+			if errors.Is(err, scan.ErrInfected) {
+				log.Printf("⚠️ beneficiary list refused by the malware scanner (program %s)", prog.ID.Hex())
+			}
+			return nil, err
+		}
 	}
 	fileID := bson.NewObjectID()
 	if err := s.storeList(ctx, prog.TenantID, fileID, cleanListName(filename), plain); err != nil {

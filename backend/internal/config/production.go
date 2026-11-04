@@ -83,6 +83,9 @@ func (c *Config) Problems() []string {
 			add("CORS_ORIGINS entry %q must be https (the Android app's own origin https://localhost is allowed)", o)
 		}
 	}
+	if c.VirusScanAddr == "" {
+		add("VIRUS_SCAN_ADDR is required: the host:port of a ClamAV daemon that checks videos and beneficiary lists, or \"off\" to run without scanning on purpose")
+	}
 	if c.AIAllowPrivateURLs {
 		add("AI_ALLOW_PRIVATE_URLS lets the assistant call addresses on the server's own network; it exists for tests only")
 	}

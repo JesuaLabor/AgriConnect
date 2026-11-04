@@ -10,7 +10,7 @@ func good() *Config {
 		Production: true, JWTSecret: strings.Repeat("a1b2", 10), AIKeyEncryptionKey: "mV3pXq8uF2dZ0wHn6bTj1sYc4eLr9oKa5gUi7xNfQhE=",
 		CORSOrigins: "https://app.agri.ph,https://m.agri.ph,https://localhost", TrustedProxies: "103.21.244.0/22",
 		MongoURI: "mongodb+srv://agri:Zk3pQ9@cluster0.abcde.mongodb.net/?retryWrites=true", AppBaseURL: "https://app.agri.ph", MemberAppURL: "https://m.agri.ph",
-		AccessTokenMinutes: 10, BcryptCost: 12, JobsSecret: strings.Repeat("9f", 20),
+		AccessTokenMinutes: 10, BcryptCost: 12, JobsSecret: strings.Repeat("9f", 20), VirusScanAddr: "clamav.internal:3310",
 	}
 }
 
@@ -22,25 +22,26 @@ func TestAGoodProductionConfigHasNoProblems(t *testing.T) {
 
 func TestProductionRefusesEveryBadSetting(t *testing.T) {
 	for name, mutate := range map[string]func(*Config){
-		"short JWT secret":       func(c *Config) { c.JWTSecret = "short" },
-		"example JWT secret":     func(c *Config) { c.JWTSecret = "replace-with-openssl-rand-hex-32-output" },
-		"no master key":          func(c *Config) { c.AIKeyEncryptionKey = "" },
-		"example master key":     func(c *Config) { c.AIKeyEncryptionKey = "your-key-here-base64" },
-		"short jobs secret":      func(c *Config) { c.JobsSecret = "abc" },
-		"no CORS list":           func(c *Config) { c.CORSOrigins = "" },
-		"http CORS origin":       func(c *Config) { c.CORSOrigins = "http://app.agri.ph" },
-		"wildcard CORS":          func(c *Config) { c.CORSOrigins = "*" },
-		"plain-http localhost":   func(c *Config) { c.CORSOrigins = "https://app.agri.ph,http://localhost:5173" },
-		"no trusted proxies":     func(c *Config) { c.TrustedProxies = "" },
-		"local database":         func(c *Config) { c.MongoURI = "mongodb://localhost:27017" },
-		"database without login": func(c *Config) { c.MongoURI = "mongodb://db.example.net:27017" },
-		"http app address":       func(c *Config) { c.AppBaseURL = "http://app.agri.ph" },
-		"local app address":      func(c *Config) { c.AppBaseURL = "https://localhost:5173" },
-		"http member address":    func(c *Config) { c.MemberAppURL = "http://m.agri.ph" },
-		"private AI addresses":   func(c *Config) { c.AIAllowPrivateURLs = true },
-		"long access tokens":     func(c *Config) { c.AccessTokenMinutes = 120 },
-		"weak bcrypt":            func(c *Config) { c.BcryptCost = 8 },
-		"example admin password": func(c *Config) { c.SeedAdminPassword = "Password-Example-123" },
+		"short JWT secret":        func(c *Config) { c.JWTSecret = "short" },
+		"example JWT secret":      func(c *Config) { c.JWTSecret = "replace-with-openssl-rand-hex-32-output" },
+		"no master key":           func(c *Config) { c.AIKeyEncryptionKey = "" },
+		"example master key":      func(c *Config) { c.AIKeyEncryptionKey = "your-key-here-base64" },
+		"short jobs secret":       func(c *Config) { c.JobsSecret = "abc" },
+		"no CORS list":            func(c *Config) { c.CORSOrigins = "" },
+		"http CORS origin":        func(c *Config) { c.CORSOrigins = "http://app.agri.ph" },
+		"wildcard CORS":           func(c *Config) { c.CORSOrigins = "*" },
+		"plain-http localhost":    func(c *Config) { c.CORSOrigins = "https://app.agri.ph,http://localhost:5173" },
+		"no trusted proxies":      func(c *Config) { c.TrustedProxies = "" },
+		"local database":          func(c *Config) { c.MongoURI = "mongodb://localhost:27017" },
+		"database without login":  func(c *Config) { c.MongoURI = "mongodb://db.example.net:27017" },
+		"http app address":        func(c *Config) { c.AppBaseURL = "http://app.agri.ph" },
+		"local app address":       func(c *Config) { c.AppBaseURL = "https://localhost:5173" },
+		"http member address":     func(c *Config) { c.MemberAppURL = "http://m.agri.ph" },
+		"private AI addresses":    func(c *Config) { c.AIAllowPrivateURLs = true },
+		"long access tokens":      func(c *Config) { c.AccessTokenMinutes = 120 },
+		"weak bcrypt":             func(c *Config) { c.BcryptCost = 8 },
+		"no virus scanner choice": func(c *Config) { c.VirusScanAddr = "" },
+		"example admin password":  func(c *Config) { c.SeedAdminPassword = "Password-Example-123" },
 	} {
 		c := good()
 		mutate(c)
@@ -58,5 +59,14 @@ func TestOutsideProductionOnlyTheSecretLengthIsChecked(t *testing.T) {
 	c.JWTSecret = strings.Repeat("x", 40)
 	if len(c.Problems()) != 0 {
 		t.Errorf("a dev config with a long secret was refused: %v", c.Problems())
+	}
+}
+
+// Saying "off" is a choice the operator makes on purpose; it is the only way to run production without a scanner.
+func TestProductionAcceptsAnExplicitScannerOff(t *testing.T) {
+	c := good()
+	c.VirusScanAddr = "off"
+	if p := c.Problems(); len(p) != 0 {
+		t.Fatalf("problems: %v", p)
 	}
 }

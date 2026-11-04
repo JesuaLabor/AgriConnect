@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/media"
 	"github.com/agriconnect/backend/internal/middleware"
+	"github.com/agriconnect/backend/internal/scan"
 	"github.com/agriconnect/backend/internal/storage"
 )
 
@@ -18,7 +20,12 @@ import (
 type UploadHandler struct {
 	storage storage.StorageService
 	private *PrivateFileHandler
+	scanner scan.Scanner
 }
+
+// SetScanner makes uploads of videos go through a malware scanner (pictures are decoded and written again, which already removes anything
+// hidden in them). Without one nothing is scanned.
+func (h *UploadHandler) SetScanner(s scan.Scanner) { h.scanner = s }
 
 // SetPrivate adds the private-picture routes (payment proofs and QR codes) to this handler.
 func (h *UploadHandler) SetPrivate(p *PrivateFileHandler) { h.private = p }
@@ -134,6 +141,26 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body, ext, contentType = bytes.NewReader(clean.Data), clean.Ext, clean.ContentType
+	}
+
+	// A video is checked for malware before it is kept. The scanner needs the whole file, so it is read once (60 MB at most); if the
+	// scanner cannot answer, the upload is refused rather than kept unchecked.
+	if fileType == "video" && h.scanner != nil {
+		data, err := io.ReadAll(body)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "the file could not be read")
+			return
+		}
+		if err := h.scanner.Scan(r.Context(), data); err != nil {
+			switch {
+			case errors.Is(err, scan.ErrInfected):
+				writeError(w, http.StatusUnprocessableEntity, scan.ErrInfected.Error())
+			default:
+				writeError(w, http.StatusServiceUnavailable, scan.ErrUnavailable.Error())
+			}
+			return
+		}
+		body = bytes.NewReader(data)
 	}
 
 	// A random name: not guessable from the user or the time, and nothing the client sent is in it.

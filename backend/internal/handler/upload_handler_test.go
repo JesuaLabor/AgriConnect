@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/middleware"
+	"github.com/agriconnect/backend/internal/scan"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -42,6 +44,11 @@ func upload(t *testing.T, name string, body []byte) (int, bool) {
 
 func uploadTo(t *testing.T, name string, body []byte) (int, *fakeStorage) {
 	t.Helper()
+	return uploadScanned(t, nil, name, body)
+}
+
+func uploadScanned(t *testing.T, sc scan.Scanner, name string, body []byte) (int, *fakeStorage) {
+	t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	part, _ := mw.CreateFormFile("file", name)
@@ -56,7 +63,11 @@ func uploadTo(t *testing.T, name string, body []byte) (int, *fakeStorage) {
 
 	fs := &fakeStorage{}
 	rec := httptest.NewRecorder()
-	middleware.JWTAuth("s")(http.HandlerFunc(NewUploadHandler(fs).UploadImage)).ServeHTTP(rec, req)
+	uh := NewUploadHandler(fs)
+	if sc != nil {
+		uh.SetScanner(sc)
+	}
+	middleware.JWTAuth("s")(http.HandlerFunc(uh.UploadImage)).ServeHTTP(rec, req)
 	return rec.Code, fs
 }
 
@@ -108,5 +119,55 @@ func TestUploadStoresACleanPictureUnderARandomName(t *testing.T) {
 	_ = gif.Encode(&gb, image.NewPaletted(image.Rect(0, 0, 2, 2), []color.Color{color.Black, color.White}), nil)
 	if code, ok := upload(t, "pic.png", gb.Bytes()); code != 400 || ok {
 		t.Errorf("a gif named png: %d %v", code, ok)
+	}
+}
+
+type verdictScanner struct {
+	err   error
+	calls int
+	got   []byte
+}
+
+func (v *verdictScanner) Scan(_ context.Context, data []byte) error {
+	v.calls++
+	v.got = data
+	return v.err
+}
+
+// A small MP4-looking file: the sniffer needs "ftyp" at byte 4.
+var tinyMP4 = append([]byte("\x00\x00\x00\x18ftypmp42"), make([]byte, 64)...)
+
+func TestVideoGoesThroughTheScannerBeforeItIsKept(t *testing.T) {
+	clean := &verdictScanner{}
+	code, fs := uploadScanned(t, clean, "clip.mp4", tinyMP4)
+	if code != 200 || !fs.uploaded || clean.calls != 1 || !bytes.Equal(fs.data, tinyMP4) || !bytes.Equal(clean.got, tinyMP4) {
+		t.Fatalf("clean video: code %d uploaded %v scans %d", code, fs.uploaded, clean.calls)
+	}
+	for name, tc := range map[string]struct {
+		err  error
+		want int
+	}{
+		"infected":          {scan.ErrInfected, 422},
+		"scanner down":      {scan.ErrUnavailable, 503},
+		"any scanner error": {errors.New("boom"), 503},
+	} {
+		sc := &verdictScanner{err: tc.err}
+		code, fs := uploadScanned(t, sc, "clip.mp4", tinyMP4)
+		if code != tc.want || fs.uploaded {
+			t.Errorf("%s: code %d uploaded %v, want %d and nothing stored", name, code, fs.uploaded, tc.want)
+		}
+	}
+}
+
+// Pictures are decoded and written again, so they are not sent to the scanner; with no scanner, a video is stored as before.
+func TestPicturesSkipTheScannerAndVideosWorkWithoutOne(t *testing.T) {
+	var pngBuf bytes.Buffer
+	_ = png.Encode(&pngBuf, image.NewRGBA(image.Rect(0, 0, 4, 4)))
+	sc := &verdictScanner{err: scan.ErrInfected}
+	if code, fs := uploadScanned(t, sc, "a.png", pngBuf.Bytes()); code != 200 || !fs.uploaded || sc.calls != 0 {
+		t.Fatalf("picture: code %d uploaded %v scans %d", code, fs.uploaded, sc.calls)
+	}
+	if code, fs := uploadScanned(t, nil, "clip.mp4", tinyMP4); code != 200 || !fs.uploaded {
+		t.Fatalf("video without scanner: code %d", code)
 	}
 }

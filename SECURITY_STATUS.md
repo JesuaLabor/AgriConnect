@@ -97,7 +97,7 @@ No SQL/NoSQL injection, cross-site scripting, path traversal, command injection,
 - **Build-time npm advisories** (finding 12): the Capacitor CLI's `tar` (critical, but only unpacks the CLI's own templates; forcing `tar` 7 breaks `cap sync`, which I tested and reverted) and the Vite 5/Workbox chain in the phone project. Nothing from them ships. Fix: Capacitor 7 and Vite 8 on the phone app, a separate piece of work.
 - **CSP of the apps is report-only** until real use shows what it would block (inline styles remain).
 - **Android release build never run here** (no Android SDK); `minifyEnabled` is off.
-- **ASVS rows marked Fail (2):** V3.3.3 (the refresh cookie has no `__Host-` name prefix, which its `/api/auth` path scope rules out; a `__Secure-` prefix would be possible) and V5.4.3 (videos and PDFs are not virus-scanned; pictures are re-encoded). Neither was fixed in P9.
+- **ASVS row marked Fail (1):** V3.3.3 (the refresh cookie has no `__Host-` name prefix; its `/api/auth` path scope rules that out). Decided after P9 not to change it (see the row). V5.4.3 (virus scanning) was a Fail in P9 and is Partial since the ClamAV integration (tested against a fake daemon only).
 - **Private picture links work for 30 minutes** for whoever holds them (like any signed link). A person who photographs a screen showing a QR code shows the QR code; that is the point of a QR code.
 
 
@@ -123,8 +123,8 @@ Source of the requirement list: the official `OWASP/ASVS` repository, `5.0/docs_
 | Status | Count |
 |---|---|
 | Pass | 133 |
-| Partial | 37 |
-| Fail | 2 |
+| Partial | 38 |
+| Fail | 1 |
 | N/A | 61 |
 | Not verified | 20 |
 | **Total (Level 1 and 2)** | **253** |
@@ -135,7 +135,7 @@ Source of the requirement list: the official `OWASP/ASVS` repository, `5.0/docs_
 | V2 Validation and Business Logic | 5 | 6 | 0 | 0 | 0 |
 | V3 Web Frontend Security | 10 | 6 | 1 | 1 | 1 |
 | V4 API and Web Service | 2 | 0 | 0 | 6 | 2 |
-| V5 File Handling | 5 | 2 | 1 | 1 | 0 |
+| V5 File Handling | 5 | 3 | 0 | 1 | 0 |
 | V6 Authentication | 26 | 3 | 0 | 4 | 2 |
 | V7 Session Management | 11 | 4 | 0 | 2 | 1 |
 | V8 Authorization | 6 | 1 | 0 | 0 | 0 |
@@ -206,7 +206,7 @@ Source of the requirement list: the official `OWASP/ASVS` repository, `5.0/docs_
 | V3.2.2 | 1 | Verify that content intended to be displayed as text, rather than rendered as HTML, is handled using safe rend… | Pass | scripts/check-no-danger.mjs; grep checks (greps.txt) | Text is rendered by React as text; the guard script and a grep find no raw HTML sinks. |
 | V3.3.1 | 1 | Verify that cookies have the 'Secure' attribute set, and if the '\__Host-' prefix is not used for the cookie n… | Partial | Go: `TestRefreshCookieIsAlwaysHttpOnlyAndSecureInProduction` | The refresh cookie is Secure (always in production) but has no __Secure- or __Host- name prefix. |
 | V3.3.2 | 2 | Verify that each cookie's 'SameSite' attribute value is set according to the purpose of the cookie, to limit e… | Pass | Go: `TestRefreshCookieIsAlwaysHttpOnlyAndSecureInProduction` | SameSite=Lax for the refresh cookie, which is only sent to /api/auth. |
-| V3.3.3 | 2 | Verify that cookies have the '__Host-' prefix for the cookie name unless they are explicitly designed to be sh… | Fail | - | No __Host- prefix: the cookie is scoped to the path /api/auth, which __Host- forbids. A __Secure- prefix would be possible and is not done. |
+| V3.3.3 | 2 | Verify that cookies have the '__Host-' prefix for the cookie name unless they are explicitly designed to be sh… | Fail | - | No __Host- prefix: the cookie is scoped to the path /api/auth, which __Host- forbids. Decision (after P9): not changed. A `__Secure-` or `__Host-` name makes browsers refuse the cookie over plain http, which the local and test setups use, and the narrow path is the stronger control. Accepted, not fixed. |
 | V3.3.4 | 2 | Verify that if the value of a cookie is not meant to be accessible to client-side scripts (such as a session t… | Pass | Go: `TestRefreshCookieIsAlwaysHttpOnlyAndSecureInProduction` | HttpOnly; the access token lives in memory only. |
 | V3.4.1 | 1 | Verify that a Strict-Transport-Security header field is included on all responses to enforce an HTTP Strict Tr… | Partial | Go: `TestSecurityAndExposedHeaders`; OWASP ZAP 2.17.0 | The API sends Strict-Transport-Security on every response; the static apps get it from web/public/_headers and mobile/public/_headers on the host, which the local test server does not apply. |
 | V3.4.2 | 1 | Verify that the Cross-Origin Resource Sharing (CORS) Access-Control-Allow-Origin header field is a fixed value… | Pass | Go: `TestCORS`, `TestCredentialsOnlyForListedOrigins` | Allow-list of origins; credentials only for listed ones; production refuses an empty list or a wildcard (TestProductionRefusesEveryBadSetting). |
@@ -249,7 +249,7 @@ Source of the requirement list: the official `OWASP/ASVS` repository, `5.0/docs_
 | V5.3.2 | 1 | Verify that when the application creates file paths for file operations, instead of user-submitted filenames, … | Pass | Go: `TestUploadStoresACleanPictureUnderARandomName`, `TestLocalStorageOnlyWritesPlainFileNamesAndNeverOverwrites` | Stored names are 128 random bits; plain file names only. |
 | V5.4.1 | 2 | Verify that the application validates or ignores user-submitted filenames, including in a JSON, JSONP, or URL … | Pass | Go: `TestUploadStoresACleanPictureUnderARandomName`, `TestLocalStorageOnlyWritesPlainFileNamesAndNeverOverwrites` | The user's file name is ignored for storage. |
 | V5.4.2 | 2 | Verify that file names served (e.g., in HTTP response header fields or email attachments) are encoded or sanit… | Partial | Go: `TestListUploadReplaceRemove` | The beneficiary PDF's name is cleaned and sent through mime.FormatMediaType; other file names are not user-chosen. |
-| V5.4.3 | 2 | Verify that files obtained from untrusted sources are scanned by antivirus scanners to prevent serving of know… | Fail | - | Videos and PDFs are not virus-scanned. Pictures are re-encoded, which removes anything but the picture. |
+| V5.4.3 | 2 | Verify that files obtained from untrusted sources are scanned by antivirus scanners to prevent serving of know… | Partial | Go: `TestVideoGoesThroughTheScannerBeforeItIsKept`, `TestListUploadGoesThroughTheMalwareScanner`, `TestProductionRefusesEveryBadSetting`; scan package tests against a fake clamd (`internal/scan`) | Videos and beneficiary-list PDFs go through a ClamAV daemon (`VIRUS_SCAN_ADDR`), fail closed, and production refuses to start without a choice. Partial because it has only been run against a fake daemon here, never a real ClamAV, and a deployment may choose `off`. Pictures are re-encoded. |
 
 ### V6 Authentication
 
