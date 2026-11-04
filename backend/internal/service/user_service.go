@@ -23,6 +23,7 @@ type UserService struct {
 	audit   *AuditService
 	policy  PasswordPolicy
 	uploadURLs
+	private  *PrivateFileService // payment pictures; nil only in tests that do not use them
 	sessions interface {
 		SessionRevoker
 		StartSession(ctx context.Context, userID string) (*models.AuthResponse, error)
@@ -178,10 +179,18 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID string, req mode
 	if req.GCashName != nil {
 		update["gcash_name"] = *req.GCashName
 	}
-	for _, u := range []*string{req.GCashQrURL, req.MayaQrURL, req.BankQrURL} {
-		if err := s.checkPtr(u); err != nil {
+	for _, q := range []struct {
+		in       *string
+		existing string
+	}{{req.GCashQrURL, existingUser.GCashQrURL}, {req.MayaQrURL, existingUser.MayaQrURL}, {req.BankQrURL, existingUser.BankQrURL}} {
+		if q.in == nil {
+			continue
+		}
+		u, err := privatePicture(ctx, s.private, s.uploadURLs, userID, KindPaymentQR, *q.in, q.existing)
+		if err != nil {
 			return nil, err
 		}
+		*q.in = u
 	}
 	if req.GCashQrURL != nil {
 		update["gcash_qr_url"] = *req.GCashQrURL
@@ -365,3 +374,6 @@ func (s *UserService) ListSupportContacts(ctx context.Context, currentUserID str
 	}
 	return s.repo.FindUsers(ctx, filter)
 }
+
+// SetPrivateFiles makes payment pictures private (see PrivateFileService).
+func (s *UserService) SetPrivateFiles(p *PrivateFileService) { s.private = p }

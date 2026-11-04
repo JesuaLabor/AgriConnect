@@ -154,9 +154,19 @@ func TestRequestIDIsEchoedAndNeverTakenFromAHostileHeader(t *testing.T) {
 func TestSecurityAndExposedHeaders(t *testing.T) {
 	rec := httptest.NewRecorder()
 	SecurityHeaders(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
-	for _, h := range []string{"Strict-Transport-Security", "Permissions-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy"} {
+	for _, h := range []string{"Strict-Transport-Security", "Permissions-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Content-Security-Policy"} {
 		if rec.Header().Get(h) == "" {
 			t.Errorf("%s is missing", h)
+		}
+	}
+	if c := rec.Header().Get("Content-Security-Policy"); !strings.Contains(c, "default-src 'none'") || !strings.Contains(c, "frame-ancestors 'none'") {
+		t.Errorf("CSP %q", c)
+	}
+	for path, want := range map[string]string{"/api/users/me": "no-store", "/uploads/x.png": ""} {
+		r := httptest.NewRecorder()
+		SecurityHeaders(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(r, httptest.NewRequest("GET", path, nil))
+		if got := r.Header().Get("Cache-Control"); got != want {
+			t.Errorf("Cache-Control on %s = %q, want %q", path, got, want)
 		}
 	}
 	req := httptest.NewRequest("GET", "/", nil)

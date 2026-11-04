@@ -56,6 +56,7 @@ test('a picture address must be one of our own uploads', async () => {
     const res = await call('PUT', '/users/me', { gcashQrUrl: url }, s.tokens.farmerA);
     expect(res.status, url).toBe(400);
   }
-  expect((await call('PUT', '/users/me', { gcashQrUrl: '/uploads/qr-ok.png' }, s.tokens.farmerA)).status).toBe(200);
+  // a public upload address is no longer accepted for a payment QR code: it must be a private picture of the person's own (see 17-payment-details)
+  expect((await call('PUT', '/users/me', { gcashQrUrl: '/uploads/qr-ok.png' }, s.tokens.farmerA)).status).toBe(400);
   await call('PUT', '/users/me', { gcashQrUrl: '' }, s.tokens.farmerA);
 });

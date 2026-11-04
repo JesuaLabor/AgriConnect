@@ -77,3 +77,21 @@ test('a server fault shows its reference so it can be found in the log', async (
   await page.getByRole('button', { name: /sign in/i }).first().click();
   await expect(page.getByText('(reference abc123def456)')).toBeVisible();
 });
+
+test("a conversation id that is missing, not an id, or other people's all answer 404", async () => {
+  const s = readState();
+  const adminAId = (await call('GET', '/users/me', undefined, s.tokens.adminA)).body.id as string;
+  const made = await call('POST', '/chat/conversations', { recipientId: adminAId, initialMessage: 'hello from a farmer' }, s.tokens.farmerA);
+  expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
+  const convId = made.body.id as string;
+  for (const id of ['000000000000000000000000', 'zzz', convId]) {
+    const token = id === convId ? s.tokens.adminB : s.tokens.farmerA; // the real conversation, asked for by a stranger from another municipality
+    for (const path of [`/chat/conversations/${id}`, `/chat/conversations/${id}/messages`]) {
+      expect((await call('GET', path, undefined, token)).status, path).toBe(404);
+    }
+    expect((await call('POST', `/chat/conversations/${id}/messages`, { content: 'hi' }, token)).status, `POST ${id}`).toBe(404);
+    expect((await call('PUT', `/chat/conversations/${id}/read`, undefined, token)).status, `PUT ${id}`).toBe(404);
+  }
+  // the participants still read it
+  expect((await call('GET', `/chat/conversations/${convId}/messages`, undefined, s.tokens.adminA)).status).toBe(200);
+});

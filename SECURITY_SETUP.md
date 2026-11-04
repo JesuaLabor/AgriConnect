@@ -18,6 +18,7 @@ One domain, everything behind Cloudflare (decided in the plan): the web app, the
 4. **TRUSTED_PROXIES**: run `scripts/cloudflare-ips.sh` and paste the output into the API's `TRUSTED_PROXIES` (the host's own proxy addresses too, if any, for example Render's). Without it every visitor shares one address and one sign-in limit; with it wrong, a visitor could pretend to be someone else. The API reads the visitor from `CF-Connecting-IP` only when the connection comes from a listed proxy. Re-run the script every quarter and compare.
 5. WAF: enable the managed rules; add a rate-limiting rule for `POST /api/auth/*` (the API has its own limits; this stops floods before they reach it).
 6. Headers on the static sites (`web/public/_headers`, `mobile/public/_headers`): the Content-Security-Policy is **report-only** for now. Watch the reports for a week with real use, fix what it flags, then change the header name to `Content-Security-Policy`.
+   If the API is on its own address (`api.<domain>`), add that address to `img-src` and `connect-src` in both `_headers` files: payment pictures are loaded from `/api/files/...` on the API's origin.
 7. Optional but recommended: `PLATFORM_ALLOWED_CIDRS` = the office or VPN address range, so the Platform Admin API (`/api/platform/*`) answers 404 to everyone else.
 
 ## 2. The API host (Render in `render.yaml`)

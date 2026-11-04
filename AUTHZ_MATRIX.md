@@ -139,6 +139,8 @@ Status: **generated from `backend/internal/router/testdata/routes.golden` (P3 of
 | `POST /api/auth/cancel-deletion` | public | none (single-use e-mailed token, purpose `undelete`) | no | Go `TestAccountDeletion` |
 | `GET /api/privacy` | public | none (the notice is public) | no | e2e `33` |
 | `GET /healthz` | public | none (answers only `ok`) | no | Go `TestHealthzAnswersOnlyOk` |
+| `POST /api/files` | role | farmer, buyer or supplier; the picture is cleaned, sealed and owned by the uploader | own record | Go `TestPaymentPicturesAreUploadedPrivatelyAndOpenedOnlyWithAFreshSignedLink`; e2e `17` |
+| `GET /api/files/{id}` | public | a signed link that expires in 30 minutes (the record's answer carries it); any failure answers 404 | the link only goes to people who may see the record | Go `TestLinksAreSignedExpireAndCannotBeMoved`; e2e `17` |
 | `POST /api/privacy/accept` | authenticated | the signed-in person, for themselves only | own record | Go `TestConsentGivenOnTheFormIsStoredWithTheAccount`; e2e `33` |
 | `GET /api/me/export` | authenticated | the signed-in person, their own rows only (filters name the person; allow-listed columns) | own records | Go `TestMyExportHasMyDataAndNoSecretsOrOtherPeoplesDetails` |
 | `POST /api/me/delete-request` | authenticated | the signed-in member with their password; staff/admins refused (409) | own record | Go `TestAccountDeletion`; e2e `33` |

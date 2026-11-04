@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -28,7 +29,7 @@ func NewAuditRepository(db *mongo.Database, retentionDays int) *AuditRepository 
 func (r *AuditRepository) ensureIndexes(retentionDays int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
+	_, err := r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "ts", Value: -1}, {Key: "_id", Value: -1}}},
 		{Keys: bson.D{{Key: "municipality", Value: 1}, {Key: "ts", Value: -1}}},
 		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "ts", Value: -1}}},
@@ -42,6 +43,10 @@ func (r *AuditRepository) ensureIndexes(retentionDays int) {
 		// (Entries written before the chain existed have no seq and are outside it.)
 		{Keys: bson.D{{Key: "chain", Value: 1}, {Key: "seq", Value: 1}}, Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.M{"seq": bson.M{"$exists": true}})},
 	})
+	if err != nil {
+		// Without the unique (chain, seq) index two writers could both take the same place in a chain, so say so loudly.
+		log.Printf("❌ the audit indexes could not be created (the hash chain is not protected against concurrent writers until they exist): %v", err)
+	}
 	r.applyRetention(ctx, retentionDays)
 }
 

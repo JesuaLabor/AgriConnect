@@ -17,7 +17,17 @@ import (
 // UploadHandler handles file and image upload endpoints.
 type UploadHandler struct {
 	storage storage.StorageService
+	private *PrivateFileHandler
 }
+
+// SetPrivate adds the private-picture routes (payment proofs and QR codes) to this handler.
+func (h *UploadHandler) SetPrivate(p *PrivateFileHandler) { h.private = p }
+
+// PrivateUpload handles POST /api/files.
+func (h *UploadHandler) PrivateUpload(w http.ResponseWriter, r *http.Request) { h.private.Upload(w, r) }
+
+// PrivateServe handles GET /api/files/{id}.
+func (h *UploadHandler) PrivateServe(w http.ResponseWriter, r *http.Request) { h.private.Serve(w, r) }
 
 // NewUploadHandler creates a new UploadHandler.
 func NewUploadHandler(storage storage.StorageService) *UploadHandler {

@@ -82,11 +82,7 @@ func (h *ChatHandler) GetConversation(w http.ResponseWriter, r *http.Request) {
 
 	conv, err := h.chatService.GetConversationByID(r.Context(), convID, userID)
 	if err != nil {
-		if errors.Is(err, service.ErrNotParticipant) {
-			writeError(w, http.StatusForbidden, "unauthorized to view this conversation")
-			return
-		}
-		writeError(w, http.StatusNotFound, "conversation not found")
+		writeConversationError(w, err)
 		return
 	}
 
@@ -108,11 +104,7 @@ func (h *ChatHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid cursor")
 			return
 		}
-		if errors.Is(err, service.ErrNotParticipant) {
-			writeError(w, http.StatusForbidden, "unauthorized")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeConversationError(w, err)
 		return
 	}
 
@@ -140,15 +132,11 @@ func (h *ChatHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 
 	msg, err := h.chatService.SendMessage(r.Context(), convID, userID, req.Content, req.ProductCard)
 	if err != nil {
-		if errors.Is(err, service.ErrNotParticipant) {
-			writeError(w, http.StatusForbidden, "unauthorized")
-			return
-		}
 		if errors.Is(err, service.ErrMarketChat) || errors.Is(err, service.ErrBlockedChat) {
 			writeError(w, http.StatusForbidden, err.Error())
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeConversationError(w, err)
 		return
 	}
 
@@ -165,7 +153,7 @@ func (h *ChatHandler) MarkAsRead(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.chatService.MarkAsRead(r.Context(), convID, userID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeConversationError(w, err)
 		return
 	}
 
@@ -187,4 +175,17 @@ func (h *ChatHandler) GetUnreadCount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, models.ChatUnreadCountResponse{UnreadCount: count})
+}
+
+// writeConversationError answers for a conversation id from the address: one that does not exist, is not an id, or belongs to other
+// people all answer 404 "not found", so the answer never confirms that somebody else's conversation exists.
+func writeConversationError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, repository.ErrBadCursor):
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+	case errors.Is(err, service.ErrNotParticipant), errors.Is(err, repository.ErrConversationNotFound), errors.Is(err, service.ErrInvalidConversation):
+		writeError(w, http.StatusNotFound, "not found")
+	default:
+		writeError(w, http.StatusInternalServerError, err.Error())
+	}
 }

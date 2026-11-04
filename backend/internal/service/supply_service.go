@@ -19,6 +19,7 @@ type SupplyService struct {
 	notifRepo  *repository.NotificationRepository
 	cache      *cache.Cache
 	uploadURLs
+	private *PrivateFileService // payment pictures; nil only in tests that do not use them
 }
 
 func NewSupplyService(supplyRepo *repository.SupplyRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository) *SupplyService {
@@ -217,9 +218,11 @@ func (s *SupplyService) CreateOrder(ctx context.Context, buyerID string, req mod
 		return nil, fmt.Errorf("invalid buyer ID: %w", err)
 	}
 
-	if err := s.check(req.PaymentProofURL); err != nil {
+	proofURL, err := privatePicture(ctx, s.private, s.uploadURLs, buyerID, KindPaymentProof, req.PaymentProofURL, "")
+	if err != nil {
 		return nil, err
 	}
+	req.PaymentProofURL = proofURL
 
 	buyer, err := s.userRepo.FindByID(ctx, bOID)
 	if err != nil {
@@ -644,9 +647,11 @@ func (s *SupplyService) SubmitPaymentRef(ctx context.Context, userID string, ord
 	if strings.TrimSpace(req.PaymentRefNo) == "" {
 		return nil, errors.New("payment reference number is required")
 	}
-	if err := s.check(req.PaymentProofURL); err != nil {
+	proofURL, err := privatePicture(ctx, s.private, s.uploadURLs, userID, KindPaymentProof, req.PaymentProofURL, order.PaymentProofURL)
+	if err != nil {
 		return nil, err
 	}
+	req.PaymentProofURL = proofURL
 
 	if err := s.supplyRepo.SubmitPaymentRef(ctx, oOID, strings.TrimSpace(req.PaymentRefNo), req.PaymentProofURL); err != nil {
 		return nil, err
@@ -681,3 +686,6 @@ func (s *SupplyService) GetOrder(ctx context.Context, userID, orderID string) (*
 	}
 	return order, nil
 }
+
+// SetPrivateFiles makes payment pictures private (see PrivateFileService).
+func (s *SupplyService) SetPrivateFiles(p *PrivateFileService) { s.private = p }

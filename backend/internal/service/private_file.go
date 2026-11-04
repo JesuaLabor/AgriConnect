@@ -1,0 +1,109 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/agriconnect/backend/internal/privatefile"
+	"github.com/agriconnect/backend/internal/repository"
+	"github.com/agriconnect/backend/internal/secret"
+	"go.mongodb.org/mongo-driver/v2/bson"
+)
+
+// The kinds of private picture, and the field each belongs to.
+const (
+	KindPaymentProof = "payment_proof" // a buyer's proof that a payment was made, seen by the two sides of the order
+	KindPaymentQR    = "payment_qr"    // a seller's payment QR code, seen by the seller and by the other side of an order
+)
+
+// ErrPrivateFile is returned for a private-picture address that is not one of the person's own uploads of the right kind.
+var ErrPrivateFile = errors.New("that picture was not uploaded for this purpose")
+
+// PrivateFileService stores payment proofs and QR codes sealed (AES-GCM, bound to the file) and opens them only through signed links.
+type PrivateFileService struct {
+	repo *repository.PrivateFileRepository
+	ring *secret.Ring
+}
+
+// NewPrivateFileService creates the service; without a key ring nothing can be stored.
+func NewPrivateFileService(repo *repository.PrivateFileRepository, ring *secret.Ring) *PrivateFileService {
+	return &PrivateFileService{repo: repo, ring: ring}
+}
+
+func aadOf(id bson.ObjectID, owner bson.ObjectID, kind string) string {
+	return "private-file:" + id.Hex() + ":" + owner.Hex() + ":" + kind
+}
+
+// Save seals and stores a cleaned picture for owner and returns its plain private address.
+func (s *PrivateFileService) Save(ctx context.Context, owner bson.ObjectID, kind, contentType string, data []byte) (string, error) {
+	if s.ring == nil {
+		return "", errors.New("private pictures are not available (the encryption key is missing)")
+	}
+	if kind != KindPaymentProof && kind != KindPaymentQR {
+		return "", ErrPrivateFile
+	}
+	id := bson.NewObjectID()
+	sealed, err := s.ring.Seal(data, aadOf(id, owner, kind))
+	if err != nil {
+		return "", err
+	}
+	if err := s.repo.Save(ctx, id, repository.PrivateFileMeta{Owner: owner, Kind: kind, ContentType: contentType, EncVersion: sealed.Version, EncNonce: sealed.Nonce}, strings.NewReader(string(sealed.Ciphertext))); err != nil {
+		return "", err
+	}
+	return privatefile.Prefix + id.Hex(), nil
+}
+
+// Normalize is what a record may store for a picture field. Empty is fine. Anything else must be a private address of this kind that
+// the person uploaded themselves, or the very same address the record already holds (so a screen can send back what it received).
+// The signature part of an address is dropped. A public /uploads address is refused.
+func (s *PrivateFileService) Normalize(ctx context.Context, actorID, kind, raw, existing string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	id, ok := privatefile.ID(raw)
+	if !ok {
+		return "", ErrBadUploadURL
+	}
+	plain := privatefile.Prefix + id
+	if existing != "" && privatefile.Stored(existing) == plain {
+		return plain, nil
+	}
+	oid, err := bson.ObjectIDFromHex(id)
+	actor, aerr := bson.ObjectIDFromHex(actorID)
+	if err != nil || aerr != nil {
+		return "", ErrPrivateFile
+	}
+	m, err := s.repo.Meta(ctx, oid)
+	if err != nil || m.Owner != actor || m.Kind != kind {
+		return "", ErrPrivateFile
+	}
+	return plain, nil
+}
+
+// Open returns the picture's type and bytes. The caller has already checked a signed link.
+func (s *PrivateFileService) Open(ctx context.Context, id string) (string, []byte, error) {
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil || s.ring == nil {
+		return "", nil, repository.ErrPrivateFileNotFound
+	}
+	m, sealed, err := s.repo.Read(ctx, oid)
+	if err != nil {
+		return "", nil, err
+	}
+	plain, err := s.ring.Open(secret.Sealed{Ciphertext: sealed, Nonce: m.EncNonce, Version: m.EncVersion}, aadOf(oid, m.Owner, m.Kind))
+	if err != nil {
+		return "", nil, repository.ErrPrivateFileNotFound
+	}
+	return m.ContentType, plain, nil
+}
+
+// privatePicture checks a payment proof or QR address a client sent. With the private store wired in (always, in the running API) only
+// private pictures of the right kind uploaded by the actor are accepted; without it (some tests) the older own-upload rule applies.
+func privatePicture(ctx context.Context, p *PrivateFileService, legacy uploadURLs, actorID, kind, raw, existing string) (string, error) {
+	if p == nil {
+		return raw, legacy.check(raw)
+	}
+	return p.Normalize(ctx, actorID, kind, raw, existing)
+}

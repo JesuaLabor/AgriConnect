@@ -16,8 +16,12 @@ const refreshCookie = "agriconnect_rt"
 func nativeClient(r *http.Request) bool { return r.Header.Get("X-Client-Type") == "native" }
 
 func secureRequest(r *http.Request) bool {
-	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+	return SecureCookies || r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 }
+
+// SecureCookies makes every cookie Secure whatever the request looks like. main sets it in production: behind a proxy the API sees plain
+// http, and a missing X-Forwarded-Proto header must never produce a refresh cookie that browsers would also send over http.
+var SecureCookies bool
 
 // deliver moves a new refresh token out of the response body into its cookie (the native app gets it in the body instead).
 // Every handler that returns a session calls it, so no path forgets the cookie.

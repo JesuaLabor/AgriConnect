@@ -290,6 +290,10 @@ func New(
 		r.Get("/support-contacts", userHandler.ListSupportContacts)
 	})
 
+	// Payment proofs and QR codes: private pictures. Upload needs a session; opening needs the signed link that came with the record.
+	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimit(30, time.Minute)).Post("/api/files", uploadHandler.PrivateUpload)
+	r.With(middleware.RateLimitLocal(120, time.Minute)).Get("/api/files/{id}", uploadHandler.PrivateServe)
+
 	// General file/image upload route
 	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimit(30, time.Minute)).Post("/api/upload", uploadHandler.UploadImage)
 

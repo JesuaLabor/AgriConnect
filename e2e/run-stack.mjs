@@ -2,7 +2,7 @@
 //   npm test                      uses MONGO_URI (default mongodb://localhost:27017)
 //   E2E_CHANNEL=chrome npm test   uses the installed Chrome instead of the downloaded Chromium
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,6 +84,12 @@ try {
     env: { ...process.env, E2E_API_URL: apiUrl, E2E_WEB_URL: webUrl, E2E_MOBILE_URL: mobileUrl },
   });
   code = test.status ?? 1;
+  // E2E_HOLD=<file>: keep the stack running after the tests (for a security scan against it) until that file is deleted.
+  if (process.env.E2E_HOLD) {
+    writeFileSync(process.env.E2E_HOLD, 'delete this file to stop the stack\n');
+    console.log(`HOLD: the stack is up (api ${apiUrl}, web ${webUrl}, mobile ${mobileUrl}); delete ${process.env.E2E_HOLD} to stop it`);
+    while (existsSync(process.env.E2E_HOLD)) await new Promise((r) => setTimeout(r, 1000));
+  }
 } catch (e) {
   console.error(String(e));
 } finally {

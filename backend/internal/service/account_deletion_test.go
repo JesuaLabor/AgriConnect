@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/privatefile"
 	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -47,6 +48,13 @@ func TestAccountDeletion(t *testing.T) {
 	_, _ = db.Collection("conversations").InsertOne(e.ctx, bson.M{"participant_ids": bson.A{me.ID, other.ID}, "participants": bson.A{bson.M{"user_id": me.ID, "name": "Fay T", "photo_url": "/uploads/me.png"}, bson.M{"user_id": other.ID, "name": "Other T"}}})
 	tx, _ := db.Collection("produce_transactions").InsertOne(e.ctx, bson.M{"buyer_id": me.ID, "farmer_id": other.ID, "buyer_name": "Fay T", "farmer_name": "Other T", "delivery_address": "My Street 5", "total_price": 500.0, "status": "pending", "created_at": now})
 	_, _ = db.Collection("program_applications").InsertOne(e.ctx, bson.M{"farmer_id": me.ID, "farmer_name": "Fay T", "farmer_phone": "0917", "rsbsa_number": "RS-1", "status": "pending", "created_at": now})
+
+	privSvc := NewPrivateFileService(repository.NewPrivateFileRepository(e.db), testRing(t))
+	pic, err := privSvc.Save(e.ctx, me.ID, KindPaymentQR, "image/png", []byte("\x89PNG\r\n\x1a\nqr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	picID, _ := privatefile.ID(pic)
 
 	// refusals: wrong password, an open order, staff, and a second request
 	if err := e.auth.RequestDeletion(e.ctx, me.ID.Hex(), pw); !errors.Is(err, ErrDeletionBlocked) || !strings.Contains(err.Error(), "open order") {
@@ -128,6 +136,9 @@ func TestAccountDeletion(t *testing.T) {
 		if c := e.countIn(coll, f); c != 0 {
 			t.Errorf("%d rows left in %s", c, coll)
 		}
+	}
+	if _, _, err := privSvc.Open(e.ctx, picID); err == nil {
+		t.Error("a payment picture of the deleted account is still stored")
 	}
 	// what the other side keeps: figures and status, not my name, address or words
 	o := e.one("produce_transactions", bson.M{"buyer_id": me.ID})

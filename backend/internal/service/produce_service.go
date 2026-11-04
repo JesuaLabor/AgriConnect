@@ -19,6 +19,7 @@ type ProduceService struct {
 	notifRepo   *repository.NotificationRepository
 	cache       *cache.Cache
 	uploadURLs
+	private *PrivateFileService // payment pictures; nil only in tests that do not use them
 }
 
 func NewProduceService(produceRepo *repository.ProduceRepository, userRepo *repository.UserRepository, notifRepo *repository.NotificationRepository) *ProduceService {
@@ -346,8 +347,12 @@ func (s *ProduceService) UpdateTransactionStatus(ctx context.Context, userID str
 		return nil, err
 	}
 
-	if err := s.checkPtr(req.PaymentProofURL); err != nil {
-		return nil, err
+	if req.PaymentProofURL != nil {
+		u, err := privatePicture(ctx, s.private, s.uploadURLs, userID, KindPaymentProof, *req.PaymentProofURL, tx.PaymentProofURL)
+		if err != nil {
+			return nil, err
+		}
+		req.PaymentProofURL = &u
 	}
 
 	status := req.Status
@@ -609,3 +614,6 @@ func (s *ProduceService) GetTransaction(ctx context.Context, userID, txID string
 	}
 	return tx, nil
 }
+
+// SetPrivateFiles makes payment pictures private (see PrivateFileService).
+func (s *ProduceService) SetPrivateFiles(p *PrivateFileService) { s.private = p }

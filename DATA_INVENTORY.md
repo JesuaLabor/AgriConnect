@@ -25,9 +25,9 @@ These copy the person's name or picture into the record, so a rename or deletion
 | `conversations`, `chat_messages` | message text, images, who talked to whom, listing/order context | `participants[].name`/`photo_url`, `sender_name`, `sender_photo` | **no retention yet** |
 | `notifications` | message text addressed to one person | none | **no retention yet** |
 | `produce_listings` | farm photos, description, location | `farmer_name` (`farmer_phone` is no longer written or sent) | |
-| `produce_transactions` | delivery address, contact message, payment reference and proof picture, amounts | `buyer_name`, `farmer_name` | financial record: kept (see section 5) |
+| `produce_transactions` | delivery address, contact message, payment reference and **payment proof (a private picture, see below)**, amounts | `buyer_name`, `farmer_name` | financial record: kept (see section 5) |
 | `supply_products` | description, images | `supplier_name` | |
-| `supply_orders` | delivery address, payment note and proof picture, amounts | `buyer_name`, `supplier_name` | financial record |
+| `supply_orders` | delivery address, payment note and **payment proof (a private picture)**, amounts | `buyer_name`, `supplier_name` | financial record |
 | `financial_entries` | a farmer's own income and expense notes | none | private to the owner |
 | `price_watches` | the crops a member follows | none | |
 | `program_applications` | `farmer_name`, **`farmer_phone`**, place, `crops_grown`, **`rsbsa_number`**, farm size, documents | name, phone, place of the applicant at the time of applying | government-program record; the RSBSA number lives here, not on `users` |
@@ -35,6 +35,8 @@ These copy the person's name or picture into the record, so a rename or deletion
 | `guides` | author name and job title | `author_name`, author position as of publishing | written by staff |
 | `crop_requests` | note | `requested_by_name`, `tenant_name` | |
 | `market_prices` | price records | the recorder's name only inside the audit trail | |
+
+**Private pictures.** A payment proof (buyer) and a payment QR code (seller, on `users`) are not in the public uploads folder. They are cleaned pictures stored sealed (AES-GCM, bound to owner, kind and file) in the GridFS bucket `private_files`; a record keeps the plain address `/api/files/<id>`; every answer that shows the record to someone allowed to see it carries a link signed for 30 minutes (`internal/privatefile`, `models/private_links.go`), and `GET /api/files/{id}` opens a picture only with a valid signature. Only farmers, buyers and suppliers can upload them, and a record accepts only a picture the same person uploaded for that purpose. The export (`/api/me/export`) lists the addresses of nothing and does not include these pictures; deletion removes them.
 
 ## 3. Municipality (tenant) data
 
@@ -60,10 +62,10 @@ These copy the person's name or picture into the record, so a rename or deletion
 
 - **Export (`GET /api/me/export`, any signed-in person, 5 an hour, audited `me.export`)**: a zip of CSVs built from an allow-list of columns per collection (`service/my_export.go`, `mySources`). It never includes the password hash, two-step material, token version or other people's addresses and notes (the delivery address and payment notes of an order are included only for the buyer). Who you follow or block is shown in the app, not in the zip. A new collection with personal data needs a source here.
 - **Deletion (farmers, buyers, suppliers; `POST /api/me/delete-request`)**: confirmed with the password; refused while there are open orders. The account is deactivated at once (all sessions end) and a single-use link (`/cancel-deletion?token=`) is e-mailed. After 14 days the daily job `accounts.anonymize` runs `repository.AnonymizeRepository.Anonymize`:
-  - **deleted**: posts, comments, follows, blocks, notifications, sessions, tokens, assistant conversations and usage, price follows, farm finance entries, crop listings, supply products;
+  - **deleted**: posts, comments, follows, blocks, notifications, sessions, tokens, payment proofs and QR codes (private pictures), assistant conversations and usage, price follows, farm finance entries, crop listings, supply products;
   - **kept without the person**: orders (name replaced by "Deleted account", delivery address, contact message and payment proof removed, amounts and status stay), program applications (name, phone and RSBSA number removed), chat messages the person sent (text, name and photo removed), conversation entries, reports, guides;
   - **the account row** stays as "Deleted account" with an unusable password and an `@deleted.invalid` address, so records still point at something; it can never be restored;
-  - **not changed**: the audit trail (insert-only, names as of the event); beneficiary-list PDFs uploaded by a municipality (the municipality's record); uploaded picture files (`/uploads/...`) are unlinked from every record but the files remain in storage until the storage is purged.
+  - **not changed**: the audit trail (insert-only, names as of the event); beneficiary-list PDFs uploaded by a municipality (the municipality's record); other uploaded picture files (`/uploads/...`: profile photos, listing and post pictures) are unlinked from every record but the files remain in storage until the storage is purged.
   Staff, administrators and the Platform Admin cannot use the self-service route: their accounts are in municipal records and the security log, so an administrator decides.
 - **Retention**: see the last column above and section 6.
 - **Copies**: any new place that stores a person's name, phone, address or picture next to a record is a copy and must be listed in section 2 and handled by export and anonymization.

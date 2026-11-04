@@ -42,6 +42,7 @@ GET    /api/community/profiles/{id}/posts                   authenticated
 GET    /api/crop-requests                                   role
 GET    /api/crop-requests/pending-count                     role
 GET    /api/crops                                           public
+GET    /api/files/{id}                                      public
 GET    /api/finances/entries                                role
 GET    /api/finances/summary                                role
 GET    /api/guides                                          authenticated
@@ -130,6 +131,7 @@ POST   /api/community/posts/{id}/upvote                     authenticated
 POST   /api/community/profiles/{id}/follow                  authenticated
 POST   /api/community/reports                               authenticated
 POST   /api/crop-requests                                   role
+POST   /api/files                                           authenticated
 POST   /api/finances/entries                                role
 POST   /api/guides                                          authenticated
 POST   /api/guides/{id}/archive                             authenticated

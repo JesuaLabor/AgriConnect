@@ -14,6 +14,8 @@ import (
 var (
 	ErrSelfChat       = errors.New("cannot chat with yourself")
 	ErrNotParticipant = errors.New("unauthorized: not a participant in this conversation")
+	// ErrInvalidConversation is returned for a conversation id that is not an id.
+	ErrInvalidConversation = errors.New("invalid conversation ID")
 	// ErrMarketChat: governance accounts do not contact sellers about a listing or an order.
 	// ErrBlockedChat: one of the two has blocked the other.
 	ErrBlockedChat = errors.New("you cannot message this person")
@@ -222,7 +224,7 @@ func (s *ChatService) listConversations(ctx context.Context, userIDStr string) (
 func (s *ChatService) GetConversationByID(ctx context.Context, convIDStr, userIDStr string) (*models.Conversation, error) {
 	cOID, err := bson.ObjectIDFromHex(convIDStr)
 	if err != nil {
-		return nil, fmt.Errorf("invalid conversation ID: %w", err)
+		return nil, ErrInvalidConversation
 	}
 	uOID, err := bson.ObjectIDFromHex(userIDStr)
 	if err != nil {
@@ -296,7 +298,7 @@ func (s *ChatService) tenantTeamIDs(ctx context.Context, tenantID bson.ObjectID)
 func (s *ChatService) ListMessages(ctx context.Context, convIDStr, userIDStr string, page ...repository.Page) ([]models.ChatMessage, error) {
 	cOID, err := bson.ObjectIDFromHex(convIDStr)
 	if err != nil {
-		return []models.ChatMessage{}, nil
+		return nil, ErrInvalidConversation
 	}
 
 	_, err = s.GetConversationByID(ctx, convIDStr, userIDStr)
@@ -388,11 +390,15 @@ func (s *ChatService) SendMessage(
 func (s *ChatService) MarkAsRead(ctx context.Context, convIDStr, userIDStr string) error {
 	cOID, err := bson.ObjectIDFromHex(convIDStr)
 	if err != nil {
-		return nil
+		return ErrInvalidConversation
 	}
 	uOID, err := bson.ObjectIDFromHex(userIDStr)
 	if err != nil {
 		return fmt.Errorf("invalid user ID: %w", err)
+	}
+	// the conversation must exist and be one the person may use: marking another's (or a missing) conversation read is a 404, not a quiet 200
+	if _, err := s.GetConversationByID(ctx, convIDStr, userIDStr); err != nil {
+		return err
 	}
 
 	return s.chatRepo.MarkConversationAsRead(ctx, cOID, uOID)

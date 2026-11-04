@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -94,6 +95,7 @@ func (r *AnonymizeRepository) Anonymize(ctx context.Context, id bson.ObjectID, u
 		func() error { return del("ai_conversations", bson.M{"user_id": id}) },
 		func() error { return del("ai_usage", bson.M{"user_id": id}) },
 		func() error { return del("price_watches", bson.M{"user_id": id}) },
+		func() error { return r.deletePrivateFiles(ctx, id) },
 		func() error { return del("financial_entries", bson.M{"farmer_id": id}) },
 		func() error { return del("produce_listings", bson.M{"farmer_id": id}) },
 		func() error { return del("supply_products", bson.M{"supplier_id": id}) },
@@ -161,4 +163,26 @@ func (r *AnonymizeRepository) Anonymize(ctx context.Context, id bson.ObjectID, u
 
 func arrayFilter(path string, id bson.ObjectID) options.Lister[options.UpdateManyOptions] {
 	return options.UpdateMany().SetArrayFilters([]interface{}{bson.M{path: id}})
+}
+
+// deletePrivateFiles removes the payment proofs and QR codes the person uploaded (sealed pictures in the private_files bucket).
+func (r *AnonymizeRepository) deletePrivateFiles(ctx context.Context, owner bson.ObjectID) error {
+	files := r.db.Collection("private_files.files")
+	cur, err := files.Find(ctx, bson.M{"metadata.owner": owner}, options.Find().SetProjection(bson.M{"_id": 1}))
+	if err != nil {
+		return fmt.Errorf("find private files: %w", err)
+	}
+	var found []struct {
+		ID bson.ObjectID `bson:"_id"`
+	}
+	if err := cur.All(ctx, &found); err != nil {
+		return fmt.Errorf("read private files: %w", err)
+	}
+	bucket := r.db.GridFSBucket(options.GridFSBucket().SetName("private_files"))
+	for _, f := range found {
+		if err := bucket.Delete(ctx, f.ID); err != nil && !errors.Is(err, mongo.ErrFileNotFound) {
+			return fmt.Errorf("delete private file: %w", err)
+		}
+	}
+	return nil
 }

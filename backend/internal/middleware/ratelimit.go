@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -114,6 +115,12 @@ func SecurityHeaders(next http.Handler) http.Handler {
 		// Browsers ignore HSTS over plain http, so it is always sent; the API serves no camera, microphone, location or payment feature.
 		h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+		// The API answers JSON, pictures and videos, never a page: if one is ever opened as a page, nothing may load or run in it, and
+		// it may not be framed.
+		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		if strings.HasPrefix(r.URL.Path, "/api/") { // answers about people are not kept by browsers or proxies (a handler can still set its own value)
+			h.Set("Cache-Control", "no-store")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

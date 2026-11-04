@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -43,20 +44,21 @@ func TestAccessTokenClaimsAreEnforced(t *testing.T) {
 	set := func(k string, v any) func(jwt.MapClaims) { return func(c jwt.MapClaims) { c[k] = v } }
 
 	cases := map[string]string{
-		"alg none":          signed(t, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, nil),
-		"HS512, not HS256":  signed(t, jwt.SigningMethodHS512, key, nil),
-		"signed with other": signed(t, jwt.SigningMethodHS256, []byte("another-secret-another-secret-1234"), nil),
-		"expired":           signed(t, jwt.SigningMethodHS256, key, set("exp", time.Now().Add(-time.Minute).Unix())),
-		"no expiry":         signed(t, jwt.SigningMethodHS256, key, drop("exp")),
-		"not yet valid":     signed(t, jwt.SigningMethodHS256, key, set("nbf", time.Now().Add(time.Hour).Unix())),
-		"no nbf":            signed(t, jwt.SigningMethodHS256, key, drop("nbf")),
-		"issued in future":  signed(t, jwt.SigningMethodHS256, key, set("iat", time.Now().Add(time.Hour).Unix())),
-		"wrong issuer":      signed(t, jwt.SigningMethodHS256, key, set("iss", "someone-else")),
-		"no issuer":         signed(t, jwt.SigningMethodHS256, key, drop("iss")),
-		"wrong audience":    signed(t, jwt.SigningMethodHS256, key, set("aud", "another-app")),
-		"no session":        signed(t, jwt.SigningMethodHS256, key, drop("sid")),
-		"no token version":  signed(t, jwt.SigningMethodHS256, key, drop("tv")),
-		"no subject":        signed(t, jwt.SigningMethodHS256, key, drop("sub")),
+		"alg none":                           signed(t, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, nil),
+		"HS512, not HS256":                   signed(t, jwt.SigningMethodHS512, key, nil),
+		"signed with other":                  signed(t, jwt.SigningMethodHS256, []byte("another-secret-another-secret-1234"), nil),
+		"RS256 header (algorithm confusion)": rawToken(`{"alg":"RS256","typ":"JWT"}`, `{"sub":"u","sid":"s","tv":1}`, "c2lnbmF0dXJl"),
+		"expired":                            signed(t, jwt.SigningMethodHS256, key, set("exp", time.Now().Add(-time.Minute).Unix())),
+		"no expiry":                          signed(t, jwt.SigningMethodHS256, key, drop("exp")),
+		"not yet valid":                      signed(t, jwt.SigningMethodHS256, key, set("nbf", time.Now().Add(time.Hour).Unix())),
+		"no nbf":                             signed(t, jwt.SigningMethodHS256, key, drop("nbf")),
+		"issued in future":                   signed(t, jwt.SigningMethodHS256, key, set("iat", time.Now().Add(time.Hour).Unix())),
+		"wrong issuer":                       signed(t, jwt.SigningMethodHS256, key, set("iss", "someone-else")),
+		"no issuer":                          signed(t, jwt.SigningMethodHS256, key, drop("iss")),
+		"wrong audience":                     signed(t, jwt.SigningMethodHS256, key, set("aud", "another-app")),
+		"no session":                         signed(t, jwt.SigningMethodHS256, key, drop("sid")),
+		"no token version":                   signed(t, jwt.SigningMethodHS256, key, drop("tv")),
+		"no subject":                         signed(t, jwt.SigningMethodHS256, key, drop("sub")),
 	}
 	for name, tok := range cases {
 		if code, marker := status(h, tok); code != 401 || marker == "" {
@@ -230,4 +232,10 @@ func TestUnacceptedPrivacyNoticeLimitsWhatCanBeDone(t *testing.T) {
 	if got, _ := call("GET", "/api/produce/listings"); got != 200 {
 		t.Errorf("after accepting: %d", got)
 	}
+}
+
+// rawToken builds a token whose header is chosen by the test (an algorithm-confusion attempt carries a header the signer would not write).
+func rawToken(header, payload, sig string) string {
+	enc := base64.RawURLEncoding.EncodeToString
+	return enc([]byte(header)) + "." + enc([]byte(payload)) + "." + sig
 }

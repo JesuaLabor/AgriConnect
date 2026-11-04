@@ -216,10 +216,6 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 	if err := s.policy.Check(ctx, req.Password, req.Email, req.FirstName, req.LastName); err != nil {
 		return nil, err
 	}
-	// The unique index is case-sensitive, so check case-insensitively first.
-	if _, err := s.repo.FindByEmail(ctx, req.Email); err == nil {
-		return nil, errors.New("email already registered")
-	}
 
 	// Determine status and verification
 	status := models.StatusPending
@@ -247,6 +243,12 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 		return nil, err
 	}
 	applyLocation(user, loc)
+	// An address that already has an account gets the same answer as a new one ("pending approval"), after the same work (the password
+	// was hashed and the place checked above), so neither the message nor the time tells a stranger which addresses have accounts. The
+	// owner of the address is told by e-mail instead. (The unique index is case-sensitive; the address is lower-cased above.)
+	if existing, err := s.repo.FindByEmail(ctx, req.Email); err == nil {
+		return s.duplicateSignUp(ctx, existing, user), nil
+	}
 	// Attach the account to the subscribing municipality of the place they chose (if there is one), so its
 	// staff can approve them. Accounts for places with no tenant wait in the Platform Admin's queue.
 	if s.tenants != nil && user.MunicipalityCode != "" {
@@ -256,8 +258,10 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 	}
 
 	if err := s.repo.Create(ctx, user); err != nil {
-		if errors.Is(err, repository.ErrDuplicateEmail) {
-			return nil, errors.New("email already registered")
+		if errors.Is(err, repository.ErrDuplicateEmail) { // two sign-ups at the same moment
+			if existing, ferr := s.repo.FindByEmail(ctx, req.Email); ferr == nil {
+				return s.duplicateSignUp(ctx, existing, user), nil
+			}
 		}
 		return nil, err
 	}
@@ -663,4 +667,33 @@ func (s *AuthService) VerifyEmail(ctx context.Context, rawToken string) error {
 		s.logAuth(ctx, u, models.AuditEmailVerify, models.AuditOutcomeSuccess, "e-mail address confirmed")
 	}
 	return nil
+}
+
+// duplicateSignUp answers a sign-up for an address that already has an account exactly like a new sign-up (pending approval, no session,
+// nothing stored) and e-mails the owner once a day that someone tried, with the way to sign in or reset the password.
+func (s *AuthService) duplicateSignUp(ctx context.Context, existing, attempt *models.User) *models.AuthResponse {
+	const window = 24 * time.Hour
+	key := "dupsignup:" + strings.ToLower(existing.Email)
+	send := true
+	if s.attempts != nil {
+		if n, _, err := s.attempts.Count(ctx, key, window, time.Now()); err == nil && n >= 1 {
+			send = false
+		} else if err == nil {
+			_, _ = s.attempts.Fail(ctx, key, window, time.Now())
+		}
+	}
+	if send {
+		base := s.appBaseURL
+		if !models.IsStaffRole(existing.Role) && s.memberBaseURL != "" {
+			base = s.memberBaseURL
+		}
+		msg := "Someone entered your e-mail address to register for AgriConnect. You already have an account: sign in at " + base + "/login, or choose \"Forgot password\" there if you cannot remember the password. If it was not you, nothing needs to be done and your account is untouched."
+		if err := s.emailService.SendAccountNotice(existing.Email, existing.FirstName, "Someone tried to register with your e-mail address", msg); err != nil {
+			log.Printf("⚠️  could not send the duplicate sign-up notice: %v", err)
+		}
+	}
+	shown := *attempt
+	shown.Status, shown.IsVerified = models.StatusPending, false
+	shown.FillDerived()
+	return &models.AuthResponse{Token: "", User: shown}
 }

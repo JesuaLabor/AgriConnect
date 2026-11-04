@@ -18,6 +18,7 @@ import (
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/observability"
 	"github.com/agriconnect/backend/internal/privacy"
+	"github.com/agriconnect/backend/internal/privatefile"
 	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/router"
@@ -37,6 +38,7 @@ func main() {
 	// Load configuration
 	cfg := config.Load()
 	models.PrivacyCurrent = privacy.Version
+	handler.SecureCookies = cfg.Production
 	flushSentry, err := observability.Init(cfg.SentryDSN, map[bool]string{true: "production", false: "development"}[cfg.Production])
 	if err != nil {
 		log.Fatal("❌ SENTRY_DSN: ", err)
@@ -182,6 +184,11 @@ func main() {
 	}
 	authService.SetDeletion(repository.NewAnonymizeRepository(db))
 	authService.SetMFA(keyRing)
+	privateFiles := service.NewPrivateFileService(repository.NewPrivateFileRepository(db), keyRing)
+	privatefile.SetKey(cfg.JWTSecret)
+	produceService.SetPrivateFiles(privateFiles)
+	supplyService.SetPrivateFiles(privateFiles)
+	userService.SetPrivateFiles(privateFiles)
 	programService.SetRing(keyRing) // beneficiary lists are stored encrypted
 	aiRepo := repository.NewAIRepository(db)
 	aiSettingsService := service.NewAISettingsService(aiRepo, tenantRepo, planRepo, userRepo, auditService, tenantService,
@@ -265,6 +272,7 @@ func main() {
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)
 	notifHandler := handler.NewNotificationHandler(notifService)
 	uploadHandler := handler.NewUploadHandler(storageSvc)
+	uploadHandler.SetPrivate(handler.NewPrivateFileHandler(privateFiles)) // payment proofs and QR codes
 	chatHandler := handler.NewChatHandler(chatService)
 	auditHandler := handler.NewAuditHandler(auditService)
 	tenantHandler := handler.NewTenantHandler(tenantService)

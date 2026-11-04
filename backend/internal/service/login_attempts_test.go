@@ -109,3 +109,24 @@ func TestPasswordResetEmailsAreLimitedPerAddress(t *testing.T) {
 		t.Error("a 4th to 6th request still issued a new link")
 	}
 }
+
+// An unknown e-mail must take about as long as a wrong password, or the answer time tells whether an account exists.
+func TestUnknownEmailCostsAsMuchAsAWrongPassword(t *testing.T) {
+	e := newAuditEnv(t)
+	e.mk("timing@x.com", "Tim", models.RoleFarmer, models.StatusApproved, "", "", "")
+	best := func(email string) time.Duration {
+		min := time.Hour
+		for i := 0; i < 4; i++ {
+			start := time.Now()
+			_, _ = e.auth.Login(fromIP(e.ctx, "198.51.100.40"), models.LoginRequest{Email: email, Password: "a wrong password here"})
+			if d := time.Since(start); d < min {
+				min = d
+			}
+		}
+		return min
+	}
+	known, unknown := best("timing@x.com"), best("nobody-at-all@x.com")
+	if unknown < known/3 {
+		t.Errorf("an unknown e-mail answered in %v, a wrong password in %v: the difference reveals which accounts exist", unknown, known)
+	}
+}

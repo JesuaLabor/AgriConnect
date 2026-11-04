@@ -52,8 +52,6 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusBadRequest
 		case "staff accounts are created by your municipality's administrator":
 			status = http.StatusForbidden
-		case "email already registered":
-			status = http.StatusConflict
 		}
 		writeError(w, status, err.Error())
 		return
