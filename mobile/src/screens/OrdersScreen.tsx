@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { loadCached } from '../db/apiCache';
+import { CacheNote } from '../components/CacheNote';
 import { useAuth } from '../contexts/AuthContext';
 import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
@@ -20,13 +22,14 @@ export const OrdersScreen: React.FC = () => {
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>('all');
   const [side, setSide] = useState<'buying' | 'selling'>('buying');
 
   useEffect(() => {
     setLoading(true); setFailed(false);
-    (kind === 'produce' ? api.listProduceTransactions().then((d: any[]) => (d || []).map(fromProduce)) : api.listSupplyOrders().then((d) => (d || []).map(fromSupply)))
-      .then(setOrders).catch(() => setFailed(true)).finally(() => setLoading(false));
+    loadCached(`orders:${kind}`, () => (kind === 'produce' ? api.listProduceTransactions().then((d: any[]) => (d || []).map(fromProduce)) : api.listSupplyOrders().then((d) => (d || []).map(fromSupply))))
+      .then((r) => { setOrders(r.data); setSavedAt(r.savedAt); }).catch(() => setFailed(true)).finally(() => setLoading(false));
   }, [kind]);
 
   const mine = orders.filter((o) => o.buyerId === user?.id || o.sellerId === user?.id);
@@ -51,6 +54,7 @@ export const OrdersScreen: React.FC = () => {
       <div className="chips-wrapper"><div className="chips-scroll" role="tablist" aria-label="Order stage">
         {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`chip ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>)}
       </div></div>
+      <CacheNote savedAt={savedAt} />
       <div className="scroll-content" role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label}>
         <div className="sr-only" role="status" aria-live="polite">{loading ? '' : `${shown.length} orders`}</div>
         {loading ? <Spinner /> : failed ? (

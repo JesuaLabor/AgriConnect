@@ -8,7 +8,7 @@ test.describe('farmer browsing the phone marketplace', () => {
     await page.goto('/marketplace');
     await page.getByRole('button', { name: /Filters/ }).click();
     await page.getByLabel('Place (town or province)').fill('zzz-no-such-place');
-    await expect(page.getByRole('status')).toContainText('0 listings');
+    await expect(page.getByRole('status').filter({ hasText: 'listings' })).toContainText('0 listings');
     await page.getByRole('button', { name: 'Clear' }).click();
     await expect(page.getByLabel('Place (town or province)')).toHaveValue('');
     await page.goto('/market/000000000000000000000000');

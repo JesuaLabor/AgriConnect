@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CheckoutFields, checkoutProblem, orderMessage, type CheckoutValues } from '../components/CheckoutFields';
 import { addToProduceCart } from '../utils/produceCart';
 import { MessageButton } from '../components/MessageButton';
+import { Sheet } from '../components/Sheet';
 import { Gallery } from '../components/Gallery';
 import { isPurchaser } from '../utils/access';
 import { api, getImageUrl } from '../api';
@@ -40,6 +41,10 @@ export const MarketplaceScreen: React.FC = () => {
 
   // Sell Produce Modal (for Farmers)
   const [showSellModal, setShowSellModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<CachedProduceListing | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [rowMsg, setRowMsg] = useState('');
   const [cropName, setCropName] = useState('');
   const [sellCat, setSellCat] = useState('Grains & Cereals');
   const [quantity, setQuantity] = useState('');
@@ -107,6 +112,20 @@ export const MarketplaceScreen: React.FC = () => {
 
   const closeItem = () => { setSelectedItem(null); if (routeId) navigate('/marketplace', { replace: true }); };
 
+  const startEdit = (item: CachedProduceListing) => {
+    setEditingId(item.id); setCropName(item.cropName); setSellCat(item.category); setQuantity(String(item.quantity)); setUnit(item.unit);
+    setPricePerUnit(String(item.pricePerUnit)); setLocation(item.location); setDesc(item.description || ''); setSellImageFile(null);
+    setSellImagePreview(item.photos?.[0] ? getImageUrl(item.photos[0]) : ''); setSellErr(''); setShowSellModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setRemoving(true);
+    try { await api.deleteProduceListing(deleting.id); setDeleting(null); setRowMsg('Listing deleted.'); fetchListings(); }
+    catch (err: any) { setRowMsg(err.response?.data?.error || 'Could not delete the listing.'); setDeleting(null); }
+    finally { setRemoving(false); }
+  };
+
   const handleBuy = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedItem) return;
@@ -152,6 +171,19 @@ export const MarketplaceScreen: React.FC = () => {
     }
     setSubmittingSell(true);
     setSellErr('');
+
+    if (editingId) { // editing is online only: a queued edit could overwrite a sale made in the meantime
+      try {
+        let photos: string[] | undefined;
+        if (sellImageFile) photos = [(await api.uploadImage(sellImageFile)).url];
+        await api.updateProduceListing(editingId, { cropName, category: sellCat, quantity: Number(quantity), unit, pricePerUnit: Number(pricePerUnit), location, description: desc, ...(photos ? { photos } : {}) });
+        setShowSellModal(false); setEditingId(null); setSellImageFile(null); setSellImagePreview('');
+        fetchListings();
+      } catch (err: any) {
+        setSellErr(err.response?.data?.error || 'Could not save your changes. Try again.');
+      } finally { setSubmittingSell(false); }
+      return;
+    }
 
     let uploadedPhotoUrl = '';
     if (sellImageFile && isOnline) {
@@ -237,7 +269,7 @@ export const MarketplaceScreen: React.FC = () => {
           </button>
           {isPurchaser(user?.role) && <button className="btn-action" style={{ fontSize: 12, padding: '6px 10px' }} onClick={() => navigate('/produce/cart')}><Icon name="cart" /> Cart</button>}
           {user?.role === 'farmer' && (
-            <button className="btn-action" onClick={() => setShowSellModal(true)}>
+            <button className="btn-action" onClick={() => { setEditingId(null); setShowSellModal(true); }}>
               + Sell
             </button>
           )}
@@ -295,6 +327,7 @@ export const MarketplaceScreen: React.FC = () => {
       </div>
 
       {/* ── Listings ──────────────────────────────────────────── */}
+      <div role="status" aria-live="polite">{rowMsg && <div className="success-box" style={{ margin: '8px 16px' }}>{rowMsg}</div>}</div>
       <div className="scroll-content">
         <div className="sr-only" role="status" aria-live="polite">{loading ? '' : `${listings.length} listings`}</div>
         {loading ? (
@@ -349,6 +382,7 @@ export const MarketplaceScreen: React.FC = () => {
                 </div>
 
                 {isOwnListing ? (
+                  <>
                   <div style={{
                     padding: '8px 12px',
                     backgroundColor: '#f8fafc',
@@ -361,6 +395,13 @@ export const MarketplaceScreen: React.FC = () => {
                   }}>
                     <Icon name="seedling" /> Your Listing
                   </div>
+                  {!item.pendingSync && (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                      <button type="button" className="btn btn-secondary" disabled={!isOnline} onClick={() => startEdit(item)}>Edit {item.cropName}</button>
+                      <button type="button" className="btn btn-secondary" disabled={!isOnline} onClick={() => setDeleting(item)}>Delete {item.cropName}</button>
+                    </div>
+                  )}
+                  </>
                 ) : (
                   <button
                     className="btn btn-primary"
@@ -382,21 +423,32 @@ export const MarketplaceScreen: React.FC = () => {
         )}
       </div>
 
+      {deleting && (
+        <Sheet title="Delete this listing?" onClose={() => setDeleting(null)}>
+          <div style={{ padding: '0 16px 16px' }}>
+            <p>{deleting.cropName} will be removed from the marketplace. Orders already placed are not changed.</p>
+            <button className="btn btn-primary" type="button" disabled={removing} onClick={confirmDelete}>{removing ? <Spinner size={20} /> : 'Delete listing'}</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setDeleting(null)}>Keep it</button>
+          </div>
+        </Sheet>
+      )}
+
       {/* ── Farmer: Sell Produce Modal ─────────────────────────── */}
       {showSellModal && (
-        <div className="modal-backdrop" onClick={() => setShowSellModal(false)}>
+        <div className="modal-backdrop" onClick={() => { setShowSellModal(false); setEditingId(null); }}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <div className="modal-title">List Produce for Sale</div>
-              <button className="modal-close" aria-label="Close" onClick={() => setShowSellModal(false)}><Icon name="close" /></button>
+              <div className="modal-title">{editingId ? 'Edit your listing' : 'List Produce for Sale'}</div>
+              <button className="modal-close" aria-label="Close" onClick={() => { setShowSellModal(false); setEditingId(null); }}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleCreateListing}>
               {sellErr && <div className="error-box">{sellErr}</div>}
 
               <div className="field">
-                <label className="label">Crop Name *</label>
+                <label className="label" htmlFor="sell-crop">Crop Name *</label>
                 <input
+                  id="sell-crop"
                   className="input"
                   placeholder="e.g. Yellow Corn, Dinorado Rice"
                   value={cropName}
@@ -406,8 +458,9 @@ export const MarketplaceScreen: React.FC = () => {
               </div>
 
               <div className="field">
-                <label className="label">Category</label>
+                <label className="label" htmlFor="sell-cat">Category</label>
                 <select
+                  id="sell-cat"
                   className="input"
                   value={sellCat}
                   onChange={(e) => setSellCat(e.target.value)}
@@ -420,9 +473,10 @@ export const MarketplaceScreen: React.FC = () => {
 
               <div className="field-row">
                 <div className="field">
-                  <label className="label">Quantity *</label>
+                  <label className="label" htmlFor="sell-qty">Quantity *</label>
                   <input
-                    className="input"
+                    id="sell-qty"
+                  className="input"
                     type="number"
                     placeholder="100"
                     value={quantity}
@@ -431,9 +485,10 @@ export const MarketplaceScreen: React.FC = () => {
                   />
                 </div>
                 <div className="field">
-                  <label className="label">Unit</label>
+                  <label className="label" htmlFor="sell-unit">Unit</label>
                   <input
-                    className="input"
+                    id="sell-unit"
+                  className="input"
                     placeholder="kg / sack"
                     value={unit}
                     onChange={(e) => setUnit(e.target.value)}
@@ -442,8 +497,9 @@ export const MarketplaceScreen: React.FC = () => {
               </div>
 
               <div className="field">
-                <label className="label">Price per Unit (₱) *</label>
+                <label className="label" htmlFor="sell-price">Price per Unit (₱) *</label>
                 <input
+                  id="sell-price"
                   className="input"
                   type="number"
                   step="0.01"
@@ -455,8 +511,9 @@ export const MarketplaceScreen: React.FC = () => {
               </div>
 
               <div className="field">
-                <label className="label">Farm Location</label>
+                <label className="label" htmlFor="sell-loc">Farm Location</label>
                 <input
+                  id="sell-loc"
                   className="input"
                   placeholder="e.g. Cabanatuan, Nueva Ecija"
                   value={location}
@@ -465,9 +522,10 @@ export const MarketplaceScreen: React.FC = () => {
               </div>
 
               <div className="field">
-                <label className="label">Produce Photo (optional)</label>
+                <label className="label" htmlFor="sell-photo">Produce Photo (optional)</label>
                 <input
                   ref={sellFileInputRef}
+                  id="sell-photo"
                   type="file"
                   accept="image/*"
                   onChange={(e) => {
@@ -515,8 +573,9 @@ export const MarketplaceScreen: React.FC = () => {
               </div>
 
               <div className="field">
-                <label className="label">Description (optional)</label>
+                <label className="label" htmlFor="sell-desc">Description (optional)</label>
                 <textarea
+                  id="sell-desc"
                   className="input input-textarea"
                   placeholder="Harvest date, quality grade, organic..."
                   value={desc}
@@ -526,7 +585,7 @@ export const MarketplaceScreen: React.FC = () => {
               </div>
 
               <button className="btn btn-primary" type="submit" disabled={submittingSell}>
-                {submittingSell ? <Spinner size={20} /> : !isOnline ? <>Publish Produce Offline <Icon name="bolt" /></> : 'Publish Produce Listing'}
+                {submittingSell ? <Spinner size={20} /> : editingId ? 'Save changes' : !isOnline ? <>Publish Produce Offline <Icon name="bolt" /></> : 'Publish Produce Listing'}
               </button>
             </form>
           </div>

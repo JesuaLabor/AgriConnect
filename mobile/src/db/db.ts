@@ -61,6 +61,7 @@ export const db = new Dexie('AgriConnectDB') as Dexie & {
   produceCache: EntityTable<CachedProduceListing, 'id'>;
   pricesCache: EntityTable<CachedPriceRecord, 'id'>;
   meta: EntityTable<{ key: string; value: string }, 'key'>;
+  apiCache: EntityTable<{ key: string; json: string; savedAt: number }, 'key'>;
 };
 
 db.version(1).stores({
@@ -77,3 +78,6 @@ db.version(2).stores({ meta: 'key' });
 // v3: crop listings saved by older versions may hold fields that are no longer kept (a seller's phone number, for example): rewrite
 // every saved listing with only the fields the app uses.
 db.version(3).stores({}).upgrade((tx) => tx.table('produceCache').toCollection().modify((row, ref) => { ref.value = slimListing(row); }));
+
+// v4: saved copies of the last answers for supplies, orders and conversations (see apiCache.ts), so they stay readable offline.
+db.version(4).stores({ apiCache: 'key' });

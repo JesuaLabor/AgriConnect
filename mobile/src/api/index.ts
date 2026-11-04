@@ -216,6 +216,9 @@ export const api = {
     const res = await apiClient.get(`/api/produce/listings${q ? `?${q}` : ''}`);
     return res.data;
   },
+  updateProduceListing: async (id: string, payload: { cropName?: string; category?: string; quantity?: number; unit?: string; pricePerUnit?: number; location?: string; description?: string; photos?: string[] }) =>
+    (await apiClient.put(`/api/produce/listings/${encodeURIComponent(id)}`, payload)).data,
+  deleteProduceListing: async (id: string): Promise<void> => { await apiClient.delete(`/api/produce/listings/${encodeURIComponent(id)}`); },
   getProduceListing: async (id: string) => (await apiClient.get(`/api/produce/listings/${encodeURIComponent(id)}`)).data,
   /** A seller before any order: name, place and which payment methods they accept (never the numbers). */
   getSellerPublic: async (id: string): Promise<{ role?: string; firstName: string; lastName: string; municipality?: string; province?: string; hasGcash?: boolean; hasMaya?: boolean; hasBank?: boolean }> =>

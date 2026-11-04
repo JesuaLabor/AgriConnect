@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { isPurchaser } from '../utils/access';
+import { loadCached } from '../db/apiCache';
+import { CacheNote } from '../components/CacheNote';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, getImageUrl } from '../api';
 import { useAuth } from '../contexts/AuthContext';
@@ -70,6 +72,7 @@ export const SupplyStoreScreen: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const supplierId = params.get('supplier') || '';
   const [q, setQ] = useState('');
+  const [savedAt, setSavedAt] = useState<number | null>(null);
 
   // Products & filter
   const [products, setProducts] = useState<SupplyProduct[]>([]);
@@ -124,8 +127,9 @@ export const SupplyStoreScreen: React.FC = () => {
     setLoading(true);
     try {
       const cat = selectedCategory === 'All' ? undefined : selectedCategory;
-      const data = await api.listSupply(cat, q, supplierId);
-      setProducts(data);
+      const r = q ? { data: await api.listSupply(cat, q, supplierId), savedAt: null } : await loadCached(`supply:${cat ?? 'All'}:${supplierId}`, () => api.listSupply(cat, q, supplierId)); // searches are not saved
+      setProducts(r.data);
+      setSavedAt(r.savedAt);
     } catch {
       console.error('Failed to load supply products');
     } finally {
@@ -334,6 +338,7 @@ export const SupplyStoreScreen: React.FC = () => {
       </div>
 
       {/* ── Product List ──────────────────────────────────────── */}
+      <CacheNote savedAt={savedAt} />
       <div className="scroll-content">
         {loading ? (
           <Spinner />

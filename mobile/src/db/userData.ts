@@ -12,7 +12,7 @@ const PERSONAL_LOCAL_KEYS = [/^agri_feed:/, /^agriconnect_mobile_supply_cart$/];
  */
 export async function clearUserData(): Promise<void> {
   try {
-    await Promise.all([db.offlineQueue.clear(), db.financialCache.clear(), db.produceCache.clear(), db.pricesCache.clear(), db.meta.clear()]);
+    await Promise.all([db.offlineQueue.clear(), db.financialCache.clear(), db.produceCache.clear(), db.pricesCache.clear(), db.apiCache.clear(), db.meta.clear()]);
   } catch (e) {
     console.error('Could not clear the offline database:', e);
   }

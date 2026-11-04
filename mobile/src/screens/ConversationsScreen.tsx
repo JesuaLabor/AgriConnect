@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { chatApi, type Conversation } from '../api/chat';
+import { loadCached } from '../db/apiCache';
+import { CacheNote } from '../components/CacheNote';
 import { useAuth } from '../contexts/AuthContext';
 import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
@@ -11,13 +13,15 @@ export const ConversationsScreen: React.FC = () => {
   const { user } = useAuth();
   const [list, setList] = useState<Conversation[]>([]);
   const [state, setState] = useState<'loading' | 'ok' | 'failed'>('loading');
-  const load = () => chatApi.list().then((l) => { setList(l); setState('ok'); }).catch(() => setState((s) => (s === 'ok' ? s : 'failed')));
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const load = () => loadCached('conversations', chatApi.list).then((r) => { setList(r.data); setSavedAt(r.savedAt); setState('ok'); }).catch(() => setState((s) => (s === 'ok' ? s : 'failed')));
   useEffect(() => { load(); }, []);
   usePolling(load, 15000);
 
   return (
     <div>
       <div className="top-bar"><span style={{ width: 40 }} /><div className="top-bar-title">Messages</div><span style={{ width: 40 }} /></div>
+      <CacheNote savedAt={savedAt} />
       <div className="scroll-content">
         {state === 'loading' && <Spinner />}
         {state === 'failed' && <div className="error-box">Could not load your messages. Check your connection.</div>}
