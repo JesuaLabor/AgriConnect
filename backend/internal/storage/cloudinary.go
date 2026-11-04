@@ -47,6 +47,7 @@ func (s *CloudinaryStorage) sign(params map[string]string) string {
 	for i, k := range keys {
 		parts[i] = k + "=" + params[k]
 	}
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Cloudinary's signature is defined as SHA-1
 	sum := sha1.Sum([]byte(strings.Join(parts, "&") + s.secret)) // #nosec G401 -- SHA-1 is what the Cloudinary API requires
 	return hex.EncodeToString(sum[:])
 }

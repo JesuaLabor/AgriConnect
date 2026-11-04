@@ -1,0 +1,7 @@
+# Reviewed findings that stay in the history. Each line is a gitleaks fingerprint.
+#
+# backend/.env.example at commit cc538d56 once held a real-looking 32-byte AI_KEY_ENCRYPTION_KEY value. The file now has it empty.
+# TREAT THAT VALUE AS COMPROMISED: any environment that ever used it must switch to a new key (see SECURITY_SETUP.md, "Rotation list").
+cc538d562baa91c06c8987e30177a3020cf0df53:backend/.env.example:generic-api-key:39
+# (the next line of that file: an empty AI_KEY_ENCRYPTION_KEY_PREVIOUS= followed by a comment; no secret)
+cc538d562baa91c06c8987e30177a3020cf0df53:backend/.env.example:generic-api-key:41

@@ -1,8 +1,25 @@
+# Continuous integration. Every action is pinned to a full commit SHA (a moved tag cannot change what runs; Dependabot proposes new
+# SHAs), the token can only read the repository, and the scanners run as tools pinned by version.
 name: ci
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 11:17 in the Philippines: new advisories appear without a push
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # actions/checkout v7.0.1, actions/setup-go v7.0.0, actions/setup-node v7.1.0, actions/upload-artifact v7.0.2, aquasecurity/trivy-action v0.36.0
+  GO_VULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.9.0
+  STATICCHECK: honnef.co/go/tools/cmd/staticcheck@v0.8.2
+  GOSEC: github.com/securego/gosec/v2/cmd/gosec@v2.30.0
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults: { run: { working-directory: backend } }
     services:
       mongo:
@@ -15,8 +32,9 @@ jobs:
     env:
       TEST_MONGO_URI: mongodb://localhost:27017
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with: { go-version-file: backend/go.mod }
       - run: go build ./... && go vet ./...
       - name: Security values use crypto/rand, never math/rand
@@ -25,14 +43,26 @@ jobs:
         run: |
           go test ./... -v 2>&1 | tee test.log
           ! grep -q -e '--- SKIP' test.log
+      - name: Race detector on the packages with shared state
+        run: go test -race ./internal/service ./internal/middleware ./internal/handler ./internal/repository ./internal/router
+      - name: Known vulnerabilities in the code and its dependencies (govulncheck)
+        run: go run $GO_VULNCHECK ./...
+      - name: Bugs and dead code (staticcheck; backend/staticcheck.conf)
+        run: go run $STATICCHECK ./...
+      - name: Security checks (gosec; a finding is fixed, or annotated with the reason)
+        run: go run $GOSEC -quiet -exclude-dir=cmd/seed ./...
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults: { run: { working-directory: web } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22 }
       - run: npm ci && npx tsc -b && npx oxlint --deny-warnings
+      - name: Dependencies that ship to browsers have no known high vulnerability
+        run: npm audit --omit=dev --audit-level=high
       - name: No stray emoji in web/mobile UI code (use <Icon/>)
         run: node scripts/check-emoji.mjs
         working-directory: .
@@ -42,16 +72,70 @@ jobs:
       - name: Close buttons use <CloseButton/> (a hand-made small round button turns into an oval)
         run: node scripts/check-close-buttons.mjs
         working-directory: .
+      - name: Build, then no secret or server-only setting in the bundle
+        run: npm run build && node ../scripts/check-bundles.mjs dist
   mobile:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults: { run: { working-directory: mobile } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22 }
       - run: npm ci && npx tsc --noEmit
+      - name: Dependencies that ship to phones have no known high vulnerability
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build, then no secret or server-only setting in the bundle
+        run: npm run build && node ../scripts/check-bundles.mjs dist
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false } # the whole history is scanned
+      - name: gitleaks over the full history (.gitleaks.toml, .gitleaksignore)
+        run: |
+          docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.30.1 detect --source /repo --log-opts="--all" --redact --no-banner \
+            --config /repo/.gitleaks.toml --gitleaks-ignore-path /repo/.gitleaksignore
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Semgrep (Go, TypeScript, React, OWASP rules); a finding fails the build
+        run: |
+          docker run --rm -v "$PWD":/src -w /src semgrep/semgrep:1.140.0 semgrep scan --error --metrics=off \
+            --config p/golang --config p/typescript --config p/react --config p/owasp-top-ten --config p/secrets \
+            --exclude node_modules --exclude dist --exclude e2e --exclude '*_test.go' --exclude graphify-out backend web/src mobile/src
+  trivy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Files and lock files (vulnerabilities, leaked secrets, misconfiguration)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          skip-dirs: node_modules,e2e,graphify-out
+          exit-code: "1"
+      - name: Build the API image
+        run: docker build -t agriconnect-api:ci backend
+      - name: The API image (operating system and Go binary)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: agriconnect-api:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     services:
       mongo:
         image: mongo:7
@@ -64,10 +148,11 @@ jobs:
       MONGO_URI: mongodb://localhost:27017
       CI: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with: { go-version-file: backend/go.mod }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22 }
       - run: npm ci
         working-directory: web
@@ -80,7 +165,7 @@ jobs:
       - name: Browser tests (throwaway API and web build; see e2e/run-stack.mjs)
         run: npm test
         working-directory: e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-report

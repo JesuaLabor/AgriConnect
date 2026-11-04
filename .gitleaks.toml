@@ -1,0 +1,12 @@
+# gitleaks configuration: the default rules, plus an allowlist for test fixtures only.
+# The e2e tests and the Go tests contain made-up passwords and keys (they only ever exist on a throwaway database). Anything outside
+# those paths, including .env.example and every script, is still scanned.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "made-up credentials used only by tests"
+paths = [
+  '''(^|/)e2e/''',
+  '''_test\.go$''',
+]

@@ -82,6 +82,7 @@ func NewHIBPChecker() *HIBPChecker {
 
 // Pwned implements BreachChecker.
 func (h *HIBPChecker) Pwned(ctx context.Context, password string) (bool, error) {
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- the Pwned Passwords range API is defined over SHA-1
 	sum := sha1.Sum([]byte(password)) // #nosec G401 -- see the import: the range API is defined over SHA-1
 	full := strings.ToUpper(hex.EncodeToString(sum[:]))
 	prefix, suffix := full[:5], full[5:]
