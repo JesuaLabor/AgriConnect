@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
+import { OrderPayment } from '../components/OrderPayment';
 import { Sheet } from '../components/Sheet';
 import { StatusPill } from '../components/StatusPill';
 import { actionsFor, fromProduce, fromSupply, statusLabel, statusTone, type Action, type OrderView } from '../utils/orders';
@@ -77,6 +78,7 @@ export const OrderDetailScreen: React.FC = () => {
             <div className="total-row"><span className="total-label">Items:</span><span className="total-value">₱{order.subtotal.toLocaleString()}</span></div>
             {order.shippingFee > 0 && <div className="total-row"><span className="total-label">Delivery fee:</span><span className="total-value">₱{order.shippingFee.toLocaleString()}</span></div>}
             <div className="total-row"><span className="total-label">Total:</span><span className="total-value">₱{order.total.toLocaleString()}</span></div>
+            {user && <OrderPayment order={order} userId={user.id} online={isOnline} onChanged={load} />}
             <div role="status" aria-live="polite">{msg && <div className={msg.ok ? 'success-box' : 'error-box'}>{msg.text}</div>}</div>
             {actions.map((a) => (
               <button key={a.id} type="button" className={a.kind !== 'quote' && a.danger ? 'btn btn-secondary' : 'btn btn-primary'} disabled={busy || !isOnline} onClick={() => act(a)}>{a.label}</button>

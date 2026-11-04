@@ -234,6 +234,21 @@ export const api = {
   },
   getProduceTransaction: async (id: string) => (await apiClient.get(`/api/produce/transactions/${encodeURIComponent(id)}`)).data,
   quoteProduce: async (id: string, action: string) => (await apiClient.post(`/api/produce/transactions/${encodeURIComponent(id)}/quote-decision`, { action })).data,
+  /** A payment proof is a private picture: the answer's url is a signed link; the plain address it contains is what the order stores. */
+  uploadPrivateImage: async (file: File, kind: 'payment_proof' | 'payment_qr'): Promise<{ url: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('kind', kind);
+    return (await apiClient.post<{ url: string }>('/api/files', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 })).data;
+  },
+  /** The other side of an order, with the payment accounts they accept (the server answers only the two sides of an order). */
+  getOrderPartner: async (id: string): Promise<Record<string, any>> => (await apiClient.get(`/api/users/${encodeURIComponent(id)}/public`)).data,
+  reportProducePayment: async (id: string, paymentRefNo: string, paymentProofUrl?: string) =>
+    (await apiClient.put(`/api/produce/transactions/${encodeURIComponent(id)}/status`, { paymentRefNo, paymentProofUrl, paymentStatus: 'pending_verification' })).data,
+  setProducePaymentStatus: async (id: string, paymentStatus: 'paid' | 'failed') =>
+    (await apiClient.put(`/api/produce/transactions/${encodeURIComponent(id)}/status`, { paymentStatus })).data,
+  reportSupplyPayment: async (id: string, paymentRefNo: string, paymentProofUrl?: string): Promise<SupplyOrder> =>
+    (await apiClient.put(`/api/supply/orders/${encodeURIComponent(id)}/payment-ref`, { paymentRefNo, paymentProofUrl })).data,
   getSupplyOrder: async (id: string): Promise<SupplyOrder> => (await apiClient.get(`/api/supply/orders/${encodeURIComponent(id)}`)).data,
   updateSupplyOrderStatus: async (id: string, status: string, shippingFee?: number): Promise<SupplyOrder> =>
     (await apiClient.put(`/api/supply/orders/${encodeURIComponent(id)}/status`, { status, shippingFee })).data,

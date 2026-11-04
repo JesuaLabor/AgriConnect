@@ -7,14 +7,14 @@ export interface OrderView {
   kind: OrderKind; id: string; title: string; lines: string[];
   buyerId: string; buyerName: string; sellerId: string; sellerName: string;
   status: string; total: number; subtotal: number; shippingFee: number;
-  deliveryMethod?: string; deliveryAddress?: string; paymentMethod?: string; paymentStatus?: string; note?: string; createdAt: string;
+  deliveryMethod?: string; deliveryAddress?: string; paymentMethod?: string; paymentStatus?: string; paymentRefNo?: string; paymentProofUrl?: string; note?: string; createdAt: string;
 }
 
 export const fromProduce = (t: any): OrderView => ({
   kind: 'produce', id: t.id, title: t.cropName, lines: [`${t.quantity} units at ₱${t.unitPrice}`],
   buyerId: t.buyerId, buyerName: t.buyerName, sellerId: t.farmerId, sellerName: t.farmerName,
   status: t.status, total: t.totalPrice, subtotal: t.subtotal || t.totalPrice, shippingFee: t.shippingFee || 0,
-  deliveryMethod: t.deliveryMethod, deliveryAddress: t.deliveryAddress, paymentMethod: t.paymentMethod, paymentStatus: t.paymentStatus,
+  deliveryMethod: t.deliveryMethod, deliveryAddress: t.deliveryAddress, paymentMethod: t.paymentMethod, paymentStatus: t.paymentStatus, paymentRefNo: t.paymentRefNo, paymentProofUrl: t.paymentProofUrl,
   note: t.contactMessage, createdAt: t.createdAt,
 });
 
@@ -23,7 +23,7 @@ export const fromSupply = (o: any): OrderView => ({
   lines: (o.items || []).map((i: any) => `${i.quantity} x ${i.productName} at ₱${i.pricePerItem}`),
   buyerId: o.buyerId, buyerName: o.buyerName, sellerId: o.supplierId, sellerName: o.supplierName,
   status: o.status, total: o.totalAmount, subtotal: o.subtotal || o.totalAmount, shippingFee: o.shippingFee || 0,
-  deliveryMethod: o.deliveryMethod, deliveryAddress: o.deliveryAddress, paymentMethod: o.paymentMethod, paymentStatus: o.paymentStatus,
+  deliveryMethod: o.deliveryMethod, deliveryAddress: o.deliveryAddress, paymentMethod: o.paymentMethod, paymentStatus: o.paymentStatus, paymentRefNo: o.paymentRefNo, paymentProofUrl: o.paymentProofUrl,
   note: o.paymentNote, createdAt: o.createdAt,
 });
 
@@ -64,7 +64,10 @@ export function actionsFor(o: OrderView, userId: string): Action[] {
       if (o.status === 'pending') out.push(delivery ? { id: 'quote', label: 'Send delivery fee', kind: 'quote' } : { id: 'confirm', label: 'Confirm order', kind: 'status', status: 'confirmed' }, cancel('Reject order'));
       if (o.status === 'quoted') out.push({ id: 'quote', label: 'Change delivery fee', kind: 'quote' }, cancel('Cancel order'));
       if (o.status === 'confirmed') out.push({ id: 'done', label: 'Mark completed', kind: 'status', status: 'completed' });
-    } else if (buyer && o.status === 'pending') out.push(cancel('Cancel order'));
+    } else if (buyer) {
+      if (o.status === 'pending') out.push(cancel('Cancel order'));
+      if (o.status === 'confirmed') out.push({ id: 'received', label: 'I received it', kind: 'status', status: 'completed' });
+    }
   } else if (seller) {
     if (o.status === 'pending') out.push(delivery ? { id: 'quote', label: 'Send delivery fee', kind: 'quote' } : { id: 'process', label: 'Start preparing', kind: 'status', status: 'processing' }, cancel('Reject order'));
     if (o.status === 'quoted') out.push({ id: 'quote', label: 'Change delivery fee', kind: 'quote' }, cancel('Cancel order'));
