@@ -297,6 +297,12 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 	}
 
 	if err := s.checkAttempts(ctx, accountKey(req.Email)); err != nil {
+		var tooMany ErrTooManyAttempts
+		if errors.As(err, &tooMany) { // a refusal for a real privileged account is recorded; an unknown e-mail never is
+			if u, uerr := s.repo.FindByEmail(ctx, req.Email); uerr == nil {
+				s.logAuth(ctx, u, models.AuditAuthLockout, models.AuditOutcomeDenied, "too many failed sign-ins")
+			}
+		}
 		return nil, err
 	}
 
@@ -652,6 +658,9 @@ func (s *AuthService) VerifyEmail(ctx context.Context, rawToken string) error {
 	if err := s.repo.Unset(ctx, tok.UserID, "email_unverified"); err != nil {
 		s.resetTokenRepo.Release(ctx, tok.ID)
 		return err
+	}
+	if u, err := s.repo.FindByID(ctx, tok.UserID); err == nil {
+		s.logAuth(ctx, u, models.AuditEmailVerify, models.AuditOutcomeSuccess, "e-mail address confirmed")
 	}
 	return nil
 }

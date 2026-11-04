@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -62,5 +63,9 @@ func (j resealJob) Run(ctx context.Context, _ time.Time) (map[string]int, error)
 		return map[string]int{"mfa": mfa}, err
 	}
 	lists, err := j.progs.ResealLists(ctx)
+	if mfa+lists > 0 {
+		j.progs.audit.Log(ctx, nil, models.AuditEntry{Action: models.AuditReseal, ActorName: "System", ActorRole: "system", TargetType: "secrets",
+			Note: fmt.Sprintf("%d two-step secrets and %d beneficiary lists re-encrypted with the current key", mfa, lists)})
+	}
 	return map[string]int{"mfa": mfa, "lists": lists}, err
 }

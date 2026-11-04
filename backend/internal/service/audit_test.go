@@ -159,7 +159,14 @@ func (e *auditEnv) list(u *models.User, q models.AuditQuery) []models.AuditEntry
 	if err != nil {
 		e.t.Fatalf("list as %s: %v", u.Email, err)
 	}
-	return page.Items
+	// Reading the trail writes an "audit.view" entry of its own; the tests here count what happened BEFORE the reading.
+	out := make([]models.AuditEntry, 0, len(page.Items))
+	for _, it := range page.Items {
+		if it.Action != models.AuditView {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 func (e *auditEnv) count(action string, outcome string) int {
@@ -625,4 +632,33 @@ func newAnalyticsRepo(e *auditEnv) *repository.AnalyticsRepository {
 }
 func newCommunityRepo(e *auditEnv) *repository.CommunityRepository {
 	return repository.NewCommunityRepository(e.db)
+}
+
+func TestReadingTheTrailIsRecorded(t *testing.T) {
+	e := newAuditEnv(t)
+	before := e.count(models.AuditView, models.AuditOutcomeSuccess)
+	if _, err := e.audit.List(e.ctx, e.staffA.ID.Hex(), models.AuditQuery{Action: "price.*", From: "2026-01-01"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.count(models.AuditView, models.AuditOutcomeSuccess); got != before+1 {
+		t.Fatalf("opening the trail wrote %d entries, want 1", got-before)
+	}
+	var v bson.M
+	if err := e.db.Collection("audit_logs").FindOne(e.ctx, bson.M{"action": models.AuditView}).Decode(&v); err != nil {
+		t.Fatal(err)
+	}
+	if v["note"] != "action=price.* from=2026-01-01" || v["actor_id"] != e.staffA.ID {
+		t.Errorf("the view entry: %v", v)
+	}
+	// turning to the next page of the same reading is not a new reading
+	page, _ := e.audit.List(e.ctx, e.staffA.ID.Hex(), models.AuditQuery{Limit: 1})
+	n := e.count(models.AuditView, models.AuditOutcomeSuccess)
+	if page.NextCursor != "" {
+		if _, err := e.audit.List(e.ctx, e.staffA.ID.Hex(), models.AuditQuery{Limit: 1, Cursor: page.NextCursor}); err != nil {
+			t.Fatal(err)
+		}
+		if e.count(models.AuditView, models.AuditOutcomeSuccess) != n {
+			t.Error("a later page of the same reading was recorded again")
+		}
+	}
 }

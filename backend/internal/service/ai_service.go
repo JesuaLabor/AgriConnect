@@ -92,6 +92,8 @@ type AIService struct {
 	limiter  *aiLimiter
 	now      func() time.Time
 	limits   ai.Limits
+
+	budgetNoted sync.Map // tenant+day -> true: the daily-limit entry has been written
 }
 
 // SetOverview gives the Platform Admin's assistant the platform overview to look things up in.
@@ -305,6 +307,7 @@ func (s *AIService) Chat(ctx context.Context, actorID string, req models.AIChatR
 	if used, err := s.repo.TokensOn(ctx, t.ID, day); err != nil {
 		return nil, err
 	} else if used >= st.DailyTokenCap {
+		s.noteBudgetReached(ctx, actor, t, day)
 		return nil, ErrAIDailyCap
 	}
 	if mode == modeMember {
@@ -496,4 +499,15 @@ func redactActions(in []models.AIAction) []models.AIAction {
 		out[i] = a
 	}
 	return out
+}
+
+// noteBudgetReached records, once per municipality per day, that its assistant stopped because the daily limit was used up.
+// shortcut: remembered in this process only, so after a restart or on a second instance it may be recorded again the same day.
+func (s *AIService) noteBudgetReached(ctx context.Context, actor *models.User, t *models.Tenant, day string) {
+	key := t.ID.Hex() + day
+	if _, seen := s.budgetNoted.LoadOrStore(key, true); seen {
+		return
+	}
+	s.audit.Log(ctx, actor, models.AuditEntry{Action: models.AuditAIBudget, TargetType: "ai", TargetLabel: t.Name, TenantID: t.ID,
+		Note: "the daily assistant limit was reached", Outcome: models.AuditOutcomeDenied})
 }

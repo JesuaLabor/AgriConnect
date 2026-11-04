@@ -682,6 +682,12 @@ func TestLimitsPerPersonAndPerMunicipality(t *testing.T) {
 	if _, _, err := a3.ask(admin3, "", "second"); !errors.Is(err, ErrAIDailyCap) {
 		t.Errorf("cap: %v", err)
 	}
+	if _, _, err := a3.ask(admin3, "", "third"); !errors.Is(err, ErrAIDailyCap) {
+		t.Errorf("cap again: %v", err)
+	}
+	if n := a3.count(models.AuditAIBudget, models.AuditOutcomeDenied); n != 1 {
+		t.Errorf("the daily limit was recorded %d times, want once a day", n)
+	}
 	u, _ := a3.set.Usage(a3.ctx, admin3.ID.Hex())
 	if u.TodayTokens != 1100 || u.MonthMessages != 1 || len(u.Users) != 1 || u.Users[0].Tokens != 1100 || u.DailyTokenCap != 1000 {
 		t.Errorf("usage: %+v", u)

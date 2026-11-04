@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -33,6 +34,13 @@ func (r *AuditRepository) ensureIndexes(retentionDays int) {
 		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "ts", Value: -1}}},
 		{Keys: bson.D{{Key: "actor_id", Value: 1}, {Key: "ts", Value: -1}}},
 		{Keys: bson.D{{Key: "action", Value: 1}, {Key: "ts", Value: -1}}},
+		{Keys: bson.D{{Key: "target_id", Value: 1}, {Key: "ts", Value: -1}}},
+		{Keys: bson.D{{Key: "outcome", Value: 1}, {Key: "ts", Value: -1}}},
+		{Keys: bson.D{{Key: "ip", Value: 1}, {Key: "ts", Value: -1}}},
+		{Keys: bson.D{{Key: "request_id", Value: 1}}, Options: options.Index().SetSparse(true)},
+		// The chain: two writers that read the same last entry both try seq+1 and the database lets only one in, so a chain can never fork.
+		// (Entries written before the chain existed have no seq and are outside it.)
+		{Keys: bson.D{{Key: "chain", Value: 1}, {Key: "seq", Value: 1}}, Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.M{"seq": bson.M{"$exists": true}})},
 	})
 	r.applyRetention(ctx, retentionDays)
 }
@@ -80,12 +88,76 @@ func (r *AuditRepository) applyRetention(ctx context.Context, days int) {
 	}
 }
 
-// Insert stores a new entry.
+// Insert stores a new entry at the end of its chain (one chain per municipality, one for platform-level events). The entry gets the next
+// sequence number and the hash that ties it to the entry before; if another writer took that number first the database refuses the
+// duplicate and the entry is chained again behind the winner. Nothing already written is ever touched.
 func (r *AuditRepository) Insert(ctx context.Context, e *models.AuditEntry) error {
-	if _, err := r.coll.InsertOne(ctx, e); err != nil {
-		return fmt.Errorf("insert audit entry: %w", err)
+	chain := models.ChainOf(e.TenantID)
+	for attempt := 0; attempt < 30; attempt++ {
+		var head struct {
+			Seq  int64  `bson:"seq"`
+			Hash string `bson:"hash"`
+		}
+		err := r.coll.FindOne(ctx, bson.M{"chain": chain, "seq": bson.M{"$exists": true}},
+			options.FindOne().SetSort(bson.D{{Key: "seq", Value: -1}}).SetProjection(bson.M{"seq": 1, "hash": 1})).Decode(&head)
+		if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
+			return fmt.Errorf("read the end of the audit chain: %w", err)
+		}
+		e.Chain, e.Seq, e.PrevHash = chain, head.Seq+1, head.Hash
+		e.Hash = models.AuditHash(e)
+		_, err = r.coll.InsertOne(ctx, e)
+		if mongo.IsDuplicateKeyError(err) {
+			continue // another writer got this place; read the new end and try again
+		}
+		if err != nil {
+			return fmt.Errorf("insert audit entry: %w", err)
+		}
+		return nil
 	}
-	return nil
+	return fmt.Errorf("insert audit entry: the chain of %s stayed busy", chain)
+}
+
+// Chains lists the chain keys that have entries.
+func (r *AuditRepository) Chains(ctx context.Context) ([]string, error) {
+	vals, err := r.coll.Distinct(ctx, "chain", bson.M{"seq": bson.M{"$exists": true}}).Raw()
+	if err != nil {
+		return nil, fmt.Errorf("list audit chains: %w", err)
+	}
+	elems, err := vals.Values()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(elems))
+	for _, v := range elems {
+		if s, ok := v.StringValueOK(); ok {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+// StreamChain reads one chain from its first surviving entry to its end, in order, one entry at a time.
+func (r *AuditRepository) StreamChain(ctx context.Context, chain string, fn func(models.AuditEntry) error) error {
+	cur, err := r.coll.Find(ctx, bson.M{"chain": chain, "seq": bson.M{"$exists": true}}, options.Find().SetSort(bson.D{{Key: "seq", Value: 1}}))
+	if err != nil {
+		return fmt.Errorf("read audit chain: %w", err)
+	}
+	defer cur.Close(ctx)
+	for cur.Next(ctx) {
+		var e models.AuditEntry
+		if err := cur.Decode(&e); err != nil {
+			return fmt.Errorf("decode audit entry: %w", err)
+		}
+		if err := fn(e); err != nil {
+			return err
+		}
+	}
+	return cur.Err()
+}
+
+// CountUnchained counts entries written before the chain existed.
+func (r *AuditRepository) CountUnchained(ctx context.Context) (int64, error) {
+	return r.coll.CountDocuments(ctx, bson.M{"seq": bson.M{"$exists": false}})
 }
 
 // Find returns entries matching filter, newest first.

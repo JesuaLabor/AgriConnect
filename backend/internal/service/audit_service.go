@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -126,6 +127,9 @@ func (s *AuditService) List(ctx context.Context, requesterID string, q models.Au
 		return nil, err
 	}
 
+	if q.Cursor == "" { // opening or filtering the trail is itself recorded (later pages of the same reading are not)
+		s.Log(ctx, requester, models.AuditEntry{Action: models.AuditView, TargetType: "audit", Note: viewNote(q)})
+	}
 	page := &models.AuditPage{Items: items, RetentionDays: s.repo.RetentionDays()}
 	if len(items) > limit {
 		page.Items = items[:limit]
@@ -268,4 +272,41 @@ func clip(s string, n int) string {
 		return string(r[:n])
 	}
 	return s
+}
+
+// VerifyChains checks every audit chain (or just the named one) and reports each. It also counts the entries written before the
+// chain existed, which are outside it. It reads only.
+func (s *AuditService) VerifyChains(ctx context.Context, only string) ([]models.ChainReport, int64, error) {
+	chains := []string{only}
+	if only == "" {
+		var err error
+		if chains, err = s.repo.Chains(ctx); err != nil {
+			return nil, 0, err
+		}
+		sort.Strings(chains)
+	}
+	out := make([]models.ChainReport, 0, len(chains))
+	for _, c := range chains {
+		v := models.NewChainVerifier(c)
+		if err := s.repo.StreamChain(ctx, c, func(e models.AuditEntry) error { v.Add(e); return nil }); err != nil {
+			return nil, 0, err
+		}
+		out = append(out, v.Report())
+	}
+	n, err := s.repo.CountUnchained(ctx)
+	return out, n, err
+}
+
+// viewNote says which filters were used to read the trail (names of filters and their values, no personal data of third parties).
+func viewNote(q models.AuditQuery) string {
+	var parts []string
+	for _, f := range [][2]string{{"action", q.Action}, {"role", q.Role}, {"outcome", q.Outcome}, {"from", q.From}, {"to", q.To}, {"search", q.Q}, {"municipality", q.Municipality}} {
+		if f[1] != "" {
+			parts = append(parts, f[0]+"="+f[1])
+		}
+	}
+	if len(parts) == 0 {
+		return "all entries"
+	}
+	return strings.Join(parts, " ")
 }

@@ -257,6 +257,7 @@ func main() {
 	locationHandler := handler.NewLocationHandler(psgc.MustDefault())
 	billingHandler := handler.NewBillingHandler(billingService)
 	exportHandler := handler.NewExportHandler(exportService)
+	jobsService.SetAudit(auditService)
 	jobsHandler := handler.NewJobsHandler(jobsService, cfg.JobsSecret)
 	aiHandler := handler.NewAIHandler(aiSettingsService, aiService)
 	socialRepo := repository.NewSocialRepository(db)

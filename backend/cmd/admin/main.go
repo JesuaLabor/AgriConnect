@@ -5,6 +5,7 @@
 //	read -rs P; echo "$P" | go run ./cmd/admin reset-password -email you@example.ph [-reset-mfa]
 //	go run ./cmd/admin revoke-sessions -user you@example.ph | -tenant <id> | -all
 //	go run ./cmd/admin reencrypt
+//	go run ./cmd/admin verify-audit [-chain <tenant id>|platform]   (exit 1 when an audit chain is broken)
 //
 // The password is read from standard input (not a flag, so it stays out of shell history and process lists). The account must choose
 // its own password at the next sign-in, all its sessions end, and every use is written to the audit trail.
@@ -40,6 +41,7 @@ func main() {
 	user := fs.String("user", "", "revoke-sessions: sign out one person, by e-mail")
 	tenant := fs.String("tenant", "", "revoke-sessions: sign out everyone in one municipality, by tenant id")
 	all := fs.Bool("all", false, "revoke-sessions: sign out everybody")
+	chain := fs.String("chain", "", "verify-audit: check only this chain (a tenant id, or \"platform\")")
 	_ = fs.Parse(args)
 
 	_ = godotenv.Load()
@@ -61,7 +63,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "revoke-sessions needs exactly one of -user <e-mail>, -tenant <id>, -all")
 			os.Exit(2)
 		}
-	case "reencrypt":
+	case "reencrypt", "verify-audit":
 	default:
 		usage()
 	}
@@ -107,6 +109,30 @@ func main() {
 			fail(err.Error())
 		}
 		return
+	case "verify-audit":
+		reports, unchained, verr := audit.VerifyChains(ctx, *chain)
+		if verr != nil {
+			fail(verr.Error())
+		}
+		broken := 0
+		for _, r := range reports {
+			if len(r.Problems) == 0 {
+				fmt.Printf("ok     chain %-26s %6d entries (%d to %d)\n", r.Chain, r.Checked, r.FirstSeq, r.LastSeq)
+				continue
+			}
+			broken++
+			fmt.Printf("BROKEN chain %-26s %6d entries (%d to %d)\n", r.Chain, r.Checked, r.FirstSeq, r.LastSeq)
+			for _, p := range r.Problems {
+				fmt.Println("         -", p)
+			}
+		}
+		if unchained > 0 {
+			fmt.Printf("%d older entries were written before the chain existed and cannot be checked\n", unchained)
+		}
+		if broken > 0 {
+			os.Exit(1)
+		}
+		return
 	case "reencrypt":
 		ring, rerr := secret.NewRing(cfg.AIKeyEncryptionKey, cfg.AIKeyEncryptionKeyOld)
 		if rerr != nil {
@@ -133,7 +159,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage:\n  admin create-platform-admin|reset-password -email <address> [-first N -last N] [-reset-mfa]   (new password on standard input)\n  admin revoke-sessions -user <e-mail> | -tenant <id> | -all\n  admin reencrypt   (re-seal two-step secrets, AI keys and beneficiary lists with the current AI_KEY_ENCRYPTION_KEY)")
+	fmt.Fprintln(os.Stderr, "usage:\n  admin create-platform-admin|reset-password -email <address> [-first N -last N] [-reset-mfa]   (new password on standard input)\n  admin revoke-sessions -user <e-mail> | -tenant <id> | -all\n  admin verify-audit [-chain <tenant id>|platform]   (checks the audit hash chains; exit 1 when one is broken)\n  admin reencrypt   (re-seal two-step secrets, AI keys and beneficiary lists with the current AI_KEY_ENCRYPTION_KEY)")
 	os.Exit(2)
 }
 

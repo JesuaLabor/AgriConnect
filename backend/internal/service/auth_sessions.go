@@ -294,6 +294,9 @@ func (s *AuthService) RevokeSession(ctx context.Context, userID, sessionID strin
 	if err := s.sessions.Revoke(ctx, sid, "signed out from another device", time.Now()); err != nil {
 		return err
 	}
+	if u, err := s.repo.FindByID(ctx, uid); err == nil {
+		s.logAuth(ctx, u, models.AuditSessionRevoke, models.AuditOutcomeSuccess, "a device was signed out")
+	}
 	if s.forgetSession != nil {
 		s.forgetSession(sessionID)
 	}
@@ -310,6 +313,9 @@ func (s *AuthService) RevokeOtherSessions(ctx context.Context, userID, currentSI
 	list, _ := s.sessions.ListLive(ctx, uid, time.Now())
 	if err := s.sessions.RevokeAllForUser(ctx, uid, keep, "signed out from another device", time.Now()); err != nil {
 		return err
+	}
+	if u, err := s.repo.FindByID(ctx, uid); err == nil {
+		s.logAuth(ctx, u, models.AuditSessionsRevokeOthers, models.AuditOutcomeSuccess, "every other device was signed out")
 	}
 	if s.forgetSession != nil {
 		for _, x := range list {

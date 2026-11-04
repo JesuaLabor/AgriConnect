@@ -19,10 +19,14 @@ type Job interface {
 // JobsService runs the scheduled jobs when the scheduler calls POST /api/internal/jobs/run (the API sleeps on the free
 // hosting plan, so it cannot keep its own timer).
 type JobsService struct {
-	jobs []Job
-	runs *repository.JobRunRepository
-	now  func() time.Time
+	jobs  []Job
+	runs  *repository.JobRunRepository
+	audit *AuditService // optional: each run of the jobs is recorded as one system entry
+	now   func() time.Time
 }
+
+// SetAudit records each run in the audit trail.
+func (s *JobsService) SetAudit(a *AuditService) { s.audit = a }
 
 // NewJobsService creates a JobsService.
 func NewJobsService(runs *repository.JobRunRepository, jobs ...Job) *JobsService {
@@ -44,6 +48,17 @@ func (s *JobsService) RunAll(ctx context.Context) []models.JobRun {
 		}
 		out = append(out, run)
 	}
+	failed := 0
+	for _, r := range out {
+		if r.Error != "" {
+			failed++
+		}
+	}
+	e := models.AuditEntry{Action: models.AuditJobRun, ActorName: "System", ActorRole: "system", TargetType: "jobs", Note: fmt.Sprintf("%d jobs ran, %d failed", len(out), failed)}
+	if failed > 0 {
+		e.Outcome = models.AuditOutcomeFailed
+	}
+	s.audit.Log(ctx, nil, e)
 	return out
 }
 

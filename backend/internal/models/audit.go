@@ -7,78 +7,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
-// Audit action keys.
-const (
-	AuditUserApprove    = "user.approve"
-	AuditUserReject     = "user.reject"
-	AuditUserSuspend    = "user.suspend"
-	AuditUserUnsuspend  = "user.unsuspend"
-	AuditUserDeactivate = "user.deactivate"
-	AuditUserReactivate = "user.reactivate"
-	AuditProgramCreate  = "program.create"
-	AuditProgramStatus  = "program.status"
-	AuditListUpload     = "program.list_upload"
-	AuditListReplace    = "program.list_replace"
-	AuditListRemove     = "program.list_remove"
-	AuditListView       = "program.list_view"
-	AuditPrivacyAccept  = "privacy.accept"
-	AuditMeExport       = "me.export"
-	AuditDeleteRequest  = "account.delete_request"
-	AuditDeleteCancel   = "account.delete_cancel"
-	AuditAnonymize      = "account.anonymize"
-	AuditApplicationRev = "application.review"
-	AuditPriceRecord    = "price.record"
-	AuditPriceUpdate    = "price.update"
-	AuditPriceDelete    = "price.delete"
-	AuditCropCreate     = "crop.create"
-	AuditCropUpdate     = "crop.update"
-	AuditCropRetire     = "crop.retire"
-	AuditCropReactivate = "crop.reactivate"
-	AuditCropAssign     = "crop.assign"
-	AuditCropRequest    = "crop.request"
-	AuditCropReqApprove = "crop.request_approve"
-	AuditCropReqReject  = "crop.request_reject"
-	AuditLogin          = "auth.login"
-	AuditLoginFailed    = "auth.login_failed"
-	AuditPasswordReset  = "auth.password_reset"
-	AuditPasswordChange = "auth.password_change"
-	AuditBreakGlass     = "system.break_glass"
-	AuditSeedAdmin      = "system.seed_admin"
-	AuditTenantCreate   = "tenant.create"
-	AuditTenantUpdate   = "tenant.update"
-	AuditTenantStatus   = "tenant.status"
-	AuditUserCreate     = "user.create"
-	AuditUserUpdate     = "user.update"
-	AuditUserInvite     = "user.invite"
-	AuditInviteAccept   = "invite.accept"
-	AuditInviteRevoke   = "invite.revoke"
-	AuditMFAEnable      = "auth.mfa_enable"
-	AuditMFADisable     = "auth.mfa_disable"
-	AuditMFARecovery    = "auth.mfa_recovery_used"
-	AuditRefreshReuse   = "auth.refresh_reuse"
-	AuditRoleAssign     = "role.assign"
-	AuditExport         = "audit.export"
-	AuditPlaceAssign    = "place.assign"
-	AuditPlanCreate     = "plan.create"
-	AuditPlanUpdate     = "plan.update"
-	AuditPlanAssign     = "tenant.plan_assign"
-	AuditPilotConvert   = "tenant.pilot_convert"
-	AuditInvoiceCreate  = "invoice.create"
-	AuditInvoiceIssue   = "invoice.issue"
-	AuditInvoicePay     = "invoice.pay"
-	AuditInvoiceVoid    = "invoice.void"
-	AuditBillingRemind  = "billing.reminder"
-	AuditTenantExport   = "tenant.export"
-	AuditAIConnect      = "ai.connect"
-	AuditAIUpdate       = "ai.update"
-	AuditAIDisconnect   = "ai.disconnect"
-	AuditAITest         = "ai.test"
-	AuditAISwitch       = "ai.platform_switch"
-	AuditGuidePublish   = "guide.publish"
-	AuditGuideUpdate    = "guide.update"
-	AuditGuideArchive   = "guide.archive"
-)
-
 // Audit outcomes.
 const (
 	AuditOutcomeSuccess = "success"
@@ -109,6 +37,12 @@ type AuditEntry struct {
 	IP            string               `bson:"ip,omitempty"           json:"ip,omitempty"`
 	UserAgent     string               `bson:"user_agent,omitempty"   json:"userAgent,omitempty"`
 	RequestID     string               `bson:"request_id,omitempty"   json:"requestId,omitempty"`
+
+	// The tamper-evident chain (see audit_chain.go): one chain per municipality and one for platform-level events. Set by the repository.
+	Chain    string `bson:"chain,omitempty"     json:"-"`
+	Seq      int64  `bson:"seq,omitempty"       json:"-"`
+	PrevHash string `bson:"prev_hash,omitempty" json:"-"`
+	Hash     string `bson:"hash,omitempty"      json:"-"`
 }
 
 // AuditPage is one page of audit entries; NextCursor is empty on the last page.
