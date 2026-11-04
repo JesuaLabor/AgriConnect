@@ -16,14 +16,16 @@ const jobRunKeepDays = 90
 
 // JobRunRepository stores the record of each scheduled job run (kept for 90 days).
 type JobRunRepository struct {
-	coll *mongo.Collection
+	coll   *mongo.Collection
+	nonces *mongo.Collection // signed scheduler requests already seen (replay table)
 }
 
 // NewJobRunRepository creates the repository and its indexes.
 func NewJobRunRepository(db *mongo.Database) *JobRunRepository {
-	r := &JobRunRepository{coll: db.Collection("job_runs")}
+	r := &JobRunRepository{coll: db.Collection("job_runs"), nonces: db.Collection("job_request_nonces")}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	_, _ = r.nonces.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "at", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(15 * 60)})
 	_, _ = r.coll.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "started_at", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(jobRunKeepDays * 24 * 3600)})
 	return r
 }
@@ -47,4 +49,13 @@ func (r *JobRunRepository) Latest(ctx context.Context) (*models.JobRun, error) {
 		return nil, fmt.Errorf("latest job run: %w", err)
 	}
 	return &run, nil
+}
+
+// ClaimRequest records a signed request by its signature (the _id is unique). It reports false when the request was seen before.
+func (r *JobRunRepository) ClaimRequest(ctx context.Context, key string, at time.Time) (bool, error) {
+	_, err := r.nonces.InsertOne(ctx, bson.M{"_id": key, "at": at})
+	if mongo.IsDuplicateKeyError(err) {
+		return false, nil
+	}
+	return err == nil, err
 }

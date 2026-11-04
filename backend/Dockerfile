@@ -1,45 +1,26 @@
 # ==============================================================================
-# Multi-stage Dockerfile for AgriConnect Go Backend API (Render / Production)
+# AgriConnect API (Render / production). Two stages: build, then a distroless image that runs as a non-root user with no shell.
+# The base images are pinned by digest (Dependabot proposes new digests); the Go version matches go.mod.
 # ==============================================================================
 
-# Stage 1: Build binary
-FROM golang:1.26-alpine AS builder
-
+# Stage 1: build
+FROM golang:1.26.6-alpine@sha256:3889b425f035be855a72fb4755265311293b6d414521f0a519d819df32222d83 AS builder
 WORKDIR /app
-
-# Install build dependencies
-RUN apk add --no-cache git ca-certificates tzdata
-
-# Download modules (cached if go.mod/go.sum don't change)
+RUN apk add --no-cache git
 COPY go.mod go.sum ./
-RUN go mod download
-
-# Copy source files
+RUN go mod download && go mod verify
 COPY . .
+# Static binary, no debug info, no local file paths in it (-trimpath), and the module versions embedded for `go version -m`.
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-w -s" -o /app/server ./cmd/api
+# the uploads folder, owned by the runtime user (65532 = "nonroot" in the distroless image)
+RUN mkdir -p /app/uploads && chown 65532:65532 /app/uploads
 
-# Build statically linked binary without debugging symbols
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /app/server ./cmd/api
-
-# Stage 2: Minimal runtime image
-FROM alpine:latest
-
+# Stage 2: runtime. distroless "static" has CA certificates and time-zone data, and nothing else.
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 WORKDIR /app
-
-# Install CA certificates for TLS/SSL (needed for MongoDB Atlas connection) and timezone data
-RUN apk --no-cache add ca-certificates tzdata
-
-# Copy compiled binary from builder
 COPY --from=builder /app/server /app/server
-
-# Create directory for file uploads
-RUN mkdir -p /app/uploads
-
-# Expose port (Render sets $PORT dynamically)
+COPY --from=builder --chown=65532:65532 /app/uploads /app/uploads
+USER 65532:65532
 EXPOSE 8080
-
-# Environment defaults
-ENV PORT=8080
-ENV UPLOAD_DIR=/app/uploads
-
-# Run the API server
-CMD ["/app/server"]
+ENV PORT=8080 UPLOAD_DIR=/app/uploads
+ENTRYPOINT ["/app/server"]

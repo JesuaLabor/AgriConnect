@@ -1,3 +1,4 @@
+import { createHash, createHmac } from 'node:crypto';
 import { authenticator } from 'otplib';
 
 export const API = process.env.E2E_API_URL ?? 'http://localhost:8091';
@@ -15,6 +16,14 @@ export interface Reply<T = any> {
 function consenting(path: string, body: unknown): unknown {
   if ((path === '/auth/register' || path === '/auth/accept-invite') && body && typeof body === 'object' && !('acceptPrivacy' in body)) return { ...body, acceptPrivacy: true };
   return body;
+}
+
+/** Headers the scheduler sends to /internal/jobs/run: a timestamp and an HMAC over it, the method, the path and the body (see handler/jobs_handler.go). */
+export function jobsHeaders(secret: string, at = Date.now()): Record<string, string> {
+  const ts = String(Math.floor(at / 1000));
+  const body = createHash('sha256').update('').digest('hex');
+  const sig = createHmac('sha256', secret).update(`v1\n${ts}\nPOST\n/api/internal/jobs/run\n${body}`).digest('hex');
+  return { 'X-Jobs-Timestamp': ts, 'X-Jobs-Signature': sig };
 }
 
 export async function call<T = any>(method: string, path: string, body?: unknown, token?: string): Promise<Reply<T>> {

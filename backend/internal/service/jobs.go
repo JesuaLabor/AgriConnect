@@ -47,6 +47,11 @@ func (s *JobsService) RunAll(ctx context.Context) []models.JobRun {
 	return out
 }
 
+// ClaimRequest records a signed scheduler request once; false = a replay.
+func (s *JobsService) ClaimRequest(ctx context.Context, key string, at time.Time) (bool, error) {
+	return s.runs.ClaimRequest(ctx, key, at)
+}
+
 // Overview is the last run, for the Platform overview.
 func (s *JobsService) Overview(ctx context.Context) (models.JobsOverview, error) {
 	run, err := s.runs.Latest(ctx)

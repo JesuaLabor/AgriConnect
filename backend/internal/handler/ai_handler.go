@@ -178,6 +178,10 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "streaming is not available")
 		return
 	}
+	// The server's write timeout would cut a long answer: this stream gets its own deadline (an answer is limited to 3 minutes).
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(4 * time.Minute)); err != nil {
+		log.Printf("⚠️  could not extend the write deadline of the AI stream: %v", err)
+	}
 	var req models.AIChatRequest
 	if !decode(w, r, &req) {
 		return

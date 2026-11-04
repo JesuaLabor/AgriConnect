@@ -73,11 +73,15 @@ type Config struct {
 	// Failed sign-ins allowed per account and per client address in one window (minutes). TrustedProxies lists the proxies
 	// whose forwarded client address is believed (comma-separated addresses or CIDR ranges); empty = the connecting address.
 	LoginMaxAccount, LoginMaxIP, LoginWindowMinutes int
+	PlatformAllowedCIDRs                            string // PLATFORM_ALLOWED_CIDRS: optional; the Platform Admin API answers 404 to clients outside these ranges
 	TrustedProxies                                  string
 	AuthRatePerMinute                               int // requests a minute per address to the public sign-in routes
 	// StrictJSON refuses request bodies that carry a field the endpoint does not know. Off (log only) for the first release after the
 	// rule was added, so old PWA versions and phones with queued requests keep working; turn it on one release later.
 	StrictJSON bool
+
+	// Production is APP_ENV=production: the API then refuses to start with missing, short, placeholder or dev-only settings (see Problems).
+	Production bool
 	// HIBPEnabled turns the breached-password check on (Pwned Passwords range API, k-anonymity; fails open).
 	HIBPEnabled bool
 
@@ -131,6 +135,8 @@ func Load() *Config {
 		TrustedProxies:            getEnv("TRUSTED_PROXIES", ""),
 		AuthRatePerMinute:         getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
 		StrictJSON:                getEnv("STRICT_JSON", "") == "true",
+		Production:                getEnv("APP_ENV", "") == "production",
+		PlatformAllowedCIDRs:      getEnv("PLATFORM_ALLOWED_CIDRS", ""),
 		HIBPEnabled:               getEnv("HIBP_ENABLED", "true") != "false",
 		SeedAdminEmail:            getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword:         getEnv("SEED_ADMIN_PASSWORD", ""),

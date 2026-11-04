@@ -2,6 +2,7 @@ package router
 
 import (
 	"bufio"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -204,7 +205,8 @@ func TestCropAndPriceRoutesAccessControl(t *testing.T) {
 	}
 }
 
-// The jobs route is for the scheduler only: it does not exist without JOBS_SECRET and needs the secret otherwise.
+// The jobs route is for the scheduler only: it does not exist without JOBS_SECRET and needs a signed request otherwise (the signature
+// checks themselves are tested in the handler package).
 func TestJobsRouteNeedsTheSecret(t *testing.T) {
 	call := func(secretSet, header string) int {
 		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, secretSet), nil, nil, nil, secret, t.TempDir(), "")
@@ -387,6 +389,44 @@ func TestUploadsAreServedWithoutListing(t *testing.T) {
 	for _, m := range []string{"POST", "PUT", "DELETE", "PATCH"} {
 		if rec := get(m, "/uploads/0123abcd.png"); rec.Code == 200 {
 			t.Errorf("%s was served", m)
+		}
+	}
+}
+
+// The API server has a write timeout. A handler that extends its own deadline through http.ResponseController (the AI chat) must still be
+// able to, through every global middleware; one that does not is cut off.
+func TestWriteTimeoutCanBeExtendedThroughTheMiddleware(t *testing.T) {
+	r := chi.NewRouter()
+	r.Use(globalMiddleware("")...)
+	r.Get("/long", func(w http.ResponseWriter, req *http.Request) {
+		if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
+			t.Errorf("a middleware hides the response controller: %v", err)
+		}
+		time.Sleep(700 * time.Millisecond)
+		w.Write([]byte("done"))
+	})
+	r.Get("/slow", func(w http.ResponseWriter, req *http.Request) {
+		time.Sleep(700 * time.Millisecond)
+		w.Write([]byte("done"))
+	})
+	srv := httptest.NewUnstartedServer(r)
+	srv.Config.WriteTimeout = 300 * time.Millisecond
+	srv.Start()
+	defer srv.Close()
+	if res, err := http.Get(srv.URL + "/long"); err != nil {
+		t.Errorf("the extended request failed: %v", err)
+	} else {
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if string(b) != "done" {
+			t.Errorf("extended body %q", b)
+		}
+	}
+	if res, err := http.Get(srv.URL + "/slow"); err == nil {
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if string(b) == "done" {
+			t.Error("the write timeout did not apply to a handler that did not extend it")
 		}
 	}
 }

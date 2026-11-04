@@ -35,12 +35,18 @@ func main() {
 	// Load configuration
 	cfg := config.Load()
 	models.PrivacyCurrent = privacy.Version
-	if len(cfg.JWTSecret) < 32 {
-		log.Fatal("❌ JWT_SECRET must be set to a random string of at least 32 characters")
+	if problems := cfg.Problems(); len(problems) > 0 {
+		for _, p := range problems {
+			log.Println("❌ configuration:", p)
+		}
+		log.Fatal("❌ the API will not start with these settings (see backend/.env.example and SECURITY_SETUP.md)")
 	}
 
 	if err := middleware.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		log.Fatal("❌ TRUSTED_PROXIES: ", err)
+	}
+	if err := middleware.SetPlatformNetworks(cfg.PlatformAllowedCIDRs); err != nil {
+		log.Fatal("❌ PLATFORM_ALLOWED_CIDRS: ", err)
 	}
 	if cfg.TrustedProxies == "" {
 		log.Println("ℹ️  TRUSTED_PROXIES is not set: the connecting address is used as the client address. Behind a proxy or Cloudflare every user would share one address (and one sign-in limit): set it")
@@ -314,7 +320,13 @@ func main() {
 	// Start server
 	addr := ":" + cfg.Port
 	log.Printf("🚀 AgriConnect API starting on http://localhost%s\n", addr)
-	if err := http.ListenAndServe(addr, r); err != nil {
+	// Timeouts keep a slow or stalled client from holding a connection forever. The write timeout is generous (exports and
+	// downloads stream); the AI chat stream extends its own deadline (handler/ai_handler.go).
+	srv := &http.Server{
+		Addr: addr, Handler: r, MaxHeaderBytes: 1 << 16,
+		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 2 * time.Minute, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
+	}
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal("❌ Server failed:", err)
 	}
 }

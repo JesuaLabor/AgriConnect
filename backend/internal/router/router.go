@@ -118,6 +118,7 @@ func New(
 
 	// Platform Admin: subscribing municipalities and cities (tenants) and their first admins.
 	r.Route("/api/platform", func(r chi.Router) {
+		r.Use(middleware.PlatformNetworks) // optional PLATFORM_ALLOWED_CIDRS; no limit when unset
 		r.Use(middleware.JWTAuth(jwtSecret))
 		r.Use(middleware.RequireRole(models.RoleSuperAdmin))
 

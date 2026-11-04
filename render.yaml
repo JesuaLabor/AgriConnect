@@ -7,6 +7,8 @@ services:
     plan: free
     region: singapore
     envVars:
+      - key: APP_ENV
+        value: production # makes the API refuse missing, short or example secrets and dev-only settings (see SECURITY_SETUP.md)
       - key: PORT
         value: 8080
       - key: DB_NAME
@@ -29,6 +31,10 @@ services:
         sync: false # REQUIRED: 32 random bytes, base64 (openssl rand -base64 32); seals two-step sign-in secrets and AI keys
       - key: TRUSTED_PROXIES
         sync: false # addresses/CIDR ranges of the proxy in front of the API (Render, Cloudflare); without it all visitors share one address
+      - key: JOBS_SECRET
+        sync: false # 32+ random characters; the same value as the JOBS_SECRET repository secret (it signs the daily jobs request)
+      - key: PLATFORM_ALLOWED_CIDRS
+        sync: false # optional: limit the Platform Admin API to the office / VPN
       - key: BREVO_API_KEY
         sync: false # invitation and password-reset emails; without it the inviter gets the link to share
       - key: SEED_ADMIN_EMAIL

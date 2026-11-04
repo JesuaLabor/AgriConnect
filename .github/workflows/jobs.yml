@@ -1,7 +1,8 @@
 # Runs the API's daily jobs (trial and overdue-invoice reminders). The free hosting plan sleeps, so the API cannot keep
 # its own timer; this calls POST /api/internal/jobs/run once a day. Needs two repository secrets:
 #   API_URL      the API's public address, for example https://agriconnect-api.onrender.com
-#   JOBS_SECRET  the same value as the API's JOBS_SECRET (without it the route does not exist)
+#   JOBS_SECRET  the same value as the API's JOBS_SECRET, at least 32 random characters (without it the route does not exist). It signs
+#                each request and is never sent.
 # GitHub pauses scheduled workflows in a repository with no activity for 60 days; the Platform Admin dashboard shows when the
 # jobs last ran and turns amber after 36 hours.
 name: jobs
@@ -20,8 +21,15 @@ jobs:
         run: |
           test -n "$API_URL" && test -n "$JOBS_SECRET" || { echo "API_URL and JOBS_SECRET must be set as repository secrets"; exit 1; }
           # the first call may wake a sleeping API, so allow it time and one retry
+          # The request is signed: HMAC-SHA256 over a timestamp, the method, the path and the body, keyed with JOBS_SECRET. The secret
+          # never leaves the runner, a captured request is useless after 5 minutes, and each signature works once. Every attempt is signed
+          # again (a retry that reused a signature would be refused as a replay).
+          route=/api/internal/jobs/run
+          empty=$(printf '' | openssl dgst -sha256 -hex | sed 's/^.* //')
           for attempt in 1 2 3; do
-            code=$(curl -sS -o response.json -w '%{http_code}' --max-time 120 -X POST -H "X-Jobs-Secret: $JOBS_SECRET" "$API_URL/api/internal/jobs/run" || echo 000)
+            ts=$(date +%s)
+            sig=$(printf 'v1\n%s\nPOST\n%s\n%s' "$ts" "$route" "$empty" | openssl dgst -sha256 -hmac "$JOBS_SECRET" -hex | sed 's/^.* //')
+            code=$(curl -sS -o response.json -w '%{http_code}' --max-time 120 -X POST -H "X-Jobs-Timestamp: $ts" -H "X-Jobs-Signature: $sig" "$API_URL$route" || echo 000)
             echo "attempt $attempt: HTTP $code"
             [ "$code" = "200" ] && break
             sleep 20

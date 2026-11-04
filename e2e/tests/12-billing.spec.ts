@@ -1,5 +1,5 @@
 import { expect, test , signInAs } from '../helpers/fixtures';
-import { acceptInviteLink, API, call, place } from '../helpers/api';
+import { acceptInviteLink, API, call, jobsHeaders, place } from '../helpers/api';
 import { readState, storage } from '../helpers/state';
 
 // Plans, the free pilot, billing statements and the data export. The stack runs with BILLING_PRICES_CONFIRMED=true;
@@ -116,17 +116,20 @@ test('the free pilot has no end date and can be stopped at any time', async () =
 
 test('the scheduler runs the daily jobs with its secret, and nobody else can', async () => {
   const s = readState();
-  const run = (secret?: string, token?: string) =>
-    fetch(`${API}/api/internal/jobs/run`, { method: 'POST', headers: { ...(secret ? { 'X-Jobs-Secret': secret } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
-  expect((await run()).status).toBe(401);
-  expect((await run('wrong-secret')).status).toBe(401);
-  expect((await run(undefined, s.tokens.super)).status).toBe(401); // an admin's token is not the scheduler's secret
+  const run = (headers: Record<string, string> = {}, token?: string) =>
+    fetch(`${API}/api/internal/jobs/run`, { method: 'POST', headers: { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  // (the route allows 5 requests a minute: this test uses exactly 5; the timestamp window and the other tamperings are in the Go tests)
+  expect((await run({ 'X-Jobs-Secret': 'e2e-jobs-secret' })).status).toBe(401); // the secret itself is no longer accepted
+  expect((await run(jobsHeaders('wrong-secret'))).status).toBe(401);
+  expect((await run({}, s.tokens.super)).status).toBe(401); // an admin's token is not the scheduler's signature
 
-  const ok = await run('e2e-jobs-secret');
+  const signed = jobsHeaders('e2e-jobs-secret');
+  const ok = await run(signed);
   expect(ok.status).toBe(200);
   const body = (await ok.json()) as { runs: { name: string; error?: string; counts: Record<string, number> }[] };
   expect(body.runs.map((r) => r.name)).toContain('billing.reminders');
   expect(body.runs.every((r) => !r.error)).toBe(true);
+  expect((await run(signed)).status).toBe(401); // the same signed request cannot be used twice
   // (the overview's "last ran" line is covered by a Go test: the overview is cached for a minute, so it may not show this run yet)
 });
 
