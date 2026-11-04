@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { isPurchaser } from '../utils/access';
 import { api, getImageUrl } from '../api';
 import { db, slimListing, type CachedProduceListing } from '../db/db';
 import { useAuth } from '../contexts/AuthContext';
@@ -13,10 +14,17 @@ export const MarketplaceScreen: React.FC = () => {
   const { user } = useAuth();
   const { isOnline, enqueueOfflineItem } = useOffline();
   const navigate = useNavigate();
+  const { id: routeId } = useParams();
   const [listings, setListings] = useState<CachedProduceListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [showFilters, setShowFilters] = useState(false);
+  const [place, setPlace] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const filtered = Boolean(place || minPrice || maxPrice);
+  const [seller, setSeller] = useState<Awaited<ReturnType<typeof api.getSellerPublic>> | null>(null);
 
   // Purchase modal (for Buyers)
   const [selectedItem, setSelectedItem] = useState<CachedProduceListing | null>(null);
@@ -44,10 +52,10 @@ export const MarketplaceScreen: React.FC = () => {
     setLoading(true);
     try {
       if (navigator.onLine) {
-        const data = await api.listProduce(search, selectedCategory);
+        const data = await api.listProduce(search, selectedCategory, { location: place, minPrice, maxPrice });
         setListings(data);
         // Cache to IndexedDB for offline read
-        if (!search && selectedCategory === 'All') {
+        if (!search && selectedCategory === 'All' && !filtered) { // a filtered answer must not replace the saved full list
           await db.produceCache.clear();
           await db.produceCache.bulkPut(data.map(slimListing));
         }
@@ -78,7 +86,21 @@ export const MarketplaceScreen: React.FC = () => {
 
   useEffect(() => {
     fetchListings();
-  }, [search, selectedCategory]);
+  }, [search, selectedCategory, place, minPrice, maxPrice]);
+
+  // /market/:id opens that listing (a shared link); closing it goes back to the list.
+  useEffect(() => {
+    if (!routeId) return;
+    api.getProduceListing(routeId).then(setSelectedItem).catch(() => navigate('/marketplace', { replace: true }));
+  }, [routeId]);
+
+  // The seller's name, place and accepted methods, shown before any order (no numbers).
+  useEffect(() => {
+    setSeller(null);
+    if (selectedItem?.farmerId && isOnline) api.getSellerPublic(selectedItem.farmerId).then(setSeller).catch(() => undefined);
+  }, [selectedItem?.id]);
+
+  const closeItem = () => { setSelectedItem(null); if (routeId) navigate('/marketplace', { replace: true }); };
 
   const handleBuy = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,7 +120,7 @@ export const MarketplaceScreen: React.FC = () => {
       });
       setFeedback({ type: 'success', text: 'Purchase request sent! Track under your order history.' });
       setTimeout(() => {
-        setSelectedItem(null);
+        closeItem();
         setFeedback(null);
       }, 1500);
     } catch (err: any) {
@@ -217,6 +239,23 @@ export const MarketplaceScreen: React.FC = () => {
         />
       </div>
 
+      <div className="search-bar-wrap" style={{ paddingTop: 0 }}>
+        <button className="btn-action" type="button" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}>
+          <Icon name="filter" /> Filters{filtered ? ' (on)' : ''}
+        </button>
+        {filtered && <button className="btn-action" type="button" style={{ marginLeft: 6 }} onClick={() => { setPlace(''); setMinPrice(''); setMaxPrice(''); }}>Clear</button>}
+        {showFilters && (
+          <div style={{ marginTop: 8 }}>
+            <label className="label" htmlFor="f-place">Place (town or province)</label>
+            <input id="f-place" className="input" value={place} onChange={(e) => setPlace(e.target.value)} />
+            <div className="field-row">
+              <div className="field"><label className="label" htmlFor="f-min">Lowest price (₱)</label><input id="f-min" className="input" type="number" min="0" inputMode="decimal" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} /></div>
+              <div className="field"><label className="label" htmlFor="f-max">Highest price (₱)</label><input id="f-max" className="input" type="number" min="0" inputMode="decimal" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} /></div>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* ── Category Chips ────────────────────────────────────── */}
       <div className="chips-wrapper">
         <div className="chips-scroll">
@@ -234,6 +273,7 @@ export const MarketplaceScreen: React.FC = () => {
 
       {/* ── Listings ──────────────────────────────────────────── */}
       <div className="scroll-content">
+        <div className="sr-only" role="status" aria-live="polite">{loading ? '' : `${listings.length} listings`}</div>
         {loading ? (
           <Spinner />
         ) : listings.length === 0 ? (
@@ -303,6 +343,7 @@ export const MarketplaceScreen: React.FC = () => {
                     className="btn btn-primary"
                     style={{ fontSize: 13, padding: 10 }}
                     onClick={() => {
+                      if (isOnline) { navigate(`/market/${item.id}`); return; }
                       setSelectedItem(item);
                       setPurchaseQty('1');
                       setContactMsg('');
@@ -471,15 +512,23 @@ export const MarketplaceScreen: React.FC = () => {
 
       {/* ── Buyer: Purchase Request Modal ───────────────────────── */}
       {selectedItem && (
-        <div className="modal-backdrop" onClick={() => setSelectedItem(null)}>
+        <div className="modal-backdrop" onClick={closeItem}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Order Request</div>
-              <button className="modal-close" onClick={() => setSelectedItem(null)}><Icon name="close" /></button>
+              <button className="modal-close" onClick={closeItem}><Icon name="close" /></button>
             </div>
 
             <div className="section-title" style={{ color: 'var(--color-accent)' }}>{selectedItem.cropName}</div>
-            <div className="empty-desc">Farmer: {selectedItem.farmerName}</div>
+            {(selectedItem.photos ?? []).length > 0 && (
+              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '8px 0' }} role="region" aria-label="Photos" tabIndex={0}>
+                {selectedItem.photos!.map((p, i) => <img key={i} src={getImageUrl(p)} alt={`${selectedItem.cropName} photo ${i + 1}`} style={{ height: 150, borderRadius: 10 }} />)}
+              </div>
+            )}
+            <div className="empty-desc">Farmer: {selectedItem.farmerName}{seller?.municipality ? `, ${seller.municipality}` : ''}</div>
+            {seller && (seller.hasGcash || seller.hasMaya || seller.hasBank) && (
+              <div className="empty-desc">Accepts: {[seller.hasGcash && 'GCash', seller.hasMaya && 'Maya', seller.hasBank && 'Bank transfer'].filter(Boolean).join(', ')}</div>
+            )}
             <div className="empty-desc" style={{ marginBottom: 12 }}>
               Price: ₱{selectedItem.pricePerUnit} / {selectedItem.unit}
             </div>
@@ -494,7 +543,7 @@ export const MarketplaceScreen: React.FC = () => {
               <div className="rbac-box" style={{ backgroundColor: '#fff1f2', color: '#9f1239' }}>
                 You cannot order your own produce listing.
               </div>
-            ) : user?.role === 'buyer' || user?.role === 'farmer' || user?.role === 'super_admin' ? (
+            ) : isPurchaser(user?.role) ? (
               <form onSubmit={handleBuy}>
                 <div className="field">
                   <label className="label">Quantity Needed ({selectedItem.unit})</label>

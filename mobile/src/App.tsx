@@ -25,7 +25,7 @@ import { GuidesScreen } from './screens/GuidesScreen';
 import { Icon } from './components/Icon';
 
 const TITLES: [RegExp, string][] = [
-  [/^\/dashboard/, 'Home'], [/^\/marketplace/, 'Market'], [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
+  [/^\/dashboard/, 'Home'], [/^\/(marketplace|market\/)/, 'Market'], [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
   [/^\/people\//, 'Profile'], [/^\/supply/, 'Supplies'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
   [/^\/guides/, 'Field guides'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'],
 ];
@@ -78,6 +78,7 @@ const AppRoutes: React.FC = () => {
         <Routes>
           <Route path="/dashboard" element={<DashboardScreen />} />
           <Route path="/marketplace" element={<MarketplaceScreen />} />
+          <Route path="/market/:id" element={<MarketplaceScreen />} />
           <Route path="/produce/orders" element={<ProduceOrdersScreen />} />
           <Route path="/produce/transactions" element={<ProduceOrdersScreen />} />
           <Route path="/community" element={<CommunityScreen />} />

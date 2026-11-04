@@ -1320,3 +1320,5 @@ a {
 .btn-secondary { background: var(--color-surface); color: var(--color-text); border: 1.5px solid var(--color-border); gap: 6px; }
 .btn-secondary:hover:not(:disabled) { background: var(--gray-100); }
 .profile-actions .btn-primary { margin-top: 0; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

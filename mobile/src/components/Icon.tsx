@@ -1,4 +1,5 @@
 import {
+  SlidersHorizontal,
   Archive, Ban, Banknote, Bell, BookOpen, Bookmark, Bug, Building2, Calculator, Calendar, Camera, ChartColumn, ChevronDown, ChevronLeft, ChevronRight, Circle,
   CircleCheck, CircleDollarSign, CircleHelp, CircleX, ClipboardList, Clock, CreditCard, Download, Droplets, Eye, EyeOff,
   FilePen, FileText, FlaskConical, Flag, Gift, Globe, GraduationCap, Hammer, Heart, Hourglass, House, IdCard, Image,
@@ -21,7 +22,7 @@ const ICONS = {
   government: Landmark, graduation: GraduationCap, heart: Heart, help: CircleHelp, hide: EyeOff, home: House,
   id: IdCard, image: Image, info: Info, key: KeyRound, laptop: Laptop, leaf: Leaf, ledger: NotebookText, link: Link,
   list: ClipboardList, location: MapPin, lock: Lock, logout: LogOut, mail: Mail, map: Map, megaphone: Megaphone,
-  message: MessageCircleText, comment: MessageSquare, mobile: Smartphone, money: Wallet, note: FilePen, package: Package, pause: Pause,
+  message: MessageCircleText, comment: MessageSquare, mobile: Smartphone, money: Wallet, note: FilePen, package: Package, filter: SlidersHorizontal, pause: Pause,
   pending: Hourglass, phone: Phone, pin: Pin, receipt: Receipt, refresh: RefreshCw, rejected: CircleX,
   rocket: Rocket, scale: Scale, scroll: ScrollText, search: Search, secure: LockKeyhole, seedling: Sprout,
   send: Send, settings: Settings, shield: ShieldCheck, sparkles: Sparkles, store: Store, sun: Sun, syringe: Syringe,

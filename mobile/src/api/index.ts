@@ -204,14 +204,21 @@ export const api = {
     });
     return res.data;
   },
-  listProduce: async (cropName?: string, category?: string) => {
-    const params: string[] = [];
-    if (cropName) params.push(`cropName=${encodeURIComponent(cropName)}`);
-    if (category && category !== 'All') params.push(`category=${encodeURIComponent(category)}`);
-    const url = params.length ? `/api/produce/listings?${params.join('&')}` : '/api/produce/listings';
-    const res = await apiClient.get(url);
+  listProduce: async (cropName?: string, category?: string, extra?: { location?: string; minPrice?: string; maxPrice?: string }) => {
+    const params = new URLSearchParams();
+    if (cropName) params.set('cropName', cropName);
+    if (category && category !== 'All') params.set('category', category);
+    if (extra?.location) params.set('location', extra.location);
+    if (extra?.minPrice) params.set('minPrice', extra.minPrice);
+    if (extra?.maxPrice) params.set('maxPrice', extra.maxPrice);
+    const q = params.toString();
+    const res = await apiClient.get(`/api/produce/listings${q ? `?${q}` : ''}`);
     return res.data;
   },
+  getProduceListing: async (id: string) => (await apiClient.get(`/api/produce/listings/${encodeURIComponent(id)}`)).data,
+  /** A seller before any order: name, place and which payment methods they accept (never the numbers). */
+  getSellerPublic: async (id: string): Promise<{ firstName: string; lastName: string; municipality?: string; province?: string; hasGcash?: boolean; hasMaya?: boolean; hasBank?: boolean }> =>
+    (await apiClient.get(`/api/users/${encodeURIComponent(id)}/public`)).data,
   createProduceListing: async (payload: { cropName: string; category: string; quantity: number; unit: string; pricePerUnit: number; location: string; description?: string; photos?: string[] }) => {
     const res = await apiClient.post('/api/produce/listings', payload);
     return res.data;
