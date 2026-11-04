@@ -119,7 +119,7 @@ export const ProfilePage: React.FC = () => {
     if (!file) return;
     setUploadingQr(true);
     try {
-      const res = await api.uploadImage(file);
+      const res = await api.uploadPrivateImage(file, 'payment_qr');
       setGcashQrUrl(res.url);
       toastSuccess('QR Code Uploaded', 'Your GCash QR Code image has been attached.');
     } catch {
@@ -134,7 +134,7 @@ export const ProfilePage: React.FC = () => {
     if (!file) return;
     setUploadingMayaQr(true);
     try {
-      const res = await api.uploadImage(file);
+      const res = await api.uploadPrivateImage(file, 'payment_qr');
       setMayaQrUrl(res.url);
       toastSuccess('QR Code Uploaded', 'Your Maya QR Code image has been attached.');
     } catch {
@@ -149,7 +149,7 @@ export const ProfilePage: React.FC = () => {
     if (!file) return;
     setUploadingBankQr(true);
     try {
-      const res = await api.uploadImage(file);
+      const res = await api.uploadPrivateImage(file, 'payment_qr');
       setBankQrUrl(res.url);
       toastSuccess('QR Code Uploaded', 'Your Bank / InstaPay QR Code image has been attached.');
     } catch {

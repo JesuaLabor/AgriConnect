@@ -20,8 +20,8 @@ export async function clearUserData(): Promise<void> {
     Object.keys(localStorage).filter((k) => PERSONAL_LOCAL_KEYS.some((re) => re.test(k))).forEach((k) => localStorage.removeItem(k));
   } catch { /* storage blocked */ }
   try {
-    // everything except the app itself (the precached shell) and the public fonts; older installs still have an "api-cache"
-    if ('caches' in window) await Promise.all((await caches.keys()).filter((k) => !k.startsWith('workbox-precache') && k !== 'google-fonts-cache').map((k) => caches.delete(k)));
+    // everything except the app itself (the precached shell); older installs still have an "api-cache" and a "google-fonts-cache"
+    if ('caches' in window) await Promise.all((await caches.keys()).filter((k) => !k.startsWith('workbox-precache')).map((k) => caches.delete(k)));
   } catch { /* no Cache Storage */ }
 }
 

@@ -153,7 +153,7 @@ export const SupplyOrdersPage: React.FC = () => {
 
     setUploadingProof(true);
     try {
-      const res = await api.uploadImage(file);
+      const res = await api.uploadPrivateImage(file, 'payment_proof');
       setSubmittingProofUrl(res.url);
       toastSuccess('Receipt Uploaded!', 'Payment receipt screenshot attached successfully.');
     } catch (err: any) {

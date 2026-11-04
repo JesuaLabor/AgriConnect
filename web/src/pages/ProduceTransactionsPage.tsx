@@ -259,7 +259,7 @@ export const ProduceTransactionsPage: React.FC = () => {
     if (!file) return;
     setUploadingProof(true);
     try {
-      const res = await api.uploadImage(file);
+      const res = await api.uploadPrivateImage(file, 'payment_proof');
       setSubmittingProofUrl(res.url);
       toastSuccess('Receipt Uploaded!', 'Proof of payment image uploaded successfully.');
     } catch (err: any) {

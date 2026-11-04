@@ -202,6 +202,14 @@ export const api = {
     });
     return res.data;
   },
+  /** Payment proofs and QR codes are private pictures: the answer's url is a signed link that works for ten minutes; saving it back stores the plain address. */
+  uploadPrivateImage: async (file: File, kind: 'payment_proof' | 'payment_qr'): Promise<{ url: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('kind', kind);
+    const res = await apiClient.post<{ url: string }>('/api/files', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return res.data;
+  },
   changePassword: async (currentPassword: string, newPassword: string): Promise<{ message: string }> => {
     const res = await apiClient.put<{ message: string; session?: AuthResponse }>('/api/users/me/password', {
       currentPassword,
