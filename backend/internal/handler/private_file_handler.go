@@ -87,12 +87,16 @@ func (h *PrivateFileHandler) Serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	contentType, data, err := h.svc.Open(r.Context(), id)
-	if err != nil || !strings.HasPrefix(contentType, "image/") { // a missing or damaged file looks like any other 404
+	if err != nil || !pictureTypes[contentType] { // a missing or damaged file looks like any other 404; scriptable types (SVG) are never served
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", "inline")
 	w.Header().Set("Cache-Control", "private, no-store")
+	// #nosec G705 -- the bytes are a picture this API decoded and wrote itself (media.Clean), served with a fixed picture type, nosniff and a CSP of default-src 'none'
 	_, _ = w.Write(data)
 }
+
+// pictureTypes are the only types a private picture is ever served as.
+var pictureTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true}

@@ -61,10 +61,3 @@ func (u uploadURLs) check(url string) error {
 	}
 	return nil
 }
-
-func (u uploadURLs) checkPtr(url *string) error {
-	if url == nil {
-		return nil
-	}
-	return u.check(*url)
-}
