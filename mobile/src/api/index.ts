@@ -224,7 +224,7 @@ export const api = {
     const res = await apiClient.post('/api/produce/listings', payload);
     return res.data;
   },
-  initiatePurchase: async (payload: { listingId: string; quantity: number; contactMessage: string }) => {
+  initiatePurchase: async (payload: { listingId: string; quantity: number; contactMessage: string; deliveryMethod?: string; deliveryAddress?: string; paymentMethod?: string }) => {
     const res = await apiClient.post('/api/produce/transactions', payload);
     return res.data;
   },

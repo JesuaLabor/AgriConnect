@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CheckoutFields, checkoutProblem, orderMessage, type CheckoutValues } from '../components/CheckoutFields';
+import { addToProduceCart } from '../utils/produceCart';
 import { Gallery } from '../components/Gallery';
 import { isPurchaser } from '../utils/access';
 import { api, getImageUrl } from '../api';
@@ -31,6 +33,7 @@ export const MarketplaceScreen: React.FC = () => {
   const [selectedItem, setSelectedItem] = useState<CachedProduceListing | null>(null);
   const [purchaseQty, setPurchaseQty] = useState('1');
   const [contactMsg, setContactMsg] = useState('');
+  const [co, setCo] = useState<CheckoutValues>({ deliveryMethod: 'delivery', address: user?.address || '', phone: user?.phone || '', payment: 'cod' });
   const [purchasing, setPurchasing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -111,13 +114,22 @@ export const MarketplaceScreen: React.FC = () => {
       setFeedback({ type: 'error', text: 'Please enter a valid quantity.' });
       return;
     }
+    if (qty > selectedItem.quantity) {
+      setFeedback({ type: 'error', text: `Only ${selectedItem.quantity} ${selectedItem.unit} available.` });
+      return;
+    }
+    const problem = checkoutProblem(co);
+    if (problem) { setFeedback({ type: 'error', text: problem }); return; }
     setPurchasing(true);
     setFeedback(null);
     try {
       await api.initiatePurchase({
         listingId: selectedItem.id,
         quantity: qty,
-        contactMessage: contactMsg,
+        contactMessage: orderMessage(co, contactMsg),
+        deliveryMethod: co.deliveryMethod,
+        deliveryAddress: co.deliveryMethod === 'delivery' ? co.address : undefined,
+        paymentMethod: co.payment,
       });
       setFeedback({ type: 'success', text: 'Purchase request sent! Track under your order history.' });
       setTimeout(() => {
@@ -222,6 +234,7 @@ export const MarketplaceScreen: React.FC = () => {
           >
             <Icon name="package" /> Orders
           </button>
+          {isPurchaser(user?.role) && <button className="btn-action" style={{ fontSize: 12, padding: '6px 10px' }} onClick={() => navigate('/produce/cart')}><Icon name="cart" /> Cart</button>}
           {user?.role === 'farmer' && (
             <button className="btn-action" onClick={() => setShowSellModal(true)}>
               + Sell
@@ -551,8 +564,9 @@ export const MarketplaceScreen: React.FC = () => {
             ) : isPurchaser(user?.role) ? (
               <form onSubmit={handleBuy}>
                 <div className="field">
-                  <label className="label">Quantity Needed ({selectedItem.unit})</label>
+                  <label className="label" htmlFor="order-qty">Quantity Needed ({selectedItem.unit})</label>
                   <input
+                    id="order-qty"
                     className="input"
                     type="number"
                     value={purchaseQty}
@@ -561,11 +575,13 @@ export const MarketplaceScreen: React.FC = () => {
                   />
                 </div>
 
+                <CheckoutFields value={co} onChange={setCo} />
                 <div className="field">
-                  <label className="label">Delivery Note / Instructions</label>
+                  <label className="label" htmlFor="order-note">Note to the farmer (optional)</label>
                   <textarea
+                    id="order-note"
                     className="input input-textarea"
-                    placeholder="Preferred pickup address or delivery notes..."
+                    placeholder="Anything the farmer should know..."
                     value={contactMsg}
                     onChange={(e) => setContactMsg(e.target.value)}
                     rows={2}
@@ -581,6 +597,18 @@ export const MarketplaceScreen: React.FC = () => {
 
                 <button className="btn btn-primary" type="submit" disabled={purchasing || !isOnline}>
                   {purchasing ? <Spinner size={20} /> : !isOnline ? 'Requires Internet' : 'Submit Order Request'}
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  onClick={() => {
+                    const qty = Math.max(1, Number(purchaseQty) || 1);
+                    addToProduceCart({ id: selectedItem.id, cropName: selectedItem.cropName, farmerId: selectedItem.farmerId, farmerName: selectedItem.farmerName, unit: selectedItem.unit, pricePerUnit: selectedItem.pricePerUnit, quantity: qty, maxQuantity: selectedItem.quantity });
+                    closeItem();
+                    navigate('/produce/cart');
+                  }}
+                >
+                  Add to crop cart
                 </button>
               </form>
             ) : (

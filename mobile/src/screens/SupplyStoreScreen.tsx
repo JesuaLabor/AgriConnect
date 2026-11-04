@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { isPurchaser } from '../utils/access';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, getImageUrl } from '../api';
 import { useAuth } from '../contexts/AuthContext';
@@ -176,8 +177,8 @@ export const SupplyStoreScreen: React.FC = () => {
   // ── Checkout ───────────────────────────────────────────────────────────────
   const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
-    if (user?.role !== 'farmer') {
-      setOrderMsg({ ok: false, text: 'Only Farmers can place supply orders.' });
+    if (!isPurchaser(user?.role)) {
+      setOrderMsg({ ok: false, text: 'Only farmers and buyers can place supply orders.' });
       return;
     }
     if (hasMultipleSuppliers) {
@@ -269,7 +270,7 @@ export const SupplyStoreScreen: React.FC = () => {
           {user?.role === 'supplier' && (
             <button className="btn-action" onClick={() => setShowAddModal(true)}>+ Product</button>
           )}
-          {(user?.role === 'farmer' || user?.role === 'buyer') && (
+          {isPurchaser(user?.role) && (
             <button
               className="btn-action"
               onClick={() => setShowCheckout(true)}

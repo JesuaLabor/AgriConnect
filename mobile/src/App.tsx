@@ -8,6 +8,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
+import { ProduceCartScreen } from './screens/ProduceCartScreen';
 import { SellerScreen } from './screens/SellerScreen';
 import { MarketplaceScreen } from './screens/MarketplaceScreen';
 import { CommunityScreen } from './screens/CommunityScreen';
@@ -26,7 +27,7 @@ import { GuidesScreen } from './screens/GuidesScreen';
 import { Icon } from './components/Icon';
 
 const TITLES: [RegExp, string][] = [
-  [/^\/dashboard/, 'Home'], [/^\/(marketplace|market\/)/, 'Market'], [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
+  [/^\/dashboard/, 'Home'], [/^\/(marketplace|market\/)/, 'Market'], [/^\/produce\/cart/, 'Crop cart'], [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
   [/^\/people\//, 'Profile'], [/^\/(supply|store\/)/, 'Supplies'], [/^\/seller\//, 'Seller'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
   [/^\/guides/, 'Field guides'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'],
 ];
@@ -80,6 +81,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/dashboard" element={<DashboardScreen />} />
           <Route path="/marketplace" element={<MarketplaceScreen />} />
           <Route path="/market/:id" element={<MarketplaceScreen />} />
+          <Route path="/produce/cart" element={<ProduceCartScreen />} />
           <Route path="/produce/orders" element={<ProduceOrdersScreen />} />
           <Route path="/produce/transactions" element={<ProduceOrdersScreen />} />
           <Route path="/community" element={<CommunityScreen />} />
