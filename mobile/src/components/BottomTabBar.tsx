@@ -1,11 +1,15 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Icon } from './Icon';
+import { chatApi } from '../api/chat';
+import { getToken } from '../api';
+import { usePolling } from '../utils/usePolling';
 
 const tabs = [
   { key: '/dashboard', label: 'Home', icon: <Icon name="home" /> },
   { key: '/marketplace', label: 'Market', icon: <Icon name="store" /> },
   { key: '/community', label: 'Community', icon: <Icon name="message" /> },
+  { key: '/messages', label: 'Chat', icon: <Icon name="comment" /> },
   { key: '/supply', label: 'Supplies', icon: <Icon name="tractor" /> },
   { key: '/profile', label: 'Profile', icon: <Icon name="user" /> },
 ] as const;
@@ -13,6 +17,10 @@ const tabs = [
 export const BottomTabBar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [unread, setUnread] = React.useState(0);
+  const check = () => { if (getToken()) chatApi.unread().then(setUnread).catch(() => undefined); };
+  React.useEffect(check, [location.pathname]);
+  usePolling(check, 30000);
 
   return (
     <nav className="bottom-tab-bar" aria-label="Main">
@@ -27,10 +35,11 @@ export const BottomTabBar: React.FC = () => {
             key={t.key}
             className={`tab-btn ${isActive ? 'active' : ''}`}
             aria-current={isActive ? 'page' : undefined}
+            aria-label={t.key === '/messages' && unread > 0 ? `Chat, ${unread} unread` : undefined}
             onClick={() => navigate(t.key)}
           >
             {isActive && <div className="tab-active-bar" />}
-            <span className="tab-icon">{t.icon}</span>
+            <span className="tab-icon">{t.icon}{t.key === '/messages' && unread > 0 && <span aria-hidden="true" style={{ position: 'absolute', marginLeft: 8, background: '#b91c1c', color: '#fff', borderRadius: 9, fontSize: 10, padding: '0 5px' }}>{unread > 9 ? '9+' : unread}</span>}</span>
             <span className="tab-label">{t.label}</span>
           </button>
         );

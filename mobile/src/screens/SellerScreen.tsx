@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, getImageUrl } from '../api';
 import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
+import { MessageButton } from '../components/MessageButton';
+import { useAuth } from '../contexts/AuthContext';
+import { isPurchaser } from '../utils/access';
 import { StatusPill } from '../components/StatusPill';
 
 type Seller = Awaited<ReturnType<typeof api.getSellerPublic>> & { role?: string };
@@ -11,6 +14,7 @@ type Seller = Awaited<ReturnType<typeof api.getSellerPublic>> & { role?: string 
 export const SellerScreen: React.FC = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [seller, setSeller] = useState<Seller | null>(null);
   const [crops, setCrops] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
@@ -53,6 +57,7 @@ export const SellerScreen: React.FC = () => {
               {seller.hasBank && <StatusPill text="Accepts bank transfer" tone="good" />}
             </div>
             <Link to={`/people/${id}`} className="btn btn-secondary" style={{ display: "inline-block", width: "auto" }}>Community profile</Link>
+            {isPurchaser(user?.role) && user?.id !== id && <MessageButton recipientId={id} label="Message seller" />}
             <div className="section-title" style={{ marginTop: 16 }}>{seller.role === 'supplier' ? 'Products' : 'Crops for sale'}</div>
             {crops.length + products.length === 0 && <div className="empty-desc">Nothing listed right now.</div>}
             {crops.map((c) => (

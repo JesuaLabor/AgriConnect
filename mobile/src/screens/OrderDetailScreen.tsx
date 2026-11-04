@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
+import { MessageButton } from '../components/MessageButton';
 import { OrderPayment } from '../components/OrderPayment';
 import { Sheet } from '../components/Sheet';
 import { StatusPill } from '../components/StatusPill';
@@ -78,6 +79,7 @@ export const OrderDetailScreen: React.FC = () => {
             <div className="total-row"><span className="total-label">Items:</span><span className="total-value">₱{order.subtotal.toLocaleString()}</span></div>
             {order.shippingFee > 0 && <div className="total-row"><span className="total-label">Delivery fee:</span><span className="total-value">₱{order.shippingFee.toLocaleString()}</span></div>}
             <div className="total-row"><span className="total-label">Total:</span><span className="total-value">₱{order.total.toLocaleString()}</span></div>
+            {user && <MessageButton recipientId={user.id === order.sellerId ? order.buyerId : order.sellerId} label={user.id === order.sellerId ? 'Message the buyer' : 'Message the seller'} context={{ type: order.kind === 'supply' ? 'supply_order' : 'produce_order', referenceId: order.id, title: order.title }} />}
             {user && <OrderPayment order={order} userId={user.id} online={isOnline} onChanged={load} />}
             <div role="status" aria-live="polite">{msg && <div className={msg.ok ? 'success-box' : 'error-box'}>{msg.text}</div>}</div>
             {actions.map((a) => (

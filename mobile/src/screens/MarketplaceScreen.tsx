@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CheckoutFields, checkoutProblem, orderMessage, type CheckoutValues } from '../components/CheckoutFields';
 import { addToProduceCart } from '../utils/produceCart';
+import { MessageButton } from '../components/MessageButton';
 import { Gallery } from '../components/Gallery';
 import { isPurchaser } from '../utils/access';
 import { api, getImageUrl } from '../api';
@@ -598,6 +599,7 @@ export const MarketplaceScreen: React.FC = () => {
                 <button className="btn btn-primary" type="submit" disabled={purchasing || !isOnline}>
                   {purchasing ? <Spinner size={20} /> : !isOnline ? 'Requires Internet' : 'Submit Order Request'}
                 </button>
+                {selectedItem.farmerId && <MessageButton recipientId={selectedItem.farmerId} label="Message the farmer" context={{ type: 'produce', referenceId: selectedItem.id, title: selectedItem.cropName, price: selectedItem.pricePerUnit, unit: selectedItem.unit, image: selectedItem.photos?.[0] }} />}
                 <button
                   className="btn btn-secondary"
                   type="button"
