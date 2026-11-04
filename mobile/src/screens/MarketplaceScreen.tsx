@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Gallery } from '../components/Gallery';
 import { isPurchaser } from '../utils/access';
 import { api, getImageUrl } from '../api';
 import { db, slimListing, type CachedProduceListing } from '../db/db';
@@ -256,6 +257,14 @@ export const MarketplaceScreen: React.FC = () => {
         )}
       </div>
 
+      {filtered && (
+        <div className="chips-scroll" style={{ padding: '0 16px 8px' }} aria-label="Active filters">
+          {place && <button className="chip active" type="button" aria-label={`Remove place filter ${place}`} onClick={() => setPlace('')}>{place} <Icon name="close" /></button>}
+          {minPrice && <button className="chip active" type="button" aria-label={`Remove lowest price filter ${minPrice}`} onClick={() => setMinPrice('')}>From ₱{minPrice} <Icon name="close" /></button>}
+          {maxPrice && <button className="chip active" type="button" aria-label={`Remove highest price filter ${maxPrice}`} onClick={() => setMaxPrice('')}>Up to ₱{maxPrice} <Icon name="close" /></button>}
+        </div>
+      )}
+
       {/* ── Category Chips ────────────────────────────────────── */}
       <div className="chips-wrapper">
         <div className="chips-scroll">
@@ -365,7 +374,7 @@ export const MarketplaceScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">List Produce for Sale</div>
-              <button className="modal-close" onClick={() => setShowSellModal(false)}><Icon name="close" /></button>
+              <button className="modal-close" aria-label="Close" onClick={() => setShowSellModal(false)}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleCreateListing}>
@@ -516,16 +525,12 @@ export const MarketplaceScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Order Request</div>
-              <button className="modal-close" onClick={closeItem}><Icon name="close" /></button>
+              <button className="modal-close" aria-label="Close" onClick={closeItem}><Icon name="close" /></button>
             </div>
 
             <div className="section-title" style={{ color: 'var(--color-accent)' }}>{selectedItem.cropName}</div>
-            {(selectedItem.photos ?? []).length > 0 && (
-              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '8px 0' }} role="region" aria-label="Photos" tabIndex={0}>
-                {selectedItem.photos!.map((p, i) => <img key={i} src={getImageUrl(p)} alt={`${selectedItem.cropName} photo ${i + 1}`} style={{ height: 150, borderRadius: 10 }} />)}
-              </div>
-            )}
-            <div className="empty-desc">Farmer: {selectedItem.farmerName}{seller?.municipality ? `, ${seller.municipality}` : ''}</div>
+            <Gallery photos={selectedItem.photos} label={selectedItem.cropName} />
+            <div className="empty-desc">Farmer: <Link to={`/seller/${selectedItem.farmerId}`}>{selectedItem.farmerName}</Link>{seller?.municipality ? `, ${seller.municipality}` : ''}</div>
             {seller && (seller.hasGcash || seller.hasMaya || seller.hasBank) && (
               <div className="empty-desc">Accepts: {[seller.hasGcash && 'GCash', seller.hasMaya && 'Maya', seller.hasBank && 'Bank transfer'].filter(Boolean).join(', ')}</div>
             )}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, getImageUrl } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import type { PaymentMethod, SupplyProduct } from '../types/app';
@@ -65,6 +65,10 @@ const loadSavedCart = (): CartItem[] => {
 export const SupplyStoreScreen: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { id: routeId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const supplierId = params.get('supplier') || '';
+  const [q, setQ] = useState('');
 
   // Products & filter
   const [products, setProducts] = useState<SupplyProduct[]>([]);
@@ -119,7 +123,7 @@ export const SupplyStoreScreen: React.FC = () => {
     setLoading(true);
     try {
       const cat = selectedCategory === 'All' ? undefined : selectedCategory;
-      const data = await api.listSupply(cat);
+      const data = await api.listSupply(cat, q, supplierId);
       setProducts(data);
     } catch {
       console.error('Failed to load supply products');
@@ -128,7 +132,16 @@ export const SupplyStoreScreen: React.FC = () => {
     }
   };
 
-  useEffect(() => { fetchProducts(); }, [selectedCategory]);
+  useEffect(() => {
+    const t = setTimeout(fetchProducts, q ? 300 : 0); // wait for a pause in typing
+    return () => clearTimeout(t);
+  }, [selectedCategory, q, supplierId]);
+
+  // /store/:id opens that product (a shared link).
+  useEffect(() => {
+    if (!routeId) return;
+    api.getSupplyProduct(routeId).then((pr: SupplyProduct) => { setAddingItem(pr); setAddQty(1); }).catch(() => navigate('/supply', { replace: true }));
+  }, [routeId]);
 
   // ── Cart helpers ───────────────────────────────────────────────────────────
   const addToCart = (product: SupplyProduct, qty: number) => {
@@ -260,6 +273,7 @@ export const SupplyStoreScreen: React.FC = () => {
             <button
               className="btn-action"
               onClick={() => setShowCheckout(true)}
+              aria-label={cartCount > 0 ? `Cart, ${cartCount} items` : 'Cart, empty'}
               style={{ position: 'relative', paddingRight: cartCount > 0 ? 24 : undefined }}
               disabled={cart.length === 0}
             >
@@ -295,6 +309,12 @@ export const SupplyStoreScreen: React.FC = () => {
           {orderMsg.text}
         </div>
       )}
+
+      <div className="search-bar-wrap">
+        <label className="sr-only" htmlFor="supply-q">Search supplies</label>
+        <input id="supply-q" className="search-input" placeholder="Search products (e.g. urea, seeds)..." value={q} onChange={(e) => setQ(e.target.value)} />
+        {supplierId && <button className="btn-action" type="button" style={{ marginTop: 6 }} onClick={() => setParams({})}>Showing one supplier. Show all <Icon name="close" /></button>}
+      </div>
 
       {/* ── Category Chips ────────────────────────────────────── */}
       <div className="chips-wrapper">
@@ -402,17 +422,17 @@ export const SupplyStoreScreen: React.FC = () => {
 
       {/* ── Quick Add Modal ───────────────────────────────────── */}
       {addingItem && (
-        <div className="modal-backdrop" onClick={() => setAddingItem(null)}>
+        <div className="modal-backdrop" onClick={() => { setAddingItem(null); if (routeId) navigate('/supply', { replace: true }); }}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Add to Cart</div>
-              <button className="modal-close" onClick={() => setAddingItem(null)}><Icon name="close" /></button>
+              <button className="modal-close" aria-label="Close" onClick={() => { setAddingItem(null); if (routeId) navigate('/supply', { replace: true }); }}><Icon name="close" /></button>
             </div>
 
             <div style={{ padding: '0 16px 16px' }}>
               <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{addingItem.name}</div>
               <div style={{ fontSize: 13, color: '#64748b', marginBottom: 16 }}>
-                ₱{addingItem.price.toLocaleString()} / {addingItem.unit} · by {addingItem.supplierName}
+                ₱{addingItem.price.toLocaleString()} / {addingItem.unit} · by <Link to={`/seller/${addingItem.supplierId}`}>{addingItem.supplierName}</Link>
               </div>
 
               <label className="label">Quantity</label>
@@ -441,7 +461,7 @@ export const SupplyStoreScreen: React.FC = () => {
           <div className="modal-sheet" style={{ maxHeight: '92vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header" style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
               <div className="modal-title">Checkout</div>
-              <button className="modal-close" onClick={() => !placingOrder && setShowCheckout(false)}><Icon name="close" /></button>
+              <button className="modal-close" aria-label="Close" onClick={() => !placingOrder && setShowCheckout(false)}><Icon name="close" /></button>
             </div>
 
             <div style={{ padding: '0 16px 24px' }}>
@@ -605,7 +625,7 @@ export const SupplyStoreScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Add Supply Product</div>
-              <button className="modal-close" onClick={() => setShowAddModal(false)}><Icon name="close" /></button>
+              <button className="modal-close" aria-label="Close" onClick={() => setShowAddModal(false)}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleCreateProduct} style={{ padding: '0 16px 16px' }}>

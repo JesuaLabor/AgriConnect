@@ -204,20 +204,21 @@ export const api = {
     });
     return res.data;
   },
-  listProduce: async (cropName?: string, category?: string, extra?: { location?: string; minPrice?: string; maxPrice?: string }) => {
+  listProduce: async (cropName?: string, category?: string, extra?: { location?: string; minPrice?: string; maxPrice?: string; farmerId?: string }) => {
     const params = new URLSearchParams();
     if (cropName) params.set('cropName', cropName);
     if (category && category !== 'All') params.set('category', category);
     if (extra?.location) params.set('location', extra.location);
     if (extra?.minPrice) params.set('minPrice', extra.minPrice);
     if (extra?.maxPrice) params.set('maxPrice', extra.maxPrice);
+    if (extra?.farmerId) params.set('farmerId', extra.farmerId);
     const q = params.toString();
     const res = await apiClient.get(`/api/produce/listings${q ? `?${q}` : ''}`);
     return res.data;
   },
   getProduceListing: async (id: string) => (await apiClient.get(`/api/produce/listings/${encodeURIComponent(id)}`)).data,
   /** A seller before any order: name, place and which payment methods they accept (never the numbers). */
-  getSellerPublic: async (id: string): Promise<{ firstName: string; lastName: string; municipality?: string; province?: string; hasGcash?: boolean; hasMaya?: boolean; hasBank?: boolean }> =>
+  getSellerPublic: async (id: string): Promise<{ role?: string; firstName: string; lastName: string; municipality?: string; province?: string; hasGcash?: boolean; hasMaya?: boolean; hasBank?: boolean }> =>
     (await apiClient.get(`/api/users/${encodeURIComponent(id)}/public`)).data,
   createProduceListing: async (payload: { cropName: string; category: string; quantity: number; unit: string; pricePerUnit: number; location: string; description?: string; photos?: string[] }) => {
     const res = await apiClient.post('/api/produce/listings', payload);
@@ -235,11 +236,16 @@ export const api = {
     const res = await apiClient.put(`/api/produce/transactions/${txId}/status`, { status });
     return res.data;
   },
-  listSupply: async (category?: string) => {
-    const url = category && category !== 'All' ? `/api/supply/products?category=${encodeURIComponent(category)}` : '/api/supply/products';
-    const res = await apiClient.get(url);
+  listSupply: async (category?: string, q?: string, supplierId?: string) => {
+    const params = new URLSearchParams();
+    if (category && category !== 'All') params.set('category', category);
+    if (q) params.set('q', q);
+    if (supplierId) params.set('supplierId', supplierId);
+    const qs = params.toString();
+    const res = await apiClient.get(`/api/supply/products${qs ? `?${qs}` : ''}`);
     return res.data;
   },
+  getSupplyProduct: async (id: string) => (await apiClient.get(`/api/supply/products/${encodeURIComponent(id)}`)).data,
   createSupplyProduct: async (payload: { name: string; category: string; price: number; unit: string; stockQuantity: number; description?: string; images?: string[] }) => {
     const res = await apiClient.post('/api/supply/products', payload);
     return res.data;

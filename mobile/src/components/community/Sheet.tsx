@@ -1,18 +1,6 @@
 import React from 'react';
-import { Icon } from '../Icon';
 
-/** A bottom sheet (the phone's dialog): tap outside or the round close button to dismiss. */
-export const Sheet: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => (
-  <div className="modal-backdrop" onClick={onClose}>
-    <div className="modal-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-      <div className="modal-header">
-        <div className="modal-title">{title}</div>
-        <button className="modal-close" type="button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
-      </div>
-      {children}
-    </div>
-  </div>
-);
+export { Sheet } from '../Sheet';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 export const img = (p?: string) => {

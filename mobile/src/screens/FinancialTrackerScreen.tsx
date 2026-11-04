@@ -186,7 +186,7 @@ export const FinancialTrackerScreen: React.FC = () => {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Log Financial Entry</div>
-              <button className="modal-close" onClick={() => setShowModal(false)}><Icon name="close" /></button>
+              <button className="modal-close" aria-label="Close" onClick={() => setShowModal(false)}><Icon name="close" /></button>
             </div>
 
             <form onSubmit={handleAddEntry}>

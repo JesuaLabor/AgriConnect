@@ -8,6 +8,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
+import { SellerScreen } from './screens/SellerScreen';
 import { MarketplaceScreen } from './screens/MarketplaceScreen';
 import { CommunityScreen } from './screens/CommunityScreen';
 import { MemberProfileScreen } from './screens/MemberProfileScreen';
@@ -26,7 +27,7 @@ import { Icon } from './components/Icon';
 
 const TITLES: [RegExp, string][] = [
   [/^\/dashboard/, 'Home'], [/^\/(marketplace|market\/)/, 'Market'], [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
-  [/^\/people\//, 'Profile'], [/^\/supply/, 'Supplies'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
+  [/^\/people\//, 'Profile'], [/^\/(supply|store\/)/, 'Supplies'], [/^\/seller\//, 'Seller'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
   [/^\/guides/, 'Field guides'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'],
 ];
 
@@ -85,6 +86,8 @@ const AppRoutes: React.FC = () => {
           <Route path="/people" element={<PeopleScreen />} />
           <Route path="/people/:id" element={<MemberProfileScreen />} />
           <Route path="/supply" element={<SupplyStoreScreen />} />
+          <Route path="/store/:id" element={<SupplyStoreScreen />} />
+          <Route path="/seller/:id" element={<SellerScreen />} />
           <Route path="/profile" element={<ProfileScreen />} />
           <Route path="/financial" element={<FinancialTrackerScreen />} />
           <Route path="/prices" element={<PricesScreen />} />

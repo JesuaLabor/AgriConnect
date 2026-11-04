@@ -35,7 +35,7 @@
   --gray-200: #e4ddd5;
   --gray-300: #d0c7bc;
   --gray-400: #b0a595;
-  --gray-500: #8c7f72;
+  --gray-500: #706459; /* 4.5:1 on white and on the cream surfaces */
   --gray-600: #6b5f55;
   --gray-700: #4a4038;
   --gray-800: #2e2720;
@@ -51,7 +51,7 @@
   --color-text-muted:    var(--gray-500);
   --color-text-light:    var(--gray-400);
   --color-text-inverse:  #ffffff;
-  --color-accent:        var(--green-500);
+  --color-accent:        var(--green-600);
   --color-accent-dark:   var(--green-600);
   --color-accent-deep:   var(--green-700);
   --color-accent-light:  var(--green-50);
@@ -592,15 +592,15 @@ a {
   background: var(--color-surface);
   font-size: 11px;
   font-weight: 600;
-  color: var(--color-text-muted);
+  color: var(--gray-700);
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .chip.active {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
+  background: var(--green-700);
+  border-color: var(--green-700);
   color: #fff;
 }
 
