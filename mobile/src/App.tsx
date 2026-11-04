@@ -9,6 +9,7 @@ import { RegisterScreen } from './screens/RegisterScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { ConversationsScreen } from './screens/ConversationsScreen';
+import { AssistantScreen } from './screens/AssistantScreen';
 import { ChatScreen } from './screens/ChatScreen';
 import { OrdersScreen } from './screens/OrdersScreen';
 import { OrderDetailScreen } from './screens/OrderDetailScreen';
@@ -31,7 +32,7 @@ import { Icon } from './components/Icon';
 
 const TITLES: [RegExp, string][] = [
   [/^\/dashboard/, 'Home'], [/^\/(marketplace|market\/)/, 'Market'], [/^\/produce\/cart/, 'Crop cart'], [/^\/(supply\/)?orders|^\/produce\/(orders|transactions)|^\/supply\/orders/, 'Orders'],  [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
-  [/^\/people\//, 'Profile'], [/^\/(supply$|store\/)/, 'Supplies'], [/^\/seller\//, 'Seller'], [/^\/messages/, 'Messages'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
+  [/^\/people\//, 'Profile'], [/^\/(supply$|store\/)/, 'Supplies'], [/^\/seller\//, 'Seller'], [/^\/messages/, 'Messages'], [/^\/assistant/, 'AgriBot'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
   [/^\/guides/, 'Field guides'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'],
 ];
 
@@ -84,6 +85,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/dashboard" element={<DashboardScreen />} />
           <Route path="/marketplace" element={<MarketplaceScreen />} />
           <Route path="/market/:id" element={<MarketplaceScreen />} />
+          <Route path="/assistant" element={<AssistantScreen />} />
           <Route path="/messages" element={<ConversationsScreen />} />
           <Route path="/messages/:id" element={<ChatScreen />} />
           <Route path="/supply/orders" element={<OrdersScreen />} />

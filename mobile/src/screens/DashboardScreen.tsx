@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../api';
 import { communityApi } from '../api/community';
+import { aiApi } from '../api/ai';
 import type { Role } from '../types/auth';
 import { Spinner } from '../components/Spinner';
 import { NotificationBell } from '../components/NotificationBell';
@@ -14,6 +15,7 @@ export const DashboardScreen: React.FC = () => {
   const [prices, setPrices] = useState<{ id?: string; commodity: string; price: number; unit: string; region: string }[]>([]);
   const [posts, setPosts] = useState<{ id: string; category: string; title: string; authorName: string; upvotes: number }[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+  const [hasAssistant, setHasAssistant] = useState(false); // only where the municipality switched AgriBot on for this role
 
   useEffect(() => {
     const load = async () => {
@@ -30,6 +32,10 @@ export const DashboardScreen: React.FC = () => {
     };
     load();
   }, []);
+
+  useEffect(() => {
+    if (user && ['farmer', 'buyer', 'supplier'].includes(user.role)) aiApi.status().then((s) => setHasAssistant(Boolean(s.available && s.member))).catch(() => setHasAssistant(false));
+  }, [user?.id]);
 
   if (!user) return null;
 
@@ -89,6 +95,13 @@ export const DashboardScreen: React.FC = () => {
             <div className="quick-title">Forum</div>
             <div className="quick-sub">Community Q&A</div>
           </button>
+          {hasAssistant && (
+            <button className="quick-card" onClick={() => navigate('/assistant')}>
+              <div className="quick-icon-wrap" style={{ background: '#e0f2fe' }}><Icon name="sparkles" /></div>
+              <div className="quick-title">AgriBot</div>
+              <div className="quick-sub">Ask a question</div>
+            </button>
+          )}
           <button className="quick-card" onClick={() => navigate('/supply')}>
             <div className="quick-icon-wrap" style={{ background: '#f2ede3' }}><Icon name="tractor" /></div>
             <div className="quick-title">Supplies</div>
