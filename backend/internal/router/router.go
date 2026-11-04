@@ -8,6 +8,7 @@ import (
 	"github.com/agriconnect/backend/internal/handler"
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/observability"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 )
@@ -35,7 +36,7 @@ func (f fileOnlyFS) Open(name string) (http.File, error) {
 // http.Flusher, which the AI chat's server-sent events need.
 func globalMiddleware(corsOrigins string) []func(http.Handler) http.Handler {
 	return []func(http.Handler) http.Handler{
-		middleware.RequestID, middleware.RequestLog, chimiddleware.Recoverer, middleware.ClientIP,
+		middleware.RequestID, middleware.RequestLog, observability.Middleware, chimiddleware.Recoverer, middleware.ClientIP,
 		middleware.AuditMeta, middleware.SecurityHeaders, middleware.CORS(corsOrigins),
 	}
 }
@@ -80,6 +81,12 @@ func New(
 	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	})
+
+	// Liveness for load balancers and uptime monitors: the word "ok" and nothing else (no version, no database detail).
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("ok"))
 	})
 
 	// Public auth routes

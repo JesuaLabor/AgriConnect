@@ -430,3 +430,12 @@ func TestWriteTimeoutCanBeExtendedThroughTheMiddleware(t *testing.T) {
 		}
 	}
 }
+
+func TestHealthzAnswersOnlyOk(t *testing.T) {
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
+	if rec.Code != 200 || rec.Body.String() != "ok" {
+		t.Errorf("healthz: %d %q", rec.Code, rec.Body.String())
+	}
+}

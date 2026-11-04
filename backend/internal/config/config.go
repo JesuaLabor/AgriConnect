@@ -74,6 +74,8 @@ type Config struct {
 	// whose forwarded client address is believed (comma-separated addresses or CIDR ranges); empty = the connecting address.
 	LoginMaxAccount, LoginMaxIP, LoginWindowMinutes int
 	// AlertEmailTo: comma-separated operator addresses that get a security alert. Empty = alerts are only logged.
+	// SentryDSN: optional; crash reports go to Sentry (scrubbed, see internal/observability). Empty = nothing is sent anywhere.
+	SentryDSN            string
 	AlertEmailTo         string
 	PlatformAllowedCIDRs string // PLATFORM_ALLOWED_CIDRS: optional; the Platform Admin API answers 404 to clients outside these ranges
 	TrustedProxies       string
@@ -140,6 +142,7 @@ func Load() *Config {
 		Production:                getEnv("APP_ENV", "") == "production",
 		PlatformAllowedCIDRs:      getEnv("PLATFORM_ALLOWED_CIDRS", ""),
 		AlertEmailTo:              getEnv("ALERT_EMAIL_TO", ""),
+		SentryDSN:                 getEnv("SENTRY_DSN", ""),
 		HIBPEnabled:               getEnv("HIBP_ENABLED", "true") != "false",
 		SeedAdminEmail:            getEnv("SEED_ADMIN_EMAIL", ""),
 		SeedAdminPassword:         getEnv("SEED_ADMIN_PASSWORD", ""),

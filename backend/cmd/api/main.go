@@ -16,6 +16,7 @@ import (
 	"github.com/agriconnect/backend/internal/logmask"
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/observability"
 	"github.com/agriconnect/backend/internal/privacy"
 	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
@@ -36,6 +37,11 @@ func main() {
 	// Load configuration
 	cfg := config.Load()
 	models.PrivacyCurrent = privacy.Version
+	flushSentry, err := observability.Init(cfg.SentryDSN, map[bool]string{true: "production", false: "development"}[cfg.Production])
+	if err != nil {
+		log.Fatal("❌ SENTRY_DSN: ", err)
+	}
+	defer flushSentry()
 	if problems := cfg.Problems(); len(problems) > 0 {
 		for _, p := range problems {
 			log.Println("❌ configuration:", p)

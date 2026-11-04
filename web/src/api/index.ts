@@ -74,6 +74,17 @@ export async function signOut(): Promise<void> {
   setAccessToken(null);
 }
 
+// A server fault (5xx) carries the request's id. It is added to the message every screen already shows, so a person can quote it to
+// support ("something went wrong on our side (reference 3f9c...)") and the operator finds the line in the log and the trail.
+apiClient.interceptors.response.use(undefined, (error: AxiosError) => {
+  const res = error.response;
+  const data = res?.data as { error?: unknown; requestId?: unknown } | undefined;
+  if (res && res.status >= 500 && data && typeof data === 'object' && typeof data.error === 'string' && typeof data.requestId === 'string' && !data.error.includes(data.requestId)) {
+    data.error = `${data.error} (reference ${data.requestId})`;
+  }
+  return Promise.reject(error);
+});
+
 // An expired access token (the server marks it with WWW-Authenticate: Bearer error="invalid_token") is replaced silently and the
 // request is repeated once. Other 401s (a wrong password, a wrong code) are real answers and are never retried.
 apiClient.interceptors.response.use(undefined, async (error: AxiosError) => {

@@ -51,6 +51,7 @@ func classify(chain []string) string {
 var publicWhy = map[string]string{
 	"GET /api/health":                         "liveness probe",
 	"GET /api/privacy":                        "the privacy notice is public",
+	"GET /healthz":                            "liveness probe: answers only ok",
 	"POST /api/auth/register":                 "sign-up",
 	"POST /api/auth/login":                    "sign-in",
 	"POST /api/auth/forgot-password":          "password reset request",

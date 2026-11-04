@@ -138,6 +138,7 @@ Status: **generated from `backend/internal/router/testdata/routes.golden` (P3 of
 | `POST /api/auth/verify-email` | public | none (single-use e-mail token, purpose `verify`) | no | Go `TestRevealedInviteLinksNeedEmailVerification` |
 | `POST /api/auth/cancel-deletion` | public | none (single-use e-mailed token, purpose `undelete`) | no | Go `TestAccountDeletion` |
 | `GET /api/privacy` | public | none (the notice is public) | no | e2e `33` |
+| `GET /healthz` | public | none (answers only `ok`) | no | Go `TestHealthzAnswersOnlyOk` |
 | `POST /api/privacy/accept` | authenticated | the signed-in person, for themselves only | own record | Go `TestConsentGivenOnTheFormIsStoredWithTheAccount`; e2e `33` |
 | `GET /api/me/export` | authenticated | the signed-in person, their own rows only (filters name the person; allow-listed columns) | own records | Go `TestMyExportHasMyDataAndNoSecretsOrOtherPeoplesDetails` |
 | `POST /api/me/delete-request` | authenticated | the signed-in member with their password; staff/admins refused (409) | own record | Go `TestAccountDeletion`; e2e `33` |

@@ -35,6 +35,10 @@ services:
         sync: false # 32+ random characters; the same value as the JOBS_SECRET repository secret (it signs the daily jobs request)
       - key: PLATFORM_ALLOWED_CIDRS
         sync: false # optional: limit the Platform Admin API to the office / VPN
+      - key: ALERT_EMAIL_TO
+        sync: false # operator addresses that get security alerts (comma-separated)
+      - key: SENTRY_DSN
+        sync: false # optional crash reports (scrubbed)
       - key: BREVO_API_KEY
         sync: false # invitation and password-reset emails; without it the inviter gets the link to share
       - key: SEED_ADMIN_EMAIL

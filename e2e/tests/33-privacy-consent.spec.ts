@@ -67,3 +67,13 @@ test('a member can download their data and ask for deletion; the closed account 
   // staff cannot use the self-service route
   expect((await call('POST', '/me/delete-request', { password: PASSWORD }, s.tokens.adminA)).status).toBe(409);
 });
+
+test('a server fault shows its reference so it can be found in the log', async ({ page }) => {
+  await page.route('**/api/auth/login', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'something went wrong on our side; please try again', requestId: 'abc123def456' }) }));
+  await page.goto(`${WEB}/login`);
+  await page.getByLabel(/email/i).first().fill('someone@example.test');
+  await page.getByLabel(/password/i).first().fill('Whatever-Password-1');
+  await page.getByRole('button', { name: /sign in/i }).first().click();
+  await expect(page.getByText('(reference abc123def456)')).toBeVisible();
+});

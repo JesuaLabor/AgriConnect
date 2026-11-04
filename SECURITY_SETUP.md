@@ -35,6 +35,8 @@ Set these environment variables. **With `APP_ENV=production` the API refuses to 
 | `BREVO_API_KEY` | from Brevo, with a sender address you verified |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | only for the very first start; the first Platform Admin must change the password and set up two-step sign-in. Afterwards delete both variables (`go run ./cmd/admin` is the break-glass tool) |
 | `PLATFORM_ALLOWED_CIDRS` | optional, section 1, step 7 |
+| `ALERT_EMAIL_TO` | **set this**: the address(es) that get security alerts (section 8). Production warns at start when it is empty |
+| `SENTRY_DSN` | optional; crash reports without request data or people (section 8) |
 | `STRICT_JSON` | leave `false` for the first release, set `true` one release later |
 | `BILLING_PRICES_CONFIRMED` | `true` only after you replaced the placeholder plan prices |
 
@@ -74,3 +76,10 @@ The files are in the repository; the settings are yours (nothing here was change
 - [ ] The privacy notice reviewed by counsel; the operator's name and the DPO's contact filled in; National Privacy Commission registration.
 - [ ] `INCIDENT_RESPONSE.md` contact table filled in and read by everyone on it.
 - [ ] Sentry (optional): not wired. Add it only with personal-data scrubbing on.
+
+## 8. Alerts, the audit chain and monitoring
+- **Alerts.** With `ALERT_EMAIL_TO` set (and `BREVO_API_KEY`), the operator gets an e-mail, at most once per cause per window, when the trail shows: a Platform Admin sign-in, a new municipal administrator, use of the break-glass command, a refresh token used twice, a staff or admin account locked out, a whole municipality exported, repeated trail exports (3 in an hour), beneficiary lists opened 20 times in an hour, 5 refused requests by one person in 10 minutes (probing other municipalities), a municipality's assistant at its daily limit, a failed job run. The mail names people only by id and role; look the id up in the Platform Admin screens. Alerts are also in the server log (`ALERT`) and in the `alerts` collection (90 days).
+- **Audit chain.** Every audit entry is chained to the one before it (one chain per municipality, one for platform events). Run `go run ./cmd/admin verify-audit` after any incident and about monthly: it prints `ok` or `BROKEN` per chain with the first problem, and exits 1 on a break. A broken chain means an entry was edited or removed outside the application: treat it as an incident (`INCIDENT_RESPONSE.md`). Entries that expire under `AUDIT_RETENTION_DAYS` do not break the chain; entries from before the chain existed are reported as "cannot be checked". Give the application's database user no right to update or delete `audit_logs` if your MongoDB plan allows per-collection roles; that is the other half of the protection.
+- **Reference numbers.** A server fault shows "(reference abc123...)" on screen; the same id is on the matching line of the server log and in the trail's `requestId`.
+- **Liveness.** `GET /healthz` answers only `ok` (point the host's health check and an uptime monitor at it; `/api/health` stays for older checks).
+- **Sentry (optional).** Create a project, put its DSN in `SENTRY_DSN`. Only crashes are sent, with the stack trace and the method of the request; everything else about the request and the person is removed before sending (`internal/observability`). Check the first events in Sentry's own screen before relying on it.
