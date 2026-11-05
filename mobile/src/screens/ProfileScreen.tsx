@@ -178,7 +178,7 @@ export const ProfileScreen: React.FC = () => {
             <div className="form-card-title" style={{ margin: 0 }}><Icon name="bag" /> My Purchases</div>
             <button
               onClick={() => navigate('/supply')}
-              style={{ border: 'none', background: 'none', color: '#ca8a04', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
+              style={{ border: 'none', background: 'none', color: '#92400e', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
             >
               Shop Supply →
             </button>
@@ -224,7 +224,7 @@ export const ProfileScreen: React.FC = () => {
                   <span style={{
                     fontSize: 10,
                     fontWeight: isActive ? 800 : 600,
-                    color: isActive ? '#ca8a04' : '#64748b',
+                    color: isActive ? '#92400e' : '#64748b',
                     textAlign: 'center',
                     lineHeight: 1.1,
                   }}>
@@ -259,11 +259,11 @@ export const ProfileScreen: React.FC = () => {
           {/* Selected Tab Order List */}
           <div>
             {ordersLoading ? (
-              <div style={{ textAlign: 'center', padding: '16px 0', color: '#94a3b8', fontSize: 12 }}>
+              <div style={{ textAlign: 'center', padding: '16px 0', color: '#64748b', fontSize: 12 }}>
                 <Spinner size={18} />
               </div>
             ) : currentTabOrders.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '20px 0', color: '#94a3b8', fontSize: 12 }}>
+              <div style={{ textAlign: 'center', padding: '20px 0', color: '#64748b', fontSize: 12 }}>
                 No orders in "{purchaseTabs.find(t => t.key === activeTab)?.label}"
               </div>
             ) : (
@@ -316,7 +316,7 @@ export const ProfileScreen: React.FC = () => {
                         <span style={{ color: '#64748b', fontSize: 11 }}>
                           {payMethod.icon} {payMethod.label} · <Icon name="delivery" /> {order.deliveryMethod}
                         </span>
-                        <span style={{ fontWeight: 800, color: '#ca8a04', fontSize: 14 }}>
+                        <span style={{ fontWeight: 800, color: '#92400e', fontSize: 14 }}>
                           ₱{order.totalAmount.toLocaleString()}
                         </span>
                       </div>

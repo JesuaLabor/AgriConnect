@@ -22,8 +22,9 @@ function keyBytes(b64url: string): Uint8Array<ArrayBuffer> {
 /** This device's browser subscription, if notifications are on. */
 export async function currentSubscription(): Promise<PushSubscription | null> {
   if (!pushSupported()) return null;
-  const reg = await navigator.serviceWorker.ready;
-  return reg.pushManager.getSubscription();
+  // getRegistration answers at once (ready would wait for a worker that may never come), and no worker means no subscription.
+  const reg = await navigator.serviceWorker.getRegistration();
+  return reg ? reg.pushManager.getSubscription() : null;
 }
 
 export type EnableResult = 'on' | 'denied' | 'unavailable';
