@@ -2,14 +2,14 @@
 
 Written 2026-11-05 at the end of the security hardening plan (`SECURITY_HARDENING_PLAN.md`, prompts P0 to P9). **Rule used throughout: nothing is marked Pass or Fixed without a command output or a test that passed in the run saved for this document.** Where I could not show that, the row says Partial, Open or Not verified and why. Anything that only a person can do (hosting, DNS, GitHub settings, legal steps) is in section 8, not claimed here.
 
-How to read the evidence: "Go: `TestName`" is a Go test that printed `--- PASS` in `go test ./... -v` against a real MongoDB (398 tests passed, 0 failed, 0 skipped). "e2e: `spec`" is a Playwright spec of the full browser run (all specs passed, see section 1). Tool names are the versions CI runs.
+How to read the evidence: "Go: `TestName`" is a Go test that printed `--- PASS` in `go test ./... -v` against a real MongoDB (419 tests passed, 0 failed, 0 skipped). "e2e: `spec`" is a Playwright spec of the full browser run (all specs passed, see section 1). Tool names are the versions CI runs.
 
 ## 1. Commands run at the final commit, and what they showed
 
 | Command | Result |
 |---|---|
 | `go build ./... && go vet ./...` | clean |
-| `go test ./... -v` (MongoDB 7, no `SKIP`) | 398 passed, 0 failed, 0 skipped |
+| `go test ./... -v` (MongoDB 7, no `SKIP`) | 419 passed, 0 failed, 0 skipped |
 | `go test -race ./...` | clean (no data race) |
 | `govulncheck v1.9.0 ./...` | 0 vulnerabilities affect the code (1 advisory in the `x/crypto` module has no released fix and is not called) |
 | `staticcheck v0.8.2 ./...` (config: only ST1005 off, see `backend/staticcheck.conf`) | clean |
@@ -17,11 +17,11 @@ How to read the evidence: "Go: `TestName`" is a Go test that printed `--- PASS` 
 | `npm audit --omit=dev` in `web/`, `mobile/`, `e2e/` | 0 vulnerabilities in what ships (details in finding 12 for the rest) |
 | `tsc`, `oxlint --deny-warnings`, `npm run build` (web, phone) | clean |
 | `check-emoji`, `check-close-buttons`, `check-no-danger`, `check-bundles` | all clean |
-| `gitleaks 8.30.1` over all 96 commits (`.gitleaks.toml`, `.gitleaksignore`) | no leaks (two reviewed historic findings are listed in `.gitleaksignore`; see section 8) |
-| `Semgrep 1.140.0` (golang, typescript, react, owasp-top-ten, secrets) | 0 findings |
-| `Trivy 0.70.0` (the version CI's action installs) files and the API image, run one small commit before the final one (that commit changed two Go files and was followed by the full test, race and scanner runs above) | 0 HIGH or CRITICAL |
-| Full Playwright run (`cd e2e && npm test`, web and phone projects, axe accessibility scans), at the final commit | **301 passed, 0 failed, 0 skipped** (8.3 minutes, after the phone marketplace work and the malware scanner). An earlier run of the same code had 1 failure that passed on re-run, see section 7 |
-| `go run ./cmd/admin verify-audit` on the e2e database after a full run | all 8 chains intact, 624 of 624 entries chained (written under real traffic by the browser tests) |
+| `gitleaks 8.30.1` over all 116 commits (`.gitleaks.toml`, `.gitleaksignore`) | no leaks (two reviewed historic findings are listed in `.gitleaksignore`; see section 8) |
+| `Semgrep 1.140.0` (golang, typescript, react, owasp-top-ten, secrets; the CI command) | 172 rules on 467 files: 0 findings |
+| `Trivy 0.70.0` (the version CI's action installs), files (vuln, secret, misconfig) and the API image built from `backend/Dockerfile`, HIGH and CRITICAL, unfixed ignored, run at the final commit | both exit 0: nothing to report |
+| Full Playwright run (`cd e2e && npm test`, web and phone projects, axe accessibility scans), at the final commit | **308 passed, 0 failed, 0 skipped** (9.2 minutes) |
+| `go run ./cmd/admin verify-audit` on the e2e database after a full run (run during P9; not repeated after the later work, which added only two audit actions, `program.draft_delete` and the draft note on `program.create`) | all 8 chains intact, 624 of 624 entries chained (written under real traffic by the browser tests) |
 | OWASP ZAP 2.17.0 baseline + active scans against the throwaway stack | see section 3 |
 | Docker image: `docker image inspect` and a file listing | user 65532, no source or git files in it |
 
@@ -101,8 +101,16 @@ No SQL/NoSQL injection, cross-site scripting, path traversal, command injection,
 - **Private picture links work for 30 minutes** for whoever holds them (like any signed link). A person who photographs a screen showing a QR code shows the QR code; that is the point of a QR code.
 
 
+## 6b. Work added after P9, and how each part was checked
+Everything here was built after the verification above and is covered by the commands in section 1 (run at the final commit). A row in section 10 changed only where a named test shows it.
+- **Malware scanning of videos and beneficiary-list PDFs** (`internal/scan`, ClamAV `zINSTREAM`): fail closed (infected 422, scanner down or slow 503), production refuses to start without `VIRUS_SCAN_ADDR` (an address, or `off` on purpose). Evidence: Go `TestVideoGoesThroughTheScannerBeforeItIsKept`, `TestListUploadGoesThroughTheMalwareScanner`, `TestProductionRefusesEveryBadSetting`, and the `internal/scan` tests against a fake daemon (clean, infected, error reply, unreachable, slow); three mutations of the guards each made a test fail. **Not done: a run against a real ClamAV.** ASVS V5.4.3 is therefore Partial. V3.3.3 (cookie name prefix) was decided, not changed (see its row).
+- **Program drafts** (`draft` status, `GET /api/programs/drafts`, publish through the status route, `DELETE /api/programs/{id}` for drafts only, `propose_program_draft` in AgriBot): a draft is invisible to every public route, to applicants, to members and to other municipalities. Evidence: Go `TestADraftIsInvisibleOutsideTheOwningTeam`, `TestADraftBeneficiaryListIsNotOpenToMembers`, `TestOnlyTheOwningTeamPublishesADraftAndItHasOneMove`, `TestPublishDraftIsConditionalAndScoped`, `TestDeletingADraft`, `TestDraftsNeedTheProgramsPermission`, `TestAProposedProgramDraftSavesNothingUntilConfirmedAndIsOnlyADraft` and the other `ai_program_draft_test.go` tests; e2e `34-program-drafts`. Seven mutations (public list, public fetch, list access, conditional publish, conditional delete, the draft's single move, confirm-publishes) each made a test fail.
+- **Notifications on phones (Web Push)** (`service/push_service.go`, `/api/push/*`, phone switch, service worker): generic text only, known push services only, private networks refused, 5 devices a person, an address belongs to one person, sign-out removes the device. Evidence: Go `TestSubscribingValidatesTheDeviceAddressAndKeys`, `TestOnlyChatOrderAndPaymentNotificationsPushAndTheWordsAreGeneric`, `TestAPersonKeepsFiveDevicesAndAnAddressBelongsToOnePerson`, `TestPushGoesOnlyToApprovedAccountsAndBurstsSendOnce`, `TestADeviceThePushServiceForgotIsRemoved`, `TestTheRealSenderEncryptsToTheDeviceAndSignsWithVAPID` (decrypts the real payload as a device would), the export and deletion tests; e2e `35-push` and `mobile/m17-push`. Nine mutations each made a test fail. **Not done: a push through a real browser vendor's push service** (not reachable from a test); the phone spec replaces the browser's push API with a stand-in. The privacy notice is version 2 (draft, for counsel).
+- **Phone marketplace and member AgriBot on the phone**: e2e `mobile/m8` to `m17`, including axe scans of the touched screens (they found and led to fixes of contrast and unnamed controls).
+- **Flaky tests fixed by making them wait for what they read** (`15-sidebar-active`, the phone sign-out race in `m6-sessions`, the chat "earlier messages" step): the sign-out race was a real ordering bug in the app (the sign-in screen appeared before local data was erased) and is fixed in the app.
+
 ## 7. Known flaky tests
-Two UI tests depend on timing and failed once each under load, then passed on re-run and in repeated runs: `21-community-ux` "a skeleton shows while the profile loads" (it needs to catch a 1.2-second loading state) and `26-screen-reader-tree` "a wrong password is announced" (once in three full runs; 15 of 15 repeats passed afterwards). One Go test failed once while Docker scanners were hammering the machine; I could not reproduce it in six clean runs and in two runs under artificial CPU load, and I did not capture its name. The final full run (301 tests) and the Go suite (398 tests) are green.
+Two UI tests depend on timing and failed once each under load, then passed on re-run and in repeated runs: `21-community-ux` "a skeleton shows while the profile loads" (it needs to catch a 1.2-second loading state) and `26-screen-reader-tree` "a wrong password is announced" (once in three full runs; 15 of 15 repeats passed afterwards). One Go test failed once while Docker scanners were hammering the machine; I could not reproduce it in six clean runs and in two runs under artificial CPU load, and I did not capture its name. The final full run (308 tests) and the Go suite (419 tests) are green.
 
 ## 8. Open items that only you can do (nothing here was changed on any outside system)
 1. **Rotate the leaked key.** `backend/.env.example` once held a real-looking `AI_KEY_ENCRYPTION_KEY` (commit `cc538d56`). Any environment that used that value must move to a new key (steps in `SECURITY_SETUP.md` section 0). gitleaks reports it as the only real historic finding (`.gitleaksignore`).
