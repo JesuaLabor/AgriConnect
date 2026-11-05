@@ -282,6 +282,11 @@ func main() {
 		scanner = scan.NewClam(cfg.VirusScanAddr, time.Duration(cfg.VirusScanTimeoutSec)*time.Second)
 	}
 	programService.SetScanner(scanner)
+	pushService := service.NewPushService(repository.NewPushRepository(db), userRepo, service.PushConfig{PublicKey: cfg.WebPushPublicKey, PrivateKey: cfg.WebPushPrivateKey, Subject: cfg.WebPushSubject, AllowPrivate: cfg.WebPushAllowPrivate})
+	notifRepo.SetOnCreated(pushService.OnNotification) // every in-app notification may also wake the device (chat, orders, payments only; generic words)
+	if !pushService.Enabled() {
+		log.Printf("ℹ️ WEBPUSH_VAPID keys are not set: notifications on devices are off")
+	}
 	uploadHandler := handler.NewUploadHandler(storageSvc)
 	uploadHandler.SetScanner(scanner)
 	uploadHandler.SetPrivate(handler.NewPrivateFileHandler(privateFiles)) // payment proofs and QR codes
@@ -350,6 +355,7 @@ func main() {
 		aiHandler,
 		profileHandler,
 		guideHandler,
+		handler.NewPushHandler(pushService),
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

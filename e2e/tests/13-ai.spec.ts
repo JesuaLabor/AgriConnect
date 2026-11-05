@@ -198,7 +198,7 @@ test('lookups return this municipality\'s own figures, never another\'s, and no 
   const given = await last();
   expect(given.system).toContain(s.tenants.A.name);
   expect(given.system).not.toMatch(/Secretname|Zzyzx|@e2e\.test/);
-  expect(given.tools).toEqual(['my_access', 'team_overview', 'pending_approvals', 'programs', 'prices', 'price_history', 'audit_search', 'billing_summary', 'open_page', 'prepare_program', 'prepare_invite', 'start_guide', 'propose_price']);
+  expect(given.tools).toEqual(['my_access', 'team_overview', 'pending_approvals', 'programs', 'prices', 'price_history', 'audit_search', 'billing_summary', 'open_page', 'prepare_program', 'prepare_invite', 'start_guide', 'propose_price', 'propose_program_draft']);
 });
 
 test('staff use it only when the admin allows it, and only with the lookups their permissions allow', async () => {

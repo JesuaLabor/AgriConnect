@@ -14,6 +14,9 @@ Done when: `reencrypt` reports 0 of everything and the API starts without the ol
 Order: domain and Cloudflare, then API host variables, then MongoDB Atlas, then GitHub protections and secrets, then ClamAV (section 2a).
 Done when: the API starts with `APP_ENV=production` (it lists every missing or unsafe setting and refuses otherwise), `GET /healthz` answers `ok`, and the daily jobs workflow ran once (the Platform Admin overview shows "last ran").
 
+## 2b. Notifications on phones (optional)
+Off until you set the key pair. Make it once with `cd backend && go run ./cmd/admin vapid-keys`, put the three `WEBPUSH_*` values on the API host (`SECURITY_SETUP.md` section 2), and keep the private key with your other secrets. The privacy notice was updated for this (version 2): everyone is asked to accept it again at their next sign-in, so tell counsel the new text is part of the review (section 5). The phone app shows the "Notifications on this phone" switch on the profile page only when the key pair is set.
+
 ## 3. First CI run, then enforce the CSP
 1. Push to a branch (your decision, not mine) and open a pull request. Every job in `.github/workflows/ci.yml` must be green. Fix or tell me what is red.
 2. Use the real apps for a week with the report-only Content-Security-Policy (`web/public/_headers`, `mobile/public/_headers`). Collect the violation reports.

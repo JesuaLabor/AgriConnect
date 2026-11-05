@@ -40,6 +40,13 @@ type Config struct {
 
 	// VirusScanAddr is the host:port of a ClamAV daemon that checks videos and beneficiary-list PDFs. Empty = not scanned (development);
 	// "off" = scanning switched off on purpose (production accepts that only when written down). VirusScanTimeoutSec is per file.
+	// Web Push: the VAPID key pair (base64url, made by `go run ./cmd/admin vapid-keys`) and the contact in it (mailto: or https). Both keys empty =
+	// notifications off. WebPushAllowPrivate lifts the push-service address checks for tests only.
+	WebPushPublicKey    string
+	WebPushPrivateKey   string
+	WebPushSubject      string
+	WebPushAllowPrivate bool
+
 	VirusScanAddr       string
 	VirusScanTimeoutSec int
 
@@ -123,6 +130,10 @@ func Load() *Config {
 		CORSOrigins:               getEnv("CORS_ORIGINS", ""),
 		AuditRetentionDays:        getEnvInt("AUDIT_RETENTION_DAYS", 0),
 		ProgramListMaxMB:          getEnvInt("PROGRAM_LIST_MAX_MB", 10),
+		WebPushPublicKey:          strings.TrimSpace(getEnv("WEBPUSH_VAPID_PUBLIC_KEY", "")),
+		WebPushPrivateKey:         strings.TrimSpace(getEnv("WEBPUSH_VAPID_PRIVATE_KEY", "")),
+		WebPushSubject:            strings.TrimSpace(getEnv("WEBPUSH_SUBJECT", "")),
+		WebPushAllowPrivate:       getEnv("WEBPUSH_ALLOW_PRIVATE_URLS", "") == "true",
 		VirusScanAddr:             strings.TrimSpace(getEnv("VIRUS_SCAN_ADDR", "")),
 		VirusScanTimeoutSec:       getEnvInt("VIRUS_SCAN_TIMEOUT_SEC", 30),
 		BillingPricesConfirmed:    getEnv("BILLING_PRICES_CONFIRMED", "") == "true",

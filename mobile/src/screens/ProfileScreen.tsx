@@ -5,6 +5,7 @@ import { api } from '../api';
 import type { SupplyOrder, PaymentMethod, PaymentStatus } from '../types/app';
 import { Spinner } from '../components/Spinner';
 import { MyDataCard } from '../components/auth/MyDataCard';
+import { PushCard } from '../components/PushCard';
 import { LocationPicker } from '../components/LocationPicker';
 import { Icon } from '../components/Icon';
 
@@ -405,6 +406,7 @@ export const ProfileScreen: React.FC = () => {
         </button>
       </form>
 
+      <PushCard />
       <MyDataCard />
     </div>
   );

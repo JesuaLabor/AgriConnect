@@ -66,6 +66,9 @@ func canViewList(u *models.User, p *models.Program) bool {
 	if u.Status != models.StatusApproved {
 		return false
 	}
+	if p.Status == models.ProgramStatusDraft && u.Role != models.RoleSuperAdmin && (!models.IsStaffRole(u.Role) || p.TenantID.IsZero() || u.TenantID != p.TenantID) {
+		return false // an unpublished program is the owning team's (and the Platform Admin's) only
+	}
 	// A program with no region at all is nationwide.
 	regionMatches := p.RegionCode == "" || (u.RegionCode != "" && u.RegionCode == p.RegionCode)
 

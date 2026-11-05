@@ -64,7 +64,7 @@ func (r *ExportRepository) Prices(ctx context.Context, tenantID bson.ObjectID, l
 var myDataCollections = map[string]bool{
 	"users": true, "sessions": true, "community_posts": true, "community_comments": true, "chat_messages": true, "notifications": true,
 	"produce_listings": true, "produce_transactions": true, "supply_products": true, "supply_orders": true, "financial_entries": true,
-	"program_applications": true, "price_watches": true, "ai_conversations": true, "ai_messages": true, "audit_logs": true,
+	"program_applications": true, "price_watches": true, "ai_conversations": true, "ai_messages": true, "audit_logs": true, "push_subscriptions": true,
 }
 
 // Records streams the raw documents of one of the collections above that match filter, oldest first. It is for a person's own export:

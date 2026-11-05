@@ -11,6 +11,7 @@ const (
 	AuditUserReactivate       = "user.reactivate"
 	AuditProgramCreate        = "program.create"
 	AuditProgramStatus        = "program.status"
+	AuditProgramDraftDelete   = "program.draft_delete"
 	AuditListUpload           = "program.list_upload"
 	AuditListReplace          = "program.list_replace"
 	AuditListRemove           = "program.list_remove"
@@ -91,6 +92,7 @@ var AuditActions = map[string]bool{
 	AuditUserReactivate:       true,
 	AuditProgramCreate:        true,
 	AuditProgramStatus:        true,
+	AuditProgramDraftDelete:   true,
 	AuditListUpload:           true,
 	AuditListReplace:          true,
 	AuditListRemove:           true,

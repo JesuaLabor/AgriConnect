@@ -104,6 +104,56 @@ func (s *AIService) toolProposePrice(actor *models.User) *aiTool {
 	}
 }
 
+// toolProposeProgramDraft proposes saving ONE program as an UNPUBLISHED draft. Nothing is saved until the person presses Confirm, and
+// even then it is only a draft: members cannot see it or apply, and the team publishes it by hand from Manage Programs.
+func (s *AIService) toolProposeProgramDraft(actor *models.User) *aiTool {
+	return &aiTool{
+		def: ai.ToolDef{Name: "propose_program_draft", Description: "Proposes saving ONE government program as an unpublished DRAFT in this municipality. Nothing is saved until the person presses Confirm on the card, and a saved draft is invisible to farmers and cannot receive applications: the team must publish it themselves in Manage Programs. Use it when the person asks to save or store a program draft; use prepare_program instead when they want to review and edit it in the form first. A title and a description are required.",
+			Schema: schema(map[string]any{
+				"title":             map[string]any{"type": "string", "description": "Program title."},
+				"description":       map[string]any{"type": "string", "description": "What the program gives and why."},
+				"agency":            map[string]any{"type": "string", "description": "Optional office or agency."},
+				"type":              map[string]any{"type": "string", "enum": []string{"application", "beneficiary_list"}, "description": "application: farmers apply. beneficiary_list: the municipality publishes a list."},
+				"deadline":          map[string]any{"type": "string", "description": "Application deadline, YYYY-MM-DD, in the future."},
+				"eligibility":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Who may join."},
+				"requiredDocuments": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Documents to submit."},
+			}, "title", "description")},
+		allowed: func(u *models.User) bool {
+			return u.ID == actor.ID && models.IsStaffRole(u.Role) && models.HasPermission(u, models.PermProgramsManage)
+		},
+		actor: actor,
+		run: func(ctx context.Context, args json.RawMessage) (any, error) {
+			in, err := s.programArgs(args)
+			if err != nil {
+				return nil, err
+			}
+			if strings.TrimSpace(in.Description) == "" {
+				return nil, errors.New("a description is required")
+			}
+			if n, err := s.repo.CountWaiting(ctx, actor.ID, s.now()); err != nil {
+				return nil, err
+			} else if n >= aiMaxWaitingActions {
+				return nil, errTooManyWaiting
+			}
+			req := models.CreateProgramRequest{Title: in.Title, Description: in.Description, Agency: in.Agency, Type: in.Type, Deadline: in.Deadline, EligibilityCriteria: in.Eligibility, RequiredDocuments: in.RequiredDocuments}
+			now := s.now()
+			summary := []string{"Save a program draft (not published)", "Title: " + in.Title, "Type: " + in.Type}
+			if in.Deadline != "" {
+				summary = append(summary, "Deadline: "+in.Deadline)
+			}
+			pa := &models.AIPendingAction{TenantID: actor.TenantID, UserID: actor.ID, Tool: models.AIToolProgramDraft, Program: &req, Summary: summary, Status: models.AIPending, CreatedAt: now, ExpiresAt: now.Add(aiActionTTL), PurgeAt: now.Add(aiActionTTL + 24*time.Hour)}
+			if err := s.repo.CreateAction(ctx, pa); err != nil {
+				return nil, err
+			}
+			if err := addAction(ctx, models.AIAction{Type: models.AIActionConfirm, Label: "Save this draft", ActionID: pa.ID.Hex(), Summary: summary}); err != nil {
+				_, _ = s.repo.CancelAction(ctx, pa.ID, actor.TenantID, actor.ID)
+				return nil, err
+			}
+			return map[string]any{"shown": "a card with the program details and Confirm and Cancel buttons", "note": "Nothing was saved. Tell the person to check the card and press Confirm. Even after Confirm it is only an unpublished draft that the team publishes in Manage Programs. Do not say it was saved or published."}, nil
+		},
+	}
+}
+
 // cropByName finds ONE active catalog crop by its name or a local name (exact first, then a single partial match).
 func (s *AIService) cropByName(ctx context.Context, name string) (*models.Crop, error) {
 	name = strings.TrimSpace(name)
@@ -211,6 +261,16 @@ func (s *AIService) ConfirmAction(ctx context.Context, actorID, id string) (*Act
 		msg := fmt.Sprintf("Recorded: %s, ₱%.2f per %s at %s. You can edit or delete it on the Record Market Prices page.", p.CropName, p.Price, p.Unit, p.MarketLocation)
 		_ = s.repo.FinishAction(context.WithoutCancel(ctx), a.ID, models.AIDone, msg, p.ID.Hex())
 		return &ActionResult{Status: models.AIDone, Message: msg, ResultID: p.ID.Hex(), Page: "record_prices"}, nil
+	case models.AIToolProgramDraft:
+		p, err := s.programs.CreateProgramDraft(withAuditVia(ctx, "AgriBot"), actor.ID.Hex(), *a.Program)
+		if err != nil {
+			msg := "The draft could not be saved: " + err.Error()
+			_ = s.repo.FinishAction(context.WithoutCancel(ctx), a.ID, models.AIFailed, msg, "")
+			return &ActionResult{Status: models.AIFailed, Message: msg}, nil
+		}
+		msg := fmt.Sprintf("Saved as a draft: %q. It is not published: open Manage Programs to review and publish it.", p.Title)
+		_ = s.repo.FinishAction(context.WithoutCancel(ctx), a.ID, models.AIDone, msg, p.ID.Hex())
+		return &ActionResult{Status: models.AIDone, Message: msg, ResultID: p.ID.Hex(), Page: "manage_programs"}, nil
 	}
 	_ = s.repo.FinishAction(context.WithoutCancel(ctx), a.ID, models.AIFailed, "Unknown action.", "")
 	return &ActionResult{Status: models.AIFailed, Message: "Unknown action."}, nil

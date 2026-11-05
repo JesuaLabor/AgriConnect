@@ -10,7 +10,9 @@ DELETE /api/platform/ai/settings                            role
 DELETE /api/platform/invites/{id}                           role
 DELETE /api/price-watches/{id}                              role
 DELETE /api/produce/listings/{id}                           role
+DELETE /api/programs/{id}                                   role
 DELETE /api/programs/{id}/list                              role
+DELETE /api/push/subscriptions                              authenticated
 DELETE /api/supply/products/{id}                            role
 DELETE /api/tenant/ai/settings                              role
 DELETE /api/tenant/invites/{id}                             role
@@ -83,9 +85,11 @@ GET    /api/produce/transactions                            authenticated
 GET    /api/produce/transactions/{id}                       authenticated
 GET    /api/programs                                        public
 GET    /api/programs/applications/my                        role
+GET    /api/programs/drafts                                 role
 GET    /api/programs/{id}                                   public
 GET    /api/programs/{id}/applications                      role
 GET    /api/programs/{id}/list                              authenticated
+GET    /api/push/config                                     authenticated
 GET    /api/supply/orders                                   authenticated
 GET    /api/supply/orders/{id}                              authenticated
 GET    /api/supply/products                                 public
@@ -159,6 +163,7 @@ POST   /api/produce/transactions                            role
 POST   /api/produce/transactions/{id}/quote-decision        authenticated
 POST   /api/programs                                        role
 POST   /api/programs/{id}/applications                      role
+POST   /api/push/subscriptions                              authenticated
 POST   /api/supply/orders                                   role
 POST   /api/supply/orders/{id}/quote-decision               authenticated
 POST   /api/supply/products                                 role

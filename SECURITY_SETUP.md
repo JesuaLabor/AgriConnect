@@ -38,6 +38,7 @@ Set these environment variables. **With `APP_ENV=production` the API refuses to 
 | `PLATFORM_ALLOWED_CIDRS` | optional, section 1, step 7 |
 | `ALERT_EMAIL_TO` | **set this**: the address(es) that get security alerts (section 8). Production warns at start when it is empty |
 | `SENTRY_DSN` | optional; crash reports without request data or people (section 8) |
+| `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY`, `WEBPUSH_SUBJECT` | optional: notifications on phones. Make the pair with `cd backend && go run ./cmd/admin vapid-keys` (keep the private key secret, back it up with the other keys: losing it only means people must turn notifications on again). The subject is a `mailto:` or `https://` contact. Both keys empty = notifications off. Never set `WEBPUSH_ALLOW_PRIVATE_URLS` in production (tests only; production refuses it) |
 | `VIRUS_SCAN_ADDR` | `host:port` of the ClamAV daemon (section 2a), or `off` to run without scanning on purpose. **Production refuses to start when it is empty** |
 | `VIRUS_SCAN_TIMEOUT_SEC` | optional, 30 by default (one file) |
 | `STRICT_JSON` | leave `false` for the first release, set `true` one release later |

@@ -70,6 +70,20 @@ export const programApi = {
     clientCache.invalidate('gov_program');
   },
 
+  /** The team's unpublished programs (never part of the public list). */
+  listDrafts: async (): Promise<GovernmentProgram[]> => (await apiClient.get<GovernmentProgram[]>('/api/programs/drafts')).data,
+
+  /** Publishing a draft is the status route with "open". */
+  publishDraft: async (id: string): Promise<void> => {
+    await apiClient.put(`/api/programs/${id}/status`, { status: 'open' });
+    clientCache.invalidate('gov_program');
+  },
+
+  deleteDraft: async (id: string): Promise<void> => {
+    await apiClient.delete(`/api/programs/${id}`);
+    clientCache.invalidate('gov_program');
+  },
+
   submitApplication: async (programId: string, payload: SubmitApplicationPayload): Promise<ProgramApplication> => {
     const res = await apiClient.post<ProgramApplication>(`/api/programs/${programId}/applications`, payload);
     return res.data;

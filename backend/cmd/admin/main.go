@@ -16,10 +16,12 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 	"time"
 
+	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/agriconnect/backend/internal/config"
 	"github.com/agriconnect/backend/internal/database"
 	"github.com/agriconnect/backend/internal/repository"
@@ -33,6 +35,14 @@ func main() {
 		usage()
 	}
 	cmd, args := os.Args[1], os.Args[2:]
+	if cmd == "vapid-keys" { // no database needed: a new sender key pair for notifications on devices
+		priv, pub, err := webpush.GenerateVAPIDKeys()
+		if err != nil {
+			log.Fatalf("could not make the key pair: %v", err)
+		}
+		fmt.Printf("WEBPUSH_VAPID_PUBLIC_KEY=%s\nWEBPUSH_VAPID_PRIVATE_KEY=%s\nWEBPUSH_SUBJECT=mailto:you@your-domain\n", pub, priv)
+		return
+	}
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	email := fs.String("email", "", "the Platform Admin's e-mail address (create-platform-admin, reset-password), or the person to sign out (revoke-sessions -user)")
 	first := fs.String("first", "", "first name (create only)")
@@ -159,7 +169,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage:\n  admin create-platform-admin|reset-password -email <address> [-first N -last N] [-reset-mfa]   (new password on standard input)\n  admin revoke-sessions -user <e-mail> | -tenant <id> | -all\n  admin verify-audit [-chain <tenant id>|platform]   (checks the audit hash chains; exit 1 when one is broken)\n  admin reencrypt   (re-seal two-step secrets, AI keys and beneficiary lists with the current AI_KEY_ENCRYPTION_KEY)")
+	fmt.Fprintln(os.Stderr, "usage:\n  admin create-platform-admin|reset-password -email <address> [-first N -last N] [-reset-mfa]   (new password on standard input)\n  admin revoke-sessions -user <e-mail> | -tenant <id> | -all\n  admin verify-audit [-chain <tenant id>|platform]   (checks the audit hash chains; exit 1 when one is broken)\n  admin vapid-keys   (make the key pair for notifications on devices; keep the private key secret)\n  admin reencrypt   (re-seal two-step secrets, AI keys and beneficiary lists with the current AI_KEY_ENCRYPTION_KEY)")
 	os.Exit(2)
 }
 

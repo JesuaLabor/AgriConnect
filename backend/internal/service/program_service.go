@@ -53,8 +53,18 @@ func (s *ProgramService) municipalityActive(ctx context.Context, u *models.User)
 	return err != nil || t.Usable(time.Now())
 }
 
-// CreateProgram creates a government program listing.
+// CreateProgram creates a government program listing and publishes it (open).
 func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, req models.CreateProgramRequest) (*models.Program, error) {
+	return s.createProgram(ctx, creatorID, req, models.ProgramStatusOpen)
+}
+
+// CreateProgramDraft creates the same program as an unpublished draft: only the municipality's team sees it, nobody can apply, and it
+// needs an explicit publish. It is what AgriBot saves after the person confirms.
+func (s *ProgramService) CreateProgramDraft(ctx context.Context, creatorID string, req models.CreateProgramRequest) (*models.Program, error) {
+	return s.createProgram(ctx, creatorID, req, models.ProgramStatusDraft)
+}
+
+func (s *ProgramService) createProgram(ctx context.Context, creatorID string, req models.CreateProgramRequest, status models.ProgramStatus) (*models.Program, error) {
 	cOID, err := bson.ObjectIDFromHex(creatorID)
 	if err != nil {
 		return nil, fmt.Errorf("invalid creator ID: %w", err)
@@ -136,7 +146,7 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		EligibilityCriteria: req.EligibilityCriteria,
 		RequiredDocuments:   req.RequiredDocuments,
 		Deadline:            deadline,
-		Status:              models.ProgramStatusOpen,
+		Status:              status,
 		Type:                progType,
 		TenantID:            tenantID,
 		CreatedBy:           cOID,
@@ -150,7 +160,7 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 	if err := s.progRepo.CreateProgram(ctx, prog); err != nil {
 		return nil, err
 	}
-	s.audit.Log(ctx, creator, models.AuditEntry{
+	entry := models.AuditEntry{
 		Action:       models.AuditProgramCreate,
 		TargetType:   "program",
 		TargetID:     prog.ID.Hex(),
@@ -159,7 +169,14 @@ func (s *ProgramService) CreateProgram(ctx context.Context, creatorID string, re
 		Region:       prog.Region,
 		Province:     prog.Province,
 		Municipality: prog.Municipality,
-	})
+	}
+	if status == models.ProgramStatusDraft {
+		entry.Changes = map[string][2]string{"status": {"", string(models.ProgramStatusDraft)}}
+		if via := auditVia(ctx); via != "" {
+			entry.Note = "Draft saved through " + via + " (confirmed by the person)."
+		}
+	}
+	s.audit.Log(ctx, creator, entry)
 	return prog, nil
 }
 
@@ -174,7 +191,72 @@ func (s *ProgramService) GetProgramByID(ctx context.Context, idStr string) (*mod
 	if err != nil {
 		return nil, fmt.Errorf("invalid program ID: %w", err)
 	}
-	return s.progRepo.GetProgramByID(ctx, id)
+	prog, err := s.progRepo.GetProgramByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if prog.Status == models.ProgramStatusDraft {
+		return nil, repository.ErrProgramNotFound // this fetch is public: a draft does not exist for it
+	}
+	return prog, nil
+}
+
+// ListDrafts returns the unpublished programs of the person's own municipality (the Platform Admin sees every draft).
+func (s *ProgramService) ListDrafts(ctx context.Context, actorID string) ([]models.Program, error) {
+	aOID, err := bson.ObjectIDFromHex(actorID)
+	if err != nil {
+		return nil, fmt.Errorf("invalid actor ID: %w", err)
+	}
+	actor, err := s.userRepo.FindByID(ctx, aOID)
+	if err != nil {
+		return nil, fmt.Errorf("fetch actor: %w", err)
+	}
+	if actor.Role != models.RoleSuperAdmin {
+		if err := authorize(actor, actor.TenantID, models.PermProgramsManage); err != nil {
+			return nil, err
+		}
+	}
+	return s.progRepo.ListDrafts(ctx, repository.ScopeOf(actor))
+}
+
+// DeleteDraft removes an unpublished program. A published program is never deleted (close it instead).
+func (s *ProgramService) DeleteDraft(ctx context.Context, actorID, idStr string) error {
+	id, err := bson.ObjectIDFromHex(idStr)
+	if err != nil {
+		return fmt.Errorf("invalid program ID: %w", err)
+	}
+	aOID, err := bson.ObjectIDFromHex(actorID)
+	if err != nil {
+		return fmt.Errorf("invalid actor ID: %w", err)
+	}
+	actor, err := s.userRepo.FindByID(ctx, aOID)
+	if err != nil {
+		return fmt.Errorf("fetch actor: %w", err)
+	}
+	prog, err := s.progRepo.GetProgramByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	entry := models.AuditEntry{
+		Action: models.AuditProgramDraftDelete, TargetType: "program", TargetID: prog.ID.Hex(), TargetLabel: prog.Title,
+		TenantID: prog.TenantID, Region: prog.Region, Province: prog.Province, Municipality: prog.Municipality,
+	}
+	if err := authorizeRecord(actor, prog.TenantID, models.PermProgramsManage); err != nil {
+		entry.Outcome = models.AuditOutcomeDenied
+		s.audit.Log(ctx, actor, entry)
+		if errors.Is(err, ErrOtherTenant) {
+			return err
+		}
+		return errors.New("unauthorized to delete this program")
+	}
+	if prog.Status != models.ProgramStatusDraft {
+		return errors.New("only a draft can be deleted: close a published program instead")
+	}
+	if err := s.progRepo.DeleteDraft(ctx, repository.ScopeOf(actor), id); err != nil {
+		return err
+	}
+	s.audit.Log(ctx, actor, entry)
+	return nil
 }
 
 // UpdateProgramStatus changes open/closed status. LGU staff may only change programs in their own
@@ -221,6 +303,16 @@ func (s *ProgramService) UpdateProgramStatus(ctx context.Context, actorID, idStr
 		return errors.New("unauthorized to update this program")
 	}
 
+	if prog.Status == models.ProgramStatusDraft { // a draft has one move: publish (one conditional update, so a repeat or a race publishes once)
+		if status != models.ProgramStatusOpen {
+			return errors.New("a draft can only be published (set it to open) or deleted")
+		}
+		if err := s.progRepo.PublishDraft(ctx, repository.ScopeOf(actor), id); err != nil {
+			return err
+		}
+		s.audit.Log(ctx, actor, entry)
+		return nil
+	}
 	if err := s.progRepo.UpdateProgramStatus(ctx, repository.ScopeOf(actor), id, status); err != nil {
 		return err
 	}
@@ -253,6 +345,9 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 	prog, err := s.progRepo.GetProgramByID(ctx, pOID)
 	if err != nil {
 		return nil, err
+	}
+	if prog.Status == models.ProgramStatusDraft {
+		return nil, repository.ErrProgramNotFound // an unpublished program does not exist for applicants
 	}
 	if prog.Type == models.ProgramTypeBeneficiaryList {
 		return nil, errors.New("this program does not accept applications; see the beneficiary list")

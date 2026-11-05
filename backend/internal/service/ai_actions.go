@@ -164,49 +164,11 @@ func (s *AIService) toolPrepareProgram(actor *models.User) *aiTool {
 		},
 		actor: actor,
 		run: func(ctx context.Context, args json.RawMessage) (any, error) {
-			title, err := strArg(args, "title", 120)
-			if err != nil || title == "" {
-				return nil, errors.New("a title is required")
-			}
-			desc, err := strArg(args, "description", 1000)
+			in, err := s.programArgs(args)
 			if err != nil {
 				return nil, err
 			}
-			agency, err := strArg(args, "agency", 100)
-			if err != nil {
-				return nil, err
-			}
-			typ, err := strArg(args, "type", 20)
-			if err != nil {
-				return nil, err
-			}
-			if typ == "" {
-				typ = string(models.ProgramTypeApplication)
-			}
-			if typ != string(models.ProgramTypeApplication) && typ != string(models.ProgramTypeBeneficiaryList) {
-				return nil, errors.New("type must be application or beneficiary_list")
-			}
-			deadline, err := strArg(args, "deadline", 10)
-			if err != nil {
-				return nil, err
-			}
-			if deadline != "" {
-				d, perr := time.Parse("2006-01-02", deadline)
-				if perr != nil {
-					return nil, errors.New("deadline must be a date like 2026-12-31")
-				}
-				if d.Before(s.now().In(phtZone).Truncate(24*time.Hour).AddDate(0, 0, -1)) {
-					return nil, errors.New("the deadline must not be in the past")
-				}
-			}
-			elig, err := listArg(args, "eligibility", 8, 160)
-			if err != nil {
-				return nil, err
-			}
-			docs, err := listArg(args, "requiredDocuments", 8, 160)
-			if err != nil {
-				return nil, err
-			}
+			title, desc, agency, typ, deadline, elig, docs := in.Title, in.Description, in.Agency, in.Type, in.Deadline, in.Eligibility, in.RequiredDocuments
 			draft := &models.AIProgramDraft{Title: title, Description: desc, Agency: agency, Type: typ, Deadline: deadline, Eligibility: elig, RequiredDocuments: docs}
 			if err := addAction(ctx, models.AIAction{Type: models.AIActionPrepareProgram, Label: "Open the program form with this draft", Draft: draft}); err != nil {
 				return nil, err
@@ -214,6 +176,61 @@ func (s *AIService) toolPrepareProgram(actor *models.User) *aiTool {
 			return map[string]any{"shown": "a button that opens the program form with this draft", "note": "Nothing was saved. Tell the person to press the button, check every field and press Create themselves."}, nil
 		},
 	}
+}
+
+// programInput is the validated content of a proposed program (shared by the form button and the saved draft).
+type programInput struct {
+	Title, Description, Agency, Type, Deadline string
+	Eligibility, RequiredDocuments             []string
+}
+
+// programArgs checks the arguments the model gave for a program the way the form would: a title, a known type, a deadline that is a
+// date and not in the past, bounded text and lists.
+func (s *AIService) programArgs(args json.RawMessage) (*programInput, error) {
+	title, err := strArg(args, "title", 120)
+	if err != nil || title == "" {
+		return nil, errors.New("a title is required")
+	}
+	desc, err := strArg(args, "description", 1000)
+	if err != nil {
+		return nil, err
+	}
+	agency, err := strArg(args, "agency", 100)
+	if err != nil {
+		return nil, err
+	}
+	typ, err := strArg(args, "type", 20)
+	if err != nil {
+		return nil, err
+	}
+	if typ == "" {
+		typ = string(models.ProgramTypeApplication)
+	}
+	if typ != string(models.ProgramTypeApplication) && typ != string(models.ProgramTypeBeneficiaryList) {
+		return nil, errors.New("type must be application or beneficiary_list")
+	}
+	deadline, err := strArg(args, "deadline", 10)
+	if err != nil {
+		return nil, err
+	}
+	if deadline != "" {
+		d, perr := time.Parse("2006-01-02", deadline)
+		if perr != nil {
+			return nil, errors.New("deadline must be a date like 2026-12-31")
+		}
+		if d.Before(s.now().In(phtZone).Truncate(24*time.Hour).AddDate(0, 0, -1)) {
+			return nil, errors.New("the deadline must not be in the past")
+		}
+	}
+	elig, err := listArg(args, "eligibility", 8, 160)
+	if err != nil {
+		return nil, err
+	}
+	docs, err := listArg(args, "requiredDocuments", 8, 160)
+	if err != nil {
+		return nil, err
+	}
+	return &programInput{Title: title, Description: desc, Agency: agency, Type: typ, Deadline: deadline, Eligibility: elig, RequiredDocuments: docs}, nil
 }
 
 // toolPrepareInvite fills the invite form in for ONE person. The person checks the values and presses Send invitation themselves;

@@ -11,6 +11,9 @@ type ProgramStatus string
 const (
 	ProgramStatusOpen   ProgramStatus = "open"
 	ProgramStatusClosed ProgramStatus = "closed"
+	// ProgramStatusDraft is a program a municipality's team prepared and has not published: only that team (and the Platform Admin) can see
+	// it, nobody can apply to it, and no public list or fetch returns it. Publishing makes it open.
+	ProgramStatusDraft ProgramStatus = "draft"
 )
 
 type ApplicationStatus string

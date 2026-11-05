@@ -89,6 +89,7 @@ func (r *AnonymizeRepository) Anonymize(ctx context.Context, id bson.ObjectID, u
 		func() error { return del("community_follows", bson.M{"$or": bson.A{bson.M{"a": id}, bson.M{"b": id}}}) },
 		func() error { return del("community_blocks", bson.M{"$or": bson.A{bson.M{"a": id}, bson.M{"b": id}}}) },
 		func() error { return del("notifications", bson.M{"user_id": id}) },
+		func() error { return del("push_subscriptions", bson.M{"user_id": id}) },
 		func() error { return del("sessions", bson.M{"user_id": id}) },
 		func() error { return del("password_reset_tokens", bson.M{"user_id": id}) },
 		func() error { return del("ai_messages", bson.M{"user_id": id}) },

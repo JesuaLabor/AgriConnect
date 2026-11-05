@@ -14,6 +14,7 @@ import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
+import { ProgramDrafts } from '../components/programs/ProgramDrafts';
 interface ProgramStats {
   total: number;
   pending: number;
@@ -736,6 +737,8 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
             )}
           </div>
         )}
+
+        {isLguStaff && <ProgramDrafts onChanged={fetchPrograms} />}
 
         {/* ─── LGU Staff Program Creation Form ─── */}
         {showCreateForm && isLguStaff && (

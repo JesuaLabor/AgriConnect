@@ -46,6 +46,7 @@ const ACTION_LABELS: Record<string, string> = {
   'guide.archive': 'Archived a field guide',
   'program.create': 'Created program',
   'program.status': 'Changed program status',
+  'program.draft_delete': 'Deleted program draft',
   'program.list_upload': 'Posted beneficiary list',
   'program.list_replace': 'Replaced beneficiary list',
   'program.list_remove': 'Removed beneficiary list',

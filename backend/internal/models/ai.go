@@ -297,6 +297,9 @@ const (
 // AI action tools that write once the person confirms.
 const AIToolRecordPrice = "record_price"
 
+// AIToolProgramDraft saves a government program as an unpublished draft (nothing is visible to members until the team publishes it).
+const AIToolProgramDraft = "program_draft"
+
 // AIPendingAction is a write AgriBot proposed and the person has not confirmed yet. The arguments were validated when it was proposed
 // and are stored here: confirming sends only the id, so nothing the model says afterwards can change what runs. It always runs as the
 // person who was asked (same permissions, same service, same audit trail as doing it by hand).
@@ -306,6 +309,7 @@ type AIPendingAction struct {
 	UserID    bson.ObjectID             `bson:"user_id"        json:"-"`
 	Tool      string                    `bson:"tool"           json:"tool"`
 	Price     *CreateMarketPriceRequest `bson:"price,omitempty" json:"-"`
+	Program   *CreateProgramRequest     `bson:"program,omitempty" json:"-"`
 	Summary   []string                  `bson:"summary"        json:"summary"`
 	Status    string                    `bson:"status"         json:"status"`
 	Message   string                    `bson:"message,omitempty" json:"message,omitempty"` // the outcome, in words

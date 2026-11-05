@@ -62,7 +62,8 @@ export function startFakeAi(port) {
       else if (/propose price for (.+?) at ([0-9.]+)/.test(t)) {
         const m = /propose price for (.+?) at ([0-9.]+)/i.exec(String(userText));
         call = ['propose_price', JSON.stringify({ crop: m[1], price: Number(m[2]), market: 'E2E Public Market' })];
-      } else if (t.includes('draft a program')) call = ['prepare_program', JSON.stringify({ title: 'Rice Seed Support', description: 'Free certified seeds for small farmers.', type: 'application', eligibility: ['Registered farmer', 'Less than 3 hectares'], requiredDocuments: ['Barangay certificate'] })];
+      } else if (t.includes('save a program draft')) call = ['propose_program_draft', JSON.stringify({ title: 'Draft Seed Support', description: 'Free certified seeds for small farmers.', type: 'application', eligibility: ['Registered farmer'], requiredDocuments: ['Barangay certificate'] })];
+      else if (t.includes('draft a program')) call = ['prepare_program', JSON.stringify({ title: 'Rice Seed Support', description: 'Free certified seeds for small farmers.', type: 'application', eligibility: ['Registered farmer', 'Less than 3 hectares'], requiredDocuments: ['Barangay certificate'] })];
       else if (t.includes('waiting')) call = ['pending_approvals', '{}'];
       else if (t.includes('billing')) call = ['billing_summary', '{}'];
       else if (t.includes('programs')) call = ['open_programs', '{}'];

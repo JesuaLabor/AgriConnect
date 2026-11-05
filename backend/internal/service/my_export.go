@@ -55,6 +55,7 @@ var mySources = []mySource{
 	{"program-applications.csv", "program_applications", ownBy("farmer_id"), []string{"submitted_at", "program_id", "status", "remarks", "farmer_name", "farmer_phone", "farmer_municipality", "farm_size_hectares", "crops_grown", "rsbsa_number"}, nil},
 	{"price-follows.csv", "price_watches", ownBy("user_id"), []string{"created_at", "crop_id", "unit", "region", "threshold_pct", "direction"}, nil},
 	{"assistant-questions.csv", "ai_messages", ownBy("user_id"), []string{"created_at", "role", "text"}, nil},
+	{"notification-devices.csv", "push_subscriptions", ownBy("user_id"), []string{"created_at", "endpoint_host"}, nil},
 	{"your-actions.csv", "audit_logs", ownBy("actor_id"), []string{"created_at", "action", "target_label", "outcome", "ip", "user_agent"}, nil},
 }
 

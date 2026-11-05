@@ -76,7 +76,12 @@ func (r *ProgramRepository) CreateProgram(ctx context.Context, prog *models.Prog
 // Otherwise, it includes programs for that municipality as well as nationwide/open programs (those without a code).
 func (r *ProgramRepository) ListPrograms(ctx context.Context, status string, municipalityCode string, exactMunicipality bool) ([]models.Program, error) {
 	query := bson.M{}
-	if status != "" {
+	switch status {
+	case "":
+		query["status"] = bson.M{"$ne": models.ProgramStatusDraft} // this list is public: a draft is never in it
+	case string(models.ProgramStatusDraft):
+		return []models.Program{}, nil // asking for drafts here gets none (the team's drafts come from ListDrafts)
+	default:
 		query["status"] = status
 	}
 	if municipalityCode != "" {
@@ -106,6 +111,46 @@ func (r *ProgramRepository) ListPrograms(ctx context.Context, status string, mun
 		programs = []models.Program{}
 	}
 	return programs, nil
+}
+
+// ListDrafts returns the unpublished programs the scope may see (a tenant's own, or all for the Platform Admin), newest first.
+func (r *ProgramRepository) ListDrafts(ctx context.Context, scope Scope) ([]models.Program, error) {
+	cursor, err := r.progColl.Find(ctx, scope.Filter(bson.M{"status": models.ProgramStatusDraft}), options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}))
+	if err != nil {
+		return nil, fmt.Errorf("find drafts: %w", err)
+	}
+	defer cursor.Close(ctx)
+	programs := []models.Program{}
+	if err := cursor.All(ctx, &programs); err != nil {
+		return nil, fmt.Errorf("decode drafts: %w", err)
+	}
+	return programs, nil
+}
+
+// PublishDraft makes a draft open. It is one conditional update: a program that is not (or no longer) a draft does not match, so a
+// repeat or a race publishes once, and the scope keeps it to the person's own municipality.
+func (r *ProgramRepository) PublishDraft(ctx context.Context, scope Scope, id bson.ObjectID) error {
+	res, err := r.progColl.UpdateOne(ctx, scope.Filter(bson.M{"_id": id, "status": models.ProgramStatusDraft}),
+		bson.M{"$set": bson.M{"status": models.ProgramStatusOpen, "updated_at": time.Now()}})
+	if err != nil {
+		return fmt.Errorf("publish draft: %w", err)
+	}
+	if res.MatchedCount == 0 {
+		return ErrProgramNotFound
+	}
+	return nil
+}
+
+// DeleteDraft removes a draft (and only a draft: a published program is never deleted).
+func (r *ProgramRepository) DeleteDraft(ctx context.Context, scope Scope, id bson.ObjectID) error {
+	res, err := r.progColl.DeleteOne(ctx, scope.Filter(bson.M{"_id": id, "status": models.ProgramStatusDraft}))
+	if err != nil {
+		return fmt.Errorf("delete draft: %w", err)
+	}
+	if res.DeletedCount == 0 {
+		return ErrProgramNotFound
+	}
+	return nil
 }
 
 // GetProgramByID fetches a single program by ID.

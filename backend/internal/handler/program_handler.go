@@ -57,6 +57,25 @@ func (h *ProgramHandler) ListPrograms(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, programs)
 }
 
+// ListDrafts handles GET /api/programs/drafts (the municipality's team): unpublished programs, never part of the public list.
+func (h *ProgramHandler) ListDrafts(w http.ResponseWriter, r *http.Request) {
+	drafts, err := h.progService.ListDrafts(r.Context(), middleware.GetUserID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, drafts)
+}
+
+// DeleteDraft handles DELETE /api/programs/{id} (the municipality's team): only an unpublished program can be deleted.
+func (h *ProgramHandler) DeleteDraft(w http.ResponseWriter, r *http.Request) {
+	if err := h.progService.DeleteDraft(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id")); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "draft deleted"})
+}
+
 // GetProgramByID handles GET /api/programs/{id}.
 func (h *ProgramHandler) GetProgramByID(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")

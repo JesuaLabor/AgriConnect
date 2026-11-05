@@ -15,7 +15,12 @@ import (
 type NotificationRepository struct {
 	db   *mongo.Database
 	coll *mongo.Collection
+	// onCreated, when set, is told about every notification after it was saved (it must not block: the push sender hands the work to a goroutine).
+	onCreated func(models.Notification)
 }
+
+// SetOnCreated sets the function called after a notification was saved.
+func (r *NotificationRepository) SetOnCreated(f func(models.Notification)) { r.onCreated = f }
 
 func NewNotificationRepository(db *mongo.Database) *NotificationRepository {
 	return &NotificationRepository{
@@ -33,6 +38,9 @@ func (r *NotificationRepository) CreateNotification(ctx context.Context, notif *
 	_, err := r.coll.InsertOne(ctx, notif)
 	if err != nil {
 		return fmt.Errorf("create notification: %w", err)
+	}
+	if r.onCreated != nil {
+		r.onCreated(*notif)
 	}
 	return nil
 }
@@ -105,6 +113,11 @@ func (r *NotificationRepository) CreateMany(ctx context.Context, notifs []models
 	}
 	if _, err := r.coll.InsertMany(ctx, docs); err != nil {
 		return fmt.Errorf("create notifications: %w", err)
+	}
+	if r.onCreated != nil {
+		for _, nt := range notifs {
+			r.onCreated(nt)
+		}
 	}
 	return nil
 }

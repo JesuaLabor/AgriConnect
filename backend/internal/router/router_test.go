@@ -32,7 +32,7 @@ func token(t *testing.T, role string) string {
 // The audit route must reject anonymous and non-privileged callers and expose no write method.
 // Handlers are nil except the audit one: only auth/RBAC (which run before the handler) are exercised.
 func TestAuditRouteAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewAuditHandler(nil), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewAuditHandler(nil), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 
 	do := func(method, authz string) int {
 		req := httptest.NewRequest(method, "/api/audit-logs", nil)
@@ -64,7 +64,7 @@ func TestAuditRouteAccessControl(t *testing.T) {
 // Beneficiary-list routes: anonymous callers are refused, and only staff/admin may change a list.
 // Handlers are nil: only auth and role checks, which run before the handler, are exercised.
 func TestProgramListRouteAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, authz string) int {
 		req := httptest.NewRequest(method, "/api/programs/507f1f77bcf86cd799439011/list", nil)
 		if authz != "" {
@@ -91,7 +91,7 @@ func TestProgramListRouteAccessControl(t *testing.T) {
 // Platform routes are for the Platform Admin only; /api/tenant is for a tenant's own team only. Handlers are
 // nil: only auth and role checks, which run before the handler, are exercised.
 func TestTenantRoutesAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, path, authz string) int {
 		req := httptest.NewRequest(method, path, nil)
 		if authz != "" {
@@ -135,7 +135,7 @@ func TestTenantRoutesAccessControl(t *testing.T) {
 // municipality's team edits prices (the Platform Admin may only delete). Handlers are nil: only auth and role
 // checks, which run before the handler, are exercised.
 func TestCropAndPriceRoutesAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, path, authz string) int {
 		req := httptest.NewRequest(method, path, nil)
 		if authz != "" {
@@ -209,7 +209,7 @@ func TestCropAndPriceRoutesAccessControl(t *testing.T) {
 // checks themselves are tested in the handler package).
 func TestJobsRouteNeedsTheSecret(t *testing.T) {
 	call := func(secretSet, header string) int {
-		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, secretSet), nil, nil, nil, secret, t.TempDir(), "")
+		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, secretSet), nil, nil, nil, nil, secret, t.TempDir(), "")
 		req := httptest.NewRequest("POST", "/api/internal/jobs/run", nil)
 		if header != "" {
 			req.Header.Set("X-Jobs-Secret", header)
@@ -227,7 +227,7 @@ func TestJobsRouteNeedsTheSecret(t *testing.T) {
 		}
 	}
 	for _, role := range []string{"super_admin", "tenant_admin"} { // a user token is not the scheduler's secret
-		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, "s3cret"), nil, nil, nil, secret, t.TempDir(), "")
+		r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, handler.NewJobsHandler(nil, "s3cret"), nil, nil, nil, nil, secret, t.TempDir(), "")
 		req := httptest.NewRequest("POST", "/api/internal/jobs/run", nil)
 		req.Header.Set("Authorization", "Bearer "+token(t, role))
 		rec := httptest.NewRecorder()
@@ -273,7 +273,7 @@ func TestGlobalMiddlewareKeepsStreamingWorking(t *testing.T) {
 // The AI routes: the admin's connection is the Municipal/City Admin's alone, the assistant is for the admin and staff, and
 // the Platform Admin's switch is the Platform Admin's alone. Handlers are nil: only auth and role checks run.
 func TestAIRoutesAccessControl(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	do := func(method, path, authz string) int {
 		req := httptest.NewRequest(method, path, nil)
 		if authz != "" {
@@ -317,7 +317,7 @@ func TestAIRoutesAccessControl(t *testing.T) {
 // Shopping is for farmers and buyers only: the Platform Admin, the municipality's team and suppliers are refused
 // before any handler runs.
 func TestOnlyFarmersAndBuyersMayPlaceOrders(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	for _, path := range []string{"/api/produce/transactions", "/api/supply/orders"} {
 		for _, role := range []string{"super_admin", "tenant_admin", "lgu_staff", "supplier"} {
 			req := httptest.NewRequest("POST", path, nil)
@@ -333,7 +333,7 @@ func TestOnlyFarmersAndBuyersMayPlaceOrders(t *testing.T) {
 
 // Profiles are for signed-in accounts only.
 func TestProfileRoutesNeedSignIn(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	for _, rt := range [][2]string{{"GET", "/api/community/profiles/me"}, {"GET", "/api/community/profiles/507f1f77bcf86cd799439011"}, {"GET", "/api/community/profiles/507f1f77bcf86cd799439011/posts"}, {"PUT", "/api/community/profiles/me"},
 		{"GET", "/api/community/profiles/507f1f77bcf86cd799439011/offers"}, {"POST", "/api/community/profiles/507f1f77bcf86cd799439011/follow"}, {"DELETE", "/api/community/profiles/507f1f77bcf86cd799439011/follow"},
 		{"GET", "/api/community/blocks"}, {"POST", "/api/community/blocks/507f1f77bcf86cd799439011"}, {"DELETE", "/api/community/blocks/507f1f77bcf86cd799439011"},
@@ -349,7 +349,7 @@ func TestProfileRoutesNeedSignIn(t *testing.T) {
 
 // Member reports are read and resolved by the Platform Admin only.
 func TestReportsRoutesArePlatformAdminOnly(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	for _, rt := range [][2]string{{"GET", "/api/platform/reports"}, {"PUT", "/api/platform/reports/507f1f77bcf86cd799439011/resolve"}} {
 		for _, role := range []string{"farmer", "buyer", "supplier", "lgu_staff", "tenant_admin"} {
 			req := httptest.NewRequest(rt[0], rt[1], nil)
@@ -372,7 +372,7 @@ func TestUploadsAreServedWithoutListing(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, dir, "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, dir, "")
 	get := func(method, path string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
@@ -432,7 +432,7 @@ func TestWriteTimeoutCanBeExtendedThroughTheMiddleware(t *testing.T) {
 }
 
 func TestHealthzAnswersOnlyOk(t *testing.T) {
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
 	if rec.Code != 200 || rec.Body.String() != "ok" {

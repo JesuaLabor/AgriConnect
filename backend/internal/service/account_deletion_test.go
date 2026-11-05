@@ -42,6 +42,7 @@ func TestAccountDeletion(t *testing.T) {
 	db := e.db
 	_, _ = db.Collection("community_posts").InsertOne(e.ctx, bson.M{"author_id": me.ID, "body": "my post", "created_at": now})
 	_, _ = db.Collection("notifications").InsertOne(e.ctx, bson.M{"user_id": me.ID, "title": "n", "created_at": now})
+	_, _ = db.Collection("push_subscriptions").InsertOne(e.ctx, bson.M{"user_id": me.ID, "endpoint": "https://fcm.googleapis.com/fcm/send/mine", "endpoint_host": "fcm.googleapis.com", "created_at": now})
 	_, _ = db.Collection("financial_entries").InsertOne(e.ctx, bson.M{"farmer_id": me.ID, "title": "seed", "amount": 10, "created_at": now})
 	_, _ = db.Collection("produce_listings").InsertOne(e.ctx, bson.M{"farmer_id": me.ID, "crop_name": "Rice", "created_at": now})
 	_, _ = db.Collection("chat_messages").InsertOne(e.ctx, bson.M{"sender_id": me.ID, "recipient_id": other.ID, "sender_name": "Fay T", "content": "secret words", "created_at": now})
@@ -132,7 +133,7 @@ func TestAccountDeletion(t *testing.T) {
 	if !strings.HasSuffix(u["email"].(string), "@deleted.invalid") || u["first_name"] != "Deleted" || u["password"] != unusablePassword || u["status"] != models.StatusDeactivated {
 		t.Errorf("the account row: %v", u)
 	}
-	for coll, f := range map[string]bson.M{"community_posts": {"author_id": me.ID}, "notifications": {"user_id": me.ID}, "financial_entries": {"farmer_id": me.ID}, "produce_listings": {"farmer_id": me.ID}, "sessions": {"user_id": me.ID}} {
+	for coll, f := range map[string]bson.M{"community_posts": {"author_id": me.ID}, "notifications": {"user_id": me.ID}, "push_subscriptions": {"user_id": me.ID}, "financial_entries": {"farmer_id": me.ID}, "produce_listings": {"farmer_id": me.ID}, "sessions": {"user_id": me.ID}} {
 		if c := e.countIn(coll, f); c != 0 {
 			t.Errorf("%d rows left in %s", c, coll)
 		}

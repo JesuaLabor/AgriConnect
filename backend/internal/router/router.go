@@ -68,6 +68,7 @@ func New(
 	aiHandler *handler.AIHandler,
 	profileHandler *handler.ProfileHandler,
 	guideHandler *handler.GuideHandler,
+	pushHandler *handler.PushHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -423,6 +424,8 @@ func New(
 			// LGU / Admin endpoints
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Post("/", programHandler.CreateProgram)
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Put("/{id}/status", programHandler.UpdateProgramStatus)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Get("/drafts", programHandler.ListDrafts)
+			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Delete("/{id}", programHandler.DeleteDraft)
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Get("/{id}/applications", programHandler.ListApplicationsByProgram)
 			r.With(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin)).Put("/applications/{appId}/status", programHandler.ReviewApplication)
 		})
@@ -492,6 +495,14 @@ func New(
 		r.With(middleware.RateLimit(120, time.Minute)).Post("/conversations/{id}/messages", chatHandler.SendMessage)
 		r.Put("/conversations/{id}/read", chatHandler.MarkAsRead)
 		r.Get("/unread-count", chatHandler.GetUnreadCount)
+	})
+
+	// Notifications on a device (Web Push): any signed-in person manages their own devices.
+	r.Route("/api/push", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Get("/config", pushHandler.Config)
+		r.With(middleware.RateLimit(20, time.Minute)).Post("/subscriptions", pushHandler.Subscribe)
+		r.With(middleware.RateLimit(30, time.Minute)).Delete("/subscriptions", pushHandler.Unsubscribe)
 	})
 
 	// Serve uploaded files

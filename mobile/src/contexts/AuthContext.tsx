@@ -3,6 +3,7 @@ import type { User, LoginPayload, RegisterPayload, AuthResponse } from '../types
 import { api, onTokenChange, signOut } from '../api';
 import { prefetchOwnArea } from '../api/location';
 import { adoptUser, clearUserData } from '../db/userData';
+import { forgetThisDevice } from '../api/push';
 
 /** Sent when a person has signed in, so the offline queue they left behind is sent now. */
 export const SIGNED_IN_EVENT = 'agriconnect:signed-in';
@@ -89,7 +90,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setTokenState(null);
     setEndedReason(null);
-    void signOut().then(clearUserData);
+    // This phone stops notifying the person first (a shared phone must not keep alerting the last person), then the session ends.
+    void forgetThisDevice().then(signOut).then(clearUserData);
   };
 
   return (

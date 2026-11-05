@@ -34,6 +34,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['push-sw.js'], // notifications (public/push-sw.js)
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           // No runtime cache for /api/: authenticated answers (personal data) must not sit in Cache Storage where the next person

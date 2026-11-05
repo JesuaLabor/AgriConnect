@@ -11,6 +11,7 @@ Roles: **member** = farmer, buyer, supplier. **Team** = Municipal/City Admin and
 | `users` | `email`, `first_name`, `last_name`, `phone` (E.164, unique), `address`, `barangay`, place codes, `photo_url`, payment accounts (`gcash_*`, `maya_*`, `bank_*`, QR images), profile (`headline`, `bio`, `crops`), `position` (staff), last sign-in time | the person; their municipality's team (not payment details); the other side of an order (phone, address, payment details only); community profile shows an allow-list only (`models.PublicProfile`) | until deleted | `password` (bcrypt), `mfa` (TOTP secret sealed with `internal/secret`, recovery codes as SHA-256), `token_version`, `ai_consent` are secrets or internal and are never exported or sent |
 | `sessions` | `ip`, `user_agent`, refresh-token hash | the person ("Where you are signed in") | 12 h to 14 days, TTL | |
 | `password_reset_tokens` | token hash per person and purpose (invite, verify, reset) | nobody | until used or expired, TTL | |
+| `push_subscriptions` | a device address from the person's browser (the push service's URL, a secret) and two keys for encrypting to it; the service's host name is kept separately for the export | nobody (never sent to clients or logged; the export shows the host and the date) | until the person turns notifications off, signs out on that phone, the push service reports the device gone, or the account is deleted (at most 5 devices per person) | an address belongs to one person at a time; deletion removes them |
 | `login_attempts` | e-mail (as the lockout key) and client address, counters | nobody | 15 minutes to 1 hour, TTL | also holds rate-limit counters |
 
 ## 2. Things people write or do (kept with the person's name as a COPY)
@@ -91,4 +92,5 @@ The notice text is `backend/internal/privacy/notice.txt`. **It is a draft: couns
 | Brevo (e-mail) | recipient e-mail and first name, the message | invitations, reset links, account notices |
 | Have I Been Pwned (Pwned Passwords) | first 5 characters of a SHA-1 of a candidate password, nothing else | refuse breached passwords |
 | A municipality's chosen AI provider | the questions a signed-in person asks plus tool results in "minimal data" form (no names, e-mails or phones) | AgriBot, only when the municipality connects its own key |
+| Browser push services (Google, Mozilla, Apple, Microsoft; only for people who turn notifications on) | the device address and one encrypted line that says only "You have a new message", "An order was updated" or "A payment needs your attention" (no names, text or amounts) | wake the phone for chat, order and payment events |
 | Hosting / database / file storage | everything above, encrypted in transit | the service itself |

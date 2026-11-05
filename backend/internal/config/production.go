@@ -83,6 +83,15 @@ func (c *Config) Problems() []string {
 			add("CORS_ORIGINS entry %q must be https (the Android app's own origin https://localhost is allowed)", o)
 		}
 	}
+	if (c.WebPushPublicKey == "") != (c.WebPushPrivateKey == "") {
+		add("WEBPUSH_VAPID_PUBLIC_KEY and WEBPUSH_VAPID_PRIVATE_KEY must be set together (go run ./cmd/admin vapid-keys), or both left empty to keep notifications off")
+	}
+	if c.WebPushPublicKey != "" && !(strings.HasPrefix(c.WebPushSubject, "mailto:") || strings.HasPrefix(c.WebPushSubject, "https://")) {
+		add("WEBPUSH_SUBJECT must be a mailto: or https:// contact for the push services (for example mailto:admin@your-domain)")
+	}
+	if c.WebPushAllowPrivate {
+		add("WEBPUSH_ALLOW_PRIVATE_URLS lets the server send to addresses on its own network; it exists for tests only")
+	}
 	if c.VirusScanAddr == "" {
 		add("VIRUS_SCAN_ADDR is required: the host:port of a ClamAV daemon that checks videos and beneficiary lists, or \"off\" to run without scanning on purpose")
 	}

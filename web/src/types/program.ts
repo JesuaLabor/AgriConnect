@@ -1,4 +1,5 @@
-export type ProgramStatus = 'open' | 'closed';
+/** A draft is unpublished: only the municipality's team sees it (see /api/programs/drafts). */
+export type ProgramStatus = 'open' | 'closed' | 'draft';
 
 /** 'application' (default; missing means the same) or a PDF list of beneficiaries. */
 export type ProgramType = 'application' | 'beneficiary_list';
