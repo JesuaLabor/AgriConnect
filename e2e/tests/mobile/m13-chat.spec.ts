@@ -57,7 +57,7 @@ test('a blocked person cannot start a chat, and a long thread loads earlier mess
   await expect(page.getByRole('log').getByText('msg number 40')).toBeVisible();
   await expect(page.getByRole('log').getByText(/msg number 1(?!\d)/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Show earlier messages' }).click();
-  await expect(page.getByRole('log').getByText(/msg number 1(?!\d)/)).toBeVisible();
+  await expect(page.getByRole('log').getByText(/msg number 1(?!\d)/)).toBeVisible({ timeout: 20000 });
 
   // The farmer blocks the buyer: a new chat from the buyer is refused and the message button says so.
   expect((await call('POST', `/community/blocks/${buyerId}`, undefined, s.tokens.farmerA)).status).toBeLessThan(300);

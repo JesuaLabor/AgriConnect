@@ -42,11 +42,16 @@ export const ChatScreen: React.FC = () => {
   usePolling(refresh, 10000);
   useEffect(() => { if (stick.current) bottom.current?.scrollIntoView?.({ block: 'end' }); }, [msgs.length]);
 
+  const [earlierBusy, setEarlierBusy] = useState(false);
   const earlier = async () => {
-    const page = await chatApi.messages(id, msgs[0]?.id);
-    setMore(page.length >= 30);
-    stick.current = false;
-    setMsgs((cur) => merge(cur, page));
+    setEarlierBusy(true); setErr('');
+    try {
+      const page = await chatApi.messages(id, msgs[0]?.id);
+      setMore(page.length >= 30);
+      stick.current = false;
+      setMsgs((cur) => merge(cur, page));
+    } catch { setErr('Could not load earlier messages. Check your connection and try again.'); }
+    finally { setEarlierBusy(false); }
   };
 
   const send = async (e: React.FormEvent) => {
@@ -73,7 +78,7 @@ export const ChatScreen: React.FC = () => {
         {state === 'missing' && <div className="empty-card"><div className="empty-title">Conversation not found</div></div>}
         {state === 'ok' && (
           <>
-            {more && <button type="button" className="btn btn-secondary" onClick={earlier}>Show earlier messages</button>}
+            {more && <button type="button" className="btn btn-secondary" disabled={earlierBusy} onClick={earlier}>Show earlier messages</button>}
             <div role="log" aria-label="Messages" aria-live="polite">
               {msgs.length === 0 && <div className="empty-desc">Say hello.</div>}
               {msgs.map((m) => {
