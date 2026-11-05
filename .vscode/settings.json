@@ -1,0 +1,6 @@
+{
+  // The editor's Gradle extension must only open the two real Android projects. Without this it also finds the Android folders that
+  // ship inside node_modules (for example @capacitor/app/android) and fails on them ("Error getting build"): they only build as part
+  // of the app's own settings.gradle, never on their own. This affects the editor only, not any build.
+  "gradle.nestedProjects": ["mobile/android", "app/android"]
+}
