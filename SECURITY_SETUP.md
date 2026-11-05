@@ -79,7 +79,7 @@ The files are in the repository; the settings are yours (nothing here was change
 1. Create a keystore once and keep it in a password manager and a second safe place (losing it means a new app listing): `keytool -genkeypair -v -keystore release.keystore -alias agriconnect -keyalg RSA -keysize 4096 -validity 10000`.
 2. `base64 -w0 release.keystore` into the secret `ANDROID_KEYSTORE_BASE64`; the passwords and alias into the other three secrets. Never commit the keystore.
 3. Actions > android > Run workflow builds the signed APK. It refuses a plain-http `API_URL` and checks that the release manifest has `usesCleartextTraffic` false.
-4. Not done: code shrinking (`minifyEnabled`) is still off. Turning it on needs a test on a real phone, because it can break a Capacitor app. The workflow was written but not run here (no Android SDK on this machine).
+4. Not done: code shrinking (`minifyEnabled`) is still off. Turning it on needs a test on a real phone, because it can break a Capacitor app. The workflow was written but not run (a debug APK was built on the development machine, where the Android SDK is installed, and checked with `aapt`; a signed release build needs your keystore and was not run).
 
 ## 7. Before the first real municipality
 - [ ] Sections 0 to 6 done, and `APP_ENV=production` starts cleanly.

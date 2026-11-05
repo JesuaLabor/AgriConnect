@@ -24,4 +24,4 @@ The app's origin is `https://localhost`. Local/LAN dev backends allow it by defa
 ## Release hardening
 - A normal build (`https://` API address) has no plain-http traffic, no mixed content, no Capacitor log output and no WebView debugging. `build-apk.sh` turns those on (`CAP_DEV=1`) only when the API address is plain `http://` (a LAN test build); never ship such a build.
 - Android backup and device-to-device transfer are off (`allowBackup`, `fullBackupContent`, `data_extraction_rules.xml`): the app's sign-in material and saved data never leave the phone that way.
-- Not tested here: building the APK (needs the Android SDK). After changing these files, build one and check with `aapt dump xmltree app-debug.apk AndroidManifest.xml` that `usesCleartextTraffic` is `false` for a release build.
+- Built and checked on the development machine (debug APK; `usesCleartextTraffic` false, `allowBackup` false). A signed release build needs your keystore and has not been run. After changing these files, build one and check with `aapt dump xmltree app-debug.apk AndroidManifest.xml` that `usesCleartextTraffic` is `false` for a release build.
