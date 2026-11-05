@@ -12,6 +12,7 @@ const selected = (page: Page) => page.locator('.app-sidebar button[aria-current=
 /** Clicks every menu item and checks that exactly that item is selected afterwards. Returns how many items it clicked. */
 async function everyItemIsSelectedWhenOpened(page: Page): Promise<number> {
   await page.goto('/dashboard');
+  await expect(page.locator('.app-sidebar [data-guide^="nav:"]').first()).toBeVisible(); // the menu renders after the page loads: wait for it before reading it
   const keys = await page.locator('.app-sidebar [data-guide^="nav:"]').evaluateAll((els) => els.map((el) => el.getAttribute('data-guide') as string));
   expect(keys.length).toBeGreaterThan(1);
   for (const key of keys) {

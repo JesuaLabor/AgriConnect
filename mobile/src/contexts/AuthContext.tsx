@@ -84,14 +84,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return res;
   };
 
-  // Signing out is deliberate: the session ends on the server, and everything this person left on the phone is erased.
+  // Signing out is deliberate: this phone stops notifying the person, the session ends on the server, and everything this person left on the
+  // phone is erased. The sign-in screen appears when that is done (it takes milliseconds; each step is bounded, so a bad connection never holds
+  // the person back for long), and at once when the phone is offline (the steps then finish in the background).
   const logout = () => {
     hadSession.current = false;
-    setUser(null);
-    setTokenState(null);
-    setEndedReason(null);
-    // This phone stops notifying the person first (a shared phone must not keep alerting the last person), then the session ends.
-    void forgetThisDevice().then(signOut).then(clearUserData);
+    const resetScreen = () => { setUser(null); setTokenState(null); setEndedReason(null); };
+    const finish = async () => {
+      await forgetThisDevice();
+      await Promise.race([signOut(), new Promise<void>((r) => setTimeout(r, 4000))]);
+      await clearUserData();
+    };
+    if (!navigator.onLine) { resetScreen(); void finish(); return; }
+    void finish().finally(resetScreen);
   };
 
   return (
