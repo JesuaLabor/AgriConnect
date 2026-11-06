@@ -37,6 +37,16 @@ services:
         sync: false # optional: limit the Platform Admin API to the office / VPN
       - key: ALERT_EMAIL_TO
         sync: false # operator addresses that get security alerts (comma-separated)
+      - key: VIRUS_SCAN_ADDR
+        sync: false # REQUIRED in production: host:port of a ClamAV daemon, or the word off to run without scanning on purpose (SECURITY_SETUP.md 2a)
+      - key: WEBPUSH_VAPID_PUBLIC_KEY
+        sync: false # optional: notifications on phones. Make the pair with `go run ./cmd/admin vapid-keys`; both keys or neither
+      - key: WEBPUSH_VAPID_PRIVATE_KEY
+        sync: false
+      - key: WEBPUSH_SUBJECT
+        sync: false # mailto:you@your-domain (needed when the keys are set)
+      - key: BILLING_PRICES_CONFIRMED
+        sync: false # leave empty until you have replaced the placeholder plan prices; invoices cannot be issued before it is true
       - key: SENTRY_DSN
         sync: false # optional crash reports (scrubbed)
       - key: BREVO_API_KEY
