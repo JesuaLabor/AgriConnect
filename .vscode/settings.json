@@ -1,6 +1,29 @@
 {
-  // The editor's Gradle extension must only open the two real Android projects. Without this it also finds the Android folders that
-  // ship inside node_modules (for example @capacitor/app/android) and fails on them ("Error getting build"): they only build as part
-  // of the app's own settings.gradle, never on their own. This affects the editor only, not any build.
-  "gradle.nestedProjects": ["mobile/android", "app/android"]
+  // Memory: the editor's Java and Gradle extensions otherwise import every Android project they find (mobile/android, the Expo app's
+  // generated app/android, and the Android folders inside node_modules). Importing them starts a Java language server of 1.5 GB and
+  // several Gradle and Kotlin daemons of 0.5 to 1 GB each, and keeps retrying with the wrong Java version. Nobody edits that code here:
+  // Android builds run in the terminal (see mobile/ANDROID.md and EXPO_APP_PLAN.md). This changes the editor only, not any build.
+  "java.import.gradle.enabled": false,
+  "java.import.maven.enabled": false,
+  "java.configuration.updateBuildConfiguration": "disabled",
+  "gradle.nestedProjects": false,
+
+  // Do not watch or search big generated folders.
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/.gradle/**": true,
+    "**/android/app/build/**": true,
+    "**/android/build/**": true,
+    "app/android/**": true,
+    "**/dist/**": true,
+    "e2e/test-results/**": true,
+    "graphify-out/**": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "app/android": true,
+    "**/android/app/build": true,
+    "**/dist": true,
+    "e2e/test-results": true
+  }
 }
