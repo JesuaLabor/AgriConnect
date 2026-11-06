@@ -40,6 +40,8 @@ func TestProductionRefusesEveryBadSetting(t *testing.T) {
 		"private AI addresses":    func(c *Config) { c.AIAllowPrivateURLs = true },
 		"long access tokens":      func(c *Config) { c.AccessTokenMinutes = 120 },
 		"weak bcrypt":             func(c *Config) { c.BcryptCost = 8 },
+		"short metrics token":     func(c *Config) { c.MetricsToken = "short" },
+		"example metrics token":   func(c *Config) { c.MetricsToken = "replace-with-a-long-random-token-1234567" },
 		"no virus scanner choice": func(c *Config) { c.VirusScanAddr = "" },
 		"example admin password":  func(c *Config) { c.SeedAdminPassword = "Password-Example-123" },
 	} {

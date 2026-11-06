@@ -47,6 +47,8 @@ services:
         sync: false # mailto:you@your-domain (needed when the keys are set)
       - key: BILLING_PRICES_CONFIRMED
         sync: false # leave empty until you have replaced the placeholder plan prices; invoices cannot be issued before it is true
+      - key: METRICS_TOKEN
+        sync: false # optional: 32+ random characters; opens GET /api/internal/metrics (request counts and latency per route) with this bearer token
       - key: SENTRY_DSN
         sync: false # optional crash reports (scrubbed)
       - key: BREVO_API_KEY

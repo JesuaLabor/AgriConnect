@@ -69,6 +69,7 @@ func New(
 	profileHandler *handler.ProfileHandler,
 	guideHandler *handler.GuideHandler,
 	pushHandler *handler.PushHandler,
+	metricsHandler *handler.MetricsHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -237,6 +238,8 @@ func New(
 
 	// Scheduled jobs: called by the scheduler with a shared secret; the route answers 404 unless JOBS_SECRET is set.
 	r.With(middleware.RateLimit(5, time.Minute)).Post("/api/internal/jobs/run", jobsHandler.Run)
+	// Request and runtime numbers for dashboards and load tests: a bearer token checked by the handler; 404 unless METRICS_TOKEN is set.
+	r.Get("/api/internal/metrics", metricsHandler.Serve)
 
 	// Admin / LGU account management routes
 	r.Route("/api/admin", func(r chi.Router) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agriconnect/backend/internal/metrics"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -41,5 +42,32 @@ func TestRequestLogHidesAddressesAndKeepsFlush(t *testing.T) {
 	}
 	if !strings.Contains(line, "/api/things/{id}") || !strings.Contains(line, " 200 ") {
 		t.Errorf("the request log lacks the route or status: %s", line)
+	}
+}
+
+// The numbers a dashboard sees carry the route pattern and the status class, never the real address (ids, search words, one-time tokens).
+func TestRequestsAreCountedByRoutePatternNotAddress(t *testing.T) {
+	old := log.Writer()
+	log.SetOutput(&bytes.Buffer{})
+	defer log.SetOutput(old)
+
+	r := chi.NewRouter()
+	r.Use(RequestID, RequestLog)
+	r.Get("/api/metered/{id}", func(w http.ResponseWriter, req *http.Request) { w.WriteHeader(http.StatusTeapot) })
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/metered/SECRET-ID-123?token=ONE-TIME", nil))
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/nothing/here/SECRET-ID-123", nil))
+
+	var out bytes.Buffer
+	metrics.Default.Write(&out)
+	text := out.String()
+	for _, want := range []string{`route="/api/metered/{id}"`, `class="4xx"`, `route="unmatched"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("metrics lack %q", want)
+		}
+	}
+	for _, leak := range []string{"SECRET-ID-123", "ONE-TIME"} {
+		if strings.Contains(text, leak) {
+			t.Errorf("metrics contain %q", leak)
+		}
 	}
 }

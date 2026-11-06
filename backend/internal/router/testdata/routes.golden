@@ -50,6 +50,7 @@ GET    /api/finances/summary                                role
 GET    /api/guides                                          authenticated
 GET    /api/guides/{id}                                     authenticated
 GET    /api/health                                          public
+GET    /api/internal/metrics                                public
 GET    /api/lgu/dashboard                                   role
 GET    /api/locations                                       public
 GET    /api/locations/search                                public

@@ -92,6 +92,9 @@ func (c *Config) Problems() []string {
 	if c.WebPushAllowPrivate {
 		add("WEBPUSH_ALLOW_PRIVATE_URLS lets the server send to addresses on its own network; it exists for tests only")
 	}
+	if c.MetricsToken != "" && (len(c.MetricsToken) < 32 || looksLikePlaceholder(c.MetricsToken)) {
+		add("METRICS_TOKEN must be a random string of at least 32 characters, or empty to switch the metrics route off")
+	}
 	if c.VirusScanAddr == "" {
 		add("VIRUS_SCAN_ADDR is required: the host:port of a ClamAV daemon that checks videos and beneficiary lists, or \"off\" to run without scanning on purpose")
 	}

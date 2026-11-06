@@ -64,6 +64,7 @@ var publicWhy = map[string]string{
 	"POST /api/auth/refresh":                  "the refresh cookie is the credential (custom header and origin required)",
 	"POST /api/auth/logout":                   "the refresh cookie is the credential (custom header and origin required)",
 	"POST /api/internal/jobs/run":             "the scheduler's shared secret is checked by the handler; 404 when unset",
+	"GET /api/internal/metrics":               "a bearer token (METRICS_TOKEN) is checked by the handler; 404 when unset; counts and timings per route pattern only",
 	"GET /api/produce/listings":               "the marketplace is platform-wide and browsable",
 	"GET /api/produce/listings/{id}":          "the marketplace is platform-wide and browsable",
 	"GET /api/supply/products":                "the marketplace is platform-wide and browsable",
@@ -97,7 +98,7 @@ func chainName(mw func(http.Handler) http.Handler) string {
 
 func routeTable(t *testing.T) []string {
 	t.Helper()
-	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
 	var lines []string
 	err := chi.Walk(r.(chi.Routes), func(method, route string, _ http.Handler, mws ...func(http.Handler) http.Handler) error {
 		route = strings.TrimSuffix(strings.ReplaceAll(route, "/*/", "/"), "/")

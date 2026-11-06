@@ -14,6 +14,7 @@ import (
 	"github.com/agriconnect/backend/internal/database"
 	"github.com/agriconnect/backend/internal/handler"
 	"github.com/agriconnect/backend/internal/logmask"
+	"github.com/agriconnect/backend/internal/metrics"
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/observability"
@@ -356,6 +357,7 @@ func main() {
 		profileHandler,
 		guideHandler,
 		handler.NewPushHandler(pushService),
+		handler.NewMetricsHandler(metrics.Default, cfg.MetricsToken),
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

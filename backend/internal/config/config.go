@@ -47,6 +47,9 @@ type Config struct {
 	WebPushSubject      string
 	WebPushAllowPrivate bool
 
+	// MetricsToken protects GET /api/internal/metrics (request counts and latency per route); empty = the route answers 404.
+	MetricsToken string
+
 	VirusScanAddr       string
 	VirusScanTimeoutSec int
 
@@ -134,6 +137,7 @@ func Load() *Config {
 		WebPushPrivateKey:         strings.TrimSpace(getEnv("WEBPUSH_VAPID_PRIVATE_KEY", "")),
 		WebPushSubject:            strings.TrimSpace(getEnv("WEBPUSH_SUBJECT", "")),
 		WebPushAllowPrivate:       getEnv("WEBPUSH_ALLOW_PRIVATE_URLS", "") == "true",
+		MetricsToken:              strings.TrimSpace(getEnv("METRICS_TOKEN", "")),
 		VirusScanAddr:             strings.TrimSpace(getEnv("VIRUS_SCAN_ADDR", "")),
 		VirusScanTimeoutSec:       getEnvInt("VIRUS_SCAN_TIMEOUT_SEC", 30),
 		BillingPricesConfirmed:    getEnv("BILLING_PRICES_CONFIRMED", "") == "true",

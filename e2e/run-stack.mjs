@@ -70,7 +70,7 @@ try {
       JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-1234', APP_BASE_URL: webUrl, CORS_ORIGINS: `${webUrl},${mobileUrl}`,
       SEED_ADMIN_EMAIL: 'e2e-admin@agriconnect.local', SEED_ADMIN_PASSWORD: 'E2e-Admin-Pass-1', BREVO_API_KEY: '',
       BILLING_PRICES_CONFIRMED: 'true', HIBP_ENABLED: 'false', LOGIN_MAX_FAILURES_IP: '500', AUTH_RATE_LIMIT_PER_MIN: '1000', JWT_ACCESS_MINUTES: '120', STRICT_JSON: 'true', // our own clients must not send fields the API does not know
-      JOBS_SECRET: 'e2e-jobs-secret',
+      JOBS_SECRET: 'e2e-jobs-secret', METRICS_TOKEN: 'e2e-metrics-token-e2e-metrics-token-12',
       AI_KEY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), AI_ALLOW_PRIVATE_URLS: 'true', // the fake provider is on localhost
       WEBPUSH_VAPID_PUBLIC_KEY: vapid.pub, WEBPUSH_VAPID_PRIVATE_KEY: vapid.priv, WEBPUSH_SUBJECT: 'mailto:e2e@example.test', WEBPUSH_ALLOW_PRIVATE_URLS: 'true', // the fake push service is on localhost
     },
