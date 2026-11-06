@@ -28,6 +28,11 @@ Pixel-identical output between a native app and a browser is not the goal; the s
 5. **Parity checks and Maestro flows**, security re-check (no tokens in plain storage, release refuses http, no debug flags, bundle check), `SECURITY_STATUS.md` updated.
 6. **Release:** signed AAB/APK by local Gradle, Play listing needs (privacy policy, data-safety form from `DATA_INVENTORY.md`), retire `mobile/` and `android.yml`.
 
+## Android build facts (checked)
+- Build: `cd app && npx expo prebuild --platform android --clean --no-install`, then `cd android && ./gradlew assembleDebug|assembleRelease`, JDK 17. A light run on a laptop: `nice -n 19 ionice -c3 ./gradlew assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.parallel=false -PreactNativeArchitectures=arm64-v8a` (a debug build took 1 to 3 minutes, a release build 12; the default builds four architectures at once and drives the CPU to 100% and 90 degrees C). `app.json` lists both release architectures (arm64-v8a, armeabi-v7a).
+- Release manifest, read with `aapt dump xmltree`: `allowBackup` false (`android.allowBackup` in app.json), `usesCleartextTraffic` false (`expo-build-properties`), not debuggable. The debug APK always allows cleartext (Expo's debug manifest); never distribute a debug APK.
+- Not done: signing with your keystore (the release APK here is signed with Expo's debug key), code shrinking (`enableMinifyInReleaseBuilds`, wait for a test on a real phone), a run on a phone.
+
 ## Working rules
 - The Expo SDK changes between releases and the model's memory of it is out of date: read the versioned docs (`https://docs.expo.dev/versions/v<major>.0.0/`, `https://docs.expo.dev/llms.txt`) before writing code that touches an Expo or React Native API. Use `npx expo install` for packages.
 - Run `npx tsc --noEmit` and `npx expo lint` before declaring work done.
