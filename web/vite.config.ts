@@ -1,9 +1,14 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { fileURLToPath } from 'node:url'
 
 // https://vite.dev/config/
 export default defineConfig({
+  resolve: {
+    // code shared with the phone app (types, helpers, design tokens)
+    alias: { '@agri/shared': fileURLToPath(new URL('../packages/shared/src', import.meta.url)) },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -49,6 +54,7 @@ export default defineConfig({
     }),
   ],
   server: {
+    fs: { allow: ['..'] }, // the shared package sits next to web/
     host: true, // Listen on all network addresses (Wi-Fi / LAN)
     port: 5173,
     proxy: {

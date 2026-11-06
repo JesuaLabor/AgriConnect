@@ -69,6 +69,9 @@ jobs:
       - name: No raw HTML sinks in UI code (text from people and from the AI model is only ever rendered as text)
         run: node scripts/check-no-danger.mjs
         working-directory: .
+      - name: The phone app's design tokens are in step with the web CSS (packages/shared/src/theme)
+        run: node scripts/gen-tokens.mjs --check
+        working-directory: .
       - name: Close buttons use <CloseButton/> (a hand-made small round button turns into an oval)
         run: node scripts/check-close-buttons.mjs
         working-directory: .
