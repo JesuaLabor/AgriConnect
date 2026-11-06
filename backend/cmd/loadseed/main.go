@@ -49,7 +49,7 @@ func main() {
 	drop := flag.Bool("drop", false, "drop the database first (only for a loadtest-named database)")
 	allowRemote := flag.Bool("allow-remote", false, "allow a MongoDB that is not on this machine (a staging cluster)")
 	forceName := flag.Bool("i-know-this-is-a-load-test-db", false, "allow a database name without \"loadtest\" (never a real one)")
-	accounts := flag.String("accounts", "loadtest/accounts.csv", "where to write the member accounts the load scripts sign in with")
+	accounts := flag.String("accounts", "../loadtest/accounts.csv", "where to write the member accounts the load scripts sign in with")
 	nAccounts := flag.Int("accounts-count", 2000, "how many member accounts to write")
 	seed := flag.Uint64("seed", 1, "random seed (same seed, same data)")
 	flag.Parse()
