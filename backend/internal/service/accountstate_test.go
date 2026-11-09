@@ -327,3 +327,33 @@ func TestUnlimitedSeatsStillCount(t *testing.T) {
 		t.Errorf("counter %d -> %d, want +3", before.SeatsUsed, after.SeatsUsed)
 	}
 }
+
+// An account created before approvals existed has no status. It used to sign in and then be signed out at once (the per-request check
+// refused it); now it is migrated at start, and one that still has no status is refused at sign-in.
+func TestAccountWithoutStatusIsMigratedAndRefusedUntilThen(t *testing.T) {
+	e := newAuditEnv(t)
+	u := e.mk("legacy@x.com", "Old", models.RoleFarmer, models.StatusApproved, "", "", "")
+	if _, err := e.db.Collection("users").UpdateOne(e.ctx, bson.M{"_id": u.ID}, bson.M{"$unset": bson.M{"status": ""}}); err != nil {
+		t.Fatal(err)
+	}
+	login := func() error {
+		_, err := e.auth.Login(e.ctx, models.LoginRequest{Email: "legacy@x.com", Password: "password1"})
+		return err
+	}
+	if login() == nil {
+		t.Fatal("an account with no status signed in")
+	}
+	if n, err := e.auth.MigrateUserStatus(e.ctx); err != nil || n != 1 {
+		t.Fatalf("migration changed %d accounts, err %v", n, err)
+	}
+	if n, _ := e.auth.MigrateUserStatus(e.ctx); n != 0 {
+		t.Errorf("a second run changed %d accounts", n)
+	}
+	if err := login(); err != nil {
+		t.Fatalf("after migration: %v", err)
+	}
+	_, refresh := e.sign(u)
+	if _, err := e.auth.Refresh(e.ctx, refresh); err != nil {
+		t.Errorf("a migrated account's session did not survive a refresh: %v", err)
+	}
+}

@@ -134,6 +134,11 @@ func isPrivileged(r models.Role) bool {
 	return models.IsStaffRole(r) || r == models.RoleSuperAdmin
 }
 
+// MigrateUserStatus gives accounts without a status the approved status (see UserRepository.ApproveLegacyStatus); run at start.
+func (s *AuthService) MigrateUserStatus(ctx context.Context) (int64, error) {
+	return s.repo.ApproveLegacyStatus(ctx)
+}
+
 // tenantUsable reports whether u may sign in as far as its tenant is concerned. Only the tenant's own team
 // (admins and staff) is blocked by a suspended or cancelled tenant; farmers, buyers and suppliers keep the
 // marketplace. A staff account with no tenant fails closed.
@@ -366,6 +371,9 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (*mode
 
 	if user.Status == models.StatusSuspended {
 		return nil, errors.New("Your account has been suspended. Please contact your LGU or the platform administrator.")
+	}
+	if user.Status != models.StatusApproved { // an unknown or empty status is never active (the per-request check says the same)
+		return nil, errors.New("Your account is not active. Please contact your municipality.")
 	}
 
 	if user.MustSetPassword {

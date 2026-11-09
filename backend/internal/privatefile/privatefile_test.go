@@ -27,7 +27,11 @@ func TestLinksAreSignedExpireAndCannotBeMoved(t *testing.T) {
 	if Verify(other, exp, sig, now) {
 		t.Error("a link worked for another file")
 	}
-	if Verify(id, exp, sig[:len(sig)-1]+"0", now) || Verify(id, exp, "", now) {
+	last := "0"
+	if strings.HasSuffix(sig, "0") { // the changed signature must really differ (it was the same one time in 64)
+		last = "1"
+	}
+	if Verify(id, exp, sig[:len(sig)-1]+last, now) || Verify(id, exp, "", now) {
 		t.Error("a changed signature worked")
 	}
 	if Verify(id, "9999999999", sig, now) {

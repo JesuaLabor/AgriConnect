@@ -13,11 +13,12 @@ import (
 
 // Collections of the database are reached only through repository packages, so every query is in a place a reviewer looks at, and the
 // tenant rules cannot be bypassed from a handler or a service. Files that may touch the driver's collections: repository (the queries),
-// database (connection and indexes), testdb (test fixtures). Tests are free to inspect the database.
+// database (connection and indexes), testdb (test fixtures), cmd/loadseed (a stand-alone load-test data generator that refuses any database
+// not named loadtest and is never part of the API). Tests are free to inspect the database.
 func TestDatabaseCollectionsAreOnlyUsedInRepositories(t *testing.T) {
 	allowed := func(path string) bool {
 		p := filepath.ToSlash(path)
-		for _, ok := range []string{"internal/repository/", "internal/database/", "internal/testdb/"} {
+		for _, ok := range []string{"internal/repository/", "internal/database/", "internal/testdb/", "cmd/loadseed/"} {
 			if strings.Contains(p, ok) {
 				return true
 			}

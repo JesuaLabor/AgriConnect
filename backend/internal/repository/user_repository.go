@@ -70,6 +70,16 @@ func (r *UserRepository) Create(ctx context.Context, user *models.User) error {
 	return nil
 }
 
+// ApproveLegacyStatus sets status approved on accounts that have no status at all (created before approvals existed; they were
+// active). Without it such an account could sign in but every later check refused it. Idempotent; returns how many it changed.
+func (r *UserRepository) ApproveLegacyStatus(ctx context.Context) (int64, error) {
+	res, err := r.coll.UpdateMany(ctx, bson.M{"status": bson.M{"$exists": false}}, bson.M{"$set": bson.M{"status": models.StatusApproved}})
+	if err != nil {
+		return 0, fmt.Errorf("approve legacy accounts: %w", err)
+	}
+	return res.ModifiedCount, nil
+}
+
 // FindByEmail looks up a user by email address (case-insensitive).
 func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*models.User, error) {
 	trimmed := strings.ToLower(strings.TrimSpace(email))

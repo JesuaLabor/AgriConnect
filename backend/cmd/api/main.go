@@ -246,6 +246,13 @@ func main() {
 		log.Printf("❌ Crop catalog migration failed: %v\n", err)
 	}
 
+	// Accounts created before approvals existed have no status; they were active, and a missing status is never treated as active.
+	if n, err := authService.MigrateUserStatus(context.Background()); err != nil {
+		log.Printf("❌ Legacy account status migration failed: %v\n", err)
+	} else if n > 0 {
+		log.Printf("Marked %d accounts without a status as approved\n", n)
+	}
+
 	// Older crop listings carried the seller's phone number; contact details now reach a buyer only through an order.
 	if n, err := produceService.MigrateListingPhones(context.Background()); err != nil {
 		log.Printf("❌ Listing phone clean-up failed: %v\n", err)
