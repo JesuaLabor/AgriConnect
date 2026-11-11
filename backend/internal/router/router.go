@@ -73,6 +73,7 @@ func New(
 	guideHandler *handler.GuideHandler,
 	pushHandler *handler.PushHandler,
 	metricsHandler *handler.MetricsHandler,
+	eventsHandler *handler.EventsHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -278,6 +279,10 @@ func New(
 		r.Put("/{id}/read", notifHandler.MarkAsRead)
 		r.Put("/read-all", notifHandler.MarkAllAsRead)
 	})
+
+	// One server-sent event stream per open tab or phone: "something changed for you" (see package events). A busy route that clients
+	// retry with backoff, so the limit is counted per process.
+	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimitLocal(120, time.Minute)).Get("/api/events", eventsHandler.Stream)
 
 	// The privacy notice is public; accepting it needs a session (and is allowed before the notice is accepted).
 	r.Get("/api/privacy", authHandler.PrivacyNotice)

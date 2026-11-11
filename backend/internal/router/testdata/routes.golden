@@ -44,6 +44,7 @@ GET    /api/community/profiles/{id}/posts                   authenticated
 GET    /api/crop-requests                                   role
 GET    /api/crop-requests/pending-count                     role
 GET    /api/crops                                           public
+GET    /api/events                                          authenticated
 GET    /api/files/{id}                                      public
 GET    /api/finances/entries                                role
 GET    /api/finances/summary                                role

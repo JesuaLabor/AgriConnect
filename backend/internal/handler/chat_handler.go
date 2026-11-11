@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"github.com/agriconnect/backend/internal/events"
 	"github.com/agriconnect/backend/internal/repository"
 	"net/http"
 
@@ -13,7 +14,11 @@ import (
 
 type ChatHandler struct {
 	chatService *service.ChatService
+	hub         *events.Hub // optional: tells the person's other tabs that they read a conversation
 }
+
+// SetEvents connects the event hub (nil = no live updates).
+func (h *ChatHandler) SetEvents(hub *events.Hub) { h.hub = hub }
 
 func NewChatHandler(chatService *service.ChatService) *ChatHandler {
 	return &ChatHandler{chatService: chatService}
@@ -157,6 +162,9 @@ func (h *ChatHandler) MarkAsRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.hub != nil {
+		h.hub.Publish(userID, events.Event{Type: events.KindRead})
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"message": "conversation marked as read"})
 }
 

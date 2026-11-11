@@ -12,6 +12,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/config"
 	"github.com/agriconnect/backend/internal/database"
+	"github.com/agriconnect/backend/internal/events"
 	"github.com/agriconnect/backend/internal/handler"
 	"github.com/agriconnect/backend/internal/logmask"
 	"github.com/agriconnect/backend/internal/metrics"
@@ -291,7 +292,14 @@ func main() {
 	}
 	programService.SetScanner(scanner)
 	pushService := service.NewPushService(repository.NewPushRepository(db), userRepo, service.PushConfig{PublicKey: cfg.WebPushPublicKey, PrivateKey: cfg.WebPushPrivateKey, Subject: cfg.WebPushSubject, AllowPrivate: cfg.WebPushAllowPrivate})
-	notifRepo.SetOnCreated(pushService.OnNotification) // every in-app notification may also wake the device (chat, orders, payments only; generic words)
+	// Every saved in-app notification may wake the device (push: chat, orders, payments only; generic words) and tells the person's open
+	// tabs and phones to look (event stream: a kind only, never the text).
+	eventHub := events.NewHub()
+	notifRepo.SetOnCreated(func(n models.Notification) {
+		pushService.OnNotification(n)
+		eventHub.Publish(n.UserID.Hex(), events.Event{Type: "notification", Kind: string(n.Type)})
+	})
+	notifHandler.SetEvents(eventHub)
 	if !pushService.Enabled() {
 		log.Printf("ℹ️ WEBPUSH_VAPID keys are not set: notifications on devices are off")
 	}
@@ -299,6 +307,7 @@ func main() {
 	uploadHandler.SetScanner(scanner)
 	uploadHandler.SetPrivate(handler.NewPrivateFileHandler(privateFiles)) // payment proofs and QR codes
 	chatHandler := handler.NewChatHandler(chatService)
+	chatHandler.SetEvents(eventHub)
 	auditHandler := handler.NewAuditHandler(auditService)
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	cropHandler := handler.NewCropHandler(cropService)
@@ -365,6 +374,7 @@ func main() {
 		guideHandler,
 		handler.NewPushHandler(pushService),
 		handler.NewMetricsHandler(metrics.Default, cfg.MetricsToken),
+		handler.NewEventsHandler(eventHub),
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"github.com/agriconnect/backend/internal/events"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/middleware"
@@ -12,6 +13,16 @@ import (
 
 type NotificationHandler struct {
 	notifService *service.NotificationService
+	hub          *events.Hub // optional: tells the person's other tabs that they read something
+}
+
+// SetEvents connects the event hub (nil = no live updates).
+func (h *NotificationHandler) SetEvents(hub *events.Hub) { h.hub = hub }
+
+func (h *NotificationHandler) read(userID string) {
+	if h.hub != nil {
+		h.hub.Publish(userID, events.Event{Type: events.KindRead})
+	}
 }
 
 func NewNotificationHandler(notifService *service.NotificationService) *NotificationHandler {
@@ -67,6 +78,7 @@ func (h *NotificationHandler) MarkAsRead(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	h.read(userID)
 	writeJSON(w, http.StatusOK, map[string]string{"message": "marked as read"})
 }
 
@@ -83,5 +95,6 @@ func (h *NotificationHandler) MarkAllAsRead(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	h.read(userID)
 	writeJSON(w, http.StatusOK, map[string]string{"message": "all marked as read"})
 }
