@@ -14,8 +14,12 @@ type Config struct {
 	MongoURI string
 	// Pool of the one MongoDB client of this API copy (MONGO_MAX_POOL, MONGO_MIN_POOL, MONGO_MAX_IDLE_SECONDS, MONGO_SELECT_SECONDS).
 	MongoMaxPool, MongoMinPool, MongoMaxIdleSeconds, MongoSelectSeconds int
-	DBName                                                              string
-	JWTSecret                                                           string
+	// RedisURL (REDIS_URL, redis:// or rediss://): shared state for several API copies. Empty = one copy, nothing shared.
+	RedisURL string
+	// On SIGTERM: report not-ready for DrainDelaySeconds (the load balancer stops sending), then finish requests for up to ShutdownGraceSeconds.
+	DrainDelaySeconds, ShutdownGraceSeconds int
+	DBName                                  string
+	JWTSecret                               string
 	// AccessTokenMinutes is the life of an access token (default 10, at most 120). Sessions last longer through refresh tokens.
 	AccessTokenMinutes int
 	Port               string
@@ -123,6 +127,9 @@ func Load() *Config {
 		MongoMinPool:              getEnvInt("MONGO_MIN_POOL", 0),
 		MongoMaxIdleSeconds:       getEnvInt("MONGO_MAX_IDLE_SECONDS", 300),
 		MongoSelectSeconds:        getEnvInt("MONGO_SELECT_SECONDS", 10),
+		RedisURL:                  strings.TrimSpace(getEnv("REDIS_URL", "")),
+		DrainDelaySeconds:         getEnvInt("DRAIN_DELAY_SECONDS", 5),
+		ShutdownGraceSeconds:      getEnvInt("SHUTDOWN_GRACE_SECONDS", 25),
 		DBName:                    getEnv("DB_NAME", "agriconnect"),
 		JWTSecret:                 getEnv("JWT_SECRET", ""),
 		AccessTokenMinutes:        getEnvInt("JWT_ACCESS_MINUTES", 10),

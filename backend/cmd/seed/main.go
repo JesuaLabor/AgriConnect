@@ -239,16 +239,22 @@ type session struct {
 }
 
 // verify answers a two-step challenge with the code of the current 30-second step, or of the next one when the current one
-// was already used (the server accepts a code once).
+// was already used (the server accepts a code once and remembers the newest step it saw). If both were used too (someone just signed
+// in with a code of the next step), it waits for time to pass and tries again, up to three rounds.
 func (s *seeder) verify(challenge, secret string, out *session) error {
 	var err error
-	for _, d := range []time.Duration{0, totpPeriod} {
-		var code string
-		if code, err = totp.GenerateCode(secret, time.Now().Add(d)); err != nil {
-			return err
+	for round := 0; round < 3; round++ {
+		if round > 0 {
+			time.Sleep(totpPeriod + time.Second)
 		}
-		if err = s.must("POST", "/api/auth/mfa/verify", "", map[string]string{"challengeToken": challenge, "code": code}, out); err == nil {
-			return nil
+		for _, d := range []time.Duration{0, totpPeriod} {
+			var code string
+			if code, err = totp.GenerateCode(secret, time.Now().Add(d)); err != nil {
+				return err
+			}
+			if err = s.must("POST", "/api/auth/mfa/verify", "", map[string]string{"challengeToken": challenge, "code": code}, out); err == nil {
+				return nil
+			}
 		}
 	}
 	return err

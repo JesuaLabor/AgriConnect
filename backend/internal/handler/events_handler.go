@@ -54,6 +54,11 @@ func (h *EventsHandler) Stream(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "too many open connections")
 		return
 	}
+	if errors.Is(err, events.ErrClosed) {
+		w.Header().Set("Retry-After", "5")
+		writeError(w, http.StatusServiceUnavailable, "shutting down")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not open the stream")
 		return
@@ -90,6 +95,8 @@ func (h *EventsHandler) Stream(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-r.Context().Done():
+			return
+		case <-h.hub.Done(): // this copy is shutting down: end the stream; the client reconnects to another copy
 			return
 		case <-life.C:
 			return

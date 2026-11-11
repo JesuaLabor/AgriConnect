@@ -13,6 +13,7 @@ type item struct {
 
 // Cache is a concurrent, in-memory key-value cache with TTL expiration.
 type Cache struct {
+	name       string // set by Named: lets a Clear on one API copy clear the same cache on the others
 	mu         sync.RWMutex
 	items      map[string]item
 	defaultTTL time.Duration
@@ -84,8 +85,54 @@ func (c *Cache) DeletePrefix(prefix string) {
 	c.mu.Unlock()
 }
 
-// Clear removes all items from the cache.
+var (
+	regMu     sync.Mutex
+	registry  = map[string]*Cache{}
+	broadcast func(name string)
+)
+
+// Named gives the cache a cluster-wide name (one per kind of cache, the same on every API copy) and returns it. Clear on a named cache
+// is announced through SetBroadcast, so a write handled by one copy empties the cache of the others too.
+func (c *Cache) Named(name string) *Cache {
+	regMu.Lock()
+	defer regMu.Unlock()
+	c.name = name
+	registry[name] = c
+	return c
+}
+
+// SetBroadcast installs the function that tells the other API copies a named cache was cleared (see internal/cluster).
+func SetBroadcast(f func(name string)) {
+	regMu.Lock()
+	broadcast = f
+	regMu.Unlock()
+}
+
+// ClearLocal applies a Clear announced by another copy: this process's cache of that name is emptied, and nothing is announced again.
+func ClearLocal(name string) {
+	regMu.Lock()
+	c := registry[name]
+	regMu.Unlock()
+	if c != nil {
+		c.clearLocal()
+	}
+}
+
+// Clear removes all items from the cache (and, for a named cache, from the same cache on the other API copies).
 func (c *Cache) Clear() {
+	c.clearLocal()
+	if c.name == "" {
+		return
+	}
+	regMu.Lock()
+	f := broadcast
+	regMu.Unlock()
+	if f != nil {
+		f(c.name)
+	}
+}
+
+func (c *Cache) clearLocal() {
 	c.mu.Lock()
 	c.items = make(map[string]item)
 	c.mu.Unlock()

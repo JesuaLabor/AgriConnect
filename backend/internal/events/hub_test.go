@@ -72,3 +72,24 @@ func TestSlowReaderNeverBlocksPublishAndIsToldToResync(t *testing.T) {
 		t.Error("missed must be reported exactly once")
 	}
 }
+
+func TestClosedHubEndsStreamsAndRefusesNewOnes(t *testing.T) {
+	h := NewHub()
+	_, closeS, _ := h.Subscribe("ann")
+	defer closeS()
+	select {
+	case <-h.Done():
+		t.Fatal("done before Close")
+	default:
+	}
+	h.Close()
+	h.Close() // twice is harmless
+	select {
+	case <-h.Done():
+	default:
+		t.Fatal("Close did not signal Done")
+	}
+	if _, _, err := h.Subscribe("ben"); err != ErrClosed {
+		t.Errorf("subscribe after close: %v", err)
+	}
+}

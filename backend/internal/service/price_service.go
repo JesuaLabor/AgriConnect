@@ -31,7 +31,7 @@ func NewPriceService(priceRepo *repository.PriceRepository, userRepo *repository
 		userRepo:  userRepo,
 		cropRepo:  cropRepo,
 		audit:     audit,
-		cache:     cache.New(2*time.Minute, 5*time.Minute),
+		cache:     cache.New(2*time.Minute, 5*time.Minute).Named("price"),
 	}
 }
 

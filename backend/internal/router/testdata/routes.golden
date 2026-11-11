@@ -107,6 +107,7 @@ GET    /api/users/me                                        authenticated
 GET    /api/users/support-contacts                          authenticated
 GET    /api/users/{id}/public                               authenticated
 GET    /healthz                                             public
+GET    /readyz                                              public
 GET    /uploads/*                                           public
 HEAD   /uploads/*                                           public
 POST   /api/ai/actions/{id}/cancel                          role

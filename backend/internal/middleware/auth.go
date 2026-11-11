@@ -56,11 +56,38 @@ type userEntry = UserInfo
 // SetAuthChecks installs the per-request account and session checks. Without them only the token itself is verified (tests).
 func SetAuthChecks(u UserState, s SessionLive) { userState, sessionLive = u, s }
 
-// Forget drops what is cached about a person, so a suspension or a session revocation takes effect at once in this process.
-func Forget(userID string) { stateCache.Delete(userID) }
+// Forget drops what is cached about a person, so a suspension or a session revocation takes effect at once in this process, and (when a
+// broadcast is set) in every other API copy.
+func Forget(userID string) {
+	stateCache.Delete(userID)
+	if broadcast != nil {
+		broadcast("user", userID)
+	}
+}
 
-// ForgetSession drops the cached state of one session.
-func ForgetSession(sessionID string) { sessionCache.Delete(sessionID) }
+// ForgetSession drops the cached state of one session (here and, through the broadcast, in the other copies).
+func ForgetSession(sessionID string) {
+	sessionCache.Delete(sessionID)
+	if broadcast != nil {
+		broadcast("session", sessionID)
+	}
+}
+
+var broadcast func(kind, id string)
+
+// SetInvalidationBroadcast tells the other API copies to forget too (kind is "user" or "session"). Without it (one copy, or Redis down)
+// another copy keeps its cached view for at most the cache lifetime of 15 s.
+func SetInvalidationBroadcast(f func(kind, id string)) { broadcast = f }
+
+// ForgetLocal applies an invalidation that came from another copy: it must not broadcast again.
+func ForgetLocal(kind, id string) {
+	switch kind {
+	case "user":
+		stateCache.Delete(id)
+	case "session":
+		sessionCache.Delete(id)
+	}
+}
 
 func state(ctx context.Context, userID string, fresh bool) (userEntry, error) {
 	if userState == nil {

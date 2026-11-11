@@ -182,3 +182,29 @@ func TestEventStreamTellsASlowReaderToResync(t *testing.T) {
 		t.Error("a reader that fell behind was never told to resync")
 	}
 }
+
+func TestEventStreamEndsWhenTheServerShutsDown(t *testing.T) {
+	hub := events.NewHub()
+	srv := eventsServer(t, NewEventsHandler(hub))
+	_, br := open(t, srv, "507f1f77bcf86cd799439011")
+	readEvent(t, br)
+	hub.Close()
+	done := make(chan struct{})
+	go func() {
+		for {
+			if _, err := br.ReadString('\n'); err != nil {
+				close(done)
+				return
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the stream outlived the shutdown")
+	}
+	res, _ := open(t, srv, "507f1f77bcf86cd799439011")
+	if res.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("a new stream during shutdown: %d", res.StatusCode)
+	}
+}

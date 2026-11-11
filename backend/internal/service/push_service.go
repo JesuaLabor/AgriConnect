@@ -62,6 +62,8 @@ type PushService struct {
 	queue  chan models.Notification
 	mu     sync.Mutex
 	lastAt map[string]time.Time // person+kind -> last push (so a burst sends one)
+	// claim, when set, decides "first in this burst" for ALL API copies (Redis SET NX); if it fails the process's own lastAt decides.
+	claim func(ctx context.Context, key string, ttl time.Duration) (bool, error)
 }
 
 // NewPushService creates the service. With no key pair it is disabled: Subscribe refuses and Notify does nothing.
@@ -193,6 +195,29 @@ func (s *PushService) OnNotification(n models.Notification) {
 	}
 }
 
+// SetClaimer makes "one push per burst" hold across API copies (see internal/cluster); without it each process decides alone.
+func (s *PushService) SetClaimer(f func(ctx context.Context, key string, ttl time.Duration) (bool, error)) {
+	s.claim = f
+}
+
+// firstInBurst records a push for key in this process and reports whether it is the first within pushMinInterval.
+func (s *PushService) firstInBurst(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if last, seen := s.lastAt[key]; seen && s.now().Sub(last) < pushMinInterval {
+		return false
+	}
+	s.lastAt[key] = s.now()
+	if len(s.lastAt) > 10000 { // bounded: forget old entries
+		for k, t := range s.lastAt {
+			if s.now().Sub(t) > time.Minute {
+				delete(s.lastAt, k)
+			}
+		}
+	}
+	return true
+}
+
 func (s *PushService) worker() {
 	for n := range s.queue {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -212,20 +237,18 @@ func (s *PushService) Notify(ctx context.Context, n models.Notification) {
 		return
 	}
 	key := n.UserID.Hex() + ":" + text["tag"]
-	s.mu.Lock()
-	if last, seen := s.lastAt[key]; seen && s.now().Sub(last) < pushMinInterval {
-		s.mu.Unlock()
+	if s.claim != nil {
+		first, err := s.claim(ctx, "push:"+key, pushMinInterval)
+		if err == nil {
+			if !first {
+				return // another copy sent (or is sending) the push of this burst
+			}
+		} else if !s.firstInBurst(key) { // Redis failed: this process's own memory is the fallback
+			return
+		}
+	} else if !s.firstInBurst(key) {
 		return
 	}
-	s.lastAt[key] = s.now()
-	if len(s.lastAt) > 10000 { // bounded: forget old entries
-		for k, t := range s.lastAt {
-			if s.now().Sub(t) > time.Minute {
-				delete(s.lastAt, k)
-			}
-		}
-	}
-	s.mu.Unlock()
 
 	subs, err := s.repo.ForUser(ctx, n.UserID)
 	if err != nil || len(subs) == 0 {

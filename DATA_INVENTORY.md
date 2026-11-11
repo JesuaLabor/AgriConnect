@@ -13,6 +13,7 @@ Roles: **member** = farmer, buyer, supplier. **Team** = Municipal/City Admin and
 | `password_reset_tokens` | token hash per person and purpose (invite, verify, reset) | nobody | until used or expired, TTL | |
 | `push_subscriptions` | a device address from the person's browser (the push service's URL, a secret) and two keys for encrypting to it; the service's host name is kept separately for the export | nobody (never sent to clients or logged; the export shows the host and the date) | until the person turns notifications off, signs out on that phone, the push service reports the device gone, or the account is deleted (at most 5 devices per person) | an address belongs to one person at a time; deletion removes them |
 | `login_attempts` | e-mail (as the lockout key) and client address, counters | nobody | 15 minutes to 1 hour, TTL | also holds rate-limit counters |
+| Redis (only when `REDIS_URL` is set) | rate-limit counters keyed by client address; live-event messages (a person id and a kind, no text); cache-invalidation messages (user or session ids); a push-burst marker (person id) | nobody | the rate-limit window (about a minute) / 3 s; messages are not stored | rebuildable, holds nothing that is not also in MongoDB; use a private network and a password |
 
 ## 2. Things people write or do (kept with the person's name as a COPY)
 

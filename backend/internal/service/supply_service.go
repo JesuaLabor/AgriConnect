@@ -27,7 +27,7 @@ func NewSupplyService(supplyRepo *repository.SupplyRepository, userRepo *reposit
 		supplyRepo: supplyRepo,
 		userRepo:   userRepo,
 		notifRepo:  notifRepo,
-		cache:      cache.New(30*time.Second, 1*time.Minute),
+		cache:      cache.New(30*time.Second, 1*time.Minute).Named("supply"),
 	}
 }
 

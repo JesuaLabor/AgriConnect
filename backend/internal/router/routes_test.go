@@ -53,6 +53,7 @@ var publicWhy = map[string]string{
 	"GET /api/privacy":                        "the privacy notice is public",
 	"GET /api/files/{id}":                     "a signed, expiring link (privatefile) is the credential; every failure answers 404",
 	"GET /healthz":                            "liveness probe: answers only ok",
+	"GET /readyz":                             "readiness probe: ok, or 503 while the database is down or the copy is draining",
 	"POST /api/auth/register":                 "sign-up",
 	"POST /api/auth/login":                    "sign-in",
 	"POST /api/auth/forgot-password":          "password reset request",

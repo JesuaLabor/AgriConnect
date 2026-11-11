@@ -7,9 +7,13 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
 
+	"github.com/agriconnect/backend/internal/cluster"
 	"github.com/agriconnect/backend/internal/config"
 	"github.com/agriconnect/backend/internal/database"
 	"github.com/agriconnect/backend/internal/events"
@@ -22,6 +26,7 @@ import (
 	"github.com/agriconnect/backend/internal/privacy"
 	"github.com/agriconnect/backend/internal/privatefile"
 	"github.com/agriconnect/backend/internal/psgc"
+	"github.com/agriconnect/backend/internal/redisx"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/router"
 	"github.com/agriconnect/backend/internal/scan"
@@ -136,7 +141,12 @@ func main() {
 	authService.SetPasswordPolicy(policy)
 	authService.SetMemberBaseURL(cfg.MemberAppURL)
 	attemptRepo := repository.NewLoginAttemptRepository(db)
-	middleware.SetRateLimitStore(attemptRepo) // limits hold across API instances
+	// Several API copies share their state through Redis when REDIS_URL is set (internal/cluster); without it, or while Redis is down,
+	// each copy works alone and limits fall back to the shared MongoDB counter.
+	rdb := connectRedis(cfg.RedisURL)
+	defer rdb.Close()
+	link := cluster.New(rdb)
+	middleware.SetRateLimitStore(link.CounterStore(attemptRepo)) // limits hold across API instances
 	authService.SetLoginAttempts(attemptRepo, service.LoginLimits{
 		Account: max(cfg.LoginMaxAccount, 1), IP: max(cfg.LoginMaxIP, 1), Window: time.Duration(max(cfg.LoginWindowMinutes, 1)) * time.Minute,
 	})
@@ -205,61 +215,72 @@ func main() {
 	aiService.SetOverview(overviewService)
 	exportService := service.NewExportService(tenantService, repository.NewExportRepository(db), invoiceRepo, auditService)
 
-	// Seats are counted in a counter that is reserved atomically; recount it once at start (older tenants have none) and daily.
-	if checked, fixed, err := tenantService.ReconcileSeats(context.Background()); err != nil {
-		log.Printf("❌ Seat recount failed: %v\n", err)
-	} else if fixed > 0 {
-		log.Printf("Corrected the seat counter of %d of %d municipalities\n", fixed, checked)
+	// One-time start-up work (recounts, seeds, migrations) runs under a lock shared by every API copy, so copies starting together take
+	// turns instead of racing; all of it is idempotent, so a copy that comes second finds nothing to do.
+	locks := repository.NewLockRepository(db)
+	startupWork := func(name string, fn func()) {
+		err := service.RunExclusive(context.Background(), locks, name, 2*time.Minute, 3*time.Minute, 500*time.Millisecond, func(context.Context) error { fn(); return nil })
+		if err != nil {
+			log.Printf("❌ Start-up work %q did not run: %v\n", name, err)
+		}
 	}
+	startupWork("startup.migrations", func() {
+		// Seats are counted in a counter that is reserved atomically; recount it once at start (older tenants have none) and daily.
+		if checked, fixed, err := tenantService.ReconcileSeats(context.Background()); err != nil {
+			log.Printf("❌ Seat recount failed: %v\n", err)
+		} else if fixed > 0 {
+			log.Printf("Corrected the seat counter of %d of %d municipalities\n", fixed, checked)
+		}
 
-	// Bulk invitations that were running when the API stopped continue where they left off.
-	if n, err := tenantService.ResumeInviteJobs(context.Background()); err != nil {
-		log.Printf("❌ Could not resume invitation jobs: %v\n", err)
-	} else if n > 0 {
-		log.Printf("Resumed %d bulk invitation job(s)\n", n)
-	}
+		// Bulk invitations that were running when the API stopped continue where they left off.
+		if n, err := tenantService.ResumeInviteJobs(context.Background()); err != nil {
+			log.Printf("❌ Could not resume invitation jobs: %v\n", err)
+		} else if n > 0 {
+			log.Printf("Resumed %d bulk invitation job(s)\n", n)
+		}
 
-	// Seed the first Platform Admin, only when no Platform Admin exists. It never changes an existing account.
-	if made, err := authService.SeedSuperAdmin(context.Background(), cfg.SeedAdminEmail, cfg.SeedAdminPassword); err != nil {
-		log.Printf("⚠️ Warning: Failed to seed Super Admin: %v\n", err)
-	} else if made {
-		log.Println("ℹ️  Created the first Platform Admin from SEED_ADMIN_EMAIL; it must choose a new password and set up two-step sign-in at first sign-in. Remove SEED_ADMIN_PASSWORD from the environment now.")
-	} else if cfg.SeedAdminPassword != "" {
-		log.Println("⚠️  SEED_ADMIN_PASSWORD is still set although a Platform Admin exists. It is ignored; remove it from the environment so the password is not left lying around.")
-	}
+		// Seed the first Platform Admin, only when no Platform Admin exists. It never changes an existing account.
+		if made, err := authService.SeedSuperAdmin(context.Background(), cfg.SeedAdminEmail, cfg.SeedAdminPassword); err != nil {
+			log.Printf("⚠️ Warning: Failed to seed Super Admin: %v\n", err)
+		} else if made {
+			log.Println("ℹ️  Created the first Platform Admin from SEED_ADMIN_EMAIL; it must choose a new password and set up two-step sign-in at first sign-in. Remove SEED_ADMIN_PASSWORD from the environment now.")
+		} else if cfg.SeedAdminPassword != "" {
+			log.Println("⚠️  SEED_ADMIN_PASSWORD is still set although a Platform Admin exists. It is ignored; remove it from the environment so the password is not left lying around.")
+		}
 
-	// Fill the plan catalog with the placeholder plans (only if it is empty) and give legacy tenants their plan code.
-	if _, err := billingService.SeedPlans(context.Background()); err != nil {
-		log.Printf("❌ Plan seeding failed: %v\n", err)
-	}
-	if _, err := billingService.MigratePlanFeatures(context.Background()); err != nil {
-		log.Printf("❌ Plan feature migration failed: %v\n", err)
-	}
-	if _, err := billingService.MigrateTenantPlans(context.Background()); err != nil {
-		log.Printf("❌ Tenant plan migration failed: %v\n", err)
-	}
-	if !cfg.BillingPricesConfirmed {
-		log.Println("ℹ️  Plan prices are placeholders: invoices cannot be issued until BILLING_PRICES_CONFIRMED=true")
-	}
+		// Fill the plan catalog with the placeholder plans (only if it is empty) and give legacy tenants their plan code.
+		if _, err := billingService.SeedPlans(context.Background()); err != nil {
+			log.Printf("❌ Plan seeding failed: %v\n", err)
+		}
+		if _, err := billingService.MigratePlanFeatures(context.Background()); err != nil {
+			log.Printf("❌ Plan feature migration failed: %v\n", err)
+		}
+		if _, err := billingService.MigrateTenantPlans(context.Background()); err != nil {
+			log.Printf("❌ Tenant plan migration failed: %v\n", err)
+		}
+		if !cfg.BillingPricesConfirmed {
+			log.Println("ℹ️  Plan prices are placeholders: invoices cannot be issued until BILLING_PRICES_CONFIRMED=true")
+		}
 
-	// Seed the crop catalog and link older price records to it (idempotent).
-	if _, err := cropService.MigrateCropCatalog(context.Background()); err != nil {
-		log.Printf("❌ Crop catalog migration failed: %v\n", err)
-	}
+		// Seed the crop catalog and link older price records to it (idempotent).
+		if _, err := cropService.MigrateCropCatalog(context.Background()); err != nil {
+			log.Printf("❌ Crop catalog migration failed: %v\n", err)
+		}
 
-	// Accounts created before approvals existed have no status; they were active, and a missing status is never treated as active.
-	if n, err := authService.MigrateUserStatus(context.Background()); err != nil {
-		log.Printf("❌ Legacy account status migration failed: %v\n", err)
-	} else if n > 0 {
-		log.Printf("Marked %d accounts without a status as approved\n", n)
-	}
+		// Accounts created before approvals existed have no status; they were active, and a missing status is never treated as active.
+		if n, err := authService.MigrateUserStatus(context.Background()); err != nil {
+			log.Printf("❌ Legacy account status migration failed: %v\n", err)
+		} else if n > 0 {
+			log.Printf("Marked %d accounts without a status as approved\n", n)
+		}
 
-	// Older crop listings carried the seller's phone number; contact details now reach a buyer only through an order.
-	if n, err := produceService.MigrateListingPhones(context.Background()); err != nil {
-		log.Printf("❌ Listing phone clean-up failed: %v\n", err)
-	} else if n > 0 {
-		log.Printf("Removed the seller phone number from %d crop listings\n", n)
-	}
+		// Older crop listings carried the seller's phone number; contact details now reach a buyer only through an order.
+		if n, err := produceService.MigrateListingPhones(context.Background()); err != nil {
+			log.Printf("❌ Listing phone clean-up failed: %v\n", err)
+		} else if n > 0 {
+			log.Printf("Removed the seller phone number from %d crop listings\n", n)
+		}
+	})
 
 	// Reject tokens of users who are no longer approved (suspended, rejected, deleted) and, for a tenant's
 	// team, tokens of a tenant whose subscription is not active.
@@ -300,6 +321,21 @@ func main() {
 		eventHub.Publish(n.UserID.Hex(), events.Event{Type: "notification", Kind: string(n.Type)})
 	})
 	notifHandler.SetEvents(eventHub)
+	if link.Enabled() {
+		if err := link.AttachEvents(context.Background(), eventHub); err != nil {
+			log.Printf("❌ Redis: live events will not reach other API copies: %v", err)
+		}
+		if err := link.AttachInvalidation(context.Background()); err != nil {
+			log.Printf("❌ Redis: session changes will reach other API copies only after the cache lifetime: %v", err)
+		}
+		if err := link.AttachCaches(context.Background()); err != nil {
+			log.Printf("❌ Redis: list caches of other API copies will not be cleared on a write (they expire on their own): %v", err)
+		}
+		pushService.SetClaimer(link.Claim)
+		log.Println("ℹ️  Redis connected: events, cache invalidation, rate limits and push bursts are shared between API copies")
+	} else {
+		log.Println("ℹ️  REDIS_URL is not set: this API copy works alone (run ONE copy, or set REDIS_URL)")
+	}
 	if !pushService.Enabled() {
 		log.Printf("ℹ️ WEBPUSH_VAPID keys are not set: notifications on devices are off")
 	}
@@ -336,11 +372,13 @@ func main() {
 	profileHandler := handler.NewProfileHandler(profileService)
 	guideService := service.NewGuideService(repository.NewGuideRepository(db), userRepo, tenantRepo, auditService)
 	guideService.SetImagePrefixes("/uploads/", cfg.R2PublicURL, cloudinaryPrefix(cfg.CloudinaryCloudName))
-	if n, err := guideService.SeedStarterGuides(context.Background()); err != nil {
-		log.Printf("❌ Starter guides failed: %v\n", err)
-	} else if n > 0 {
-		log.Printf("Added %d starter guides\n", n)
-	}
+	startupWork("startup.guides", func() {
+		if n, err := guideService.SeedStarterGuides(context.Background()); err != nil {
+			log.Printf("❌ Starter guides failed: %v\n", err)
+		} else if n > 0 {
+			log.Printf("Added %d starter guides\n", n)
+		}
+	})
 	guideHandler := handler.NewGuideHandler(guideService)
 
 	// Build router
@@ -389,9 +427,54 @@ func main() {
 		Addr: addr, Handler: r, MaxHeaderBytes: 1 << 16,
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 2 * time.Minute, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
 	}
-	if err := srv.ListenAndServe(); err != nil {
+
+	// A copy is ready while it is not draining and the database answers (/readyz).
+	var draining atomic.Bool
+	router.ReadyCheck = func(ctx context.Context) error {
+		if draining.Load() {
+			return errors.New("draining")
+		}
+		return mongoClient.Ping(ctx, nil)
+	}
+
+	// On SIGTERM (a deploy or a scale-down): say "not ready" so the load balancer stops sending, wait a moment for it to notice, end the
+	// event streams (their clients reconnect to a copy that stays), then let running requests finish before the process exits.
+	stopped := make(chan struct{})
+	sigs, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stopSignals()
+	go func() {
+		defer close(stopped)
+		<-sigs.Done()
+		log.Println("ℹ️  Shutting down: draining")
+		draining.Store(true)
+		time.Sleep(time.Duration(max(cfg.DrainDelaySeconds, 0)) * time.Second)
+		eventHub.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(max(cfg.ShutdownGraceSeconds, 1))*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(ctx); err != nil {
+			log.Printf("⚠️  Some requests were still running at the end of the grace period: %v", err)
+		}
+	}()
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal("❌ Server failed:", err)
 	}
+	<-stopped
+	log.Println("ℹ️  Stopped")
+}
+
+// connectRedis opens the shared Redis, retrying briefly while it starts. If it cannot be reached the API runs alone (nil client) rather
+// than not at all: Redis only holds rebuildable shared state.
+func connectRedis(url string) *redisx.Client {
+	var err error
+	for attempt := 1; attempt <= 3; attempt++ {
+		var c *redisx.Client
+		if c, err = redisx.Connect(url); err == nil {
+			return c
+		}
+		time.Sleep(time.Duration(attempt) * time.Second)
+	}
+	log.Printf("❌ Redis is configured but cannot be used, so this copy runs alone: %v", err)
+	return nil
 }
 
 // cloudinaryPrefix is where uploads of the Cloudinary storage live ("" when it is not used).

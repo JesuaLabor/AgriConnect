@@ -27,7 +27,7 @@ func NewProduceService(produceRepo *repository.ProduceRepository, userRepo *repo
 		produceRepo: produceRepo,
 		userRepo:    userRepo,
 		notifRepo:   notifRepo,
-		cache:       cache.New(30*time.Second, 1*time.Minute),
+		cache:       cache.New(30*time.Second, 1*time.Minute).Named("produce"),
 	}
 }
 

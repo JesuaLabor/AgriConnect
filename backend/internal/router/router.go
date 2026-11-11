@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"time"
@@ -16,6 +17,10 @@ import (
 // AuthRatePerMinute is how many requests one client address may make a minute to the public sign-in routes (register, login,
 // reset, accept-invite, two-step verify). Failed sign-ins are limited separately and more strictly (login_attempts). Set by main from AUTH_RATE_LIMIT_PER_MIN.
 var AuthRatePerMinute = 20
+
+// ReadyCheck is set by main: nil from it means this copy may receive traffic (the database answers and it is not shutting down).
+// Unset (tests), a copy is always ready.
+var ReadyCheck func(ctx context.Context) error
 
 // fileOnlyFS serves files and nothing else: a directory (which http.FileServer would list, naming every upload) is "not found".
 type fileOnlyFS struct{ fs http.FileSystem }
@@ -90,6 +95,22 @@ func New(
 	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	})
+
+	// Readiness for load balancers: 503 while the database is unreachable or this copy is draining before a shutdown, so traffic goes to
+	// the copies that can serve it. Liveness (/healthz) stays a plain "ok": a slow database must not make the platform restart the process.
+	r.Get("/readyz", func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		if ReadyCheck != nil {
+			ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
+			defer cancel()
+			if err := ReadyCheck(ctx); err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte("not ready"))
+				return
+			}
+		}
+		_, _ = w.Write([]byte("ok"))
 	})
 
 	// Liveness for load balancers and uptime monitors: the word "ok" and nothing else (no version, no database detail).

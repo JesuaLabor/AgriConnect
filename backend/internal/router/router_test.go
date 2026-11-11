@@ -3,6 +3,8 @@ package router
 import (
 	"bufio"
 	"compress/gzip"
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -490,5 +492,26 @@ func TestJSONIsCompressedOnRequest(t *testing.T) {
 	defer ev.Body.Close()
 	if ev.Header.Get("Content-Encoding") != "" {
 		t.Error("an event stream was compressed")
+	}
+}
+
+func TestReadyzFollowsTheReadyCheck(t *testing.T) {
+	defer func() { ReadyCheck = nil }()
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	code := func() int {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest("GET", "/readyz", nil))
+		return rec.Code
+	}
+	if code() != http.StatusOK {
+		t.Error("a copy with no check must be ready")
+	}
+	ReadyCheck = func(context.Context) error { return nil }
+	if code() != http.StatusOK {
+		t.Error("a passing check must be ready")
+	}
+	ReadyCheck = func(context.Context) error { return errors.New("db down") }
+	if code() != http.StatusServiceUnavailable {
+		t.Error("a failing check must answer 503")
 	}
 }
