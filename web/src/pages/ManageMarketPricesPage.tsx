@@ -289,8 +289,14 @@ export const ManageMarketPricesPage: React.FC = () => {
       const cat = r.cropId ? cropById.get(r.cropId)?.category : undefined;
       const inCat = categoryFilter === 'all' || cat === categoryFilter || (!cat && r.category === categoryLabel(categoryFilter));
       return inCat && (!q || [r.cropName, r.marketLocation, r.category, r.region].some((v) => v?.toLowerCase().includes(q)));
-    });
+    // The server answers oldest first; the list is newest first, so what was just recorded is at the top.
+    }).sort((a, b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? '') || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   }, [records, tableSearch, categoryFilter, cropById]);
+
+  // Only the newest rows are drawn at first: hundreds of cards made the page tens of thousands of pixels tall on a phone.
+  const PAGE_ROWS = 30;
+  const [visibleRows, setVisibleRows] = useState(PAGE_ROWS);
+  useEffect(() => { setVisibleRows(PAGE_ROWS); }, [tableSearch, categoryFilter, directoryRegion]);
 
   const todayCount = records.filter((r) => r.recordedAt?.startsWith(today())).length;
   const pendingMine = requests.filter((r) => r.status === 'pending').length;
@@ -463,7 +469,7 @@ export const ManageMarketPricesPage: React.FC = () => {
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 10 }}>
-              {shown.map((rec) => {
+              {shown.slice(0, visibleRows).map((rec) => {
                 const crop = rec.cropId ? cropById.get(rec.cropId) : undefined;
                 return (
                   <div key={rec.id} className="mp-row" data-testid="price-row">
@@ -501,6 +507,11 @@ export const ManageMarketPricesPage: React.FC = () => {
                   </div>
                 );
               })}
+              {shown.length > visibleRows && (
+                <button type="button" className="btn btn-secondary" onClick={() => setVisibleRows((n) => n + PAGE_ROWS)}>
+                  Show {Math.min(PAGE_ROWS, shown.length - visibleRows)} more ({shown.length - visibleRows} not shown)
+                </button>
+              )}
             </div>
           )}
         </div>

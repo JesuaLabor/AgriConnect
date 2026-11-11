@@ -376,7 +376,7 @@ export const RegisterPage: React.FC = () => {
             <label htmlFor="reg-password" className="form-label">
               Password{' '}
               <span style={{ fontWeight: 400, color: 'var(--color-text-light)' }}>
-                (8+ characters)
+                (12+ characters)
               </span>
             </label>
             <input
@@ -388,7 +388,11 @@ export const RegisterPage: React.FC = () => {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               className="form-input"
+              aria-describedby="reg-password-hint"
             />
+            <div id="reg-password-hint" style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '6px' }}>
+              Use 12 or more characters. Do not use your name or email, or a password that appeared in a data leak.
+            </div>
           </div>
 
           <PrivacyCheckbox id="register-privacy" checked={accepted} onChange={setAccepted} />
