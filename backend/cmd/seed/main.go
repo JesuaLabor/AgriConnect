@@ -180,7 +180,7 @@ func (s *seeder) call(method, path, token string, body, out any) (int, error) {
 			return 0, err
 		}
 		data, _ := io.ReadAll(res.Body)
-		res.Body.Close()
+		_ = res.Body.Close()
 		if res.StatusCode == http.StatusTooManyRequests && attempt < 3 { // a rate limit: wait it out
 			fmt.Println("  (rate limited, waiting a minute)")
 			time.Sleep(62 * time.Second)

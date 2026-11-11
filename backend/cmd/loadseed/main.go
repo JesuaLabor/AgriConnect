@@ -77,10 +77,10 @@ func main() {
 		log.Printf("dropped %s", *dbName)
 	}
 	if n, _ := db.Collection("users").EstimatedDocumentCount(ctx); n > 0 {
-		log.Fatalf("refused: %s already holds %d users (use -drop on a loadtest database)", *dbName, n)
+		log.Fatalf("refused: %s already holds %d users (use -drop on a loadtest database)", *dbName, n) // #nosec G706 -- an operator's own flag value in a dev tool
 	}
 
-	r := mrand.New(mrand.NewPCG(*seed, 0x9e3779b97f4a7c15))
+	r := mrand.New(mrand.NewPCG(*seed, 0x9e3779b97f4a7c15)) // #nosec G404 -- repeatable fake load-test data, never a secret
 	password := randomPassword()
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), 12) // the real cost: a sign-in under load costs what it will cost in production
 	if err != nil {
@@ -499,7 +499,7 @@ func run(ctx context.Context, db *mongo.Database, r *mrand.Rand, p plan, hash, a
 	if err := os.MkdirAll(dirOf(accountsPath), 0o750); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(accountsPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(accountsPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // #nosec G304 -- the operator chooses where the accounts file goes
 	if err != nil {
 		return err
 	}
