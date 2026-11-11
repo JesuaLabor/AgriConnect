@@ -636,7 +636,7 @@ export const DashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* ─── Section 4: PHONE ASSISTANCE HOTLINE BANNER ─── */}
+      {/* ─── Section 4: HELP BANNER (in-app chat only) ─── */}
       <section>
         <div
           style={{
@@ -644,23 +644,13 @@ export const DashboardPage: React.FC = () => {
             borderRadius: '18px',
             background: '#F0FDF4',
             border: '1.5px solid #86EFAC',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '16px',
           }}
         >
-          <div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: '#14532D' }}>
-              <Icon name="phone" /> Need Help Over the Phone?
-            </div>
-            <div style={{ fontSize: '13px', color: '#166534', marginTop: '2px', fontWeight: 500 }}>
-              Speak directly to our friendly support team. We assist in Tagalog, Bisaya & English.
-            </div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: '#15803D', marginTop: '4px' }}>
-              Hotline: 0917-123-4567 (Toll Free)
-            </div>
+          <div style={{ fontSize: '16px', fontWeight: 800, color: '#14532D' }}>
+            <Icon name="message" /> Need help?
+          </div>
+          <div style={{ fontSize: '13px', color: '#166534', marginTop: '2px', fontWeight: 500 }}>
+            Open Help & Support from the menu (the menu button on a phone, your profile on a computer) to message your Agriculture Office or the AgriConnect team.
           </div>
         </div>
       </section>

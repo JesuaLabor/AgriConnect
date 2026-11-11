@@ -31,7 +31,7 @@ Buyer: **Marketplace** → pick a crop → **Chat** with the farmer → order �
 - Your phone number is not shown on public crop listings; only the other side of an order can see it. You can download a copy or ask for deletion of your data in **Settings**.
 
 ## 4. May problema? / Need help?
-Buksan ang menu ng iyong profile sa kanang itaas at piliin ang **Help & Support**, o sabihin sa iyong kinatawan sa Tanggapan ng Agrikultura. Isulat kung anong pahina ka at ano ang nangyari. Hindi namin ipinapangako ang SMS na abiso sa panahong ito.
-Open your profile menu at the top right and choose **Help & Support**, or tell your Agriculture Office contact. Note which page you were on and what happened. SMS notifications are not offered in this pilot.
+Buksan ang menu (ang menu button sa telepono, ang profile sa computer) at piliin ang **Help & Support**, o sabihin sa iyong kinatawan sa Tanggapan ng Agrikultura. Isulat kung anong pahina ka at ano ang nangyari. Hindi namin ipinapangako ang SMS na abiso sa panahong ito.
+Open the menu (the menu button on a phone, your profile on a computer) and choose **Help & Support**, or tell your Agriculture Office contact. Note which page you were on and what happened. SMS notifications are not offered in this pilot.
 
-*Contact / Makipag-ugnayan: [pangalan] · [telepono / Messenger]*
+*Suporta sa pilot: chat sa loob ng app (**Help & Support**). / Pilot support: chat inside the app (**Help & Support**).*

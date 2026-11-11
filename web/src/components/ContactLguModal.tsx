@@ -82,87 +82,26 @@ export const ContactLguModal: React.FC<ContactLguModalProps> = ({ isOpen, onClos
         {/* Modal Body */}
         <div style={{ padding: '26px 28px' }}>
           <p style={{ margin: '0 0 18px 0', fontSize: '14px', color: '#4B5563', lineHeight: 1.5 }}>
-            Need help recovering your credentials, verifying RSBSA enrollment, or registering your farm cooperative? Reach out through our official local government assistance desks:
+            Your municipality's Agriculture Office looks after accounts and local programs. Here is who to ask for what.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '22px' }}>
-            {/* Contact 1 */}
-            <div
-              style={{
-                padding: '14px 16px',
-                backgroundColor: '#F8FAFC',
-                borderRadius: '12px',
-                border: '1px solid #E2E8F0',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '12px',
-              }}
-            >
-              <span style={{ fontSize: '20px' }}><Icon name="location" /></span>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
-                  Municipal Agriculture Office (MAO)
-                </div>
-                <div style={{ fontSize: '13px', color: '#475569', marginTop: '2px' }}>
-                  Ground Floor, City Hall / Municipal Hall Complex
-                </div>
-                <div style={{ fontSize: '12px', color: '#166534', fontWeight: 600, marginTop: '4px' }}>
-                  Monday – Friday • 8:00 AM – 5:00 PM PHT
+            {[
+              { icon: 'lock', title: 'Forgot your password?', text: 'Use "Forgot password" on the sign-in page. A reset link is sent to your email.' },
+              { icon: 'pending', title: 'Waiting for approval?', text: 'The Agriculture Office of your municipality approves new accounts. Ask the Office staff who registered or invited you.' },
+              { icon: 'message', title: 'Already signed in?', text: 'Open "Help & Support" from the menu (the menu button on a phone, your profile on a computer) to message the Agriculture Office or the AgriConnect team.' },
+            ].map((c) => (
+              <div
+                key={c.title}
+                style={{ padding: '14px 16px', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'flex-start', gap: '12px' }}
+              >
+                <span style={{ fontSize: '20px' }}><Icon name={c.icon as React.ComponentProps<typeof Icon>['name']} /></span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>{c.title}</div>
+                  <div style={{ fontSize: '13px', color: '#475569', marginTop: '2px' }}>{c.text}</div>
                 </div>
               </div>
-            </div>
-
-            {/* Contact 2 */}
-            <div
-              style={{
-                padding: '14px 16px',
-                backgroundColor: '#F8FAFC',
-                borderRadius: '12px',
-                border: '1px solid #E2E8F0',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '12px',
-              }}
-            >
-              <span style={{ fontSize: '20px' }}><Icon name="phone" /></span>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
-                  DA Regional Hotline & SMS Desk
-                </div>
-                <div style={{ fontSize: '13px', color: '#475569', marginTop: '2px' }}>
-                  Hotline: (088) 856-2753 • Mobile: +63 917 842 5481
-                </div>
-                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                  Toll-free agricultural verification line
-                </div>
-              </div>
-            </div>
-
-            {/* Contact 3 */}
-            <div
-              style={{
-                padding: '14px 16px',
-                backgroundColor: '#F8FAFC',
-                borderRadius: '12px',
-                border: '1px solid #E2E8F0',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '12px',
-              }}
-            >
-              <span style={{ fontSize: '20px' }}><Icon name="mail" /></span>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
-                  Official Email Desk
-                </div>
-                <div style={{ fontSize: '13px', color: '#166534', fontWeight: 600, marginTop: '2px' }}>
-                  support@agriconnect.gov.ph
-                </div>
-                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                  RSBSA verification response within 24 business hours
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

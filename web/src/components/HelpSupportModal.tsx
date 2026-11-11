@@ -27,18 +27,14 @@ const translations = {
       faqs: <><Icon name="help" /> FAQs</>,
       report: <><Icon name="note" /> Report Issue</>,
     },
-    hotlineTitle: 'Call Support Hotline',
-    hotlineDesc: 'Speak directly to our friendly support team. Available 7:00 AM – 7:00 PM daily.',
-    callNow: 'Call Hotline',
-    copied: '✓ Copied!',
     chatTitle: 'Chat Directly with LGU Agriculture Desk',
     chatDesc: 'Connect directly with your municipal LGU Agriculture Office for local farming aid, RSBSA verification, and municipal programs.',
     startChat: 'Message Admin Now',
     liveTechTitle: 'Live Platform Tech Support',
     liveTechDesc: 'Encountered a bug, account issue, or platform error? Chat directly with Platform Admin for real-time troubleshooting.',
-    videoTitle: 'Watch Easy Video Guides',
-    videoDesc: 'Watch 2-minute video demonstrations in Tagalog and Bisaya.',
-    watchVideos: 'Watch Videos',
+    videoTitle: 'Read the Field Guides',
+    videoDesc: 'Step-by-step guides on crops, pests and farm practice, written for farmers.',
+    watchVideos: 'Open Guides',
     reportSuccess: '✓ Thank you! Your report has been submitted directly to Platform Admin.',
   },
   tl: {
@@ -51,18 +47,14 @@ const translations = {
       faqs: <><Icon name="help" /> Mga Tanong (FAQs)</>,
       report: <><Icon name="note" /> Mag-ulat ng Problema</>,
     },
-    hotlineTitle: 'Tumawag sa Support Hotline',
-    hotlineDesc: 'Kausapin ang aming koponan. Bukas mula 7:00 AM hanggang 7:00 PM araw-araw.',
-    callNow: 'Tumawag Agad',
-    copied: '✓ Nakopya!',
     chatTitle: 'Makipag-usap sa LGU Agriculture Desk',
     chatDesc: 'Kausapin ang iyong lokal na LGU Agriculture Office para sa tulong sa pagsasaka, RSBSA, at mga programa.',
     startChat: 'I-chat ang Admin',
     liveTechTitle: 'Live Platform Tech Support',
     liveTechDesc: 'May nakitang bug o problema sa platform? I-chat ang Platform Admin para sa mabilis na teknikal na tulong.',
-    videoTitle: 'Manood ng Maikling Video',
-    videoDesc: 'Panoorin ang 2-minutong palabas sa Tagalog at Bisaya.',
-    watchVideos: 'Panoorin',
+    videoTitle: 'Basahin ang Mga Gabay',
+    videoDesc: 'Mga gabay na hakbang-hakbang tungkol sa pananim, peste at pagsasaka.',
+    watchVideos: 'Buksan',
     reportSuccess: '✓ Salamat! Naisumite na ang iyong ulat sa Platform Admin.',
   },
   bis: {
@@ -75,17 +67,13 @@ const translations = {
       faqs: <><Icon name="help" /> Kanunayng Pangutana</>,
       report: <><Icon name="note" /> I-report ang Problema</>,
     },
-    hotlineTitle: 'Tawag sa Support Hotline',
-    hotlineDesc: 'Pakigsulti sa among suporta. Abertas 7:00 AM – 7:00 PM adlaw-adlaw.',
-    callNow: 'Tawag Karon',
-    copied: '✓ Nakopya!',
     chatTitle: 'Pakig-sulti sa LGU Agriculture Desk',
     chatDesc: 'Direktang makig-storya sa imong municipal LGU Agriculture Office alang sa tabang sa pag-uma, RSBSA, ug suporta.',
     startChat: 'I-chat ang Admin',
     liveTechTitle: 'Live Platform Tech Support',
     liveTechDesc: 'Nakahatag ug bug o problema sa app? I-chat ang Platform Admin alang sa paspas nga teknikal nga tabang.',
-    videoTitle: 'Tan-aw ug Video Giya',
-    videoDesc: 'Tan-awa ang 2-minutos nga video sa Tagalog ug Bisaya.',
+    videoTitle: 'Basaha ang mga Giya',
+    videoDesc: 'Mga giya nga lakang-lakang bahin sa tanum, peste ug pagpanguma.',
     watchVideos: 'Tan-awa',
     reportSuccess: '✓ Salamat! Na-submit na ang imong report sa Platform Admin.',
   },
@@ -239,7 +227,6 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
   const [lang, setLang] = useState<Lang>('en');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<Role>(user?.role === 'tenant_admin' ? 'lgu_staff' : user?.role || 'farmer'); // admins read the LGU staff guides
-  const [copiedPhone, setCopiedPhone] = useState(false);
 
   // Issue reporting form state
   const [reportSubject, setReportSubject] = useState('');
@@ -249,12 +236,6 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
   if (!isOpen) return null;
 
   const t = translations[lang];
-
-  const handleCallSupport = () => {
-    navigator.clipboard?.writeText?.('0917-123-4567');
-    setCopiedPhone(true);
-    setTimeout(() => setCopiedPhone(false), 3000);
-  };
 
   const handleStartChatWithRole = async (
     targetRole: 'super_admin' | 'lgu_staff',
@@ -612,69 +593,6 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                     <div style={{ fontSize: '11px', color: '#6F716C', fontWeight: 500 }}>Local Agriculture & RSBSA Support</div>
                   </div>
                 </button>
-              </div>
-
-              {/* Secondary Option: Call Hotline */}
-              <div
-                className="help-card-item"
-                style={{
-                  padding: '18px',
-                  borderRadius: '16px',
-                  background: '#FFFFFF',
-                  border: '1.5px solid #E2E8F0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '14px',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ flex: 1, minWidth: '200px' }}>
-                  <div className="help-card-title" style={{ fontSize: '17px', fontWeight: 800, color: '#0F172A' }}>
-                    <Icon name="phone" /> {t.hotlineTitle}
-                  </div>
-                  <div className="help-card-desc" style={{ fontSize: '13px', color: '#64748B', marginTop: '4px' }}>
-                    {t.hotlineDesc}
-                  </div>
-                  <div style={{ fontSize: '15px', fontWeight: 800, color: '#176B3A', marginTop: '4px' }}>
-                    0917-123-4567 (Toll Free)
-                  </div>
-                </div>
-
-                <div className="help-card-hotline-actions" style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
-                  <a
-                    href="tel:09171234567"
-                    style={{
-                      padding: '10px 16px',
-                      borderRadius: '10px',
-                      background: '#176B3A',
-                      color: '#FFFFFF',
-                      textDecoration: 'none',
-                      fontWeight: 800,
-                      fontSize: '13px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <Icon name="phone" /> {t.callNow}
-                  </a>
-                  <button
-                    onClick={handleCallSupport}
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: '10px',
-                      border: '1.5px solid #CBD5E1',
-                      background: '#F8FAFC',
-                      color: '#334155',
-                      fontWeight: 700,
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {copiedPhone ? t.copied : <><Icon name="list" /> Copy</>}
-                  </button>
-                </div>
               </div>
 
               <div
