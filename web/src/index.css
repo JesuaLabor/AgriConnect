@@ -7850,3 +7850,9 @@ details[open] .help-faq-summary::after {
 [data-theme='dark'] [style*="background: rgb(232, 245, 233)"], [data-theme='dark'] [style*="background-color: rgb(232, 245, 233)"],
 [data-theme='dark'] [style*="background: rgb(246, 252, 248)"], [data-theme='dark'] [style*="background-color: rgb(246, 252, 248)"] { background-color: #172D1E !important; }
 [data-theme='dark'] [style*="background: rgb(248, 247, 243)"], [data-theme='dark'] [style*="background-color: rgb(248, 247, 243)"] { background-color: #1E2721 !important; }
+
+/* Plan and billing panel: each block ends with one row of buttons (never a grid cell next to a field). */
+.sp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
+@media (max-width: 520px) {
+  .sp-actions .btn { flex: 1 1 100%; }
+}

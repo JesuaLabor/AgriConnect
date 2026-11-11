@@ -15,8 +15,12 @@ const apiError = (e: any, fallback: string): string => e?.response?.data?.error 
 const plansFor = (plans: Plan[], tenant: TenantSummary): Plan[] =>
   plans.filter((p) => (p.active && (p.appliesTo === 'any' || p.appliesTo === tenant.type)) || p.code === tenant.subscription?.planCode);
 
-const h3: React.CSSProperties = { fontSize: '14px', fontWeight: 800, margin: '18px 0 8px 0' };
-const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', alignItems: 'start' };
+const h3: React.CSSProperties = { fontSize: '14px', fontWeight: 800, margin: '0 0 8px 0' };
+// Fields only: a button is never a grid cell (it used to line up with its neighbour's label instead of its input). Actions go in `.sp-actions`.
+const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', alignItems: 'start' };
+// Every block of this panel: a thin divider, then its heading, its fields and, last, its own row of buttons.
+const block: React.CSSProperties = { borderTop: '1px solid var(--color-border, #E2E8F0)', paddingTop: 16, marginTop: 20 };
+const note: React.CSSProperties = { margin: '0 0 10px', fontSize: 13, color: 'var(--color-text-secondary, #64748B)' };
 
 /** The Platform Admin's view of one tenant's plan: assign it, adjust the price, preview what they pay, convert a pilot, and bill. */
 export const SubscriptionPanel: React.FC<{ tenant: TenantSummary; onTenant: (t: TenantSummary) => void }> = ({ tenant, onTenant }) => {
@@ -155,9 +159,9 @@ export const SubscriptionPanel: React.FC<{ tenant: TenantSummary; onTenant: (t: 
   };
 
   return (
-    <section aria-label="Subscription and billing">
+    <section aria-label="Subscription and billing" style={block}>
       <h3 style={h3}>Plan and billing {pilot && <PilotBadge />}</h3>
-      <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--color-text-secondary, #64748B)' }}>
+      <p style={note}>
         {pilot
           ? 'On the free pilot: no end date and no seat limit. Use Stop pilot or Cancel below to end it at any time.'
           : current
@@ -209,21 +213,24 @@ export const SubscriptionPanel: React.FC<{ tenant: TenantSummary; onTenant: (t: 
             </select>
           </FormField>
         )}
-        <div style={{ marginBottom: 14 }}><button type="submit" className="btn btn-primary" disabled={busy}>Save plan</button></div>
+        <div className="sp-actions" style={{ gridColumn: '1 / -1' }}><button type="submit" className="btn btn-primary" disabled={busy}>Save plan</button></div>
       </form>
 
-      <h3 style={h3}>What they would pay</h3>
-      <div style={grid}>
-        <FormField label="Staff seats" htmlFor="sp-qseats" hint={`Empty uses their ${tenant.staffCount} current seats.`}>
-          <input id="sp-qseats" className="form-input" type="number" min={0} value={quoteSeats} onChange={(e) => setQuoteSeats(e.target.value)} />
-        </FormField>
-        <div style={{ marginBottom: 14 }}><button type="button" className="btn btn-secondary" onClick={preview} disabled={busy || (!planCode && !intended)}>Preview quote</button></div>
+      <div style={block}>
+        <h3 style={h3}>What they would pay</h3>
+        <div style={{ ...grid, gridTemplateColumns: 'minmax(200px, 280px)' }}>
+          <FormField label="Staff seats" htmlFor="sp-qseats" hint={`Empty uses their ${tenant.staffCount} current seats.`}>
+            <input id="sp-qseats" className="form-input" type="number" min={0} value={quoteSeats} placeholder={String(tenant.staffCount)} onChange={(e) => setQuoteSeats(e.target.value)} />
+          </FormField>
+        </div>
+        <div className="sp-actions"><button type="button" className="btn btn-secondary" onClick={preview} disabled={busy || (!planCode && !intended)}>Preview quote</button></div>
+        {quote && <div style={{ marginTop: 12 }}><QuoteTable quote={quote} /></div>}
       </div>
-      {quote && <QuoteTable quote={quote} />}
 
       {pilot ? (
-        <>
+        <div style={block}>
           <h3 style={h3}>Convert the pilot to a paid plan</h3>
+          <p style={note}>Creates the first billing statement as a draft. Nothing is sent until you issue it.</p>
           <div style={grid}>
             <FormField label="Paid plan" htmlFor="sp-conv-plan">
               <select id="sp-conv-plan" className="form-input" value={convertTo} onChange={(e) => setConvertTo(e.target.value)}>
@@ -237,16 +244,16 @@ export const SubscriptionPanel: React.FC<{ tenant: TenantSummary; onTenant: (t: 
                 <option value="annual">Annual</option>
               </select>
             </FormField>
-            <div style={{ marginBottom: 14 }}><button type="button" className="btn btn-primary" onClick={convert} disabled={busy}>Convert pilot</button></div>
           </div>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary, #64748B)' }}>Creates the first billing statement as a draft. Nothing is sent until you issue it.</p>
-        </>
+          <div className="sp-actions"><button type="button" className="btn btn-primary" onClick={convert} disabled={busy}>Convert pilot</button></div>
+        </div>
       ) : (
         sub.planCode && sub.planCode !== 'legacy' && (
-          <div style={{ marginTop: 6 }}><button type="button" className="btn btn-secondary" onClick={draft} disabled={busy}>Create a draft billing statement</button></div>
+          <div className="sp-actions" style={{ marginTop: 16 }}><button type="button" className="btn btn-secondary" onClick={draft} disabled={busy}>Create a draft billing statement</button></div>
         )
       )}
 
+      <div style={block}>
       <h3 style={h3}>Billing statements</h3>
       {invoices === null ? (
         <p style={{ fontSize: 13 }}>Loading…</p>
@@ -264,6 +271,7 @@ export const SubscriptionPanel: React.FC<{ tenant: TenantSummary; onTenant: (t: 
           ))}
         </ul>
       )}
+      </div>
     </section>
   );
 };

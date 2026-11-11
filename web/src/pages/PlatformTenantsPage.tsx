@@ -351,7 +351,7 @@ const TenantDetailModal: React.FC<{ tenant: TenantSummary; onClose: () => void; 
         <Field label="Display name" htmlFor="td-name"><input id="td-name" className="form-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Staff seats (0 = unlimited)" htmlFor="td-seats"><input id="td-seats" className="form-input" type="number" min={0} value={seats} onChange={(e) => setSeats(e.target.value)} /></Field>
         <Field label="Extend trial by (days)" htmlFor="td-extend"><input id="td-extend" className="form-input" type="number" min={1} max={365} value={extend} onChange={(e) => setExtend(e.target.value)} /></Field>
-        <div style={{ marginBottom: '12px' }}><button type="submit" className="btn btn-primary" disabled={busy}>Save changes</button></div>
+        <div className="sp-actions" style={{ marginBottom: '4px' }}><button type="submit" className="btn btn-primary" disabled={busy}>Save changes</button></div>
       </form>
 
       <SubscriptionPanel tenant={t} onTenant={apply} />
