@@ -1,12 +1,12 @@
 import { expect, test } from '../helpers/fixtures';
-import { API, call } from '../helpers/api';
+import { API, ONE_COPY, call } from '../helpers/api';
 import { readState } from '../helpers/state';
 
 // Phase 2 of SCALING_PLAN.md: GET /api/events is a server-sent event stream that says THAT something changed, to the right person only.
 
-async function openStream(token: string) {
+async function openStream(token: string, base = API) {
   const ctrl = new AbortController();
-  const res = await fetch(`${API}/api/events`, { headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' }, signal: ctrl.signal });
+  const res = await fetch(`${base}/api/events`, { headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' }, signal: ctrl.signal });
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -67,21 +67,21 @@ test('the stream needs a session, and carries only your own kinds of change', as
   }
 });
 
-test('a person may hold three streams, and a fourth is refused', async () => {
+test('a person may hold three streams on a copy, and a fourth is refused (the limit is per API copy)', async () => {
   const s = readState();
   const open: Awaited<ReturnType<typeof openStream>>[] = [];
   try {
     for (let i = 0; i < 3; i++) {
-      const st = await openStream(s.tokens.supplierA);
+      const st = await openStream(s.tokens.supplierA, ONE_COPY);
       expect(st.res.status).toBe(200);
       open.push(st);
     }
-    const fourth = await fetch(`${API}/api/events`, { headers: { Authorization: `Bearer ${s.tokens.supplierA}` } });
+    const fourth = await fetch(`${ONE_COPY}/api/events`, { headers: { Authorization: `Bearer ${s.tokens.supplierA}` } });
     expect(fourth.status).toBe(429);
     expect(fourth.headers.get('retry-after')).toBeTruthy();
     open[0].close(); // a closed stream frees its place
     await new Promise((r) => setTimeout(r, 300));
-    const again = await openStream(s.tokens.supplierA);
+    const again = await openStream(s.tokens.supplierA, ONE_COPY);
     expect(again.res.status).toBe(200);
     open.push(again);
   } finally {

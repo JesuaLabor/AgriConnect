@@ -1,6 +1,8 @@
 // Starts a throwaway stack (API on its own database, built web and mobile apps) and runs the Playwright tests against it.
 //   npm test                      uses MONGO_URI (default mongodb://localhost:27017)
 //   E2E_CHANNEL=chrome npm test   uses the installed Chrome instead of the downloaded Chromium
+//   E2E_COPIES=2 npm test         two API copies sharing Redis (a throwaway Docker container) behind a round-robin proxy on the API port;
+//                                 specs that look at one copy at a time read E2E_COPY_URLS
 import { generateKeyPairSync } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,6 +40,7 @@ const waitFor = async (url, what) => {
 };
 const stop = () => {
   for (const c of children) c.kill();
+  spawnSync('docker', ['rm', '-f', 'agri-e2e-redis'], { stdio: 'ignore' });
   try {
     spawnSync('mongosh', ['--quiet', mongo + '/' + dbName, '--eval', 'db.dropDatabase()'], { stdio: 'ignore' });
   } catch {
@@ -62,20 +65,42 @@ try {
     return { pub: Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64url'), priv: jwk.d };
   })();
 
+  const startApi = (port, extra = {}) => {
   const api = spawn(join(work, 'api'), [], {
     cwd: join(root, 'backend'),
     stdio: process.env.E2E_VERBOSE ? 'inherit' : 'ignore', // the request log is noise (set E2E_VERBOSE=1 to see it)
     env: {
-      ...process.env, MONGO_URI: mongo, DB_NAME: dbName, PORT: API_PORT, UPLOAD_DIR: join(work, 'uploads'),
+      ...process.env, MONGO_URI: mongo, DB_NAME: dbName, PORT: String(port), UPLOAD_DIR: join(work, 'uploads'),
       JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-1234', APP_BASE_URL: webUrl, CORS_ORIGINS: `${webUrl},${mobileUrl}`,
       SEED_ADMIN_EMAIL: 'e2e-admin@agriconnect.local', SEED_ADMIN_PASSWORD: 'E2e-Admin-Pass-1', BREVO_API_KEY: '',
       BILLING_PRICES_CONFIRMED: 'true', HIBP_ENABLED: 'false', LOGIN_MAX_FAILURES_IP: '500', AUTH_RATE_LIMIT_PER_MIN: '1000', JWT_ACCESS_MINUTES: '120', STRICT_JSON: 'true', // our own clients must not send fields the API does not know
       JOBS_SECRET: 'e2e-jobs-secret', METRICS_TOKEN: 'e2e-metrics-token-e2e-metrics-token-12',
       AI_KEY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), AI_ALLOW_PRIVATE_URLS: 'true', // the fake provider is on localhost
       WEBPUSH_VAPID_PUBLIC_KEY: vapid.pub, WEBPUSH_VAPID_PRIVATE_KEY: vapid.priv, WEBPUSH_SUBJECT: 'mailto:e2e@example.test', WEBPUSH_ALLOW_PRIVATE_URLS: 'true', // the fake push service is on localhost
+      ...extra,
     },
   });
   children.push(api);
+  return api;
+  };
+  const copies = Number(process.env.E2E_COPIES ?? 1);
+  let copyUrls = [apiUrl];
+  if (copies > 1) {
+    // Several API copies share state through Redis: a throwaway container, removed in stop().
+    spawnSync('docker', ['rm', '-f', 'agri-e2e-redis'], { stdio: 'ignore' });
+    run('docker', ['run', '-d', '--name', 'agri-e2e-redis', '-p', '127.0.0.1:6391:6379', 'redis:7-alpine'], { stdio: 'ignore' });
+    const redisUrl = 'redis://127.0.0.1:6391';
+    const ports = Array.from({ length: copies }, (_, i) => Number(API_PORT) + 100 + i);
+    await new Promise((r) => setTimeout(r, 1500));
+    for (const port of ports) startApi(port, { ...(process.env.E2E_NO_REDIS ? {} : { REDIS_URL: redisUrl }), DRAIN_DELAY_SECONDS: '0' }); // E2E_NO_REDIS=1 proves the two-copy specs really need Redis
+    for (const port of ports) await waitFor(`http://localhost:${port}/api/health`, `API copy on ${port}`);
+    copyUrls = ports.map((p) => `http://localhost:${p}`);
+    // A round-robin proxy on the API port (its own process: this one is blocked while the tests run): every request goes to the next
+    // copy, so any two calls may land on different copies.
+    children.push(spawn('node', [join(dirname(fileURLToPath(import.meta.url)), 'round-robin-proxy.mjs'), API_PORT, ...ports.map(String)], { stdio: 'ignore' }));
+  } else {
+    startApi(Number(API_PORT));
+  }
   await waitFor(`${apiUrl}/api/health`, 'the API');
 
   const preview = spawn('npx', ['vite', 'preview', '--outDir', join(work, 'web'), '--port', WEB_PORT, '--strictPort'], { cwd: join(root, 'web'), stdio: 'ignore' });
@@ -89,7 +114,7 @@ try {
   const test = spawnSync('npx', ['playwright', 'test', ...process.argv.slice(2)], {
     cwd: dirname(fileURLToPath(import.meta.url)),
     stdio: 'inherit',
-    env: { ...process.env, E2E_API_URL: apiUrl, E2E_WEB_URL: webUrl, E2E_MOBILE_URL: mobileUrl },
+    env: { ...process.env, E2E_API_URL: apiUrl, E2E_WEB_URL: webUrl, E2E_MOBILE_URL: mobileUrl, E2E_COPY_URLS: copyUrls.join(',') },
   });
   code = test.status ?? 1;
   // E2E_HOLD=<file>: keep the stack running after the tests (for a security scan against it) until that file is deleted.

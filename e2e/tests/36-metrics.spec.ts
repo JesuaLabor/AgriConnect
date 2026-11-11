@@ -1,5 +1,5 @@
 import { expect, test } from '../helpers/fixtures';
-import { API } from '../helpers/api';
+import { ONE_COPY as API } from '../helpers/api'; // the numbers are per API copy, so ask one copy both times
 
 // The metrics route: off without the token, and the numbers carry route patterns only (no ids, no addresses).
 const TOKEN = 'e2e-metrics-token-e2e-metrics-token-12';

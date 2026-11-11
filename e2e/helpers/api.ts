@@ -2,6 +2,8 @@ import { createHash, createHmac } from 'node:crypto';
 import { authenticator } from 'otplib';
 
 export const API = process.env.E2E_API_URL ?? 'http://localhost:8091';
+/** One API copy even when E2E_COPIES=2 puts a round-robin proxy on API: for specs about per-copy state (metrics, the per-copy stream limit). */
+export const ONE_COPY = (process.env.E2E_COPY_URLS ?? '').split(',').filter(Boolean)[0] ?? API;
 export const WEB = process.env.E2E_WEB_URL ?? 'http://localhost:4181';
 export const MOBILE = process.env.E2E_MOBILE_URL ?? 'http://localhost:4182';
 export const PASSWORD = 'Sunrise-Harvest-2026';
