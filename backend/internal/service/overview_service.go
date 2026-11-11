@@ -99,6 +99,10 @@ func (s *OverviewService) build(ctx context.Context) (*models.PlatformOverview, 
 	if err != nil {
 		return nil, err
 	}
+	activeMembers, err := s.repo.ActiveMembersSince(ctx, now.AddDate(0, 0, -7))
+	if err != nil {
+		return nil, err
+	}
 	perDay, err := s.repo.PricesPerDay(ctx, firstDay.UTC())
 	if err != nil {
 		return nil, err
@@ -138,7 +142,7 @@ func (s *OverviewService) build(ctx context.Context) (*models.PlatformOverview, 
 	o := &models.PlatformOverview{
 		GeneratedAt: now,
 		Tenants:     models.TenantOverview{Total: len(tenants), ByStatus: map[string]int{models.TenantTrial: 0, models.TenantActive: 0, models.TenantSuspended: 0, models.TenantCancelled: 0}},
-		People:      models.PeopleOverview{Members: members, NewMembers: newMembers},
+		People:      models.PeopleOverview{Members: members, NewMembers: newMembers, ActiveMembers: activeMembers},
 		Adoption:    []models.TenantAdoption{},
 		Queues:      models.QueueOverview{CropRequests: cropRequests, PendingApprovals: approvals, UnmatchedPriceNames: len(unmatched), OpenReports: openReports},
 	}

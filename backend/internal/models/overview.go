@@ -31,6 +31,8 @@ type PeopleOverview struct {
 	ActiveStaff int64            `json:"activeStaff30d"`
 	Members     map[string]int64 `json:"members"` // approved farmers, buyers, suppliers
 	NewMembers  int64            `json:"newMembers30d"`
+	// ActiveMembers counts approved farmers, buyers and suppliers who signed in during the last 7 days (a number only, never who).
+	ActiveMembers int64 `json:"activeMembers7d"`
 }
 
 // DayCount is a number of events on one Philippine calendar day.

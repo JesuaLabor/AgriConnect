@@ -96,6 +96,15 @@ func (r *OverviewRepository) NewMembersSince(ctx context.Context, since time.Tim
 	return n, nil
 }
 
+// ActiveMembersSince counts approved members who signed in since the cutoff (the weekly-active figure of the pilot report).
+func (r *OverviewRepository) ActiveMembersSince(ctx context.Context, since time.Time) (int64, error) {
+	n, err := r.users.CountDocuments(ctx, bson.M{"role": bson.M{"$in": memberRoles}, "status": models.StatusApproved, "last_login_at": bson.M{"$gte": since}})
+	if err != nil {
+		return 0, fmt.Errorf("count active members: %w", err)
+	}
+	return n, nil
+}
+
 // PendingApprovals counts accounts waiting for a decision.
 func (r *OverviewRepository) PendingApprovals(ctx context.Context) (int64, error) {
 	n, err := r.users.CountDocuments(ctx, bson.M{"status": models.StatusPending})

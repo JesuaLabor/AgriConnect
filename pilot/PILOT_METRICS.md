@@ -8,6 +8,7 @@ Checked against the code on 2026-11-11 (screen paths from the code, not clicked 
 |---|---|---|
 | Members signed up and approved, by role (farmers, buyers, suppliers) | Platform overview: `GET /api/platform/overview` → `people.members`; the Platform Admin's dashboard tiles | Platform Admin |
 | New members in the last 30 days | same → `people.newMembers30d` | Platform Admin |
+| **Weekly active members** (approved farmers, buyers, suppliers who signed in in the last 7 days; a number only) | same → `people.activeMembers7d`; shown under the Members tile ("signed in this week"). The overview is cached for 60 s. | Platform Admin |
 | Staff who used the system in the last 30 days | same → `people.activeStaff30d` (staff only, not farmers) | Platform Admin |
 | Registered farmers of the municipality | LGU Monitoring (`/lgu/dashboard`) → total registered farmers | Municipal admin / staff |
 | Crop orders: count and value | LGU Monitoring → total transactions count and value, monthly trends | Municipal admin / staff |
@@ -25,7 +26,6 @@ Checked against the code on 2026-11-11 (screen paths from the code, not clicked 
 
 | Wanted number | Why it is missing | Smallest addition |
 |---|---|---|
-| **Weekly active farmers and buyers** | The last sign-in time is stored on each account (`last_login_at`) but never sent anywhere and no count uses it for members | One count in the platform overview (members with a sign-in in the last 7 days, no names) |
 | **Crop listings posted and orders per municipality** | The municipality's export has no marketplace data (the marketplace is platform-wide); LGU Monitoring shows only order count and value | Add listings and orders to the overview per municipality, or run a read-only count in the database by hand each week |
 | **Messages sent** | Chat is not counted anywhere | One weekly count of chat messages (a number only, never content) |
 | **Price page views** | Not tracked on purpose (the app does no view tracking) | Not recommended; use "prices recorded" and the feedback question instead |

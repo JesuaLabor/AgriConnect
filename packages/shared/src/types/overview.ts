@@ -18,7 +18,7 @@ export interface TenantAdoption {
 export interface PlatformOverview {
   generatedAt: string;
   tenants: { total: number; byStatus: Record<string, number>; trialsEndingSoon: number; noAdminYet: number; atSeatLimit: number };
-  people: { staff: number; activeStaff30d: number; members: Record<string, number>; newMembers30d: number };
+  people: { staff: number; activeStaff30d: number; members: Record<string, number>; newMembers30d: number; activeMembers7d: number };
   prices: { perDay: DayCount[]; total30d: number; today: number };
   adoption: TenantAdoption[];
   queues: { cropRequests: number; pendingApprovals: number; unmatchedPriceNames: number; openReports: number };

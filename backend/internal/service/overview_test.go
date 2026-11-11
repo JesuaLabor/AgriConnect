@@ -78,8 +78,14 @@ func TestOverviewCounts(t *testing.T) {
 	// Members and queues.
 	e.approve(e.farmerA)
 	e.farmerB = e.approve(e.farmerB)
-	e.mk("buyer@x.com", "Bea", models.RoleBuyer, models.StatusApproved, region, province, "Malaybalay")
-	e.mk("pending@x.com", "Pen", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay")
+	buyer := e.mk("buyer@x.com", "Bea", models.RoleBuyer, models.StatusApproved, region, province, "Malaybalay")
+	pending := e.mk("pending@x.com", "Pen", models.RoleFarmer, models.StatusPending, region, province, "Malaybalay")
+	// Weekly active members: signed in within 7 days AND approved. Farmer A (2 days) and farmer B (6 days) count; the buyer (10 days)
+	// is too old, the pending farmer is not a member yet, and staff are not members (adminA signed in 2 days ago).
+	e.setUser(e.farmerA, bson.M{"last_login_at": now.Add(-2 * 24 * time.Hour)})
+	e.setUser(e.farmerB, bson.M{"last_login_at": now.Add(-6 * 24 * time.Hour)})
+	e.setUser(buyer, bson.M{"last_login_at": now.Add(-10 * 24 * time.Hour)})
+	e.setUser(pending, bson.M{"last_login_at": now.Add(-1 * time.Hour)})
 	if _, err := e.crops.CreateRequest(e.ctx, e.staffA.ID.Hex(), models.CreateCropRequestRequest{Name: "Okra"}); err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +113,9 @@ func TestOverviewCounts(t *testing.T) {
 	}
 	if got.People.Members["farmer"] != 2 || got.People.Members["buyer"] != 1 || got.People.Members["supplier"] != 0 {
 		t.Errorf("members: %+v", got.People.Members)
+	}
+	if got.People.ActiveMembers != 2 {
+		t.Errorf("weekly active members = %d, want 2", got.People.ActiveMembers)
 	}
 	if got.People.NewMembers < 4 {
 		t.Errorf("new members = %d", got.People.NewMembers)
