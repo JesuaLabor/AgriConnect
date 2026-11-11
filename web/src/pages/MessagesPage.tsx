@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
 import { pollWhileVisible } from '../utils/polling';
+import { useServerEvents, isChatArrival } from '../utils/useServerEvents';
 export const MessagesPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -106,6 +107,9 @@ export const MessagesPage: React.FC = () => {
     fetchMessages(activeConversation.id);
     return pollWhileVisible(() => fetchMessages(activeConversation.id), 3500, true);
   }, [activeConversation, fetchMessages]);
+
+  // A message arrived for me: fetch the open conversation now (the poll above is the safety net while the stream is up).
+  useServerEvents((e) => { if (activeConversation && isChatArrival(e)) void fetchMessages(activeConversation.id); });
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

@@ -7,6 +7,7 @@ import { stripLeadingEmoji } from '../utils/stripEmoji';
 
 import { CloseButton } from './CloseButton';
 import { pollWhileVisible } from '../utils/polling';
+import { useServerEvents } from '../utils/useServerEvents';
 const notifIcons: Record<NotificationType, React.ReactNode> = {
   order_status: <Icon name="delivery" />,
   payment_status: <Icon name="cash" />,
@@ -47,6 +48,9 @@ export const NotificationBell: React.FC = () => {
       setLoading(false);
     }
   };
+
+  // A new notification, or one read in another tab: look at once (the poll below is only the safety net while the stream is up).
+  useServerEvents(() => { void fetchUnreadCount(); });
 
   useEffect(() => {
     fetchUnreadCount();

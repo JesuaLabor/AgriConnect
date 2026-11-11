@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
 import { pollWhileVisible } from '../utils/polling';
+import { useServerEvents, isOrderEvent } from '../utils/useServerEvents';
 export interface OrderItem {
   id: string;
   isBackend?: boolean;
@@ -431,6 +432,9 @@ export const ProduceTransactionsPage: React.FC = () => {
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [user?.id]);
+
+  // An order or payment of mine changed: fetch now.
+  useServerEvents((e) => { if (isOrderEvent(e)) loadTransactions(true); });
 
   const loadTransactions = async (isSilent: boolean = false) => {
     if (!isSilent) setLoading(true);

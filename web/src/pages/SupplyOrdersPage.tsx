@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
 import { pollWhileVisible } from '../utils/polling';
+import { useServerEvents, isOrderEvent } from '../utils/useServerEvents';
 const getSupplyFallback = (name: string = ''): string => {
   const n = name.toLowerCase();
   if (n.includes('urea') || n.includes('fertilizer') || n.includes('14-14-14') || n.includes('complete') || n.includes('potash')) {
@@ -312,6 +313,9 @@ export const SupplyOrdersPage: React.FC = () => {
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
   }, [user]);
+
+  // An order or payment of mine changed: fetch now.
+  useServerEvents((e) => { if (isOrderEvent(e)) fetchOrders(true); });
 
   const handleUpdateStatus = async (id: string, status: SupplyOrderStatus, shippingFee?: number) => {
     const target = orders.find((o) => o.id === id);

@@ -8,6 +8,7 @@ import { Icon } from '../Icon';
 
 import { CloseButton } from '../CloseButton';
 import { pollWhileVisible } from '../../utils/polling';
+import { useServerEvents, isChatArrival } from '../../utils/useServerEvents';
 export const FloatingChatDock: React.FC = () => {
   const { user } = useAuth();
   const {
@@ -51,6 +52,8 @@ export const FloatingChatDock: React.FC = () => {
     fetchMessages(activeConversation.id);
     return pollWhileVisible(() => fetchMessages(activeConversation.id), 3500, true);
   }, [isOpen, isMinimized, activeConversation, fetchMessages]);
+
+  useServerEvents((e) => { if (isOpen && !isMinimized && activeConversation && isChatArrival(e)) void fetchMessages(activeConversation.id); });
 
   // Scroll to bottom when messages update
   useEffect(() => {

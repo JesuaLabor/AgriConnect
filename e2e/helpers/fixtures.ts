@@ -23,9 +23,24 @@ async function userOf(token: string): Promise<unknown> {
   return users.get(token);
 }
 
-/** Makes the browser context signed in as the owner of `token`. Call before the first page.goto(). */
-export async function signIn(context: BrowserContext, token: string): Promise<void> {
+/**
+ * Makes the browser context signed in as the owner of `token`. Call before the first page.goto().
+ *
+ * The apps hold one event stream open (GET /api/events) while somebody is signed in, so the page never reaches Playwright's "network
+ * idle" and the specs that wait for it would time out. A signed-in test browser therefore answers the stream with 403 ("not for you":
+ * the app stops asking for a minute) unless the spec asks for the real one with `{ liveEvents: true }`.
+ */
+export async function signIn(context: BrowserContext, token: string, opts: { liveEvents?: boolean } = {}): Promise<void> {
   const user = await userOf(token);
+  if (!opts.liveEvents) {
+    await context.route('**/api/events', (route) => {
+      const cors = { 'access-control-allow-origin': route.request().headers()['origin'] ?? '*', vary: 'Origin' };
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': 'accept, authorization', 'access-control-allow-methods': 'GET, OPTIONS' } });
+      }
+      return route.fulfill({ status: 403, contentType: 'application/json', headers: cors, body: '{"error":"the event stream is off in this test"}' });
+    });
+  }
   await context.route('**/api/auth/refresh', async (route) => {
     const cors = {
       'access-control-allow-origin': route.request().headers()['origin'] ?? '*',

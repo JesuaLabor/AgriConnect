@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { chatApi } from '../api/chat';
 import type { Conversation, ChatContextData } from '../types/chat';
 import { pollWhileVisible } from '../utils/polling';
+import { useServerEvents, isChatEvent } from '../utils/useServerEvents';
 
 interface ChatContextType {
   isOpen: boolean;
@@ -53,6 +54,13 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isFetchingRef.current = false;
     }
   }, [user]);
+
+  // A message arrived or was read elsewhere: update the badge (and the list while it is open) now; the poll below is the safety net.
+  useServerEvents((e) => {
+    if (!user || !isChatEvent(e)) return;
+    refreshUnreadCount();
+    if (isOpen) refreshConversations();
+  });
 
   // Periodic polling for unread badge count
   useEffect(() => {

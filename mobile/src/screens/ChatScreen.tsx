@@ -6,6 +6,7 @@ import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
 import { ago } from '../components/community/Sheet';
 import { usePolling } from '../utils/usePolling';
+import { useServerEvents, isChatArrival } from '../utils/useServerEvents';
 
 export const ChatScreen: React.FC = () => {
   const { id = '' } = useParams();
@@ -40,6 +41,7 @@ export const ChatScreen: React.FC = () => {
 
   useEffect(() => { chatApi.get(id).then(setConv).catch(() => setState('missing')); refresh(); }, [id]);
   usePolling(refresh, 10000);
+  useServerEvents((e) => { if (isChatArrival(e)) refresh(); }); // not "read": refreshing marks messages read, which would send it again
   useEffect(() => { if (stick.current) bottom.current?.scrollIntoView?.({ block: 'end' }); }, [msgs.length]);
 
   const [earlierBusy, setEarlierBusy] = useState(false);

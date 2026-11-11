@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { OfflineProvider } from './contexts/OfflineContext';
 import { OfflineBanner } from './components/OfflineBanner';
+import { EventStreamHost } from './components/EventStreamHost';
 import { BottomTabBar } from './components/BottomTabBar';
 import { LoginScreen } from './screens/LoginScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
@@ -118,6 +119,7 @@ const App: React.FC = () => (
   <BrowserRouter>
     <AuthProvider>
       <OfflineProvider>
+        <EventStreamHost />
         <AppRoutes />
       </OfflineProvider>
     </AuthProvider>

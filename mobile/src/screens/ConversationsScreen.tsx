@@ -8,6 +8,7 @@ import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
 import { Avatar, ago } from '../components/community/Sheet';
 import { usePolling } from '../utils/usePolling';
+import { useServerEvents, isChatEvent } from '../utils/useServerEvents';
 
 export const ConversationsScreen: React.FC = () => {
   const { user } = useAuth();
@@ -17,6 +18,7 @@ export const ConversationsScreen: React.FC = () => {
   const load = () => loadCached('conversations', chatApi.list).then((r) => { setList(r.data); setSavedAt(r.savedAt); setState('ok'); }).catch(() => setState((s) => (s === 'ok' ? s : 'failed')));
   useEffect(() => { load(); }, []);
   usePolling(load, 15000);
+  useServerEvents((e) => { if (isChatEvent(e)) load(); });
 
   return (
     <div>

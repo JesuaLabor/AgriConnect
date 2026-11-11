@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { chatApi } from '../api/chat';
 import { getToken } from '../api';
 import { usePolling } from '../utils/usePolling';
+import { useServerEvents } from '../utils/useServerEvents';
 
 const tabs = [
   { key: '/dashboard', label: 'Home', icon: <Icon name="home" /> },
@@ -21,6 +22,7 @@ export const BottomTabBar: React.FC = () => {
   const check = () => { if (getToken()) chatApi.unread().then(setUnread).catch(() => undefined); };
   React.useEffect(check, [location.pathname]);
   usePolling(check, 30000);
+  useServerEvents(() => check()); // a message arrived, or was read in another tab
 
   return (
     <nav className="bottom-tab-bar" aria-label="Main">

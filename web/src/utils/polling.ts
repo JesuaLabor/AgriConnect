@@ -1,17 +1,23 @@
 // Timers for the places that still poll the server (the bell, chat, orders). Three rules keep many open tabs from hitting the API in
 // lockstep or while it is struggling (SCALING_PLAN.md 1.5): the delay has random jitter, nothing runs while the tab is hidden, and every
-// failed call (no answer, 429, 5xx) doubles the delay up to 8 times until a call succeeds again. Phase 2 replaces most polling with a stream.
+// failed call (no answer, 429, 5xx) doubles the delay up to 8 times until a call succeeds again. The event stream (utils/serverEvents.ts) makes these polls a slow safety net while it is up.
 
 let slowdown = 1;
+let streamUp = false;
+
+/** Told by the event stream: while it is open a poll is only a safety net, so it waits much longer. */
+export function setStreamUp(up: boolean): void {
+  streamUp = up;
+}
 
 /** Told by the API client after every call: ok = the server answered normally. */
 export function noteApiResult(ok: boolean): void {
   slowdown = ok ? 1 : Math.min(slowdown * 2, 8);
 }
 
-/** The delay to wait: `ms` stretched by the current slowdown, with 20 % jitter either way. */
+/** The delay to wait: `ms` stretched by the current slowdown (and 8 times while the event stream is up), with 20 % jitter either way. */
 export function pollDelay(ms: number): number {
-  return ms * slowdown * (0.8 + Math.random() * 0.4);
+  return ms * slowdown * (streamUp ? 8 : 1) * (0.8 + Math.random() * 0.4);
 }
 
 /**
