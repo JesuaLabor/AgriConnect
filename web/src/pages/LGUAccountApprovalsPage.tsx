@@ -331,7 +331,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
             <input
               type="text"
               aria-label="Search accounts"
-              placeholder="Search by name, email, or municipality..."
+              placeholder="Search name, email or place..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{

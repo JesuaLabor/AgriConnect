@@ -7,6 +7,8 @@ export interface BreadcrumbInfo {
   parent: string;
   parentPath?: string;
   current: string;
+  /** The browser-tab title when it should differ from `current` (the market prices page shows the region in its breadcrumb). */
+  title?: string;
 }
 
 // eslint-disable-next-line react/only-export-components -- reviewed: exported next to the component that uses it
@@ -76,7 +78,7 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
   }
 
   if (pathname.startsWith('/market-prices')) {
-    return { parent: 'Market Prices', parentPath: '/market-prices', current: 'Northern Mindanao' };
+    return { parent: 'Market Prices', parentPath: '/market-prices', current: 'Northern Mindanao', title: 'Market Prices' };
   }
 
   if (pathname === '/programs/manage') {
@@ -172,7 +174,7 @@ export const BreadcrumbTrail: React.FC = () => {
   const breadcrumb = getBreadcrumbs(location.pathname, user?.role);
 
   // Each page has its own title, so a screen reader (and the browser tab and history) says where you are (WCAG 2.4.2).
-  const pageName = breadcrumb.current;
+  const pageName = breadcrumb.title ?? breadcrumb.current;
   useEffect(() => {
     document.title = pageName ? `${pageName} · AgriConnect` : 'AgriConnect';
   }, [pageName]);

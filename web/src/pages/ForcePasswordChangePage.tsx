@@ -3,9 +3,11 @@ import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import agriConnectLogo from '../assets/AgriConnect.png';
 import { PasswordInput } from '../components/PasswordInput';
+import { usePageTitle } from '../utils/usePageTitle';
 
 /** Shown instead of the app while an account whose password someone else knows (the first Platform Admin) has not chosen its own. */
 export const ForcePasswordChangePage: React.FC = () => {
+  usePageTitle('Choose a new password');
   const { refreshProfile, logout } = useAuth();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');

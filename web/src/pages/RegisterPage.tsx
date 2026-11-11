@@ -9,6 +9,7 @@ import agriConnectLogo from '../assets/AgriConnect.png';
 import { Icon } from '../components/Icon';
 import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 import { PasswordInput } from '../components/PasswordInput';
+import { usePageTitle } from '../utils/usePageTitle';
 
 const rolesList: { role: Role; title: string; desc: string; icon: React.ReactNode }[] = [
   { role: 'farmer', title: 'Farmer', desc: 'Sell produce and access live market rates', icon: <Icon name="farmer" /> },
@@ -17,6 +18,7 @@ const rolesList: { role: Role; title: string; desc: string; icon: React.ReactNod
 ];
 
 export const RegisterPage: React.FC = () => {
+  usePageTitle('Create your account');
   const { register } = useAuth();
   const navigate = useNavigate();
   const { success: toastSuccess, error: toastError, warning: toastWarning } = useToast();

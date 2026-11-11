@@ -9,9 +9,11 @@ import { TwoStepDialog } from '../components/auth/TwoStepDialog';
 import { nextStep } from '../components/auth/twoStep';
 import type { TwoStep } from '../components/auth/twoStep';
 import { PasswordInput } from '../components/PasswordInput';
+import { usePageTitle } from '../utils/usePageTitle';
 
 /** Where an invited person chooses their own password. Staff never see or type another person's password. */
 export const AcceptInvitePage: React.FC = () => {
+  usePageTitle('Set your password');
   const [params] = useSearchParams();
   const token = params.get('token') || '';
   const navigate = useNavigate();

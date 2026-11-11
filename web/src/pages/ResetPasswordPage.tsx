@@ -3,8 +3,10 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api';
 import agriConnectPng from '../assets/AgriConnect.png';
 import { Icon } from '../components/Icon';
+import { usePageTitle } from '../utils/usePageTitle';
 
 export const ResetPasswordPage: React.FC = () => {
+  usePageTitle('Reset your password');
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const token = searchParams.get('token') || '';

@@ -829,8 +829,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title="Light theme"
                 aria-label="Light theme"
                 style={{
-                  width: '36px',
-                  height: '36px',
+                  width: '44px',
+                  height: '44px',
                   borderRadius: '50%',
                   border: '1px solid #E2E8F0',
                   background: themeMode === 'light' ? '#F1F5F9' : '#FFFFFF',
@@ -877,8 +877,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title="Dark theme"
                 aria-label="Dark theme"
                 style={{
-                  width: '36px',
-                  height: '36px',
+                  width: '44px',
+                  height: '44px',
                   borderRadius: '50%',
                   border: '1px solid #E2E8F0',
                   background: themeMode === 'dark' ? '#F1F5F9' : '#FFFFFF',
@@ -917,8 +917,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title="System theme"
                 aria-label="System theme"
                 style={{
-                  width: '36px',
-                  height: '36px',
+                  width: '44px',
+                  height: '44px',
                   borderRadius: '50%',
                   border: '1px solid #E2E8F0',
                   background: themeMode === 'system' ? '#F1F5F9' : '#FFFFFF',

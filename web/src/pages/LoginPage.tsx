@@ -9,8 +9,10 @@ import { Icon } from '../components/Icon';
 import { TwoStepDialog } from '../components/auth/TwoStepDialog';
 import { nextStep } from '../components/auth/twoStep';
 import type { TwoStep } from '../components/auth/twoStep';
+import { usePageTitle } from '../utils/usePageTitle';
 
 export const LoginPage: React.FC = () => {
+  usePageTitle('Sign in');
   const { login, startSession, endedReason } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
