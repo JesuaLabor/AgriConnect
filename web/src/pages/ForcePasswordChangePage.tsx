@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import agriConnectLogo from '../assets/AgriConnect.png';
+import { PasswordInput } from '../components/PasswordInput';
 
 /** Shown instead of the app while an account whose password someone else knows (the first Platform Admin) has not chosen its own. */
 export const ForcePasswordChangePage: React.FC = () => {
@@ -39,15 +40,15 @@ export const ForcePasswordChangePage: React.FC = () => {
         <form onSubmit={submit} noValidate>
           <div className="form-group" style={{ marginBottom: 14 }}>
             <label className="form-label" htmlFor="force-current">Current password</label>
-            <input id="force-current" className="form-input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            <PasswordInput id="force-current" className="form-input" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           </div>
           <div className="form-group" style={{ marginBottom: 14 }}>
             <label className="form-label" htmlFor="force-new">New password</label>
-            <input id="force-new" className="form-input" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 12 characters" />
+            <PasswordInput id="force-new" className="form-input" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 12 characters" />
           </div>
           <div className="form-group" style={{ marginBottom: 14 }}>
             <label className="form-label" htmlFor="force-confirm">Confirm new password</label>
-            <input id="force-confirm" className="form-input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            <PasswordInput id="force-confirm" className="form-input" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </div>
           {problem && <div role="alert" style={{ marginBottom: 14, padding: '10px 12px', borderRadius: 10, background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', fontSize: 13, fontWeight: 600 }}>{problem}</div>}
           <button type="submit" className="btn btn-primary btn-full" disabled={busy}>{busy ? 'Saving…' : 'Save my password'}</button>

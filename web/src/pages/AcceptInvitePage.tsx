@@ -8,6 +8,7 @@ import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 import { TwoStepDialog } from '../components/auth/TwoStepDialog';
 import { nextStep } from '../components/auth/twoStep';
 import type { TwoStep } from '../components/auth/twoStep';
+import { PasswordInput } from '../components/PasswordInput';
 
 /** Where an invited person chooses their own password. Staff never see or type another person's password. */
 export const AcceptInvitePage: React.FC = () => {
@@ -78,11 +79,11 @@ export const AcceptInvitePage: React.FC = () => {
           <form onSubmit={submit} noValidate>
             <div className="form-group" style={{ marginBottom: '14px' }}>
               <label className="form-label" htmlFor="invite-password">New password</label>
-              <input id="invite-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 12 characters" />
+              <PasswordInput id="invite-password" className="form-input" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 12 characters" />
             </div>
             <div className="form-group" style={{ marginBottom: '14px' }}>
               <label className="form-label" htmlFor="invite-confirm">Confirm password</label>
-              <input id="invite-confirm" className="form-input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              <PasswordInput id="invite-confirm" className="form-input" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             </div>
             <PrivacyCheckbox id="invite-privacy" checked={accepted} onChange={setAccepted} />
             {problem && (

@@ -8,6 +8,7 @@ import { LocationSelector } from '../components/LocationSelector';
 import agriConnectLogo from '../assets/AgriConnect.png';
 import { Icon } from '../components/Icon';
 import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
+import { PasswordInput } from '../components/PasswordInput';
 
 const rolesList: { role: Role; title: string; desc: string; icon: React.ReactNode }[] = [
   { role: 'farmer', title: 'Farmer', desc: 'Sell produce and access live market rates', icon: <Icon name="farmer" /> },
@@ -379,9 +380,8 @@ export const RegisterPage: React.FC = () => {
                 (12+ characters)
               </span>
             </label>
-            <input
+            <PasswordInput
               id="reg-password"
-              type="password"
               required
               autoComplete="new-password"
               value={password}
