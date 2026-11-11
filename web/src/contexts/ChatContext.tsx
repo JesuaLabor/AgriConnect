@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { useAuth } from './AuthContext';
 import { chatApi } from '../api/chat';
 import type { Conversation, ChatContextData } from '../types/chat';
+import { pollWhileVisible } from '../utils/polling';
 
 interface ChatContextType {
   isOpen: boolean;
@@ -65,14 +66,12 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshUnreadCount();
     refreshConversations();
 
-    const interval = setInterval(() => {
+    return pollWhileVisible(() => {
       refreshUnreadCount();
       if (isOpen) {
         refreshConversations();
       }
-    }, 8000);
-
-    return () => clearInterval(interval);
+    }, 8000, true);
   }, [user, isOpen, refreshUnreadCount, refreshConversations]);
 
   const openChatWith = async (

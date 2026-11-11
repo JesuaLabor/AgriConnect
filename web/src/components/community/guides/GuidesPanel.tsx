@@ -94,7 +94,7 @@ export const GuidesPanel: React.FC = () => {
         <div className="guides-grid">
           {shown.map((g) => (
             <article key={g.id} className="card guide-catalog-card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              {g.coverUrl && <img src={getImageUrl(g.coverUrl)} alt="" style={{ width: '100%', height: 150, objectFit: 'cover' }} />}
+              {g.coverUrl && <img loading="lazy" decoding="async" src={getImageUrl(g.coverUrl)} alt="" style={{ width: '100%', height: 150, objectFit: 'cover' }} />}
               <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 13, fontWeight: 700 }}>
                   <span>{topicLabel(g.topic)}</span>

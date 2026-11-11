@@ -10,6 +10,7 @@ import { isLguRole, roleLabel } from '../utils/roles';
 import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
+import { pollWhileVisible } from '../utils/polling';
 export const MessagesPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -33,7 +34,6 @@ export const MessagesPage: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const pollIntervalRef = useRef<number | null>(null);
 
   const fetchMessages = useCallback(async (convId: string) => {
     try {
@@ -101,26 +101,10 @@ export const MessagesPage: React.FC = () => {
   }, [conversations, activeConversation, openConversation]);
 
   useEffect(() => {
-    if (!activeConversation) {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
-      return;
-    }
+    if (!activeConversation) return;
 
     fetchMessages(activeConversation.id);
-
-    pollIntervalRef.current = window.setInterval(() => {
-      fetchMessages(activeConversation.id);
-    }, 3500);
-
-    return () => {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
-    };
+    return pollWhileVisible(() => fetchMessages(activeConversation.id), 3500, true);
   }, [activeConversation, fetchMessages]);
 
   useEffect(() => {

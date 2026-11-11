@@ -1,3 +1,4 @@
+import { noteApiResult } from '../utils/polling';
 import axios from 'axios';
 import type { AxiosError } from 'axios';
 import type { AuthResponse, MfaSetup, MfaStatus, SessionInfo, LoginPayload, RegisterPayload, UpdateProfilePayload, User, PublicUserProfile } from '../types/auth';
@@ -74,10 +75,16 @@ export async function signOut(): Promise<void> {
   setAccessToken(null);
 }
 
+apiClient.interceptors.response.use((response) => {
+  noteApiResult(true);
+  return response;
+}, undefined);
+
 // A server fault (5xx) carries the request's id. It is added to the message every screen already shows, so a person can quote it to
 // support ("something went wrong on our side (reference 3f9c...)") and the operator finds the line in the log and the trail.
 apiClient.interceptors.response.use(undefined, (error: AxiosError) => {
   const res = error.response;
+  noteApiResult(!!res && res.status < 500 && res.status !== 429); // no answer, too many requests or a server fault: the pollers slow down
   const data = res?.data as { error?: unknown; requestId?: unknown } | undefined;
   if (res && res.status >= 500 && data && typeof data === 'object' && typeof data.error === 'string' && typeof data.requestId === 'string' && !data.error.includes(data.requestId)) {
     data.error = `${data.error} (reference ${data.requestId})`;

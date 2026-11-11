@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
@@ -7,46 +7,46 @@ import { ChatProvider } from './contexts/ChatContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppLayout } from './components/AppLayout';
 import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { VerifyEmailPage } from './pages/VerifyEmailPage';
-import { PrivacyNoticePage } from './pages/PrivacyNoticePage';
-import { CancelDeletionPage } from './pages/CancelDeletionPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { MessagesPage } from './pages/MessagesPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { SettingsPage } from './pages/SettingsPage';
-import { ProduceMarketplacePage } from './pages/ProduceMarketplacePage';
-import { ManageProduceListingsPage } from './pages/ManageProduceListingsPage';
-import { ProduceTransactionsPage } from './pages/ProduceTransactionsPage';
-import { SupplyStorePage } from './pages/SupplyStorePage';
-import { SupplyCartPage } from './pages/SupplyCartPage';
-import { CheckoutPage } from './pages/CheckoutPage';
-import { ManageSupplyProductsPage } from './pages/ManageSupplyProductsPage';
-import { SupplyOrdersPage } from './pages/SupplyOrdersPage';
-import { MarketPriceMonitoringPage } from './pages/MarketPriceMonitoringPage';
-import { ManageMarketPricesPage } from './pages/ManageMarketPricesPage';
-import { FarmFinancialTrackerPage } from './pages/FarmFinancialTrackerPage';
-import { GovernmentProgramsPage } from './pages/GovernmentProgramsPage';
-import { ManageGovernmentProgramsPage } from './pages/ManageGovernmentProgramsPage';
-import { CommunityHubPage } from './pages/CommunityHubPage';
-import { GuideEditorPage } from './pages/GuideEditorPage';
-import { CommunityProfilePage } from './pages/CommunityProfilePage';
-import { PlatformReportsPage } from './pages/PlatformReportsPage';
-import { CommunityPostDetailPage } from './pages/CommunityPostDetailPage';
-import { LGUDashboardPage } from './pages/LGUDashboardPage';
-import { SuperAdminApprovalsPage } from './pages/SuperAdminApprovalsPage';
-import { LGUAccountApprovalsPage } from './pages/LGUAccountApprovalsPage';
-import { AuditTrailPage } from './pages/AuditTrailPage';
-import { PlatformTenantsPage } from './pages/PlatformTenantsPage';
-import { CropCatalogPage } from './pages/CropCatalogPage';
-import { PlatformBillingPage } from './pages/PlatformBillingPage';
-import { BillingPage } from './pages/BillingPage';
-import { InvoicePage } from './pages/InvoicePage';
-import { TeamPage } from './pages/TeamPage';
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
+const PrivacyNoticePage = lazy(() => import('./pages/PrivacyNoticePage').then((m) => ({ default: m.PrivacyNoticePage })));
+const CancelDeletionPage = lazy(() => import('./pages/CancelDeletionPage').then((m) => ({ default: m.CancelDeletionPage })));
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const MessagesPage = lazy(() => import('./pages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const ProduceMarketplacePage = lazy(() => import('./pages/ProduceMarketplacePage').then((m) => ({ default: m.ProduceMarketplacePage })));
+const ManageProduceListingsPage = lazy(() => import('./pages/ManageProduceListingsPage').then((m) => ({ default: m.ManageProduceListingsPage })));
+const ProduceTransactionsPage = lazy(() => import('./pages/ProduceTransactionsPage').then((m) => ({ default: m.ProduceTransactionsPage })));
+const SupplyStorePage = lazy(() => import('./pages/SupplyStorePage').then((m) => ({ default: m.SupplyStorePage })));
+const SupplyCartPage = lazy(() => import('./pages/SupplyCartPage').then((m) => ({ default: m.SupplyCartPage })));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
+const ManageSupplyProductsPage = lazy(() => import('./pages/ManageSupplyProductsPage').then((m) => ({ default: m.ManageSupplyProductsPage })));
+const SupplyOrdersPage = lazy(() => import('./pages/SupplyOrdersPage').then((m) => ({ default: m.SupplyOrdersPage })));
+const MarketPriceMonitoringPage = lazy(() => import('./pages/MarketPriceMonitoringPage').then((m) => ({ default: m.MarketPriceMonitoringPage })));
+const ManageMarketPricesPage = lazy(() => import('./pages/ManageMarketPricesPage').then((m) => ({ default: m.ManageMarketPricesPage })));
+const FarmFinancialTrackerPage = lazy(() => import('./pages/FarmFinancialTrackerPage').then((m) => ({ default: m.FarmFinancialTrackerPage })));
+const GovernmentProgramsPage = lazy(() => import('./pages/GovernmentProgramsPage').then((m) => ({ default: m.GovernmentProgramsPage })));
+const ManageGovernmentProgramsPage = lazy(() => import('./pages/ManageGovernmentProgramsPage').then((m) => ({ default: m.ManageGovernmentProgramsPage })));
+const CommunityHubPage = lazy(() => import('./pages/CommunityHubPage').then((m) => ({ default: m.CommunityHubPage })));
+const GuideEditorPage = lazy(() => import('./pages/GuideEditorPage').then((m) => ({ default: m.GuideEditorPage })));
+const CommunityProfilePage = lazy(() => import('./pages/CommunityProfilePage').then((m) => ({ default: m.CommunityProfilePage })));
+const PlatformReportsPage = lazy(() => import('./pages/PlatformReportsPage').then((m) => ({ default: m.PlatformReportsPage })));
+const CommunityPostDetailPage = lazy(() => import('./pages/CommunityPostDetailPage').then((m) => ({ default: m.CommunityPostDetailPage })));
+const LGUDashboardPage = lazy(() => import('./pages/LGUDashboardPage').then((m) => ({ default: m.LGUDashboardPage })));
+const SuperAdminApprovalsPage = lazy(() => import('./pages/SuperAdminApprovalsPage').then((m) => ({ default: m.SuperAdminApprovalsPage })));
+const LGUAccountApprovalsPage = lazy(() => import('./pages/LGUAccountApprovalsPage').then((m) => ({ default: m.LGUAccountApprovalsPage })));
+const AuditTrailPage = lazy(() => import('./pages/AuditTrailPage').then((m) => ({ default: m.AuditTrailPage })));
+const PlatformTenantsPage = lazy(() => import('./pages/PlatformTenantsPage').then((m) => ({ default: m.PlatformTenantsPage })));
+const CropCatalogPage = lazy(() => import('./pages/CropCatalogPage').then((m) => ({ default: m.CropCatalogPage })));
+const PlatformBillingPage = lazy(() => import('./pages/PlatformBillingPage').then((m) => ({ default: m.PlatformBillingPage })));
+const BillingPage = lazy(() => import('./pages/BillingPage').then((m) => ({ default: m.BillingPage })));
+const InvoicePage = lazy(() => import('./pages/InvoicePage').then((m) => ({ default: m.InvoicePage })));
+const TeamPage = lazy(() => import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })));
 import { RequirePermission } from './components/RequirePermission';
 import { PERM } from './utils/roles';
-import { AcceptInvitePage } from './pages/AcceptInvitePage';
+const AcceptInvitePage = lazy(() => import('./pages/AcceptInvitePage').then((m) => ({ default: m.AcceptInvitePage })));
 
 export const App: React.FC = () => {
   return (
@@ -55,6 +55,7 @@ export const App: React.FC = () => {
         <ToastProvider>
           <ChatProvider>
             {/* FloatingChatDock excluded from UI in all views as requested */}
+            <Suspense fallback={<div role="status" aria-live="polite" className="page-loading">Loading…</div>}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
@@ -490,6 +491,7 @@ export const App: React.FC = () => {
 
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
+            </Suspense>
         </ChatProvider>
       </ToastProvider>
     </AuthProvider>

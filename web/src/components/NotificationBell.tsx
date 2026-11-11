@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 import { stripLeadingEmoji } from '../utils/stripEmoji';
 
 import { CloseButton } from './CloseButton';
+import { pollWhileVisible } from '../utils/polling';
 const notifIcons: Record<NotificationType, React.ReactNode> = {
   order_status: <Icon name="delivery" />,
   payment_status: <Icon name="cash" />,
@@ -49,11 +50,7 @@ export const NotificationBell: React.FC = () => {
 
   useEffect(() => {
     fetchUnreadCount();
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        fetchUnreadCount();
-      }
-    }, 10000);
+    const stopPolling = pollWhileVisible(fetchUnreadCount, 10000);
 
     const handleFocus = () => {
       if (document.visibilityState === 'visible') {
@@ -64,7 +61,7 @@ export const NotificationBell: React.FC = () => {
     document.addEventListener('visibilitychange', handleFocus);
 
     return () => {
-      clearInterval(interval);
+      stopPolling();
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };

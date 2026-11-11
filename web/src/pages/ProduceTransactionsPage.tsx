@@ -10,6 +10,7 @@ import type { PublicUserProfile } from '../types/auth';
 import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
+import { pollWhileVisible } from '../utils/polling';
 export interface OrderItem {
   id: string;
   isBackend?: boolean;
@@ -418,17 +419,13 @@ export const ProduceTransactionsPage: React.FC = () => {
       }
     };
 
-    const pollInterval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        loadTransactions(true);
-      }
-    }, 4000);
+    const stopPolling = pollWhileVisible(() => loadTransactions(true), 4000);
 
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleFocus);
 
     return () => {
-      window.clearInterval(pollInterval);
+      stopPolling();
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };

@@ -78,7 +78,7 @@ export const ProfileHeader: React.FC<{
         <div className="pf-avatar-wrap">
           <div className="pf-avatar">
             <span aria-hidden="true">{profile.name.charAt(0).toUpperCase()}</span>
-            {profile.photoUrl && <img src={getImageUrl(profile.photoUrl)} alt={profile.name} onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+            {profile.photoUrl && <img loading="lazy" decoding="async" src={getImageUrl(profile.photoUrl)} alt={profile.name} onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
           </div>
           {canEditLook && (
             <button type="button" className="pf-round-btn pf-avatar-badge" aria-label="Change profile photo" disabled={photoBusy} onClick={actions.onPickPhoto}>

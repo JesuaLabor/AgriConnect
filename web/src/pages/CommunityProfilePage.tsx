@@ -270,7 +270,7 @@ export const CommunityProfilePage: React.FC = () => {
               )}
               {(offers ?? []).map((o) => (
                 <article key={o.id} className="pf-card pf-offer" style={{ marginBottom: 10 }}>
-                  {o.image ? <img src={getImageUrl(o.image)} alt="" /> : <span style={{ width: 72, height: 72, borderRadius: 12, background: '#EAF6EE', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: '#166534', flexShrink: 0 }}><Icon name={o.kind === 'crop' ? 'crop' : 'package'} /></span>}
+                  {o.image ? <img loading="lazy" decoding="async" src={getImageUrl(o.image)} alt="" /> : <span style={{ width: 72, height: 72, borderRadius: 12, background: '#EAF6EE', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: '#166534', flexShrink: 0 }}><Icon name={o.kind === 'crop' ? 'crop' : 'package'} /></span>}
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontWeight: 800, fontSize: 16, overflowWrap: 'anywhere' }}>{o.name}</div>
                     <div className="pf-muted">{o.quantity} {o.unit} available</div>

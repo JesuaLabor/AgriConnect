@@ -65,7 +65,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
             >
               <span>{post.authorName ? post.authorName.charAt(0).toUpperCase() : 'U'}</span>
               {post.authorPhotoUrl && (
-                <img
+                <img loading="lazy" decoding="async"
                   src={getImageUrl(post.authorPhotoUrl)}
                   alt={post.authorName}
                   onError={(e) => {
@@ -239,7 +239,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
               background: '#000000',
             }}
           >
-            <img
+            <img loading="lazy" decoding="async"
               src={getImageUrl(post.imageUrl)}
               alt={post.title || 'Post attachment'}
               style={{
@@ -290,7 +290,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
               >
                 <span>{post.sharedPost.authorName ? post.sharedPost.authorName.charAt(0).toUpperCase() : 'U'}</span>
                 {post.sharedPost.authorPhotoUrl && (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={getImageUrl(post.sharedPost.authorPhotoUrl)}
                     alt={post.sharedPost.authorName}
                     onError={(e) => { e.currentTarget.style.display = 'none'; }}
@@ -345,7 +345,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
 
             {!post.sharedPost.videoUrl && post.sharedPost.imageUrl && (
               <div style={{ marginTop: '10px', borderRadius: '12px', overflow: 'hidden', maxHeight: '350px', background: '#000' }}>
-                <img
+                <img loading="lazy" decoding="async"
                   src={getImageUrl(post.sharedPost.imageUrl)}
                   alt={post.sharedPost.title || 'Attached media'}
                   style={{ width: '100%', maxHeight: '350px', objectFit: 'contain', display: 'block', margin: '0 auto' }}
@@ -473,7 +473,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
                         >
                           <span>{c.authorName ? c.authorName.charAt(0).toUpperCase() : 'U'}</span>
                           {c.authorPhotoUrl && (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={getImageUrl(c.authorPhotoUrl)}
                               alt={c.authorName}
                               onError={(e) => {
@@ -557,7 +557,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
               >
                 <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : <Icon name="farmer" />}</span>
                 {user?.photoUrl && (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={getImageUrl(user.photoUrl)}
                     alt={user.firstName}
                     onError={(e) => {

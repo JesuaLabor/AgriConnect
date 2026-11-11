@@ -160,6 +160,9 @@ select {
   margin-left: var(--sidebar-collapsed-width);
 }
 
+/* shown while a page's code loads the first time it is opened */
+.page-loading { padding: 48px 16px; text-align: center; color: inherit; }
+
 .app-main-content {
   flex: 1;
   padding-top: 0;

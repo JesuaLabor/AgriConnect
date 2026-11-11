@@ -13,6 +13,7 @@ import type { PublicUserProfile } from '../types/auth';
 import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
+import { pollWhileVisible } from '../utils/polling';
 const getSupplyFallback = (name: string = ''): string => {
   const n = name.toLowerCase();
   if (n.includes('urea') || n.includes('fertilizer') || n.includes('14-14-14') || n.includes('complete') || n.includes('potash')) {
@@ -299,17 +300,13 @@ export const SupplyOrdersPage: React.FC = () => {
       }
     };
 
-    const pollInterval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        fetchOrders(true);
-      }
-    }, 4000);
+    const stopPolling = pollWhileVisible(() => fetchOrders(true), 4000);
 
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleFocus);
 
     return () => {
-      window.clearInterval(pollInterval);
+      stopPolling();
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };

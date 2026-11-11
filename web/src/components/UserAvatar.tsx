@@ -47,7 +47,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     >
       <span>{initials}</span>
       {photoUrl && (
-        <img
+        <img loading="lazy" decoding="async"
           src={getImageUrl(photoUrl)}
           alt={name}
           onError={(e) => {

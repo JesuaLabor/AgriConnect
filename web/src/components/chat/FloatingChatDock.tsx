@@ -7,6 +7,7 @@ import type { ChatMessage, ProductCard } from '../../types/chat';
 import { Icon } from '../Icon';
 
 import { CloseButton } from '../CloseButton';
+import { pollWhileVisible } from '../../utils/polling';
 export const FloatingChatDock: React.FC = () => {
   const { user } = useAuth();
   const {
@@ -31,7 +32,6 @@ export const FloatingChatDock: React.FC = () => {
   const [showList, setShowList] = useState(false);
   const [searchFilter, setSearchFilter] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const pollIntervalRef = useRef<number | null>(null);
 
   // If there's an active conversation, fetch its messages and poll every 3s
   const fetchMessages = useCallback(async (convId: string) => {
@@ -46,26 +46,10 @@ export const FloatingChatDock: React.FC = () => {
   }, [refreshUnreadCount]);
 
   useEffect(() => {
-    if (!isOpen || isMinimized || !activeConversation) {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
-      return;
-    }
+    if (!isOpen || isMinimized || !activeConversation) return;
 
     fetchMessages(activeConversation.id);
-
-    pollIntervalRef.current = window.setInterval(() => {
-      fetchMessages(activeConversation.id);
-    }, 3500);
-
-    return () => {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
-    };
+    return pollWhileVisible(() => fetchMessages(activeConversation.id), 3500, true);
   }, [isOpen, isMinimized, activeConversation, fetchMessages]);
 
   // Scroll to bottom when messages update

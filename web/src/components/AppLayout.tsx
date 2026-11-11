@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { Sidebar } from './Sidebar';
 import { HeaderBar } from './HeaderBar';
 import { MobileBottomNav } from './MobileBottomNav';
@@ -53,7 +53,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
         <main id="main-content" className="app-main-content">
           <BreadcrumbTrail />
-          {children}
+          {/* A page loads its code the first time it is opened: the menu and header stay, only this area waits. */}
+          <Suspense fallback={<div role="status" aria-live="polite" className="page-loading">Loading…</div>}>
+            {children}
+          </Suspense>
         </main>
       </div>
 

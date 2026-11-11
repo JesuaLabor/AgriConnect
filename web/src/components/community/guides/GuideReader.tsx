@@ -11,7 +11,7 @@ const byline = (g: Guide) => [g.authorName, g.authorPosition, g.scope === 'munic
 export const GuideReader: React.FC<{ guide: Guide; onClose: () => void }> = ({ guide: g, onClose }) => (
   <Modal title={g.title} subtitle={`${topicLabel(g.topic)} · ${languageLabel(g.language)} · ${g.readMinutes} min read`} onClose={onClose} width={760}
     footer={<button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>}>
-    {g.coverUrl && <img src={getImageUrl(g.coverUrl)} alt="" style={{ width: '100%', maxHeight: 260, objectFit: 'cover', borderRadius: 12, marginBottom: 16 }} />}
+    {g.coverUrl && <img loading="lazy" decoding="async" src={getImageUrl(g.coverUrl)} alt="" style={{ width: '100%', maxHeight: 260, objectFit: 'cover', borderRadius: 12, marginBottom: 16 }} />}
     <div style={{ fontSize: 14, color: 'var(--color-text-secondary, #525450)', fontWeight: 600, marginBottom: 16 }}>
       <Icon name="user" /> Prepared by <strong>{byline(g)}</strong>
     </div>
