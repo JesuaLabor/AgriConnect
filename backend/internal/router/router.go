@@ -38,6 +38,9 @@ func globalMiddleware(corsOrigins string) []func(http.Handler) http.Handler {
 	return []func(http.Handler) http.Handler{
 		middleware.RequestID, middleware.RequestLog, observability.Middleware, chimiddleware.Recoverer, middleware.ClientIP,
 		middleware.AuditMeta, middleware.SecurityHeaders, middleware.CORS(corsOrigins),
+		// JSON answers (lists, prices) shrink about 5 to 10 times. Last, so the handlers write through it; event streams are another
+		// content type and are never compressed, and the wrapper keeps http.Flusher and Unwrap (see TestGlobalMiddlewareKeepsStreamingWorking).
+		chimiddleware.Compress(5, "application/json"),
 	}
 }
 
@@ -75,6 +78,9 @@ func New(
 	corsOrigins string,
 ) http.Handler {
 	r := chi.NewRouter()
+
+	// Answers that are the same for every caller: revalidated with an ETag, and a shared cache may keep them a few seconds.
+	publicRead := middleware.PublicCache(15 * time.Second)
 
 	// Global middleware
 	r.Use(globalMiddleware(corsOrigins)...)
@@ -303,8 +309,8 @@ func New(
 
 	// Produce Marketplace routes
 	r.Route("/api/produce", func(r chi.Router) {
-		r.Get("/listings", produceHandler.ListListings)
-		r.Get("/listings/{id}", produceHandler.GetListingByID)
+		r.With(publicRead).Get("/listings", produceHandler.ListListings)
+		r.With(publicRead).Get("/listings/{id}", produceHandler.GetListingByID)
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(jwtSecret))
@@ -324,8 +330,8 @@ func New(
 
 	// Agri-Supply Store routes
 	r.Route("/api/supply", func(r chi.Router) {
-		r.Get("/products", supplyHandler.ListProducts)
-		r.Get("/products/{id}", supplyHandler.GetProductByID)
+		r.With(publicRead).Get("/products", supplyHandler.ListProducts)
+		r.With(publicRead).Get("/products/{id}", supplyHandler.GetProductByID)
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(jwtSecret))
@@ -356,7 +362,7 @@ func New(
 	})
 
 	// Crop catalog (public read) and crop requests from municipalities.
-	r.Get("/api/crops", cropHandler.ListActive)
+	r.With(publicRead).Get("/api/crops", cropHandler.ListActive)
 	r.Route("/api/crop-requests", func(r chi.Router) {
 		r.Use(middleware.JWTAuth(jwtSecret))
 		r.Use(middleware.RequireRole(models.RoleLGUStaff, models.RoleTenantAdmin, models.RoleSuperAdmin))
@@ -381,9 +387,9 @@ func New(
 
 	// Market Price Monitoring routes
 	r.Route("/api/market-prices", func(r chi.Router) {
-		r.Get("/", priceHandler.ListHistory)
-		r.Get("/latest", priceHandler.GetLatestPrice)
-		r.Get("/reference", priceHandler.Reference)
+		r.With(publicRead).Get("/", priceHandler.ListHistory)
+		r.With(publicRead).Get("/latest", priceHandler.GetLatestPrice)
+		r.With(publicRead).Get("/reference", priceHandler.Reference)
 
 		// LGU staff / Admin role can record daily crop prices
 		r.Group(func(r chi.Router) {
@@ -409,8 +415,8 @@ func New(
 
 	// Government Program Application & Tracking routes
 	r.Route("/api/programs", func(r chi.Router) {
-		r.Get("/", programHandler.ListPrograms)
-		r.Get("/{id}", programHandler.GetProgramByID)
+		r.With(publicRead).Get("/", programHandler.ListPrograms)
+		r.With(publicRead).Get("/{id}", programHandler.GetProgramByID)
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(jwtSecret))

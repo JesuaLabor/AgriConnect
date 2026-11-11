@@ -2,6 +2,7 @@ package router
 
 import (
 	"bufio"
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -437,5 +438,57 @@ func TestHealthzAnswersOnlyOk(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
 	if rec.Code != 200 || rec.Body.String() != "ok" {
 		t.Errorf("healthz: %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+// JSON answers are compressed for clients that accept it; event streams and clients that do not ask are left alone.
+func TestJSONIsCompressedOnRequest(t *testing.T) {
+	r := chi.NewRouter()
+	r.Use(globalMiddleware("")...)
+	body := strings.Repeat(`{"crop":"Tomato","price":42.5},`, 200)
+	r.Get("/json", func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte("[" + body + "{}]"))
+	})
+	r.Get("/events", func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Write([]byte("event: x\ndata: {}\n\n"))
+	})
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true}} // see the raw answer
+
+	do := func(path, encoding string) *http.Response {
+		req, _ := http.NewRequest("GET", srv.URL+path, nil)
+		if encoding != "" {
+			req.Header.Set("Accept-Encoding", encoding)
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res := do("/json", "gzip")
+	defer res.Body.Close()
+	zr, err := gzip.NewReader(res.Body)
+	if res.Header.Get("Content-Encoding") != "gzip" || err != nil {
+		t.Fatalf("not compressed: %q %v", res.Header.Get("Content-Encoding"), err)
+	}
+	if out, _ := io.ReadAll(zr); !strings.HasPrefix(string(out), `[{"crop":"Tomato"`) {
+		t.Error("the compressed answer is not the JSON")
+	}
+	if res.Header.Get("Vary") == "" {
+		t.Error("a compressed answer must vary by Accept-Encoding")
+	}
+	plain := do("/json", "")
+	defer plain.Body.Close()
+	if plain.Header.Get("Content-Encoding") != "" {
+		t.Error("compressed for a client that did not ask")
+	}
+	ev := do("/events", "gzip")
+	defer ev.Body.Close()
+	if ev.Header.Get("Content-Encoding") != "" {
+		t.Error("an event stream was compressed")
 	}
 }
