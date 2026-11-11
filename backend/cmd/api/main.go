@@ -316,6 +316,7 @@ func main() {
 	// Every saved in-app notification may wake the device (push: chat, orders, payments only; generic words) and tells the person's open
 	// tabs and phones to look (event stream: a kind only, never the text).
 	eventHub := events.NewHub()
+	metrics.Default.RegisterGauge("agriconnect_event_streams", "Live-event streams open on this API copy.", func() float64 { return float64(eventHub.Streams()) })
 	notifRepo.SetOnCreated(func(n models.Notification) {
 		pushService.OnNotification(n)
 		eventHub.Publish(n.UserID.Hex(), events.Event{Type: "notification", Kind: string(n.Type)})

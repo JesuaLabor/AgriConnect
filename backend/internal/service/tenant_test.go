@@ -1064,3 +1064,54 @@ func mustOID(t *testing.T, hex string) bson.ObjectID {
 	}
 	return id
 }
+
+// The admin user list is a page: newest first, no account twice or missed across pages, a bad cursor refused, and no limit is still bounded.
+func TestListUsersPages(t *testing.T) {
+	e := newAuditEnv(t)
+	adminA := e.adminOf(e.tenantA, "pa@x.com")
+	for i := 0; i < 7; i++ {
+		e.place(e.mk(fmt.Sprintf("page%d@x.com", i), "Pg", models.RoleFarmer, models.StatusApproved, "Region X - Northern Mindanao", "Bukidnon", "Malaybalay"), e.tenantA, nil)
+	}
+	list := func(page repository.Page) []models.User {
+		got, err := e.admin.ListUsersPage(e.ctx, adminA.ID.Hex(), "farmer", "", "", "", "", "", "", page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	all := list(repository.Page{})
+	if len(all) < 7 {
+		t.Fatalf("unpaged list holds %d", len(all))
+	}
+	seen := map[string]bool{}
+	before := ""
+	var order []string
+	for {
+		got := list(repository.Page{Limit: 3, Before: before})
+		if len(got) == 0 {
+			break
+		}
+		if len(got) > 3 {
+			t.Fatalf("a page of %d", len(got))
+		}
+		for _, u := range got {
+			if seen[u.ID.Hex()] {
+				t.Fatalf("%s appeared on two pages", u.Email)
+			}
+			seen[u.ID.Hex()] = true
+			order = append(order, u.Email)
+		}
+		before = got[len(got)-1].ID.Hex()
+	}
+	if len(seen) != len(all) {
+		t.Errorf("pages saw %d accounts, the full list has %d", len(seen), len(all))
+	}
+	for i, u := range all {
+		if order[i] != u.Email {
+			t.Fatalf("page order differs from list order at %d: %s vs %s", i, order[i], u.Email)
+		}
+	}
+	if _, err := e.admin.ListUsersPage(e.ctx, adminA.ID.Hex(), "farmer", "", "", "", "", "", "", repository.Page{Limit: 3, Before: "nope"}); !errors.Is(err, repository.ErrBadCursor) {
+		t.Errorf("bad cursor: %v", err)
+	}
+}

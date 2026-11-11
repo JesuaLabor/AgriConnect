@@ -31,6 +31,20 @@ type Registry struct {
 	series   map[key]*series
 	inflight atomic.Int64
 	started  time.Time
+	gauges   []gauge
+}
+
+type gauge struct {
+	name, help string
+	value      func() float64
+}
+
+// RegisterGauge adds a gauge whose value is read each time the metrics are written (for example the number of open event streams).
+// name must be a plain metric name (letters, digits and underscores); it carries no labels, so it can never hold an address or an id.
+func (r *Registry) RegisterGauge(name, help string, value func() float64) {
+	r.mu.Lock()
+	r.gauges = append(r.gauges, gauge{name: name, help: help, value: value})
+	r.mu.Unlock()
 }
 
 // Default is the registry the server uses.
@@ -131,6 +145,13 @@ func (r *Registry) Write(w io.Writer) {
 	fmt.Fprintln(w, "# HELP agriconnect_http_requests_in_flight Requests being served now.")
 	fmt.Fprintln(w, "# TYPE agriconnect_http_requests_in_flight gauge")
 	fmt.Fprintf(w, "agriconnect_http_requests_in_flight %d\n", r.inflight.Load())
+
+	r.mu.Lock()
+	gauges := append([]gauge(nil), r.gauges...)
+	r.mu.Unlock()
+	for _, g := range gauges {
+		fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s gauge\n%s %s\n", g.name, g.help, g.name, g.name, strconv.FormatFloat(g.value(), 'f', -1, 64))
+	}
 
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)

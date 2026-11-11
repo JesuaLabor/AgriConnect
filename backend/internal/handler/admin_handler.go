@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/middleware"
+	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/go-chi/chi/v5"
 )
@@ -35,7 +37,12 @@ func (h *AdminHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	barangayFilter := r.URL.Query().Get("barangayCode")
 	tenantFilter := r.URL.Query().Get("tenantId")
 
-	users, err := h.adminService.ListUsers(r.Context(), userID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter)
+	q := r.URL.Query()
+	users, err := h.adminService.ListUsersPage(r.Context(), userID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter, repository.PageFrom(q.Get("limit"), q.Get("before")))
+	if errors.Is(err, repository.ErrBadCursor) {
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

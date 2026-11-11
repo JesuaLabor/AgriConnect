@@ -28,13 +28,14 @@ func TestHotQueriesUseAnIndex(t *testing.T) {
 	repository.NewSupplyRepository(db)
 	repository.NewPriceRepository(db)
 	repository.NewChatRepository(db)
+	repository.NewUserRepository(db.Collection("users"))
 
 	uid, cid, now := bson.NewObjectID(), bson.NewObjectID(), time.Now()
 	newest := bson.D{{Key: "created_at", Value: -1}, {Key: "_id", Value: -1}}
 	older := bson.M{"$or": bson.A{bson.M{"created_at": bson.M{"$lt": now}}, bson.M{"created_at": now, "_id": bson.M{"$lt": uid}}}}
 
 	// A collection that does not exist explains as an empty plan, which would pass for the wrong reason: give each one a row.
-	for _, name := range []string{"notifications", "community_posts", "community_comments", "produce_listings", "produce_transactions", "supply_products", "supply_orders", "market_prices"} {
+	for _, name := range []string{"notifications", "community_posts", "community_comments", "produce_listings", "produce_transactions", "supply_products", "supply_orders", "market_prices", "users"} {
 		if _, err := db.Collection(name).InsertOne(ctx, bson.M{"seed": true}); err != nil {
 			t.Fatal(err)
 		}
@@ -63,6 +64,8 @@ func TestHotQueriesUseAnIndex(t *testing.T) {
 		{"supply products of a supplier", "supply_products", bson.M{"supplier_id": uid}, newest},
 		{"supply orders of a buyer", "supply_orders", bson.M{"buyer_id": uid}, newest},
 		{"supply orders of a supplier", "supply_orders", bson.M{"supplier_id": uid}, newest},
+		{"admin user list, whole platform", "users", bson.M{"role": bson.M{"$in": bson.A{"farmer", "buyer"}}}, newest},
+		{"admin user list, one municipality", "users", bson.M{"tenant_id": uid, "role": bson.M{"$in": bson.A{"farmer", "buyer"}}}, newest},
 		{"price history of a crop", "market_prices", bson.M{"crop_id": uid, "deleted_at": bson.M{"$exists": false}}, bson.D{{Key: "recorded_at", Value: -1}, {Key: "_id", Value: -1}}},
 		{"price history of a tenant", "market_prices", bson.M{"tenant_id": uid, "deleted_at": bson.M{"$exists": false}}, bson.D{{Key: "recorded_at", Value: -1}, {Key: "_id", Value: -1}}},
 	}

@@ -90,3 +90,20 @@ func TestSafeForConcurrentUse(t *testing.T) {
 		t.Error("lost updates under concurrency")
 	}
 }
+
+func TestRegisteredGaugeIsReadWhenWritten(t *testing.T) {
+	r := New()
+	n := 3.0
+	r.RegisterGauge("agriconnect_event_streams", "Open streams.", func() float64 { return n })
+	var b strings.Builder
+	r.Write(&b)
+	if !strings.Contains(b.String(), "# TYPE agriconnect_event_streams gauge\nagriconnect_event_streams 3\n") {
+		t.Errorf("gauge missing:\n%s", b.String())
+	}
+	n = 5
+	b.Reset()
+	r.Write(&b)
+	if !strings.Contains(b.String(), "agriconnect_event_streams 5\n") {
+		t.Error("the gauge must be read at write time, not at registration")
+	}
+}

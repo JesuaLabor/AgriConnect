@@ -76,7 +76,7 @@ Remaining query plans that sort in memory (small, bounded by one person or one c
 
 | Where | Why it is left | Needed |
 |---|---|---|
-| `UserRepository.FindUsers` (admin user lists in `admin_service`/`user_service`, farmer analytics) | The admin screens show a whole municipality or the platform | Paging in those screens |
+| `UserRepository.FindUsers` (the staff list in `user_service`, farmer analytics; about 15 other callers match a handful) | The staff screens show a whole municipality | Paging in those screens. (The admin user list, `GET /api/admin/users`, is now a page: `limit`, `before`, newest first, a ceiling of 1,000 without a limit; the web approvals screens do not send a limit yet, so they show the newest 1,000.) |
 | `ProgramRepository.ListPrograms` | Public list of every municipality's programs; AgriBot tools filter by tenant after the read | Paging plus a tenant filter |
 | `ListApplicationsByProgram` | Staff review every application | Paging in the staff screen |
 | `FinancialRepository.ListEntries` | The summary sums the whole ledger; a cap gives wrong totals | An aggregation |

@@ -45,6 +45,13 @@ func (r *UserRepository) ensureIndexes() {
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "tenant_id", Value: 1}, {Key: "role", Value: 1}, {Key: "status", Value: 1}}},
 	})
+	// The admin lists page newest first by (created_at, _id): the platform's whole list, and one municipality's.
+	listCtx, listCancel := context.WithTimeout(context.Background(), indexBuildTimeout)
+	defer listCancel()
+	_, _ = r.coll.Indexes().CreateMany(listCtx, []mongo.IndexModel{
+		ix("created_at", -1, "_id", -1),
+		ix("tenant_id", 1, "created_at", -1, "_id", -1),
+	})
 	// One account per phone number (E.164, see service.normalizePhone). Partial, so accounts without a number do not collide. If
 	// older data already holds a duplicate the index cannot be built: say so loudly instead of running without it.
 	if _, err := r.coll.Indexes().CreateOne(ctx, mongo.IndexModel{
@@ -151,8 +158,9 @@ func (r *UserRepository) TouchLogin(ctx context.Context, id bson.ObjectID, at ti
 // FindUsers returns users matching a BSON filter query, sorted by created_at descending.
 func (r *UserRepository) FindUsers(ctx context.Context, filter bson.M) ([]models.User, error) {
 	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
-	// unbounded: a general filter used by about 18 callers. Most match a handful (a municipality's admins), but the admin user lists
-	// (admin_service, user_service) and the farmer analytics return a whole municipality or platform and need paging (SCALING_STATUS.md).
+	// unbounded: a general filter used by about 17 callers. Most match a handful (a municipality's admins); the staff list
+	// (user_service) and the farmer analytics return a whole municipality and still need paging (SCALING_STATUS.md). The admin user list
+	// uses FindUsersPage.
 	cursor, err := r.coll.Find(ctx, filter, opts)
 	if err != nil {
 		return nil, fmt.Errorf("find users: %w", err)
@@ -165,6 +173,25 @@ func (r *UserRepository) FindUsers(ctx context.Context, filter bson.M) ([]models
 	}
 	if users == nil {
 		users = []models.User{}
+	}
+	return users, nil
+}
+
+// FindUsersPage is FindUsers for the admin lists: newest first, one page at a time (no limit = MaxUnpaged accounts, never the whole
+// collection). before is the id of the last account the client already has.
+func (r *UserRepository) FindUsersPage(ctx context.Context, filter bson.M, page Page) ([]models.User, error) {
+	page = page.orDefault(MaxUnpaged)
+	if err := page.older(ctx, r.coll, filter, "created_at"); err != nil {
+		return nil, err
+	}
+	cursor, err := r.coll.Find(ctx, filter, page.find("created_at"))
+	if err != nil {
+		return nil, fmt.Errorf("find users: %w", err)
+	}
+	defer cursor.Close(ctx)
+	users := []models.User{}
+	if err := cursor.All(ctx, &users); err != nil {
+		return nil, fmt.Errorf("decode users: %w", err)
 	}
 	return users, nil
 }

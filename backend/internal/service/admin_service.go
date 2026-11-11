@@ -43,6 +43,11 @@ func NewAdminService(userRepo *repository.UserRepository, audit *AuditService) *
 // Admin sees everyone and may narrow by place or tenant (tenantFilter: a tenant ID, or "none" for accounts
 // that belong to no tenant yet).
 func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter string) ([]models.User, error) {
+	return s.ListUsersPage(ctx, requesterID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter, repository.Page{})
+}
+
+// ListUsersPage is ListUsers one page at a time (newest first; no limit = the newest repository.MaxUnpaged accounts).
+func (s *AdminService) ListUsersPage(ctx context.Context, requesterID string, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter string, page repository.Page) ([]models.User, error) {
 	reqOID, err := bson.ObjectIDFromHex(requesterID)
 	if err != nil {
 		return nil, errors.New("invalid requester ID")
@@ -122,7 +127,7 @@ func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFi
 		return nil, errors.New("insufficient permissions")
 	}
 
-	return s.userRepo.FindUsers(ctx, filter)
+	return s.userRepo.FindUsersPage(ctx, filter, page)
 }
 
 // ApproveUser approves a pending account (or reactivates a deactivated one) if the requester is authorized.
