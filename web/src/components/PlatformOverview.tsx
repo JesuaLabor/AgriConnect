@@ -88,6 +88,7 @@ export const PlatformOverview: React.FC = () => {
         <Tile label="Staff active (30 days)" value={`${data.people.activeStaff30d} / ${data.people.staff}`} hint="signed in during the last 30 days" />
         <Tile label="Members" value={members} hint={`${data.people.newMembers30d} new in 30 days, ${data.people.activeMembers7d} signed in this week`} />
         <Tile label="Prices today" value={data.prices.today} hint={`${data.prices.total30d} in 30 days`} to="/market-prices/manage" />
+        <Tile label="Marketplace (30 days)" value={data.market.cropOrders30d + data.market.supplyOrders30d} hint={`orders · ${data.market.listings30d} listings · ${data.market.messages30d} messages`} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 16 }}>

@@ -10,6 +10,7 @@ Checked against the code on 2026-11-11 (screen paths from the code, not clicked 
 | New members in the last 30 days | same → `people.newMembers30d` | Platform Admin |
 | **Weekly active members** (approved farmers, buyers, suppliers who signed in in the last 7 days; a number only) | same → `people.activeMembers7d`; shown under the Members tile ("signed in this week"). The overview is cached for 60 s. | Platform Admin |
 | Staff who used the system in the last 30 days | same → `people.activeStaff30d` (staff only, not farmers) | Platform Admin |
+| **Marketplace activity, last 30 days, whole platform** (crop listings posted, crop orders, supply orders, chat messages: numbers only) | same → `market.listings30d`, `cropOrders30d`, `supplyOrders30d`, `messages30d`; the "Marketplace (30 days)" tile (orders, with listings and messages in the hint) | Platform Admin |
 | Registered farmers of the municipality | LGU Monitoring (`/lgu/dashboard`) → total registered farmers | Municipal admin / staff |
 | Crop orders: count and value | LGU Monitoring → total transactions count and value, monthly trends | Municipal admin / staff |
 | Most-listed crops | LGU Monitoring → top crops | Municipal admin / staff |
@@ -26,8 +27,7 @@ Checked against the code on 2026-11-11 (screen paths from the code, not clicked 
 
 | Wanted number | Why it is missing | Smallest addition |
 |---|---|---|
-| **Crop listings posted and orders per municipality** | The municipality's export has no marketplace data (the marketplace is platform-wide); LGU Monitoring shows only order count and value | Add listings and orders to the overview per municipality, or run a read-only count in the database by hand each week |
-| **Messages sent** | Chat is not counted anywhere | One weekly count of chat messages (a number only, never content) |
+| **Listings and orders per municipality** | The marketplace is platform-wide: the platform counts below cover everyone, and the municipality's export has no marketplace data | Count them per municipality through the sellers' municipality (a join), or run a read-only count in the database by hand each week; build it only if the pilot needs it |
 | **Price page views** | Not tracked on purpose (the app does no view tracking) | Not recommended; use "prices recorded" and the feedback question instead |
 | **Per-municipality adoption over time** | The overview shows today's state, not a history | Save the overview numbers once a week (copy them into a sheet; or add a weekly snapshot job) |
 

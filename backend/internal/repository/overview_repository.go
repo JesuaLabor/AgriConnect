@@ -12,15 +12,23 @@ import (
 
 // OverviewRepository runs the read-only aggregations behind the Platform Admin's overview. It never writes.
 type OverviewRepository struct {
-	users, prices, audit *mongo.Collection
+	users, prices, audit                         *mongo.Collection
+	listings, cropOrders, supplyOrders, messages *mongo.Collection
 }
 
 // NewOverviewRepository creates the repository, and the index the per-day price counts need.
 func NewOverviewRepository(db *mongo.Database) *OverviewRepository {
-	r := &OverviewRepository{users: db.Collection("users"), prices: db.Collection("market_prices"), audit: db.Collection("audit_logs")}
+	r := &OverviewRepository{users: db.Collection("users"), prices: db.Collection("market_prices"), audit: db.Collection("audit_logs"),
+		listings: db.Collection("produce_listings"), cropOrders: db.Collection("produce_transactions"), supplyOrders: db.Collection("supply_orders"), messages: db.Collection("chat_messages")}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_, _ = r.prices.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "created_at", Value: -1}}})
+	// "since" counts of the marketplace: by creation time only (the listing collection already has one for its lists).
+	buildCtx, buildCancel := context.WithTimeout(context.Background(), indexBuildTimeout)
+	defer buildCancel()
+	for _, c := range []*mongo.Collection{r.cropOrders, r.supplyOrders, r.messages} {
+		_, _ = c.Indexes().CreateOne(buildCtx, ix("created_at", -1))
+	}
 	return r
 }
 
@@ -103,6 +111,30 @@ func (r *OverviewRepository) ActiveMembersSince(ctx context.Context, since time.
 		return 0, fmt.Errorf("count active members: %w", err)
 	}
 	return n, nil
+}
+
+// MarketSince counts the marketplace's new listings, orders and chat messages since the cutoff (numbers only).
+func (r *OverviewRepository) MarketSince(ctx context.Context, since time.Time) (models.MarketOverview, error) {
+	count := func(c *mongo.Collection) (int64, error) {
+		n, err := c.CountDocuments(ctx, bson.M{"created_at": bson.M{"$gte": since}})
+		if err != nil {
+			return 0, fmt.Errorf("count marketplace activity: %w", err)
+		}
+		return n, nil
+	}
+	var out models.MarketOverview
+	var err error
+	if out.Listings, err = count(r.listings); err != nil {
+		return out, err
+	}
+	if out.CropOrders, err = count(r.cropOrders); err != nil {
+		return out, err
+	}
+	if out.SupplyOrders, err = count(r.supplyOrders); err != nil {
+		return out, err
+	}
+	out.Messages, err = count(r.messages)
+	return out, err
 }
 
 // PendingApprovals counts accounts waiting for a decision.

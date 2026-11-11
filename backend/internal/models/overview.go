@@ -13,6 +13,15 @@ type PlatformOverview struct {
 	Billing     BillingOverview  `json:"billing"`
 	Jobs        JobsOverview     `json:"jobs"`
 	AI          AIOverview       `json:"ai"`
+	Market      MarketOverview   `json:"market"`
+}
+
+// MarketOverview counts what happened in the (platform-wide) marketplace in the last 30 days: numbers only, never who or what was said.
+type MarketOverview struct {
+	Listings     int64 `json:"listings30d"`     // crop listings posted
+	CropOrders   int64 `json:"cropOrders30d"`   // crop orders placed
+	SupplyOrders int64 `json:"supplyOrders30d"` // supply orders placed
+	Messages     int64 `json:"messages30d"`     // chat messages sent
 }
 
 // TenantOverview counts tenants by the status that is enforced (an ended trial counts as suspended).

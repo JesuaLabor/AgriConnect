@@ -25,4 +25,5 @@ export interface PlatformOverview {
   billing: { mrrCentavos: number; outstandingCentavos: number; overdueCentavos: number; overdueCount: number; pilots: number; paying: number; withoutPlan: number };
   jobs: { lastRunAt?: string; lastError?: string };
   ai: { tenantsEnabled: number; tokens30d: number };
+  market: { listings30d: number; cropOrders30d: number; supplyOrders30d: number; messages30d: number };
 }

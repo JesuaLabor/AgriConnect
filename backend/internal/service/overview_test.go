@@ -259,3 +259,34 @@ func TestLoginTimeIsRecorded(t *testing.T) {
 		t.Error("a login must not change the profile's updated_at")
 	}
 }
+
+// The marketplace tile counts new listings, orders and messages of the last 30 days, and only those.
+func TestOverviewMarketActivity(t *testing.T) {
+	e := newAuditEnv(t)
+	o := newOverviewSvc(e)
+	now := time.Now()
+	o.now = func() time.Time { return now }
+	add := func(coll string, age time.Duration, n int) {
+		for i := 0; i < n; i++ {
+			if _, err := e.db.Collection(coll).InsertOne(e.ctx, bson.M{"created_at": now.Add(-age), "note": "overview test"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	day := 24 * time.Hour
+	add("produce_listings", 2*day, 2)
+	add("produce_listings", 45*day, 1) // too old
+	add("produce_transactions", 5*day, 1)
+	add("produce_transactions", 31*day, 4) // too old
+	add("supply_orders", day, 2)
+	add("chat_messages", time.Hour, 3)
+	add("chat_messages", 90*day, 5) // too old
+	got, err := o.Overview(e.ctx, e.super.ID.Hex())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := models.MarketOverview{Listings: 2, CropOrders: 1, SupplyOrders: 2, Messages: 3}
+	if got.Market != want {
+		t.Errorf("market = %+v, want %+v", got.Market, want)
+	}
+}

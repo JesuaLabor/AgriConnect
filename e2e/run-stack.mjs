@@ -70,7 +70,8 @@ try {
     cwd: join(root, 'backend'),
     stdio: process.env.E2E_VERBOSE ? 'inherit' : 'ignore', // the request log is noise (set E2E_VERBOSE=1 to see it)
     env: {
-      ...process.env, MONGO_URI: mongo, DB_NAME: dbName, PORT: String(port), UPLOAD_DIR: join(work, 'uploads'),
+      ...process.env, REDIS_URL: '', // never the developer's Redis from backend/.env: its rate-limit counters outlive a run and would answer 429 (E2E_COPIES=2 sets its own below)
+      MONGO_URI: mongo, DB_NAME: dbName, PORT: String(port), UPLOAD_DIR: join(work, 'uploads'),
       JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-1234', APP_BASE_URL: webUrl, CORS_ORIGINS: `${webUrl},${mobileUrl}`,
       SEED_ADMIN_EMAIL: 'e2e-admin@agriconnect.local', SEED_ADMIN_PASSWORD: 'E2e-Admin-Pass-1', BREVO_API_KEY: '',
       BILLING_PRICES_CONFIRMED: 'true', HIBP_ENABLED: 'false', LOGIN_MAX_FAILURES_IP: '500', AUTH_RATE_LIMIT_PER_MIN: '1000', JWT_ACCESS_MINUTES: '120', STRICT_JSON: 'true', // our own clients must not send fields the API does not know
