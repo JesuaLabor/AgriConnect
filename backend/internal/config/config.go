@@ -4,13 +4,18 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/agriconnect/backend/internal/database"
 )
 
 // Config holds all configuration for the application.
 type Config struct {
-	MongoURI  string
-	DBName    string
-	JWTSecret string
+	MongoURI string
+	// Pool of the one MongoDB client of this API copy (MONGO_MAX_POOL, MONGO_MIN_POOL, MONGO_MAX_IDLE_SECONDS, MONGO_SELECT_SECONDS).
+	MongoMaxPool, MongoMinPool, MongoMaxIdleSeconds, MongoSelectSeconds int
+	DBName                                                              string
+	JWTSecret                                                           string
 	// AccessTokenMinutes is the life of an access token (default 10, at most 120). Sessions last longer through refresh tokens.
 	AccessTokenMinutes int
 	Port               string
@@ -114,6 +119,10 @@ type Config struct {
 func Load() *Config {
 	cfg := &Config{
 		MongoURI:                  getEnv("MONGO_URI", "mongodb://localhost:27017"),
+		MongoMaxPool:              getEnvInt("MONGO_MAX_POOL", 100),
+		MongoMinPool:              getEnvInt("MONGO_MIN_POOL", 0),
+		MongoMaxIdleSeconds:       getEnvInt("MONGO_MAX_IDLE_SECONDS", 300),
+		MongoSelectSeconds:        getEnvInt("MONGO_SELECT_SECONDS", 10),
 		DBName:                    getEnv("DB_NAME", "agriconnect"),
 		JWTSecret:                 getEnv("JWT_SECRET", ""),
 		AccessTokenMinutes:        getEnvInt("JWT_ACCESS_MINUTES", 10),
@@ -208,4 +217,23 @@ func getEnvFloat(key string, fallback float64) float64 {
 		}
 	}
 	return fallback
+}
+
+// MongoPool turns the settings into the client's pool; a value that makes no sense (zero or negative size, a minimum above the maximum) falls
+// back to the safe default instead of starting a client that cannot work.
+func (c *Config) MongoPool() database.Pool {
+	p := database.DefaultPool()
+	if c.MongoMaxPool > 0 {
+		p.MaxSize = uint64(c.MongoMaxPool)
+	}
+	if c.MongoMinPool > 0 && c.MongoMinPool <= c.MongoMaxPool {
+		p.MinSize = uint64(c.MongoMinPool)
+	}
+	if c.MongoMaxIdleSeconds >= 0 {
+		p.MaxIdle = time.Duration(c.MongoMaxIdleSeconds) * time.Second
+	}
+	if c.MongoSelectSeconds > 0 {
+		p.SelectionTO = time.Duration(c.MongoSelectSeconds) * time.Second
+	}
+	return p
 }

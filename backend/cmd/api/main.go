@@ -68,7 +68,7 @@ func main() {
 	}
 
 	// Connect to MongoDB
-	mongoClient, err := database.Connect(cfg.MongoURI)
+	mongoClient, err := database.ConnectWith(cfg.MongoURI, cfg.MongoPool())
 	if err != nil {
 		log.Fatal("❌ Failed to connect to MongoDB:", err)
 	}
