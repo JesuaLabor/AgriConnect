@@ -146,7 +146,7 @@ func (r *AnalyticsRepository) GetLGUDashboardSummary(ctx context.Context, region
 	}
 
 	// 6. Recent Market Prices
-	priceFilter := PriceFilter{RegionCode: regionCode}
+	priceFilter := PriceFilter{RegionCode: regionCode, Limit: 6} // only the newest few are shown
 	priceRepo := NewPriceRepository(r.priceColl.Database())
 	prices, err := priceRepo.ListPriceHistory(ctx, priceFilter)
 	if err == nil && len(prices) > 0 {

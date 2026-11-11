@@ -45,6 +45,16 @@ func (r *CommunityRepository) ensureIndexes() {
 		{Keys: bson.D{{Key: "post_id", Value: 1}}},
 		{Keys: bson.D{{Key: "created_at", Value: 1}}},
 	})
+
+	// The feed pages by (created_at, _id) newest first, with or without a category; a profile pages one author's posts.
+	listCtx, listCancel := context.WithTimeout(context.Background(), indexBuildTimeout)
+	defer listCancel()
+	_, _ = r.postColl.Indexes().CreateMany(listCtx, []mongo.IndexModel{
+		ix("is_removed", 1, "created_at", -1, "_id", -1),
+		ix("is_removed", 1, "category", 1, "created_at", -1, "_id", -1),
+		ix("author_id", 1, "is_removed", 1, "_id", -1),
+	})
+	_, _ = r.commentColl.Indexes().CreateOne(listCtx, ix("post_id", 1, "is_removed", 1, "created_at", 1, "_id", 1))
 }
 
 func populatePostReactionState(post *models.Post, userOID bson.ObjectID) {
@@ -110,15 +120,46 @@ func (r *CommunityRepository) CreatePost(ctx context.Context, post *models.Post)
 	return nil
 }
 
-// ListPosts retrieves community posts filtered by category.
-func (r *CommunityRepository) ListPosts(ctx context.Context, category string, currentUserID string) ([]models.Post, error) {
+// MaxComments is the most comments one post answer returns.
+const MaxComments = 500
+
+// FeedFilter narrows the community feed beyond its category: posts of Exclude's people are left out, and with OnlyAuthors set (even empty)
+// only those people's posts are kept.
+type FeedFilter struct {
+	Category    string
+	Exclude     []bson.ObjectID
+	OnlyAuthors []bson.ObjectID
+	Restrict    bool // true = keep only OnlyAuthors (an empty list then matches nothing)
+}
+
+// ListPosts retrieves one page of the community feed, newest first. A page without a limit is MaxPage posts (the feed is never unbounded).
+func (r *CommunityRepository) ListPosts(ctx context.Context, f FeedFilter, currentUserID string, page Page) ([]models.Post, error) {
 	query := bson.M{"is_removed": false}
-	if category != "" && category != "all" {
-		query["category"] = category
+	if f.Category != "" && f.Category != "all" {
+		query["category"] = f.Category
+	}
+	author := bson.M{}
+	if f.Restrict {
+		only := f.OnlyAuthors
+		if only == nil {
+			only = []bson.ObjectID{}
+		}
+		author["$in"] = only
+	}
+	if len(f.Exclude) > 0 {
+		author["$nin"] = f.Exclude
+	}
+	if len(author) > 0 {
+		query["author_id"] = author
+	}
+	if page.Limit <= 0 || page.Limit > MaxPage {
+		page.Limit = MaxPage
+	}
+	if err := page.older(ctx, r.postColl, query, "created_at"); err != nil {
+		return nil, err
 	}
 
-	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
-	cursor, err := r.postColl.Find(ctx, query, opts)
+	cursor, err := r.postColl.Find(ctx, query, page.find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find posts: %w", err)
 	}
@@ -285,7 +326,8 @@ func (r *CommunityRepository) CreateComment(ctx context.Context, comment *models
 
 // ListCommentsByPost retrieves comments for a post in chronological order.
 func (r *CommunityRepository) ListCommentsByPost(ctx context.Context, postID bson.ObjectID) ([]models.Comment, error) {
-	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}})
+	// Oldest first; a post's thread is cut at MaxComments (a safety ceiling: no real thread is that long).
+	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}, {Key: "_id", Value: 1}}).SetLimit(MaxComments)
 	cursor, err := r.commentColl.Find(ctx, bson.M{"post_id": postID, "is_removed": false}, opts)
 	if err != nil {
 		return nil, fmt.Errorf("find comments: %w", err)
@@ -375,6 +417,7 @@ func (r *CommunityRepository) CountPostsByAuthor(ctx context.Context, authorID b
 
 func (r *CommunityRepository) ListPostsByAuthor(ctx context.Context, authorID bson.ObjectID) ([]models.Post, error) {
 	query := bson.M{"author_id": authorID, "is_removed": false}
+	// unbounded: one person's own posts (their "my posts" list); the paged variant serves profiles. Page it when a person can post thousands (SCALING_STATUS.md)
 	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
 	cursor, err := r.postColl.Find(ctx, query, opts)
 	if err != nil {

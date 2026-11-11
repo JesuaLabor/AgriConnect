@@ -23,10 +23,24 @@ type NotificationRepository struct {
 func (r *NotificationRepository) SetOnCreated(f func(models.Notification)) { r.onCreated = f }
 
 func NewNotificationRepository(db *mongo.Database) *NotificationRepository {
-	return &NotificationRepository{
+	repo := &NotificationRepository{
 		db:   db,
 		coll: db.Collection("notifications"),
 	}
+	repo.ensureIndexes()
+	return repo
+}
+
+// ensureIndexes: the bell (a person's newest), the unread count every client polls, and the retention sweep (older than a cutoff). Without
+// them each of those reads scanned the whole collection.
+func (r *NotificationRepository) ensureIndexes() {
+	ctx, cancel := context.WithTimeout(context.Background(), indexBuildTimeout)
+	defer cancel()
+	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		ix("user_id", 1, "created_at", -1),
+		ix("user_id", 1, "is_read", 1),
+		ix("created_at", 1),
+	})
 }
 
 // CreateNotification inserts a new notification for a user.

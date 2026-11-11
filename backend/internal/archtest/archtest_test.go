@@ -65,3 +65,61 @@ func exprName(e ast.Expr) string {
 	}
 	return "…"
 }
+
+// A list read from a growing collection must say how it is bounded: a method that calls Find must also set a limit (SetLimit, or the
+// repository's Page.find / Page.orDefault) or carry a `// unbounded: <reason>` comment that a reviewer can weigh. This stops a new
+// whole-collection read from slipping in (SCALING_PLAN.md 1.1).
+func TestRepositoryFindsAreBoundedOrExplained(t *testing.T) {
+	fset := token.NewFileSet()
+	checked, finds := 0, 0
+	err := filepath.WalkDir("../repository", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		checked++
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			calls, bounded := 0, false
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok {
+					switch sel.Sel.Name {
+					case "SetLimit", "find", "orDefault":
+						bounded = true
+					}
+				}
+				if call, ok := n.(*ast.CallExpr); ok {
+					if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Find" {
+						calls++
+					}
+				}
+				return true
+			})
+			if calls == 0 {
+				continue
+			}
+			finds += calls
+			for _, cg := range f.Comments {
+				if cg.Pos() >= fn.Body.Pos() && cg.End() <= fn.Body.End() && strings.Contains(cg.Text(), "unbounded:") {
+					bounded = true
+				}
+			}
+			if !bounded {
+				t.Errorf("%s: %s calls Find with no limit; set one (SetLimit, Page) or explain with a `// unbounded: <reason>` comment", fset.Position(fn.Pos()), fn.Name.Name)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked < 20 || finds < 30 {
+		t.Fatalf("checked %d files and %d Find calls: the walk is not reaching the repositories", checked, finds)
+	}
+}

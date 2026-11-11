@@ -68,6 +68,7 @@ func (r *TenantRepository) FindByID(ctx context.Context, id bson.ObjectID) (*mod
 
 // List returns every tenant ordered by name.
 func (r *TenantRepository) List(ctx context.Context) ([]models.Tenant, error) {
+	// unbounded: Platform Admin list of subscribing municipalities (hundreds)
 	cur, err := r.coll.Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "name", Value: 1}}))
 	if err != nil {
 		return nil, fmt.Errorf("list tenants: %w", err)

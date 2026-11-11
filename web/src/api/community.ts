@@ -2,10 +2,15 @@ import { apiClient } from './index';
 import type { Comment, CreateCommentPayload, CreatePostPayload, UpdatePostPayload, Post, PostReaction, ReactionType } from '../types/community';
 
 export const communityApi = {
-  listPosts: async (category?: string, followingOnly = false): Promise<Post[]> => {
+  /** One page of the feed, newest first: `before` is the id of the last post already shown. */
+  listPosts: async (category?: string, followingOnly = false, page?: { limit: number; before?: string }): Promise<Post[]> => {
     const params = new URLSearchParams();
     if (category) params.append('category', category);
     if (followingOnly) params.append('following', 'true');
+    if (page) {
+      params.append('limit', String(page.limit));
+      if (page.before) params.append('before', page.before);
+    }
     const res = await apiClient.get<Post[]>(`/api/community/posts?${params.toString()}`);
     return res.data;
   },

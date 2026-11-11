@@ -21,7 +21,11 @@ type PriceFilter struct {
 	RegionCode string        // PSGC region code ("" = every region)
 	StartDate  *time.Time
 	EndDate    *time.Time
+	Limit      int64 // newest records wanted (0 or more than MaxPriceRows = MaxPriceRows)
 }
+
+// MaxPriceRows is the most records one history answer holds: when more match, the NEWEST ones are kept (the answer stays oldest-first).
+const MaxPriceRows = 2000
 
 type PriceRepository struct {
 	coll *mongo.Collection
@@ -45,6 +49,14 @@ func (r *PriceRepository) ensureIndexes() {
 		{Keys: bson.D{{Key: "crop_name", Value: 1}}},
 		{Keys: bson.D{{Key: "region_code", Value: 1}}},
 		{Keys: bson.D{{Key: "recorded_at", Value: -1}}},
+	})
+
+	// History is read newest first by (recorded_at, _id) for one crop (any region) or one tenant.
+	listCtx, listCancel := context.WithTimeout(context.Background(), indexBuildTimeout)
+	defer listCancel()
+	_, _ = r.coll.Indexes().CreateMany(listCtx, []mongo.IndexModel{
+		ix("crop_id", 1, "recorded_at", -1, "_id", -1),
+		ix("tenant_id", 1, "recorded_at", -1, "_id", -1),
 	})
 }
 
@@ -92,7 +104,12 @@ func (r *PriceRepository) ListPriceHistory(ctx context.Context, filter PriceFilt
 		query["recorded_at"] = dateQuery
 	}
 
-	opts := options.Find().SetSort(bson.D{{Key: "recorded_at", Value: 1}})
+	limit := filter.Limit
+	if limit <= 0 || limit > MaxPriceRows {
+		limit = MaxPriceRows
+	}
+	// Newest first so the limit keeps the newest records (the _id tiebreak keeps equal days in a stable order), then turned back to oldest-first.
+	opts := options.Find().SetSort(bson.D{{Key: "recorded_at", Value: -1}, {Key: "_id", Value: -1}}).SetLimit(limit)
 	cursor, err := r.coll.Find(ctx, query, opts)
 	if err != nil {
 		return nil, fmt.Errorf("find market prices: %w", err)
@@ -105,6 +122,9 @@ func (r *PriceRepository) ListPriceHistory(ctx context.Context, filter PriceFilt
 	}
 	if prices == nil {
 		prices = []models.MarketPrice{}
+	}
+	for i, j := 0, len(prices)-1; i < j; i, j = i+1, j-1 {
+		prices[i], prices[j] = prices[j], prices[i]
 	}
 	return prices, nil
 }

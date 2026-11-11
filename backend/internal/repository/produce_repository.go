@@ -73,6 +73,19 @@ func (r *ProduceRepository) ensureIndexes() {
 		{Keys: bson.D{{Key: "farmer_id", Value: 1}}},
 		{Keys: bson.D{{Key: "listing_id", Value: 1}}},
 	})
+
+	// Lists page newest first by (created_at, _id): the whole market, one status, one farmer; a person's orders as buyer or seller.
+	listCtx, listCancel := context.WithTimeout(context.Background(), indexBuildTimeout)
+	defer listCancel()
+	_, _ = r.listingsColl.Indexes().CreateMany(listCtx, []mongo.IndexModel{
+		ix("created_at", -1, "_id", -1),
+		ix("status", 1, "created_at", -1, "_id", -1),
+		ix("farmer_id", 1, "created_at", -1, "_id", -1),
+	})
+	_, _ = r.transactionsColl.Indexes().CreateMany(listCtx, []mongo.IndexModel{
+		ix("buyer_id", 1, "created_at", -1, "_id", -1),
+		ix("farmer_id", 1, "created_at", -1, "_id", -1),
+	})
 }
 
 // CreateListing inserts a new crop listing.
@@ -128,7 +141,7 @@ func (r *ProduceRepository) ListListings(ctx context.Context, filter ProduceFilt
 	if err := filter.Page.older(ctx, r.listingsColl, query, "created_at"); err != nil {
 		return nil, err
 	}
-	cursor, err := r.listingsColl.Find(ctx, query, filter.Page.find("created_at"))
+	cursor, err := r.listingsColl.Find(ctx, query, filter.Page.orDefault(MaxUnpaged).find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find listings: %w", err)
 	}
@@ -221,7 +234,7 @@ func (r *ProduceRepository) ListTransactions(ctx context.Context, userID string,
 	if err := page.older(ctx, r.transactionsColl, query, "created_at"); err != nil {
 		return nil, err
 	}
-	cursor, err := r.transactionsColl.Find(ctx, query, page.find("created_at"))
+	cursor, err := r.transactionsColl.Find(ctx, query, page.orDefault(MaxUnpaged).find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find transactions: %w", err)
 	}

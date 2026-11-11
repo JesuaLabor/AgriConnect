@@ -151,6 +151,8 @@ func (r *UserRepository) TouchLogin(ctx context.Context, id bson.ObjectID, at ti
 // FindUsers returns users matching a BSON filter query, sorted by created_at descending.
 func (r *UserRepository) FindUsers(ctx context.Context, filter bson.M) ([]models.User, error) {
 	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
+	// unbounded: a general filter used by about 18 callers. Most match a handful (a municipality's admins), but the admin user lists
+	// (admin_service, user_service) and the farmer analytics return a whole municipality or platform and need paging (SCALING_STATUS.md).
 	cursor, err := r.coll.Find(ctx, filter, opts)
 	if err != nil {
 		return nil, fmt.Errorf("find users: %w", err)
@@ -195,6 +197,7 @@ func (r *UserRepository) FindByIDs(ctx context.Context, ids []bson.ObjectID) ([]
 	if len(ids) == 0 {
 		return nil, nil
 	}
+	// unbounded: bounded by the ids the caller passes
 	cursor, err := r.coll.Find(ctx, bson.M{"_id": bson.M{"$in": ids}})
 	if err != nil {
 		return nil, fmt.Errorf("find users: %w", err)

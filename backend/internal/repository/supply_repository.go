@@ -59,6 +59,19 @@ func (r *SupplyRepository) ensureIndexes() {
 		{Keys: bson.D{{Key: "buyer_id", Value: 1}}},
 		{Keys: bson.D{{Key: "supplier_id", Value: 1}}},
 	})
+
+	// Lists page newest first by (created_at, _id): the whole store, one category, one supplier; a person's orders as buyer or seller.
+	listCtx, listCancel := context.WithTimeout(context.Background(), indexBuildTimeout)
+	defer listCancel()
+	_, _ = r.productsColl.Indexes().CreateMany(listCtx, []mongo.IndexModel{
+		ix("created_at", -1, "_id", -1),
+		ix("category", 1, "created_at", -1, "_id", -1),
+		ix("supplier_id", 1, "created_at", -1, "_id", -1),
+	})
+	_, _ = r.ordersColl.Indexes().CreateMany(listCtx, []mongo.IndexModel{
+		ix("buyer_id", 1, "created_at", -1, "_id", -1),
+		ix("supplier_id", 1, "created_at", -1, "_id", -1),
+	})
 }
 
 // CreateProduct inserts a new supply product.
@@ -96,7 +109,7 @@ func (r *SupplyRepository) ListProducts(ctx context.Context, filter SupplyFilter
 	if err := filter.Page.older(ctx, r.productsColl, query, "created_at"); err != nil {
 		return nil, err
 	}
-	cursor, err := r.productsColl.Find(ctx, query, filter.Page.find("created_at"))
+	cursor, err := r.productsColl.Find(ctx, query, filter.Page.orDefault(MaxUnpaged).find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find products: %w", err)
 	}
@@ -220,7 +233,7 @@ func (r *SupplyRepository) ListOrders(ctx context.Context, userID string, role s
 	if err := page.older(ctx, r.ordersColl, query, "created_at"); err != nil {
 		return nil, err
 	}
-	cursor, err := r.ordersColl.Find(ctx, query, page.find("created_at"))
+	cursor, err := r.ordersColl.Find(ctx, query, page.orDefault(MaxUnpaged).find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find orders: %w", err)
 	}

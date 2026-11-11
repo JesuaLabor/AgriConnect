@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -98,14 +99,14 @@ func TestFollowing(t *testing.T) {
 	if _, err := e.svc.Follow(e.ctx, b.ID.Hex(), a.ID.Hex()); err != nil {
 		t.Fatal(err)
 	}
-	got, err := e.comm.ListPostsFor(e.ctx, "", b.ID.Hex(), true)
+	got, err := e.comm.ListPostsFor(e.ctx, "", b.ID.Hex(), true, repository.Page{})
 	if err != nil || len(got) != 1 || got[0].Body != "from ann" {
 		t.Errorf("following feed: %v %+v", err, got)
 	}
-	if all, _ := e.comm.ListPostsFor(e.ctx, "", b.ID.Hex(), false); len(all) != 2 {
+	if all, _ := e.comm.ListPostsFor(e.ctx, "", b.ID.Hex(), false, repository.Page{}); len(all) != 2 {
 		t.Errorf("full feed: %d", len(all))
 	}
-	if _, err := e.comm.ListPostsFor(e.ctx, "", "", true); !errors.Is(err, ErrSignInToFilter) {
+	if _, err := e.comm.ListPostsFor(e.ctx, "", "", true, repository.Page{}); !errors.Is(err, ErrSignInToFilter) {
 		t.Errorf("anonymous following: %v", err)
 	}
 }
@@ -172,7 +173,7 @@ func TestBlocking(t *testing.T) {
 	}
 	// feed and comments, for both sides
 	for _, viewer := range []*models.User{me, pest} {
-		posts, _ := e.comm.ListPostsFor(e.ctx, "", viewer.ID.Hex(), false)
+		posts, _ := e.comm.ListPostsFor(e.ctx, "", viewer.ID.Hex(), false, repository.Page{})
 		for _, p := range posts {
 			if (viewer == me && p.Body == "pest post") || (viewer == pest && p.Body == "mine") {
 				t.Errorf("%s still sees %q", viewer.FirstName, p.Body)
@@ -387,7 +388,7 @@ func TestPostsShowTheAuthorsCurrentNameAndPhoto(t *testing.T) {
 	if err := e.users.Update(e.ctx, author.ID, bson.M{"first_name": "New", "photo_url": "/uploads/new.png"}); err != nil {
 		t.Fatal(err)
 	}
-	feed, _ := e.comm.ListPostsFor(e.ctx, "", viewer.ID.Hex(), false)
+	feed, _ := e.comm.ListPostsFor(e.ctx, "", viewer.ID.Hex(), false, repository.Page{})
 	if len(feed) != 1 || !strings.HasPrefix(feed[0].AuthorName, "New") || feed[0].AuthorPhotoUrl != "/uploads/new.png" {
 		t.Errorf("feed: %+v", feed)
 	}

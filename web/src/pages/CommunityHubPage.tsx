@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { CommunityShell } from '../components/community/CommunityShell';
 import { communityApi } from '../api/community';
@@ -16,6 +16,9 @@ import { GuidesPanel } from '../components/community/guides/GuidesPanel';
 interface CommunityHubPageProps {
   initialTab?: 'community' | 'guides';
 }
+
+/** Posts the feed asks for at a time (the server caps any page at 100). */
+const FEED_PAGE = 20;
 
 export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }) => {
   const navigate = useNavigate();
@@ -51,6 +54,9 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
   // Community Forum State
   const [posts, setPosts] = useState<Post[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const feedRun = useRef(0); // a newer filter or reload makes an older answer stale, so it is dropped
   const [forumCategory, setForumCategory] = useState<string>('all');
   const [followingOnly, setFollowingOnly] = useState(false);
 
@@ -62,16 +68,38 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
 
   // Fetch posts from backend
   const loadPosts = useCallback(async () => {
+    const run = ++feedRun.current;
     setLoadingPosts(true);
+    setHasMore(false);
     try {
-      const data = await communityApi.listPosts(forumCategory === 'all' ? undefined : forumCategory, followingOnly);
-      setPosts(data || []);
+      const data = (await communityApi.listPosts(forumCategory === 'all' ? undefined : forumCategory, followingOnly, { limit: FEED_PAGE })) || [];
+      if (run !== feedRun.current) return;
+      setPosts(data);
+      setHasMore(data.length >= FEED_PAGE);
     } catch (err) {
       console.error('Failed to fetch community posts:', err);
     } finally {
-      setLoadingPosts(false);
+      if (run === feedRun.current) setLoadingPosts(false);
     }
   }, [forumCategory, followingOnly]);
+
+  // The next page of older posts, after the last one on screen.
+  const loadMore = async () => {
+    const last = posts[posts.length - 1];
+    if (!last || loadingMore) return;
+    const run = feedRun.current;
+    setLoadingMore(true);
+    try {
+      const more = (await communityApi.listPosts(forumCategory === 'all' ? undefined : forumCategory, followingOnly, { limit: FEED_PAGE, before: last.id })) || [];
+      if (run !== feedRun.current) return;
+      setPosts((prev) => [...prev, ...more.filter((m) => !prev.some((p) => p.id === m.id))]);
+      setHasMore(more.length >= FEED_PAGE);
+    } catch (err) {
+      console.error('Failed to fetch more community posts:', err);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     loadPosts();
@@ -184,6 +212,11 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
               {posts.map((post) => (
                 <PostCard key={post.id} post={post} thread={thread} />
               ))}
+              {hasMore && (
+                <button type="button" className="btn btn-secondary" onClick={loadMore} disabled={loadingMore} style={{ alignSelf: 'center' }}>
+                  {loadingMore ? 'Loading…' : 'Show older posts'}
+                </button>
+              )}
             </div>
           )}
         </div>

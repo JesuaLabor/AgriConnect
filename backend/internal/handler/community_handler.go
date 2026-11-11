@@ -6,6 +6,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/go-chi/chi/v5"
 )
@@ -41,7 +42,12 @@ func (h *CommunityHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 	category := r.URL.Query().Get("category")
 	currentUserID := middleware.GetUserID(r.Context())
 
-	posts, err := h.commService.ListPostsFor(r.Context(), category, currentUserID, r.URL.Query().Get("following") == "true")
+	q := r.URL.Query()
+	posts, err := h.commService.ListPostsFor(r.Context(), category, currentUserID, q.Get("following") == "true", repository.PageFrom(q.Get("limit"), q.Get("before")))
+	if errors.Is(err, repository.ErrBadCursor) {
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+		return
+	}
 	if errors.Is(err, service.ErrSignInToFilter) {
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return

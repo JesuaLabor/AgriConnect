@@ -169,6 +169,7 @@ func arrayFilter(path string, id bson.ObjectID) options.Lister[options.UpdateMan
 // deletePrivateFiles removes the payment proofs and QR codes the person uploaded (sealed pictures in the private_files bucket).
 func (r *AnonymizeRepository) deletePrivateFiles(ctx context.Context, owner bson.ObjectID) error {
 	files := r.db.Collection("private_files.files")
+	// unbounded: one deleted person's own private files
 	cur, err := files.Find(ctx, bson.M{"metadata.owner": owner}, options.Find().SetProjection(bson.M{"_id": 1}))
 	if err != nil {
 		return fmt.Errorf("find private files: %w", err)

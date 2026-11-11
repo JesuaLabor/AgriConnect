@@ -12,10 +12,15 @@ export interface PostPayload {
 
 /** The community: feed, posts, comments, reactions, profiles, follows, blocks and reports (the same endpoints as the web app). */
 export const communityApi = {
-  listPosts: async (category?: string, followingOnly = false): Promise<Post[]> => {
+  /** One page of the feed, newest first: `before` is the id of the last post already shown (no page = the server's newest 100). */
+  listPosts: async (category?: string, followingOnly = false, page?: { limit: number; before?: string }): Promise<Post[]> => {
     const params = new URLSearchParams();
     if (category && category !== 'all') params.set('category', category);
     if (followingOnly) params.set('following', 'true');
+    if (page) {
+      params.set('limit', String(page.limit));
+      if (page.before) params.set('before', page.before);
+    }
     const q = params.toString();
     return (await apiClient.get<Post[]>(`/api/community/posts${q ? `?${q}` : ''}`)).data ?? [];
   },

@@ -40,6 +40,7 @@ func (r *PushRepository) Save(ctx context.Context, sub *models.PushSubscription,
 	if max <= 0 {
 		return nil
 	}
+	// unbounded: at most 5 devices a person
 	cur, err := r.coll.Find(ctx, bson.M{"user_id": sub.UserID}, options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}).SetSkip(int64(max)).SetProjection(bson.M{"_id": 1}))
 	if err != nil {
 		return fmt.Errorf("count push subscriptions: %w", err)
@@ -60,6 +61,7 @@ func (r *PushRepository) Save(ctx context.Context, sub *models.PushSubscription,
 
 // ForUser returns the person's devices.
 func (r *PushRepository) ForUser(ctx context.Context, userID bson.ObjectID) ([]models.PushSubscription, error) {
+	// unbounded: at most 5 devices a person
 	cur, err := r.coll.Find(ctx, bson.M{"user_id": userID})
 	if err != nil {
 		return nil, fmt.Errorf("find push subscriptions: %w", err)

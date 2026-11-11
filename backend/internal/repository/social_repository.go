@@ -54,6 +54,7 @@ func (r *SocialRepository) has(ctx context.Context, c *mongo.Collection, a, b bs
 }
 
 func (r *SocialRepository) others(ctx context.Context, c *mongo.Collection, filter bson.M, field string) ([]bson.ObjectID, error) {
+	// unbounded: ids of the people one person follows or blocks, used as a query filter
 	cur, err := c.Find(ctx, filter)
 	if err != nil {
 		return nil, err

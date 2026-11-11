@@ -96,6 +96,7 @@ func (r *ProgramRepository) ListPrograms(ctx context.Context, status string, mun
 		}
 	}
 
+	// unbounded: public programs of every municipality; AgriBot tools still filter by tenant after the read. Needs paging and a tenant filter (SCALING_STATUS.md)
 	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
 	cursor, err := r.progColl.Find(ctx, query, opts)
 	if err != nil {
@@ -115,6 +116,7 @@ func (r *ProgramRepository) ListPrograms(ctx context.Context, status string, mun
 
 // ListDrafts returns the unpublished programs the scope may see (a tenant's own, or all for the Platform Admin), newest first.
 func (r *ProgramRepository) ListDrafts(ctx context.Context, scope Scope) ([]models.Program, error) {
+	// unbounded: one municipality's unpublished drafts (a handful)
 	cursor, err := r.progColl.Find(ctx, scope.Filter(bson.M{"status": models.ProgramStatusDraft}), options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}))
 	if err != nil {
 		return nil, fmt.Errorf("find drafts: %w", err)
@@ -211,6 +213,7 @@ func (r *ProgramRepository) CreateApplication(ctx context.Context, app *models.P
 
 // ListApplicationsByProgram lists all applications for a given program (LGU view).
 func (r *ProgramRepository) ListApplicationsByProgram(ctx context.Context, scope Scope, programID bson.ObjectID) ([]models.ProgramApplication, error) {
+	// unbounded: staff review all applications of one program; needs paging in the staff screen (SCALING_STATUS.md)
 	opts := options.Find().SetSort(bson.D{{Key: "submitted_at", Value: -1}})
 	cursor, err := r.appColl.Find(ctx, scope.Filter(bson.M{"program_id": programID}), opts)
 	if err != nil {
@@ -230,6 +233,7 @@ func (r *ProgramRepository) ListApplicationsByProgram(ctx context.Context, scope
 
 // ListApplicationsByFarmer lists all applications submitted by a farmer (Farmer view).
 func (r *ProgramRepository) ListApplicationsByFarmer(ctx context.Context, farmerID bson.ObjectID) ([]models.ProgramApplication, error) {
+	// unbounded: one farmer's own applications
 	opts := options.Find().SetSort(bson.D{{Key: "submitted_at", Value: -1}})
 	cursor, err := r.appColl.Find(ctx, bson.M{"farmer_id": farmerID}, opts)
 	if err != nil {
@@ -346,6 +350,7 @@ func (r *ProgramRepository) OpenListFile(ctx context.Context, tenantID, fileID b
 
 // ProgramsWithLists returns the programs that have a list file attached (for re-sealing).
 func (r *ProgramRepository) ProgramsWithLists(ctx context.Context) ([]models.Program, error) {
+	// unbounded: programs that carry a beneficiary list (re-sealing job)
 	cur, err := r.progColl.Find(ctx, bson.M{"list_file": bson.M{"$ne": nil}})
 	if err != nil {
 		return nil, fmt.Errorf("list programs with files: %w", err)

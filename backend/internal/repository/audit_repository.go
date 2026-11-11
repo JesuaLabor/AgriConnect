@@ -143,6 +143,7 @@ func (r *AuditRepository) Chains(ctx context.Context) ([]string, error) {
 
 // StreamChain reads one chain from its first surviving entry to its end, in order, one entry at a time.
 func (r *AuditRepository) StreamChain(ctx context.Context, chain string, fn func(models.AuditEntry) error) error {
+	// unbounded: audit-chain verification streams the whole chain by design (admin command)
 	cur, err := r.coll.Find(ctx, bson.M{"chain": chain, "seq": bson.M{"$exists": true}}, options.Find().SetSort(bson.D{{Key: "seq", Value: 1}}))
 	if err != nil {
 		return fmt.Errorf("read audit chain: %w", err)

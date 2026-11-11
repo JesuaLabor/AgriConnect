@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { communityApi, TOPICS } from '../api/community';
 import { ComposerSheet } from '../components/community/ComposerSheet';
@@ -9,6 +9,8 @@ import { Spinner } from '../components/Spinner';
 import { useOffline } from '../contexts/OfflineContext';
 import type { Post } from '../types/app';
 
+/** Posts the feed asks for at a time (the server caps any page at 100). */
+const FEED_PAGE = 20;
 const cacheKey = (topic: string, following: boolean) => `agri_feed:${topic}:${following ? 'following' : 'everyone'}`;
 const readCache = (key: string): Post[] | null => {
   try {
@@ -27,27 +29,53 @@ export const CommunityScreen: React.FC = () => {
   const [following, setFollowing] = useState(false);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const run = useRef(0); // a newer topic or reload makes an older answer stale, so it is dropped
   const [saved, setSaved] = useState(false); // the list on screen is the saved copy, not fresh
   const [composing, setComposing] = useState(false);
 
   const load = useCallback(async () => {
+    const mine = ++run.current;
     setLoading(true);
+    setHasMore(false);
     const key = cacheKey(topic, following);
     try {
-      const fresh = await communityApi.listPosts(topic, following);
+      const fresh = await communityApi.listPosts(topic, following, { limit: FEED_PAGE });
+      if (mine !== run.current) return;
       setPosts(fresh);
+      setHasMore(fresh.length >= FEED_PAGE);
       setSaved(false);
       try { localStorage.setItem(key, JSON.stringify(fresh.slice(0, 30))); } catch { /* storage full or blocked: the feed still works */ }
     } catch {
+      if (mine !== run.current) return;
       const old = readCache(key);
       setPosts(old ?? []);
       setSaved(!!old);
       if (!old) notice.show('The feed could not be loaded.');
     } finally {
-      setLoading(false);
+      if (mine === run.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic, following]);
+
+  // The next page of older posts (online only; the saved copy is just the newest ones).
+  const loadMore = async () => {
+    const last = posts[posts.length - 1];
+    if (!last || loadingMore) return;
+    const mine = run.current;
+    setLoadingMore(true);
+    try {
+      const more = await communityApi.listPosts(topic, following, { limit: FEED_PAGE, before: last.id });
+      if (mine !== run.current) return;
+      setPosts((cur) => [...cur, ...more.filter((m) => !cur.some((p) => p.id === m.id))]);
+      setHasMore(more.length >= FEED_PAGE);
+    } catch {
+      notice.show('More posts could not be loaded.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (isOnline && saved) load(); }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,6 +129,11 @@ export const CommunityScreen: React.FC = () => {
           posts.map((p) => (
             <PostCard key={p.id} post={p} onChange={replace} onRemove={(id) => setPosts((cur) => cur.filter((x) => x.id !== id))} onNotice={notice.show} onGone={() => hideAuthor(p.authorId)} />
           ))
+        )}
+        {!loading && hasMore && !saved && (
+          <button className="btn btn-secondary" type="button" onClick={loadMore} disabled={loadingMore} style={{ margin: '8px auto 16px', display: 'block' }}>
+            {loadingMore ? 'Loading…' : 'Show older posts'}
+          </button>
         )}
       </div>
 

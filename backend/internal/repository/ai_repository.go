@@ -188,6 +188,7 @@ func (r *AIRepository) SetTestResult(ctx context.Context, tenantID bson.ObjectID
 
 // WithOtherKeyVersion lists connections whose key was sealed with a key other than version (for rotation).
 func (r *AIRepository) WithOtherKeyVersion(ctx context.Context, version uint32) ([]models.AISettings, error) {
+	// unbounded: background re-sealing job over the municipalities holding an older key version
 	cur, err := r.settings.Find(ctx, bson.M{"key_version": bson.M{"$ne": version}, "key_ciphertext": bson.M{"$exists": true}})
 	if err != nil {
 		return nil, fmt.Errorf("list ai keys: %w", err)

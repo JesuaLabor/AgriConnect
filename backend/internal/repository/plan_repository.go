@@ -68,6 +68,7 @@ func (r *PlanRepository) FindByCode(ctx context.Context, code string) (*models.P
 
 // List returns every plan in display order.
 func (r *PlanRepository) List(ctx context.Context) ([]models.Plan, error) {
+	// unbounded: the billing plan catalog is a handful of rows
 	cur, err := r.coll.Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "sort", Value: 1}, {Key: "code", Value: 1}}))
 	if err != nil {
 		return nil, fmt.Errorf("list plans: %w", err)

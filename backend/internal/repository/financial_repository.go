@@ -68,6 +68,7 @@ func (r *FinancialRepository) ListEntries(ctx context.Context, farmerID bson.Obj
 		query["date"] = dateQuery
 	}
 
+	// unbounded: one farmer's own ledger; the summary sums it, so a cap would give wrong totals. Needs aggregation or paging (SCALING_STATUS.md)
 	opts := options.Find().SetSort(bson.D{{Key: "date", Value: -1}})
 	cursor, err := r.coll.Find(ctx, query, opts)
 	if err != nil {

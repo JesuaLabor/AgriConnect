@@ -186,16 +186,17 @@ func (s *CommunityService) enrichSharedPosts(ctx context.Context, posts []models
 
 // ListPosts fetches posts filtered by category.
 func (s *CommunityService) ListPosts(ctx context.Context, category string, currentUserID string) ([]models.Post, error) {
-	return s.ListPostsFor(ctx, category, currentUserID, false)
+	return s.ListPostsFor(ctx, category, currentUserID, false, repository.Page{})
 }
 
 // ErrSignInToFilter is returned when the "Following" filter is asked for without being signed in.
 var ErrSignInToFilter = errors.New("sign in to see the people you follow")
 
 // ListPostsFor is the feed for a viewer: posts of people with a block either way are left out, and onlyFollowing keeps just the posts of
-// the people the viewer follows.
-func (s *CommunityService) ListPostsFor(ctx context.Context, category, viewerID string, onlyFollowing bool) ([]models.Post, error) {
-	var followed map[bson.ObjectID]bool
+// the people the viewer follows. page is one page of the newest-first feed (no limit = the newest repository.MaxPage posts); the blocked and
+// followed people are applied in the database query, so a page is full whenever more posts exist.
+func (s *CommunityService) ListPostsFor(ctx context.Context, category, viewerID string, onlyFollowing bool, page repository.Page) ([]models.Post, error) {
+	filter := repository.FeedFilter{Category: category}
 	if onlyFollowing {
 		oid, err := bson.ObjectIDFromHex(viewerID)
 		if err != nil || s.social == nil {
@@ -205,24 +206,14 @@ func (s *CommunityService) ListPostsFor(ctx context.Context, category, viewerID 
 		if err != nil {
 			return nil, err
 		}
-		followed = make(map[bson.ObjectID]bool, len(ids))
-		for _, id := range ids {
-			followed[id] = true
-		}
+		filter.Restrict, filter.OnlyAuthors = true, ids
 	}
-	posts, err := s.commRepo.ListPosts(ctx, category, viewerID)
+	for id := range s.hiddenFor(ctx, viewerID) {
+		filter.Exclude = append(filter.Exclude, id)
+	}
+	posts, err := s.commRepo.ListPosts(ctx, filter, viewerID, page)
 	if err != nil {
 		return nil, err
-	}
-	if hidden := s.hiddenFor(ctx, viewerID); hidden != nil || onlyFollowing {
-		kept := posts[:0]
-		for _, p := range posts {
-			if hidden[p.AuthorID] || (onlyFollowing && !followed[p.AuthorID]) {
-				continue
-			}
-			kept = append(kept, p)
-		}
-		posts = kept
 	}
 	posts = s.enrichSharedPosts(ctx, posts)
 	s.liveAuthors(ctx, posts)

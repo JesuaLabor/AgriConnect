@@ -258,7 +258,7 @@ func (r *ChatRepository) ListMessagesPage(ctx context.Context, convID bson.Objec
 	if err := page.older(ctx, r.messageCol, query, "created_at"); err != nil {
 		return nil, err
 	}
-	cursor, err := r.messageCol.Find(ctx, query, page.find("created_at"))
+	cursor, err := r.messageCol.Find(ctx, query, page.orDefault(MaxPage).find("created_at"))
 	if err != nil {
 		return nil, fmt.Errorf("list messages: %w", err)
 	}

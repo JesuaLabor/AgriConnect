@@ -71,6 +71,7 @@ func (r *CropRepository) FindByKeys(ctx context.Context, keys []string) ([]model
 	if len(keys) == 0 {
 		return nil, nil
 	}
+	// unbounded: the crop catalog is platform-curated and small (hundreds)
 	cur, err := r.coll.Find(ctx, bson.M{"keys": bson.M{"$in": keys}})
 	if err != nil {
 		return nil, fmt.Errorf("find crops by keys: %w", err)
@@ -96,6 +97,7 @@ func (r *CropRepository) List(ctx context.Context, f models.CropFilter, activeOn
 		re := bson.M{"$regex": QuoteSearch(t), "$options": "i"}
 		q["$or"] = []bson.M{{"name": re}, {"local_names": re}}
 	}
+	// unbounded: the crop catalog is platform-curated and small (hundreds)
 	cur, err := r.coll.Find(ctx, q, options.Find().SetSort(bson.D{{Key: "category", Value: 1}, {Key: "name", Value: 1}}))
 	if err != nil {
 		return nil, fmt.Errorf("list crops: %w", err)
