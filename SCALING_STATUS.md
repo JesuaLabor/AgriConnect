@@ -53,6 +53,11 @@ Still true: this is one laptop and 20 users; the point is the shape (what grew w
 
 Remaining query plans that sort in memory (small, bounded by one person or one conversation): price history by crop-name text (case-insensitive regex), chat messages of a conversation, a person's conversations, sessions, a municipality's users by role.
 
+## Phase 2: one event stream instead of polling (built; not yet measured under load)
+
+- `GET /api/events` (server-sent events), fed by the one existing hook every notification already passes through (chat messages, order and payment changes, price alerts). Per person: 3 streams at most, session re-checked every 10 s, 25 s heartbeat, 1 h lifetime. Web and phone open it while signed in, fetch what changed when told, and keep their polls only as a slow safety net (8 times slower while the stream is up). Tested: the hub (isolation, cap, never blocks), the handler (only your events, kind only and never text, 429 on the fourth, ends on a revoked session and frees its slot, heartbeat, resync of a slow reader), the real stack (`38-event-stream`) and a phone (`m18-live-events`, with a mutation check: without the subscription it fails).
+- Not measured yet: the request mix at 5,000 virtual users (the Phase 2 exit). `loadtest/polling.js` still polls, so it needs a stream-holding variant, and the hub is per process, so Phase 3's Redis fan-out must come before running more than one API copy.
+
 ## Phase 1.1: mandatory limits (done on the server and the two feeds)
 
 - Community feed: paged in the database query (default newest 100, apps ask for 20 and show "Show older posts"). Blocked people and the Following filter are `$nin`/`$in` on the author, so a page is never short because of them (test `TestFeedPaging`, with a mutation check).
