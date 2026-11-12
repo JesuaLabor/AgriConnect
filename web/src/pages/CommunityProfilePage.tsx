@@ -210,7 +210,12 @@ export const CommunityProfilePage: React.FC = () => {
           onRemoveCover: () => changeCover(undefined, true),
           onPickPhoto: () => photoInput.current?.click(),
           onFollow: toggleFollow,
-          onMessage: () => openChatWith(profile.id),
+          // Open the conversation on the Messages page (the floating chat window is switched off, so opening it alone showed nothing).
+          onMessage: async () => {
+            const conv = await openChatWith(profile.id);
+            if (conv) navigate('/messages');
+            else toastError('Could not start this chat', 'This person may not accept messages from you. Please try again.');
+          },
           onShare: share,
           onBlockToggle: toggleBlock,
           onReport: () => setReporting(true),

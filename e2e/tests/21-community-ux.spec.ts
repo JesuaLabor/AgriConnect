@@ -143,6 +143,14 @@ test.describe('someone else\'s profile', () => {
     await expect(page.getByRole('button', { name: 'Change cover picture' })).toHaveCount(0);
   });
 
+  test('Message opens the conversation on the Messages page', async ({ page }) => {
+    await page.goto(`/community/profile/${farmerId}`);
+    await page.locator('.pf-actions').getByRole('button', { name: 'Message', exact: true }).click();
+    await expect(page).toHaveURL(/\/messages$/);
+    await expect(page.getByRole('heading', { name: /messages/i }).first()).toBeVisible();
+    await expect(page.getByPlaceholder(/type a message|write a message|message/i).first()).toBeVisible();
+  });
+
   test('an official account cannot be blocked: More has no Block', async ({ page }) => {
     await page.goto(`/community/profile/${staffId}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
