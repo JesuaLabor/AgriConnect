@@ -31,6 +31,7 @@ These copy the person's name or picture into the record, so a rename or deletion
 | `supply_products` | description, images | `supplier_name` | |
 | `supply_orders` | delivery address, payment note and **payment proof (a private picture)**, amounts | `buyer_name`, `supplier_name` | financial record |
 | `financial_entries` | a farmer's own income and expense notes | none | private to the owner |
+| `farm_activities` | a farmer's own farm calendar: what work was planned or done, on which day, the crop and a note | none | private to the owner |
 | `price_watches` | the crops a member follows | none | |
 | `program_applications` | `farmer_name`, **`farmer_phone`**, place, `crops_grown`, **`rsbsa_number`**, farm size, documents | name, phone, place of the applicant at the time of applying | government-program record; the RSBSA number lives here, not on `users` |
 | `government_programs` + GridFS `program_lists` | beneficiary-list PDF (names of beneficiaries) | | tenant-scoped; never public; **stored unencrypted today** |

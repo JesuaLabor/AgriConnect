@@ -104,6 +104,7 @@ func main() {
 	supplyRepo := repository.NewSupplyRepository(db)
 	priceRepo := repository.NewPriceRepository(db)
 	financialRepo := repository.NewFinancialRepository(db)
+	farmActivityRepo := repository.NewFarmActivityRepository(db)
 	programRepo := repository.NewProgramRepository(db)
 	communityRepo := repository.NewCommunityRepository(db)
 	analyticsRepo := repository.NewAnalyticsRepository(db)
@@ -161,6 +162,7 @@ func main() {
 	supplyService := service.NewSupplyService(supplyRepo, userRepo, notifRepo)
 	priceService := service.NewPriceService(priceRepo, userRepo, cropRepo, auditService)
 	financialService := service.NewFinancialService(financialRepo)
+	farmCalendarService := service.NewFarmCalendarService(farmActivityRepo)
 	programService := service.NewProgramService(programRepo, userRepo, notifRepo, auditService)
 	programService.SetListLimitMB(cfg.ProgramListMaxMB)
 	programService.SetTenantRepo(tenantRepo)
@@ -302,6 +304,7 @@ func main() {
 	supplyHandler := handler.NewSupplyHandler(supplyService)
 	priceHandler := handler.NewPriceHandler(priceService)
 	financialHandler := handler.NewFinancialHandler(financialService)
+	farmCalendarHandler := handler.NewFarmCalendarHandler(farmCalendarService)
 	programHandler := handler.NewProgramHandler(programService)
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)
@@ -396,6 +399,7 @@ func main() {
 		supplyHandler,
 		priceHandler,
 		financialHandler,
+		farmCalendarHandler,
 		programHandler,
 		communityHandler,
 		analyticsHandler,

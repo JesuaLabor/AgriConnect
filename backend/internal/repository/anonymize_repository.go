@@ -98,6 +98,7 @@ func (r *AnonymizeRepository) Anonymize(ctx context.Context, id bson.ObjectID, u
 		func() error { return del("price_watches", bson.M{"user_id": id}) },
 		func() error { return r.deletePrivateFiles(ctx, id) },
 		func() error { return del("financial_entries", bson.M{"farmer_id": id}) },
+		func() error { return del("farm_activities", bson.M{"farmer_id": id}) },
 		func() error { return del("produce_listings", bson.M{"farmer_id": id}) },
 		func() error { return del("supply_products", bson.M{"supplier_id": id}) },
 		// Records the other side keeps: the name and anything only this person gave go, the figures stay.

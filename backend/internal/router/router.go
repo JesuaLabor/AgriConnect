@@ -57,6 +57,7 @@ func New(
 	supplyHandler *handler.SupplyHandler,
 	priceHandler *handler.PriceHandler,
 	financialHandler *handler.FinancialHandler,
+	farmCalendarHandler *handler.FarmCalendarHandler,
 	programHandler *handler.ProgramHandler,
 	communityHandler *handler.CommunityHandler,
 	analyticsHandler *handler.AnalyticsHandler,
@@ -437,6 +438,18 @@ func New(
 		r.Post("/entries", financialHandler.CreateEntry)
 		r.Delete("/entries/{id}", financialHandler.DeleteEntry)
 		r.Get("/summary", financialHandler.GetSummary)
+	})
+
+	// Farm calendar: a farmer's own planned and finished farm work
+	r.Route("/api/farm-calendar", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleFarmer))
+
+		r.Get("/activities", farmCalendarHandler.List)
+		r.With(middleware.RateLimit(60, time.Minute)).Post("/activities", farmCalendarHandler.Create)
+		r.Put("/activities/{id}", farmCalendarHandler.Update)
+		r.Post("/activities/{id}/done", farmCalendarHandler.SetDone)
+		r.Delete("/activities/{id}", farmCalendarHandler.Delete)
 	})
 
 	// Government Program Application & Tracking routes

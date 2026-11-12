@@ -4,6 +4,7 @@ DELETE /api/auth/sessions/{id}                              authenticated
 DELETE /api/community/blocks/{id}                           authenticated
 DELETE /api/community/posts/{id}                            authenticated
 DELETE /api/community/profiles/{id}/follow                  authenticated
+DELETE /api/farm-calendar/activities/{id}                   role
 DELETE /api/finances/entries/{id}                           role
 DELETE /api/market-prices/{id}                              role
 DELETE /api/platform/ai/settings                            role
@@ -45,6 +46,7 @@ GET    /api/crop-requests                                   role
 GET    /api/crop-requests/pending-count                     role
 GET    /api/crops                                           public
 GET    /api/events                                          authenticated
+GET    /api/farm-calendar/activities                        role
 GET    /api/files/{id}                                      public
 GET    /api/finances/entries                                role
 GET    /api/finances/summary                                role
@@ -138,6 +140,8 @@ POST   /api/community/posts/{id}/upvote                     authenticated
 POST   /api/community/profiles/{id}/follow                  authenticated
 POST   /api/community/reports                               authenticated
 POST   /api/crop-requests                                   role
+POST   /api/farm-calendar/activities                        role
+POST   /api/farm-calendar/activities/{id}/done              role
 POST   /api/files                                           authenticated
 POST   /api/finances/entries                                role
 POST   /api/guides                                          authenticated
@@ -187,6 +191,7 @@ PUT    /api/community/posts/{id}                            authenticated
 PUT    /api/community/profiles/me                           authenticated
 PUT    /api/crop-requests/{id}/approve                      role
 PUT    /api/crop-requests/{id}/reject                       role
+PUT    /api/farm-calendar/activities/{id}                   role
 PUT    /api/guides/{id}                                     authenticated
 PUT    /api/market-prices/{id}                              role
 PUT    /api/notifications/read-all                          authenticated
