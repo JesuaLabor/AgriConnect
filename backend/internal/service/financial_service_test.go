@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -104,5 +105,49 @@ func TestFinancialSummaryIsExactAndOrdered(t *testing.T) {
 	}
 	if len(sum.Breakdown) != 3 || sum.Breakdown[0].Category != models.CategoryLabor || sum.Breakdown[2].Category != models.CategorySeeds {
 		t.Errorf("breakdown %+v, want labor first and seeds last", sum.Breakdown)
+	}
+}
+
+// Newest date first; records of the same day with the one saved last on top.
+func TestFinancialEntriesAreListedNewestFirst(t *testing.T) {
+	e := newAuditEnv(t)
+	svc := NewFinancialService(repository.NewFinancialRepository(e.db))
+	farmer := bson.NewObjectID().Hex()
+	for _, c := range []struct{ title, date string }{{"old", "2026-01-05"}, {"first today", "2026-03-01"}, {"second today", "2026-03-01"}, {"third today", "2026-03-01"}} {
+		r := finReq()
+		r.Title, r.Date = c.title, c.date
+		if _, err := svc.CreateEntry(e.ctx, farmer, r); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(3 * time.Millisecond)
+	}
+	list, err := svc.ListEntries(e.ctx, farmer, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, en := range list {
+		got = append(got, en.Title)
+	}
+	if strings.Join(got, ",") != "third today,second today,first today,old" {
+		t.Errorf("order %v", got)
+	}
+}
+
+// A range that is not a real date range is refused, never answered with the whole ledger.
+func TestFinancialRangeMustBeReal(t *testing.T) {
+	e := newAuditEnv(t)
+	svc := NewFinancialService(repository.NewFinancialRepository(e.db))
+	farmer := bson.NewObjectID().Hex()
+	for _, c := range [][2]string{{"2026-13-01", ""}, {"", "25/09/2026"}, {"yesterday", "2026-09-01"}, {"2026-09-10", "2026-09-01"}} {
+		if _, err := svc.ListEntries(e.ctx, farmer, c[0], c[1]); !errors.Is(err, ErrBadFinancialRange) {
+			t.Errorf("list %v: %v", c, err)
+		}
+		if _, err := svc.GetSummary(e.ctx, farmer, c[0], c[1]); !errors.Is(err, ErrBadFinancialRange) {
+			t.Errorf("summary %v: %v", c, err)
+		}
+	}
+	if _, err := svc.ListEntries(e.ctx, farmer, "2026-09-01", "2026-09-01"); err != nil {
+		t.Errorf("a one-day range is fine: %v", err)
 	}
 }

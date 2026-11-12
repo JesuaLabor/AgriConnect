@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/agriconnect/backend/internal/middleware"
@@ -45,6 +46,10 @@ func (h *FinancialHandler) ListEntries(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
 	entries, err := h.financialService.ListEntries(r.Context(), farmerID, q.Get("startDate"), q.Get("endDate"))
+	if errors.Is(err, service.ErrBadFinancialRange) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch financial entries")
 		return
@@ -59,6 +64,10 @@ func (h *FinancialHandler) GetSummary(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
 	summary, err := h.financialService.GetSummary(r.Context(), farmerID, q.Get("startDate"), q.Get("endDate"))
+	if errors.Is(err, service.ErrBadFinancialRange) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to compute financial summary")
 		return

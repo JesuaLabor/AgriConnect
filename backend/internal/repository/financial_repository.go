@@ -36,6 +36,7 @@ func (r *FinancialRepository) ensureIndexes() {
 		{Keys: bson.D{{Key: "farmer_id", Value: 1}}},
 		{Keys: bson.D{{Key: "date", Value: -1}}},
 		{Keys: bson.D{{Key: "type", Value: 1}}},
+		ix("farmer_id", 1, "date", -1, "created_at", -1, "_id", -1), // a farmer's ledger, newest first (TestHotQueriesUseAnIndex)
 	})
 }
 
@@ -71,7 +72,7 @@ func (r *FinancialRepository) ListEntries(ctx context.Context, farmerID bson.Obj
 	}
 
 	// unbounded: one farmer's own ledger; the summary sums it, so a cap would give wrong totals. Needs aggregation or paging (SCALING_STATUS.md)
-	opts := options.Find().SetSort(bson.D{{Key: "date", Value: -1}})
+	opts := options.Find().SetSort(bson.D{{Key: "date", Value: -1}, {Key: "created_at", Value: -1}, {Key: "_id", Value: -1}})
 	cursor, err := r.coll.Find(ctx, query, opts)
 	if err != nil {
 		return nil, fmt.Errorf("find financial entries: %w", err)

@@ -142,6 +142,31 @@ func (s *FinancialService) CreateEntry(ctx context.Context, farmerID string, req
 	return entry, nil
 }
 
+// ErrBadFinancialRange is a start or end date that is not a real YYYY-MM-DD date: refused instead of silently answering with every record.
+var ErrBadFinancialRange = errors.New("startDate and endDate must be real dates like 2026-09-25, and the start cannot be after the end")
+
+func parseFinancialRange(startStr, endStr string) (start, end *time.Time, err error) {
+	if startStr != "" {
+		t, perr := time.Parse("2006-01-02", startStr)
+		if perr != nil {
+			return nil, nil, ErrBadFinancialRange
+		}
+		start = &t
+	}
+	if endStr != "" {
+		t, perr := time.Parse("2006-01-02", endStr)
+		if perr != nil {
+			return nil, nil, ErrBadFinancialRange
+		}
+		t = t.Add(23*time.Hour + 59*time.Minute + 59*time.Second)
+		end = &t
+	}
+	if start != nil && end != nil && start.After(*end) {
+		return nil, nil, ErrBadFinancialRange
+	}
+	return start, end, nil
+}
+
 // ListEntries returns a farmer's financial logs over an optional date range.
 func (s *FinancialService) ListEntries(ctx context.Context, farmerID string, startDateStr, endDateStr string) ([]models.FinancialEntry, error) {
 	fOID, err := bson.ObjectIDFromHex(farmerID)
@@ -149,17 +174,9 @@ func (s *FinancialService) ListEntries(ctx context.Context, farmerID string, sta
 		return nil, fmt.Errorf("invalid farmer ID: %w", err)
 	}
 
-	var startDate, endDate *time.Time
-	if startDateStr != "" {
-		if t, err := time.Parse("2006-01-02", startDateStr); err == nil {
-			startDate = &t
-		}
-	}
-	if endDateStr != "" {
-		if t, err := time.Parse("2006-01-02", endDateStr); err == nil {
-			t = t.Add(23*time.Hour + 59*time.Minute + 59*time.Second)
-			endDate = &t
-		}
+	startDate, endDate, err := parseFinancialRange(startDateStr, endDateStr)
+	if err != nil {
+		return nil, err
 	}
 
 	return s.financialRepo.ListEntries(ctx, fOID, startDate, endDate)
@@ -172,17 +189,9 @@ func (s *FinancialService) GetSummary(ctx context.Context, farmerID string, star
 		return nil, fmt.Errorf("invalid farmer ID: %w", err)
 	}
 
-	var startDate, endDate *time.Time
-	if startDateStr != "" {
-		if t, err := time.Parse("2006-01-02", startDateStr); err == nil {
-			startDate = &t
-		}
-	}
-	if endDateStr != "" {
-		if t, err := time.Parse("2006-01-02", endDateStr); err == nil {
-			t = t.Add(23*time.Hour + 59*time.Minute + 59*time.Second)
-			endDate = &t
-		}
+	startDate, endDate, err := parseFinancialRange(startDateStr, endDateStr)
+	if err != nil {
+		return nil, err
 	}
 
 	return s.financialRepo.GetSummary(ctx, fOID, startDate, endDate)
