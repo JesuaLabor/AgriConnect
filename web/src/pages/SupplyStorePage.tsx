@@ -65,7 +65,8 @@ export const SupplyStorePage: React.FC = () => {
         ? `Hello! I'm interested in purchasing ${item.name} (₱${item.price}/${item.unit}). Do you offer bulk delivery?`
         : `Hello! Inquiring about ${item.name} (₱${item.price}/${item.unit}).`;
 
-    await openChatWith(
+    let reason = '';
+    const started = await openChatWith(
       item.supplierId,
       {
         type: 'supply',
@@ -75,8 +76,13 @@ export const SupplyStorePage: React.FC = () => {
         price: item.price,
         unit: item.unit,
       },
-      initialMsg
+      initialMsg,
+      (r) => { reason = r; }
     );
+    if (!started) {
+      toastError('Could not start this chat', reason || 'Please try again.');
+      return;
+    }
     navigate('/messages');
   };
   const [products, setProducts] = useState<SupplyProduct[]>([]);

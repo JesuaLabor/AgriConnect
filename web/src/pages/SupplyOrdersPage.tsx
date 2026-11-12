@@ -80,7 +80,8 @@ export const SupplyOrdersPage: React.FC = () => {
       ? `Hello ${order.buyerName || 'Customer'}! Thank you for your order #${order.id.slice(-6).toUpperCase()} (₱${order.totalAmount?.toLocaleString()}). Let me know if you have any questions or delivery instructions!`
       : `Hi! Inquiring regarding supply order #${order.id.slice(-6).toUpperCase()} (₱${order.totalAmount?.toLocaleString()}).`;
 
-    await openChatWith(
+    let reason = '';
+    const started = await openChatWith(
       targetUserId,
       {
         type: 'supply_order',
@@ -89,8 +90,13 @@ export const SupplyOrdersPage: React.FC = () => {
         image: firstItem?.productImage ? getImageUrl(firstItem.productImage) : undefined,
         price: order.totalAmount,
       },
-      initialMsg
+      initialMsg,
+      (r) => { reason = r; }
     );
+    if (!started) {
+      toastError('Could not start this chat', reason || 'Please try again.');
+      return;
+    }
     navigate('/messages');
   };
 

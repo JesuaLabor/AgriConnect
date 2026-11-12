@@ -176,6 +176,8 @@ func main() {
 	cropService := service.NewCropService(cropRepo, priceRepo, cropRequestRepo, userRepo, tenantRepo, notifRepo, auditService)
 	notifService := service.NewNotificationService(notifRepo)
 	chatService := service.NewChatService(chatRepo, userRepo, notifRepo)
+	// Per-person chat limits count in the same shared store as the HTTP rate limits (Redis in front of MongoDB when several copies run).
+	chatService.SetLimits(link.CounterStore(attemptRepo), service.ChatLimits{MessagesPerMinute: cfg.ChatMessagesPerMinute, NewChatsPerDay: cfg.ChatNewPerDay, NewChatsPerDayStaff: cfg.ChatNewPerDayStaff})
 
 	// Billing: plans, subscriptions, invoices (billing statements, not official receipts) and the daily jobs.
 	planRepo := repository.NewPlanRepository(db)

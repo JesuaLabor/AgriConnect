@@ -11,7 +11,7 @@ interface ChatContextType {
   unreadCount: number;
   activeConversation: Conversation | null;
   conversations: Conversation[];
-  openChatWith: (recipientId: string, context?: ChatContextData, initialMessage?: string) => Promise<Conversation | null>;
+  openChatWith: (recipientId: string, context?: ChatContextData, initialMessage?: string, onError?: (reason: string) => void) => Promise<Conversation | null>;
   openConversation: (conv: Conversation) => void;
   closeChat: () => void;
   minimizeChat: () => void;
@@ -85,7 +85,8 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const openChatWith = async (
     recipientId: string,
     context?: ChatContextData,
-    initialMessage?: string
+    initialMessage?: string,
+    onError?: (reason: string) => void
   ): Promise<Conversation | null> => {
     if (!user) {
       window.location.href = '/login';
@@ -111,8 +112,9 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       refreshConversations();
       refreshUnreadCount();
       return conv;
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to open chat:', err);
+      onError?.(err?.response?.data?.error || ''); // the server's reason (blocked, too many new conversations, ...) in its own words
       return null;
     }
   };

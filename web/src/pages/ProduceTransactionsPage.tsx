@@ -185,7 +185,8 @@ export const ProduceTransactionsPage: React.FC = () => {
       ? `Hi! Inquiring regarding harvest crop order #${ord.id.slice(-6).toUpperCase()} (${ord.product}, total ₱${ord.total?.toLocaleString()}).`
       : `Hello ${ord.buyerName || 'Customer'}! Thank you for your harvest order #${ord.id.slice(-6).toUpperCase()} (${ord.product}). We are preparing your order!`;
 
-    await openChatWith(
+    let reason = '';
+    const started = await openChatWith(
       targetUserId,
       {
         type: 'produce_order',
@@ -194,8 +195,13 @@ export const ProduceTransactionsPage: React.FC = () => {
         image: ord.photo ? getImageUrl(ord.photo) : undefined,
         price: ord.total,
       },
-      initialMsg
+      initialMsg,
+      (r) => { reason = r; }
     );
+    if (!started) {
+      toastError('Could not start this chat', reason || 'Please try again.');
+      return;
+    }
     navigate('/messages');
   };
 

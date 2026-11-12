@@ -89,6 +89,9 @@ type CreateConversationRequest struct {
 }
 
 // SendChatMessageRequest is the payload to send a new message in an active conversation.
+// MaxChatMessageChars is the longest chat message, in characters (the web and phone message boxes use the same number).
+const MaxChatMessageChars = 2000
+
 type SendChatMessageRequest struct {
 	Content     string       `json:"content"`
 	ProductCard *ProductCard `json:"productCard,omitempty"`

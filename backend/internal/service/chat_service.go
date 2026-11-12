@@ -27,6 +27,8 @@ type ChatService struct {
 	userRepo  *repository.UserRepository
 	notifRepo *repository.NotificationRepository
 	social    *repository.SocialRepository // optional; set with SetSocial
+	counter   Counter                      // optional; set with SetLimits
+	limits    ChatLimits
 }
 
 // SetSocial makes a block, in either direction, end messaging between the two people.
@@ -123,13 +125,36 @@ func (s *ChatService) FindOrCreateConversation(
 		},
 	}
 
+	// A first message must be a good message, and starting many new conversations is limited: all of it is checked BEFORE anything is created,
+	// so a refused request leaves no empty conversation behind. Opening a conversation that already exists is never limited.
+	wantsMessage := strings.TrimSpace(initialMessage) != "" || (chatCtx != nil && chatCtx.Title != "")
+	if strings.TrimSpace(initialMessage) != "" {
+		if _, err := cleanContent(initialMessage, false); err != nil {
+			return nil, err
+		}
+	}
+	exists, err := s.chatRepo.ConversationExists(ctx, currentUID, recipientUID)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		if err := s.allowNewConversation(ctx, currentUser); err != nil {
+			return nil, err
+		}
+	}
+	if wantsMessage {
+		if err := s.allowSend(ctx, currentUID); err != nil {
+			return nil, err
+		}
+	}
+
 	conv, err := s.chatRepo.FindOrCreateConversation(ctx, currentUID, recipientUID, chatCtx, participants)
 	if err != nil {
 		return nil, err
 	}
 
 	// If an initial message or product card inquiry is requested, send it immediately
-	if strings.TrimSpace(initialMessage) != "" || (chatCtx != nil && chatCtx.Title != "") {
+	if wantsMessage {
 		content := strings.TrimSpace(initialMessage)
 		var pCard *models.ProductCard
 
@@ -147,7 +172,7 @@ func (s *ChatService) FindOrCreateConversation(
 			}
 		}
 
-		_, _ = s.SendMessage(ctx, conv.ID.Hex(), currentUserIDStr, content, pCard)
+		_, _ = s.send(ctx, conv.ID.Hex(), currentUserIDStr, content, pCard, false) // already checked and counted above
 		// Reload updated conversation with last_message
 		conv, _ = s.chatRepo.GetConversationByID(ctx, conv.ID)
 	}
@@ -319,6 +344,24 @@ func (s *ChatService) SendMessage(
 	convIDStr, senderIDStr, content string,
 	productCard *models.ProductCard,
 ) (*models.ChatMessage, error) {
+	return s.send(ctx, convIDStr, senderIDStr, content, productCard, true)
+}
+
+// send delivers one message. With check it first validates the text (not empty, not longer than MaxChatMessageChars) and counts it against
+// the sender's per-minute limit; the first message of a new conversation is checked by the caller and comes in with check false.
+func (s *ChatService) send(
+	ctx context.Context,
+	convIDStr, senderIDStr, content string,
+	productCard *models.ProductCard,
+	check bool,
+) (*models.ChatMessage, error) {
+	if check {
+		cleaned, err := cleanContent(content, productCard != nil)
+		if err != nil {
+			return nil, err
+		}
+		content = cleaned
+	}
 	conv, err := s.GetConversationByID(ctx, convIDStr, senderIDStr)
 	if err != nil {
 		return nil, err
@@ -346,6 +389,11 @@ func (s *ChatService) SendMessage(
 	}
 	if productCard != nil && isGovernanceRole(senderUser.Role) {
 		return nil, ErrMarketChat
+	}
+	if check {
+		if err := s.allowSend(ctx, senderUID); err != nil {
+			return nil, err
+		}
 	}
 
 	senderName := strings.TrimSpace(senderUser.FirstName + " " + senderUser.LastName)

@@ -57,6 +57,15 @@ func (r *ChatRepository) ensureIndexes() {
 }
 
 // FindOrCreateConversation finds an existing conversation between two participants or creates a new one.
+// ConversationExists reports whether the two people already have a conversation (a new one is what the per-day limit counts).
+func (r *ChatRepository) ConversationExists(ctx context.Context, a, b bson.ObjectID) (bool, error) {
+	n, err := r.conversationCol.CountDocuments(ctx, bson.M{"participant_ids": bson.M{"$all": []bson.ObjectID{a, b}}}, options.Count().SetLimit(1))
+	if err != nil {
+		return false, fmt.Errorf("find conversation: %w", err)
+	}
+	return n > 0, nil
+}
+
 func (r *ChatRepository) FindOrCreateConversation(
 	ctx context.Context,
 	userAID bson.ObjectID,

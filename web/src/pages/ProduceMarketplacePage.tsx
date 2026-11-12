@@ -139,7 +139,8 @@ export const ProduceMarketplacePage: React.FC = () => {
         ? `Hello fellow farmer! Inquiring about your ${listing.cropName} harvest (₱${listing.pricePerUnit}/${listing.unit || 'kg'}).`
         : `Hello! Inquiring about your ${listing.cropName} listed at ₱${listing.pricePerUnit}/${listing.unit || 'kg'}.`;
 
-    await openChatWith(
+    let reason = '';
+    const started = await openChatWith(
       targetFarmerId,
       {
         type: 'produce',
@@ -149,8 +150,13 @@ export const ProduceMarketplacePage: React.FC = () => {
         price: listing.pricePerUnit,
         unit: listing.unit || 'kg',
       },
-      initialMsg
+      initialMsg,
+      (r) => { reason = r; }
     );
+    if (!started) {
+      toastError('Could not start this chat', reason || 'Please try again.');
+      return;
+    }
     navigate('/messages');
   };
   const [listings, setListings] = useState<ProduceListing[]>([]);

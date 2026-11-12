@@ -134,7 +134,14 @@ export const MessagesPage: React.FC = () => {
       });
       setMessages((prev) => [...prev, created]);
       refreshConversations();
-    } catch (err) {
+    } catch (err: any) {
+      // The server refused it (bad text, blocked, too many messages): say so and give the text back, never show it as sent.
+      const refused = err?.response?.status;
+      if (refused === 400 || refused === 403 || refused === 429) {
+        toastError('Message not sent', err.response.data?.error || 'Please try again.');
+        if (textToSend === undefined) setInputText(text);
+        return;
+      }
       console.warn('Message send fallback:', err);
       const localMsg: ChatMessage = {
         id: `msg_${Date.now()}`,
@@ -1397,6 +1404,8 @@ export const MessagesPage: React.FC = () => {
                   type="text"
                   placeholder={`Write a message or make an offer to ${getParticipantDisplayName(otherParticipant)}...`}
                   value={inputText}
+                  maxLength={2000}
+                  aria-label="Message"
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {

@@ -14,6 +14,8 @@ type Config struct {
 	MongoURI string
 	// Pool of the one MongoDB client of this API copy (MONGO_MAX_POOL, MONGO_MIN_POOL, MONGO_MAX_IDLE_SECONDS, MONGO_SELECT_SECONDS).
 	MongoMaxPool, MongoMinPool, MongoMaxIdleSeconds, MongoSelectSeconds int
+	// Chat limits per person (CHAT_MESSAGES_PER_MINUTE, CHAT_NEW_CONVERSATIONS_PER_DAY, CHAT_NEW_CONVERSATIONS_PER_DAY_STAFF); 0 turns one off.
+	ChatMessagesPerMinute, ChatNewPerDay, ChatNewPerDayStaff int
 	// RedisURL (REDIS_URL, redis:// or rediss://): shared state for several API copies. Empty = one copy, nothing shared.
 	RedisURL string
 	// On SIGTERM: report not-ready for DrainDelaySeconds (the load balancer stops sending), then finish requests for up to ShutdownGraceSeconds.
@@ -128,6 +130,9 @@ func Load() *Config {
 		MongoMaxIdleSeconds:       getEnvInt("MONGO_MAX_IDLE_SECONDS", 300),
 		MongoSelectSeconds:        getEnvInt("MONGO_SELECT_SECONDS", 10),
 		RedisURL:                  strings.TrimSpace(getEnv("REDIS_URL", "")),
+		ChatMessagesPerMinute:     getEnvInt("CHAT_MESSAGES_PER_MINUTE", 30),
+		ChatNewPerDay:             getEnvInt("CHAT_NEW_CONVERSATIONS_PER_DAY", 20),
+		ChatNewPerDayStaff:        getEnvInt("CHAT_NEW_CONVERSATIONS_PER_DAY_STAFF", 200),
 		DrainDelaySeconds:         getEnvInt("DRAIN_DELAY_SECONDS", 5),
 		ShutdownGraceSeconds:      getEnvInt("SHUTDOWN_GRACE_SECONDS", 25),
 		DBName:                    getEnv("DB_NAME", "agriconnect"),

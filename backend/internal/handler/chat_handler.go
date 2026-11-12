@@ -52,6 +52,9 @@ func (h *ChatHandler) CreateConversation(w http.ResponseWriter, r *http.Request)
 			writeError(w, http.StatusBadRequest, "cannot chat with yourself")
 			return
 		}
+		if writeChatLimitError(w, err) {
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -130,15 +133,13 @@ func (h *ChatHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Content == "" && req.ProductCard == nil {
-		writeError(w, http.StatusBadRequest, "message content or product card is required")
-		return
-	}
-
 	msg, err := h.chatService.SendMessage(r.Context(), convID, userID, req.Content, req.ProductCard)
 	if err != nil {
 		if errors.Is(err, service.ErrMarketChat) || errors.Is(err, service.ErrBlockedChat) {
 			writeError(w, http.StatusForbidden, err.Error())
+			return
+		}
+		if writeChatLimitError(w, err) {
 			return
 		}
 		writeConversationError(w, err)
@@ -187,6 +188,24 @@ func (h *ChatHandler) GetUnreadCount(w http.ResponseWriter, r *http.Request) {
 
 // writeConversationError answers for a conversation id from the address: one that does not exist, is not an id, or belongs to other
 // people all answer 404 "not found", so the answer never confirms that somebody else's conversation exists.
+// writeChatLimitError answers the errors of the message text and of the per-person chat limits (the service words them for the person):
+// a bad message is a 400, too many messages or new conversations is a 429 with a wait.
+func writeChatLimitError(w http.ResponseWriter, err error) bool {
+	switch {
+	case errors.Is(err, service.ErrMessageEmpty), errors.Is(err, service.ErrMessageTooLong):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, service.ErrChatTooFast):
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, err.Error())
+	case errors.Is(err, service.ErrTooManyNewChats):
+		w.Header().Set("Retry-After", "3600")
+		writeError(w, http.StatusTooManyRequests, err.Error())
+	default:
+		return false
+	}
+	return true
+}
+
 func writeConversationError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, repository.ErrBadCursor):
