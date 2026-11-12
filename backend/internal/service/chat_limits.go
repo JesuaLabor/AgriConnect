@@ -47,6 +47,15 @@ func (s *ChatService) SetLimits(c Counter, l ChatLimits) {
 	s.counter, s.limits = c, l
 }
 
+// Kinds of limit, as counted by SetOnLimited (fixed words: they become a metrics label).
+const (
+	LimitMessagesPerMinute = "messages_per_minute"
+	LimitNewConversations  = "new_conversations"
+)
+
+// SetOnLimited registers a function called each time a limit refuses a request (kind is one of the Limit* words, nothing else).
+func (s *ChatService) SetOnLimited(f func(kind string)) { s.onLimited = f }
+
 // cleanContent trims a message and checks it: not empty (unless a product card goes with it), at most MaxChatMessageChars characters.
 func cleanContent(content string, hasCard bool) (string, error) {
 	content = strings.TrimSpace(content)
@@ -60,7 +69,7 @@ func cleanContent(content string, hasCard bool) (string, error) {
 }
 
 // allow counts one hit against key and reports whether the person is still within max in this window.
-func (s *ChatService) allow(ctx context.Context, key string, window time.Duration, max int, tooMany error) error {
+func (s *ChatService) allow(ctx context.Context, key, kind string, window time.Duration, max int, tooMany error) error {
 	if s.counter == nil || max <= 0 {
 		return nil
 	}
@@ -70,6 +79,9 @@ func (s *ChatService) allow(ctx context.Context, key string, window time.Duratio
 		return nil
 	}
 	if n > max {
+		if s.onLimited != nil {
+			s.onLimited(kind)
+		}
 		return tooMany
 	}
 	return nil
@@ -77,7 +89,7 @@ func (s *ChatService) allow(ctx context.Context, key string, window time.Duratio
 
 // allowSend counts one message sent by the person.
 func (s *ChatService) allowSend(ctx context.Context, sender bson.ObjectID) error {
-	return s.allow(ctx, "chat:msg:"+sender.Hex(), time.Minute, s.limits.MessagesPerMinute, ErrChatTooFast)
+	return s.allow(ctx, "chat:msg:"+sender.Hex(), LimitMessagesPerMinute, time.Minute, s.limits.MessagesPerMinute, ErrChatTooFast)
 }
 
 // allowNewConversation counts one new conversation started by the person.
@@ -86,5 +98,5 @@ func (s *ChatService) allowNewConversation(ctx context.Context, sender *models.U
 	if isGovernanceRole(sender.Role) {
 		max = s.limits.NewChatsPerDayStaff
 	}
-	return s.allow(ctx, "chat:new:"+sender.ID.Hex(), 24*time.Hour, max, ErrTooManyNewChats)
+	return s.allow(ctx, "chat:new:"+sender.ID.Hex(), LimitNewConversations, 24*time.Hour, max, ErrTooManyNewChats)
 }

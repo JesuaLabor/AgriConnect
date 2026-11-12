@@ -29,6 +29,7 @@ type ChatService struct {
 	social    *repository.SocialRepository // optional; set with SetSocial
 	counter   Counter                      // optional; set with SetLimits
 	limits    ChatLimits
+	onLimited func(kind string) // optional; see SetOnLimited
 }
 
 // SetSocial makes a block, in either direction, end messaging between the two people.

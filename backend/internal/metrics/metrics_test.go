@@ -107,3 +107,23 @@ func TestRegisteredGaugeIsReadWhenWritten(t *testing.T) {
 		t.Error("the gauge must be read at write time, not at registration")
 	}
 }
+
+func TestCounterByFixedLabelIgnoresAnyOtherValue(t *testing.T) {
+	r := New()
+	count := r.RegisterCounter("agriconnect_things_total", "Things.", "kind", "a", "b")
+	count("a")
+	count("a")
+	count("5f1c0e3a9d7b2c4e8f6a1b2c") // an id must never become a series
+	count("someone@example.com")
+	var b strings.Builder
+	r.Write(&b)
+	out := b.String()
+	for _, want := range []string{"# TYPE agriconnect_things_total counter\n", `agriconnect_things_total{kind="a"} 2` + "\n", `agriconnect_things_total{kind="b"} 0` + "\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "5f1c") || strings.Contains(out, "example.com") {
+		t.Error("an unlisted value became a label")
+	}
+}

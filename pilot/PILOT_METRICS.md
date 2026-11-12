@@ -22,6 +22,7 @@ Checked against the code on 2026-11-11 (screen paths from the code, not clicked 
 | Feedback scores and quotes | `FEEDBACK_FORM.md`, tallied by hand | you |
 | Support questions | a simple tally sheet kept by the person answering Help & Support messages | you |
 | Time saved on approvals and price recording | `FEEDBACK_FORM.md` section B, plus the audit trail timestamps for how many were done | you + Office |
+| **How often the chat limits fire** (a member sending more than 30 messages a minute, or starting more than 20 new conversations a day) | `GET /api/internal/metrics` with the `METRICS_TOKEN` → `agriconnect_chat_limited_total{kind="messages_per_minute"}` and `{kind="new_conversations"}`. A count since the API last started and per API copy (it restarts at 0 on a deploy), no names or ids. If it is more than a handful a week, the numbers need a second look before anyone changes them. | you (operator) |
 
 ## Gaps (decide before the pilot starts if you want them in the report)
 

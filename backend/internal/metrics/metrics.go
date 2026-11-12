@@ -32,6 +32,14 @@ type Registry struct {
 	inflight atomic.Int64
 	started  time.Time
 	gauges   []gauge
+	counters []*counter
+}
+
+// counter is a count by ONE label whose values are fixed in advance, so no id or text can ever become a series.
+type counter struct {
+	name, help, label string
+	values            []string
+	n                 []atomic.Uint64
 }
 
 type gauge struct {
@@ -45,6 +53,23 @@ func (r *Registry) RegisterGauge(name, help string, value func() float64) {
 	r.mu.Lock()
 	r.gauges = append(r.gauges, gauge{name: name, help: help, value: value})
 	r.mu.Unlock()
+}
+
+// RegisterCounter adds a counter split by one label with a fixed list of values and returns the function that counts one event. A value
+// that is not in the list is ignored, so the label can never carry an address, an id or text.
+func (r *Registry) RegisterCounter(name, help, label string, values ...string) func(value string) {
+	c := &counter{name: name, help: help, label: label, values: values, n: make([]atomic.Uint64, len(values))}
+	r.mu.Lock()
+	r.counters = append(r.counters, c)
+	r.mu.Unlock()
+	return func(value string) {
+		for i, v := range c.values {
+			if v == value {
+				c.n[i].Add(1)
+				return
+			}
+		}
+	}
 }
 
 // Default is the registry the server uses.
@@ -151,6 +176,16 @@ func (r *Registry) Write(w io.Writer) {
 	r.mu.Unlock()
 	for _, g := range gauges {
 		fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s gauge\n%s %s\n", g.name, g.help, g.name, g.name, strconv.FormatFloat(g.value(), 'f', -1, 64))
+	}
+
+	r.mu.Lock()
+	counters := append([]*counter(nil), r.counters...)
+	r.mu.Unlock()
+	for _, c := range counters {
+		fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s counter\n", c.name, c.help, c.name)
+		for i, v := range c.values {
+			fmt.Fprintf(w, "%s{%s=\"%s\"} %d\n", c.name, c.label, escape(v), c.n[i].Load())
+		}
 	}
 
 	var ms runtime.MemStats

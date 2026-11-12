@@ -4,6 +4,17 @@ import { readState } from '../helpers/state';
 
 // The per-person chat limits as a person meets them (the stack runs with 30 messages a minute and 1 a day for members).
 const NEW_PER_DAY = 5;
+
+/** What the API copies have counted as refused chat requests of one kind (the numbers are per copy, so add them up). */
+async function limitedCount(kind: string) {
+  const copies = (process.env.E2E_COPY_URLS ?? '').split(',').filter(Boolean);
+  let total = 0;
+  for (const url of copies.length ? copies : [API]) {
+    const text = await (await fetch(`${url}/api/internal/metrics`, { headers: { Authorization: 'Bearer e2e-metrics-token-e2e-metrics-token-12' } })).text();
+    total += Number(new RegExp(`agriconnect_chat_limited_total\\{kind="${kind}"\\} (\\d+)`).exec(text)?.[1] ?? 0);
+  }
+  return total;
+}
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(120_000);
 
@@ -42,6 +53,7 @@ test('thirty messages a minute, the thirty-first is refused with a wait, and the
   const sender = await member('buyer', 'minute');
   const other = await member('farmer', 'minuteb');
   const conv = (await post('/chat/conversations', sender.token, { recipientId: other.id })).body.id as string; // opening costs no message
+  const limitedBefore = await limitedCount('messages_per_minute');
   await startOfMinute();
   for (let i = 1; i <= 30; i++) {
     const r = await post(`/chat/conversations/${conv}/messages`, sender.token, { content: `message ${i}` });
@@ -50,6 +62,7 @@ test('thirty messages a minute, the thirty-first is refused with a wait, and the
   const refused = await post(`/chat/conversations/${conv}/messages`, sender.token, { content: 'message 31' });
   expect(refused.status).toBe(429);
   expect(refused.retryAfter).toBe('60');
+  expect(await limitedCount('messages_per_minute')).toBe(limitedBefore + 1); // the pilot can see how often the limit fires
   expect(refused.body.error).toMatch(/too fast/i);
   expect((await post(`/chat/conversations/${conv}/messages`, other.token, { content: 'I am still here' })).status).toBe(201);
   const stored = (await call('GET', `/chat/conversations/${conv}/messages`, undefined, sender.token)).body as { content: string }[];

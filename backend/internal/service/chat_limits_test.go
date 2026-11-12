@@ -8,8 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agriconnect/backend/internal/cluster"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/redisx"
 	"github.com/agriconnect/backend/internal/repository"
+	"github.com/alicebob/miniredis/v2"
 )
 
 // memCounter is a deterministic counter: it counts every hit of a key (the window is ignored) and can be made to fail.
@@ -191,5 +194,60 @@ func TestChatLimitsWorkWithTheSharedMongoCounter(t *testing.T) {
 	}
 	if _, err := e.chat.SendMessage(e.ctx, conv.ID.Hex(), a.ID.Hex(), "hi", nil); !errors.Is(err, ErrChatTooFast) {
 		t.Errorf("third message with the real counter: %v", err)
+	}
+}
+
+// Each refusal is reported once, with its kind, and only refusals are reported.
+func TestChatLimitRefusalsAreReportedByKind(t *testing.T) {
+	e, a, b := chatEnv(t)
+	d := e.member("chat-e@x.com", "Eve", models.RoleFarmer, e.tenantA)
+	counts := map[string]int{}
+	e.chat.SetOnLimited(func(kind string) { counts[kind]++ })
+	e.chat.SetLimits(&memCounter{}, ChatLimits{MessagesPerMinute: 2, NewChatsPerDay: 1, NewChatsPerDayStaff: 1})
+	conv := openChat(t, e, a, b, "") // one new conversation, no message
+	for i := 0; i < 2; i++ {
+		if _, err := e.chat.SendMessage(e.ctx, conv.ID.Hex(), a.ID.Hex(), "hi", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(counts) != 0 {
+		t.Fatalf("nothing was refused yet, but %v was reported", counts)
+	}
+	_, _ = e.chat.SendMessage(e.ctx, conv.ID.Hex(), a.ID.Hex(), "third", nil)
+	_, _ = e.chat.FindOrCreateConversation(e.ctx, a.ID.Hex(), d.ID.Hex(), nil, "hello")
+	if counts[LimitMessagesPerMinute] != 1 || counts[LimitNewConversations] != 1 || len(counts) != 2 {
+		t.Errorf("reported %v, want one of each kind", counts)
+	}
+}
+
+// The wiring used in production: Redis counts, MongoDB behind it. When Redis goes away the limit still holds (counted by MongoDB from then
+// on, so the person gets a fresh allowance once at the switch, and is limited again after it).
+func TestChatLimitStillRefusesWhenRedisGoesAway(t *testing.T) {
+	e, a, b := chatEnv(t)
+	mr := miniredis.RunT(t)
+	rc, err := redisx.Connect("redis://" + mr.Addr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rc.Close() })
+	e.chat.SetLimits(cluster.New(rc).CounterStore(repository.NewLoginAttemptRepository(e.db)), ChatLimits{MessagesPerMinute: 2, NewChatsPerDay: 100, NewChatsPerDayStaff: 100})
+	conv := openChat(t, e, a, b, "")
+	send := func() error { _, err := e.chat.SendMessage(e.ctx, conv.ID.Hex(), a.ID.Hex(), "hi", nil); return err }
+	for i := 0; i < 2; i++ {
+		if err := send(); err != nil {
+			t.Fatalf("message %d with Redis: %v", i+1, err)
+		}
+	}
+	if err := send(); !errors.Is(err, ErrChatTooFast) {
+		t.Fatalf("third message with Redis: %v", err)
+	}
+	mr.Close() // Redis goes away
+	for i := 0; i < 2; i++ {
+		if err := send(); err != nil {
+			t.Fatalf("message %d after the switch: %v", i+1, err)
+		}
+	}
+	if err := send(); !errors.Is(err, ErrChatTooFast) {
+		t.Errorf("with Redis gone the limit must still hold (MongoDB counter): %v", err)
 	}
 }

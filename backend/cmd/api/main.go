@@ -178,6 +178,8 @@ func main() {
 	chatService := service.NewChatService(chatRepo, userRepo, notifRepo)
 	// Per-person chat limits count in the same shared store as the HTTP rate limits (Redis in front of MongoDB when several copies run).
 	chatService.SetLimits(link.CounterStore(attemptRepo), service.ChatLimits{MessagesPerMinute: cfg.ChatMessagesPerMinute, NewChatsPerDay: cfg.ChatNewPerDay, NewChatsPerDayStaff: cfg.ChatNewPerDayStaff})
+	countLimited := metrics.Default.RegisterCounter("agriconnect_chat_limited_total", "Chat requests refused by a per-person limit, by kind.", "kind", service.LimitMessagesPerMinute, service.LimitNewConversations)
+	chatService.SetOnLimited(func(kind string) { countLimited(kind) })
 
 	// Billing: plans, subscriptions, invoices (billing statements, not official receipts) and the daily jobs.
 	planRepo := repository.NewPlanRepository(db)
