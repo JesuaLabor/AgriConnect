@@ -134,14 +134,18 @@ func TestFarmActivityEditDoneAndDelete(t *testing.T) {
 func TestFarmCalendarRangeAndOrder(t *testing.T) {
 	svc, e := calSvc(t)
 	farmer := bson.NewObjectID().Hex()
-	for _, d := range []string{"2026-03-15", "2026-03-01", "2026-04-01", "2026-02-28"} {
+	// dates relative to today, so the rolling window of Create never rejects them: the first and last day of the current month, a day before and a day after
+	first := time.Date(time.Now().Year(), time.Now().Month(), 1, 0, 0, 0, 0, time.UTC)
+	mid := first.AddDate(0, 0, 14)
+	days := map[string]time.Time{"before": first.AddDate(0, 0, -1), "first": first, "mid": mid, "after": first.AddDate(0, 1, 0)}
+	for name, d := range days {
 		r := calReq()
-		r.Title, r.Date = "on "+d, d
+		r.Title, r.Date = name, d.Format("2006-01-02")
 		if _, err := svc.Create(e.ctx, farmer, r); err != nil {
 			t.Fatal(err)
 		}
 	}
-	list, err := svc.List(e.ctx, farmer, "2026-03-01", "2026-03-31")
+	list, err := svc.List(e.ctx, farmer, first.Format("2006-01-02"), first.AddDate(0, 1, -1).Format("2006-01-02"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,14 +153,52 @@ func TestFarmCalendarRangeAndOrder(t *testing.T) {
 	for _, a := range list {
 		got = append(got, a.Title)
 	}
-	if strings.Join(got, ",") != "on 2026-03-01,on 2026-03-15" {
-		t.Errorf("March: %v", got)
+	if strings.Join(got, ",") != "first,mid" {
+		t.Errorf("this month: %v", got)
 	}
-	if all, _ := svc.List(e.ctx, farmer, "", ""); len(all) != 4 || all[0].Title != "on 2026-02-28" || all[3].Title != "on 2026-04-01" {
+	if all, _ := svc.List(e.ctx, farmer, "", ""); len(all) != 4 || all[0].Title != "before" || all[3].Title != "after" {
 		t.Errorf("all, oldest first: %+v", all)
 	}
 	if _, err := svc.List(e.ctx, farmer, "2026-13-01", ""); !errors.Is(err, ErrBadFinancialRange) {
 		t.Errorf("a bad range: %v", err)
+	}
+}
+
+// Marking done twice keeps the first completion time; an edit may keep an old date; an unknown activity is not found.
+func TestFarmActivityDoneIsIdempotentAndOldOnesCanBeEdited(t *testing.T) {
+	svc, e := calSvc(t)
+	farmer := bson.NewObjectID().Hex()
+	a, _ := svc.Create(e.ctx, farmer, calReq())
+	id := a.ID.Hex()
+	first, err := svc.SetDone(e.ctx, farmer, id, true)
+	if err != nil || first.DoneAt == nil {
+		t.Fatalf("%+v %v", first, err)
+	}
+	time.Sleep(5 * time.Millisecond)
+	second, err := svc.SetDone(e.ctx, farmer, id, true)
+	if err != nil || second.DoneAt == nil || !second.DoneAt.Equal(*first.DoneAt) {
+		t.Errorf("a second done changed the completion time: %v then %v (%v)", first.DoneAt, second.DoneAt, err)
+	}
+	if again, err := svc.SetDone(e.ctx, farmer, id, false); err != nil || again.Done {
+		t.Fatalf("undo: %+v %v", again, err)
+	}
+	if again, err := svc.SetDone(e.ctx, farmer, id, false); err != nil || again.Done {
+		t.Errorf("undo twice: %+v %v", again, err)
+	}
+	if _, err := svc.SetDone(e.ctx, farmer, bson.NewObjectID().Hex(), true); !errors.Is(err, ErrActivityNotFound) {
+		t.Errorf("an unknown activity: %v", err)
+	}
+	// finished work from 3 years ago (outside the window for NEW activities) can still be corrected
+	old, fid := bson.NewObjectID(), bson.NewObjectID()
+	_, _ = e.db.Collection("farm_activities").InsertOne(e.ctx, bson.M{"_id": old, "farmer_id": fid, "kind": "other", "title": "x", "date": time.Now().AddDate(-3, 0, 0), "created_at": time.Now()})
+	r := calReq()
+	r.Date = time.Now().AddDate(-3, 0, 0).Format("2006-01-02")
+	r.Title = "Fixed typo"
+	if got, err := svc.Update(e.ctx, fid.Hex(), old.Hex(), r); err != nil || got.Title != "Fixed typo" {
+		t.Errorf("editing an old activity: %+v %v", got, err)
+	}
+	if _, err := svc.Create(e.ctx, fid.Hex(), r); err == nil {
+		t.Error("a NEW activity that old must still be refused")
 	}
 }
 

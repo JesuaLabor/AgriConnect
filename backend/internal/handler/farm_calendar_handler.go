@@ -75,7 +75,11 @@ func (h *FarmCalendarHandler) SetDone(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &req) {
 		return
 	}
-	a, err := h.svc.SetDone(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id"), req.Done)
+	if req.Done == nil {
+		writeError(w, http.StatusBadRequest, "done must be true or false")
+		return
+	}
+	a, err := h.svc.SetDone(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id"), *req.Done)
 	if err != nil {
 		h.fail(w, err)
 		return

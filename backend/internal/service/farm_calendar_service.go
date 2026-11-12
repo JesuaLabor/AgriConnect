@@ -43,7 +43,7 @@ func activityInvalidf(format string, args ...any) error {
 }
 
 // cleanActivity checks an activity and returns its fields tidied, with the day it falls on.
-func cleanActivity(req models.FarmActivityRequest, now time.Time) (models.FarmActivityRequest, time.Time, error) {
+func cleanActivity(req models.FarmActivityRequest, lo, hi time.Time) (models.FarmActivityRequest, time.Time, error) {
 	var zero time.Time
 	if !models.ValidActivityKind(req.Kind) {
 		return req, zero, ActivityInvalid("choose the kind of activity from the list")
@@ -67,8 +67,7 @@ func cleanActivity(req models.FarmActivityRequest, now time.Time) (models.FarmAc
 	if err != nil {
 		return req, zero, ActivityInvalid("date must look like 2026-09-25")
 	}
-	// from two years back (finished work can be logged) to three years ahead; a day of room for time zones
-	if day.Before(now.AddDate(-2, 0, -1)) || day.After(now.AddDate(3, 0, 1)) {
+	if day.Before(lo) || day.After(hi) {
 		return req, zero, ActivityInvalid("the date must be within the last 2 years or the next 3 years")
 	}
 	return req, day, nil
@@ -88,7 +87,9 @@ func (s *FarmCalendarService) Create(ctx context.Context, farmerID string, req m
 	if err != nil {
 		return nil, err
 	}
-	req, day, err := cleanActivity(req, time.Now())
+	now := time.Now()
+	// from two years back (finished work can be logged) to three years ahead; a day of room for time zones
+	req, day, err := cleanActivity(req, now.AddDate(-2, 0, -1), now.AddDate(3, 0, 1))
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +137,9 @@ func (s *FarmCalendarService) Update(ctx context.Context, farmerID, id string, r
 	if err != nil {
 		return nil, err
 	}
-	req, day, err := cleanActivity(req, time.Now())
+	// An edit may keep an old date (fixing a typo in a job from three years ago), so the past is only limited far back; the new-activity window is for creating.
+	now := time.Now()
+	req, day, err := cleanActivity(req, now.AddDate(-20, 0, 0), now.AddDate(3, 0, 1))
 	if err != nil {
 		return nil, err
 	}

@@ -97,10 +97,20 @@ func (r *FarmActivityRepository) SetDone(ctx context.Context, farmer, id bson.Ob
 	} else {
 		update["$unset"] = bson.M{"done_at": ""}
 	}
+	// Only a change in state is written, so marking an activity done twice (two tabs, a double tap) keeps the first completion time.
+	filter := bson.M{"_id": id, "farmer_id": farmer, "done": bson.M{"$ne": done}}
 	var out models.FarmActivity
-	err := r.coll.FindOneAndUpdate(ctx, bson.M{"_id": id, "farmer_id": farmer}, update, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&out)
+	err := r.coll.FindOneAndUpdate(ctx, filter, update, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&out)
 	if errors.Is(err, mongo.ErrNoDocuments) {
-		return nil, ErrFarmActivityNotFound
+		// either it already has that state (answer with it as it is) or it is not this farmer's
+		cur := r.coll.FindOne(ctx, bson.M{"_id": id, "farmer_id": farmer})
+		if derr := cur.Decode(&out); derr != nil {
+			if errors.Is(derr, mongo.ErrNoDocuments) {
+				return nil, ErrFarmActivityNotFound
+			}
+			return nil, fmt.Errorf("read farm activity: %w", derr)
+		}
+		return &out, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("mark farm activity: %w", err)

@@ -53,5 +53,5 @@ type FarmActivityRequest struct {
 
 // FarmActivityDoneRequest marks an activity done or not done.
 type FarmActivityDoneRequest struct {
-	Done bool `json:"done"`
+	Done *bool `json:"done"` // required: a body without it must not silently mean "not done"
 }
