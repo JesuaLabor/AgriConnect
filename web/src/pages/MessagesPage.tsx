@@ -1418,6 +1418,7 @@ export const MessagesPage: React.FC = () => {
                   className="msg-input-field"
                   style={{
                     flex: 1,
+                    minWidth: 0, // without it the box keeps its default width and pushes the Send button out of the panel
                     padding: '11px 16px',
                     borderRadius: '24px',
                     border: '1.5px solid #CBD5E1',

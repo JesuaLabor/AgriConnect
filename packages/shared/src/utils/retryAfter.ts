@@ -12,5 +12,6 @@ export const retryAfterText = (seconds: number): string => {
 export const withRetryHint = (reason: string, status?: number, retryAfter?: unknown): string => {
   if (status !== 429 || reason === '') return reason;
   const wait = retryAfterText(Number(retryAfter));
-  return wait ? `${reason} Try again in ${wait}.` : reason;
+  const sentence = /[.!?]$/.test(reason) ? reason : `${reason}.`;
+  return wait ? `${sentence} Try again in ${wait}.` : reason;
 };

@@ -68,6 +68,10 @@ test('in the web app the message box stops at 2,000 characters, and a refused or
   await expect(box).toBeVisible();
   await expect(box).toHaveAttribute('maxlength', '2000');
   await box.fill('this message will be refused');
+  // the Send button sits fully inside the message panel (the box used to push it out of view when the details panel was open)
+  const area = (await page.locator('.msg-input-area').boundingBox())!;
+  const sendBtn = (await page.locator('.msg-send-btn').boundingBox())!;
+  expect(sendBtn.x + sendBtn.width).toBeLessThanOrEqual(area.x + area.width);
   await box.press('Enter');
   await expect(page.getByText('Message not sent')).toBeVisible();
   await expect(page.getByText('you are sending messages too fast')).toBeVisible();

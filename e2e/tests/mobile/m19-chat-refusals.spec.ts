@@ -18,7 +18,7 @@ test('a refused or offline message stays in the box with a plain reason, and the
   await expect(box).toHaveAttribute('maxlength', '2000');
   await box.fill('this message will be refused');
   await page.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByRole('status').getByText('you are sending messages too fast, please wait a moment Try again in about 1 minute.')).toBeVisible();
+  await expect(page.getByRole('status').getByText('you are sending messages too fast, please wait a moment. Try again in about 1 minute.')).toBeVisible();
   await expect(box).toHaveValue('this message will be refused');
   await expect(page.getByRole('log').getByText('this message will be refused')).toHaveCount(0);
 
