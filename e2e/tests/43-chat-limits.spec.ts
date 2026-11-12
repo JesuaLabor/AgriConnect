@@ -94,6 +94,7 @@ test('on a profile, Message explains the daily limit instead of opening an empty
   await page.locator('.pf-actions').getByRole('button', { name: 'Message', exact: true }).click();
   await expect(page.getByText('Could not start this chat')).toBeVisible();
   await expect(page.getByText(/new conversations today/i)).toBeVisible();
+  await expect(page.getByText('Try again in about 1 hour.')).toBeVisible(); // read from the Retry-After header the server sends
   await expect(page).toHaveURL(/\/community\/profile\//); // stays where it was
   await ctx.close();
 });

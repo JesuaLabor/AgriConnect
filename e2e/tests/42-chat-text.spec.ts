@@ -1,5 +1,5 @@
 import { expect, test, signInAs } from '../helpers/fixtures';
-import { call } from '../helpers/api';
+import { call, PASSWORD } from '../helpers/api';
 import { readState } from '../helpers/state';
 
 // Chat messages are at most 2,000 characters and never empty, and a refused message is never shown as sent.
@@ -33,6 +33,23 @@ test('the server refuses empty and over-long messages, and a refused first messa
   expect(((await call('GET', '/chat/conversations', undefined, s.tokens.farmerA)).body as unknown[]).length).toBe(before);
 });
 
+test('the 2,000 rule counts characters: accented text and emoji are measured as the person sees them', async () => {
+  const s = readState();
+  const inv = await call('POST', '/tenant/invites', { email: `chat42u.${Date.now()}.${Math.floor(Math.random() * 1e6)}@e2e.test`, firstName: 'Unicode', lastName: 'Buyer', role: 'buyer' }, s.tokens.adminB);
+  expect(inv.status, JSON.stringify(inv.body)).toBeLessThan(300);
+  const accepted = await call('POST', '/auth/accept-invite', { token: new URL(inv.body.inviteLink).searchParams.get('token'), password: PASSWORD, acceptPrivacy: true });
+  const token = accepted.body.token as string;
+  const staff = (await call('GET', '/users/me', undefined, s.tokens.adminB)).body.id as string;
+  const conv = (await call('POST', '/chat/conversations', { recipientId: staff }, token)).body.id as string;
+  const send = (content: string) => call('POST', `/chat/conversations/${conv}/messages`, { content }, token);
+  expect((await send('ñ'.repeat(2000))).status).toBe(201); // 4,000 bytes, 2,000 characters
+  expect((await send('ñ'.repeat(2001))).status).toBe(400);
+  expect((await send('😀'.repeat(2000))).status).toBe(201); // each emoji is one character, not two
+  expect((await send('😀'.repeat(2001))).status).toBe(400);
+  const got = (await call('GET', `/chat/conversations/${conv}/messages`, undefined, token)).body as { content: string }[];
+  expect(got.map((m) => [...m.content].length)).toEqual([2000, 2000]); // stored whole, not cut
+});
+
 test('in the web app the message box stops at 2,000 characters, and a refused or failed message is not shown as sent', async ({ browser }) => {
   const s = readState();
   const staff = (await call('GET', '/users/me', undefined, s.tokens.adminA)).body.id as string;
@@ -44,7 +61,7 @@ test('in the web app the message box stops at 2,000 characters, and a refused or
   const page = await ctx.newPage();
   await page.route('**/api/chat/conversations/*/messages', (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
-    return route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'you are sending messages too fast, please wait a moment' }) });
+    return route.fulfill({ status: 429, contentType: 'application/json', headers: { 'Retry-After': '60', 'Access-Control-Expose-Headers': 'Retry-After' }, body: JSON.stringify({ error: 'you are sending messages too fast, please wait a moment' }) });
   });
   await page.goto('/messages');
   const box = page.getByLabel('Message', { exact: true });
@@ -54,6 +71,7 @@ test('in the web app the message box stops at 2,000 characters, and a refused or
   await box.press('Enter');
   await expect(page.getByText('Message not sent')).toBeVisible();
   await expect(page.getByText('you are sending messages too fast')).toBeVisible();
+  await expect(page.getByText('Try again in about 1 minute.')).toBeVisible(); // the wait comes from the Retry-After header
   await expect(box).toHaveValue('this message will be refused'); // the text is given back
   await expect(page.getByText('Message Dispatched')).toHaveCount(0);
   await expect(page.getByText('this message will be refused', { exact: true })).toHaveCount(0); // not in the thread as if sent

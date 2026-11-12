@@ -18,7 +18,7 @@ var (
 	ErrMessageEmpty    = errors.New("write a message first")
 	ErrMessageTooLong  = fmt.Errorf("a message can have at most %d characters", models.MaxChatMessageChars)
 	ErrChatTooFast     = errors.New("you are sending messages too fast, please wait a moment")
-	ErrTooManyNewChats = errors.New("you have started many new conversations today, please try again tomorrow")
+	ErrTooManyNewChats = errors.New("you have started many new conversations today, please try again later")
 )
 
 // Counter counts hits per key in fixed windows; the shared store behind the HTTP rate limits (MongoDB `login_attempts`, or Redis in front of

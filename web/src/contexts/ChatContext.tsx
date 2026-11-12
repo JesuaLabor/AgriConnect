@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { chatApi } from '../api/chat';
 import type { Conversation, ChatContextData } from '../types/chat';
 import { pollWhileVisible } from '../utils/polling';
+import { withRetryHint } from '../utils/retryAfter';
 import { useServerEvents, isChatEvent } from '../utils/useServerEvents';
 
 interface ChatContextType {
@@ -114,7 +115,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return conv;
     } catch (err: any) {
       console.error('Failed to open chat:', err);
-      onError?.(err?.response?.data?.error || ''); // the server's reason (blocked, too many new conversations, ...) in its own words
+      onError?.(withRetryHint(err?.response?.data?.error || '', err?.response?.status, err?.response?.headers?.['retry-after'])); // the server's reason (blocked, too many new conversations, ...) in its own words
       return null;
     }
   };

@@ -6,6 +6,7 @@ import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
 import { ago } from '../components/community/Sheet';
 import { usePolling } from '../utils/usePolling';
+import { withRetryHint } from '../utils/retryAfter';
 import { useServerEvents, isChatArrival } from '../utils/useServerEvents';
 
 export const ChatScreen: React.FC = () => {
@@ -62,7 +63,7 @@ export const ChatScreen: React.FC = () => {
     if (!content) return;
     setSending(true); setErr('');
     try { const m = await chatApi.send(id, content); stick.current = true; setMsgs((cur) => merge(cur, [m])); setText(''); }
-    catch (er: any) { setErr(er.response?.data?.error || 'Message not sent. Your text is still here: try again.'); } // nothing is queued offline
+    catch (er: any) { setErr(withRetryHint(er.response?.data?.error || '', er.response?.status, er.response?.headers?.['retry-after']) || 'Message not sent. Your text is still here: try again.'); } // nothing is queued offline
     finally { setSending(false); }
   };
 

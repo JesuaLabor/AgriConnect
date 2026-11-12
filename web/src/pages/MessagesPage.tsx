@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
 import { pollWhileVisible } from '../utils/polling';
+import { withRetryHint } from '../utils/retryAfter';
 import { useServerEvents, isChatArrival } from '../utils/useServerEvents';
 export const MessagesPage: React.FC = () => {
   const { user } = useAuth();
@@ -138,7 +139,7 @@ export const MessagesPage: React.FC = () => {
       // A real conversation: a message that did not go through (refused by the server, or no connection) is never shown as sent. The server's
       // reason is shown as it is, and the text goes back into the box. Only the local "support" demo conversations keep the old fallback.
       if (!activeConversation.id.startsWith('support_')) {
-        toastError('Message not sent', err?.response?.data?.error || 'Please check your connection and try again.');
+        toastError('Message not sent', withRetryHint(err?.response?.data?.error || '', err?.response?.status, err?.response?.headers?.['retry-after']) || 'Please check your connection and try again.');
         if (textToSend === undefined) setInputText(text);
         return;
       }
