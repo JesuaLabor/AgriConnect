@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"sort"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -111,15 +113,24 @@ func (r *FinancialRepository) GetSummary(ctx context.Context, farmerID bson.Obje
 		categoryMap[entry.Category] += entry.Amount
 	}
 
-	summary.NetProfit = summary.TotalIncome - summary.TotalExpense
+	// sums of decimal pesos in floating point drift (0.1 + 0.2): keep centavos
+	centavos := func(v float64) float64 { return math.Round(v*100) / 100 }
+	summary.TotalIncome, summary.TotalExpense = centavos(summary.TotalIncome), centavos(summary.TotalExpense)
+	summary.NetProfit = centavos(summary.TotalIncome - summary.TotalExpense)
 
 	for cat, amount := range categoryMap {
 		summary.Breakdown = append(summary.Breakdown, models.CategoryBreakdown{
 			Category: cat,
-			Amount:   amount,
+			Amount:   centavos(amount),
 		})
 	}
 
+	sort.Slice(summary.Breakdown, func(i, j int) bool {
+		if summary.Breakdown[i].Amount != summary.Breakdown[j].Amount {
+			return summary.Breakdown[i].Amount > summary.Breakdown[j].Amount
+		}
+		return summary.Breakdown[i].Category < summary.Breakdown[j].Category
+	})
 	return summary, nil
 }
 

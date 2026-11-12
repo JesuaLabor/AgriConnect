@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
@@ -19,6 +22,80 @@ func NewFinancialService(financialRepo *repository.FinancialRepository) *Financi
 	return &FinancialService{financialRepo: financialRepo}
 }
 
+// Limits of one record (the page shows the same ones).
+const (
+	maxFinancialTitle  = 120
+	maxFinancialNotes  = 500
+	maxFinancialCrop   = 80
+	maxFinancialAmount = 100_000_000 // pesos
+)
+
+// A category belongs to one side of the books: a produce sale is money earned, the rest is money spent ("other" fits both).
+var financialCategories = map[models.FinancialCategory][]models.EntryType{
+	models.CategoryProduceSale: {models.TypeIncome},
+	models.CategorySeeds:       {models.TypeExpense},
+	models.CategoryFertilizer:  {models.TypeExpense},
+	models.CategoryLabor:       {models.TypeExpense},
+	models.CategoryEquipment:   {models.TypeExpense},
+	models.CategoryOther:       {models.TypeIncome, models.TypeExpense},
+}
+
+// cleanFinancialRequest checks a new record and returns it tidied (text trimmed, amount rounded to centavos) with its date.
+func cleanFinancialRequest(req models.CreateFinancialEntryRequest, now time.Time) (models.CreateFinancialEntryRequest, time.Time, error) {
+	var zero time.Time
+	if req.Type != models.TypeIncome && req.Type != models.TypeExpense {
+		return req, zero, errors.New("type must be income or expense")
+	}
+	types, known := financialCategories[req.Category]
+	if !known {
+		return req, zero, errors.New("choose a category from the list")
+	}
+	fits := false
+	for _, t := range types {
+		fits = fits || t == req.Type
+	}
+	if !fits {
+		return req, zero, errors.New("this category does not fit money earned or money spent as chosen")
+	}
+	req.Title = strings.TrimSpace(req.Title)
+	if req.Title == "" {
+		return req, zero, errors.New("title is required")
+	}
+	if utf8.RuneCountInString(req.Title) > maxFinancialTitle {
+		return req, zero, fmt.Errorf("title can have at most %d characters", maxFinancialTitle)
+	}
+	req.Notes = strings.TrimSpace(req.Notes)
+	if utf8.RuneCountInString(req.Notes) > maxFinancialNotes {
+		return req, zero, fmt.Errorf("notes can have at most %d characters", maxFinancialNotes)
+	}
+	req.RelatedCrop = strings.TrimSpace(req.RelatedCrop)
+	if utf8.RuneCountInString(req.RelatedCrop) > maxFinancialCrop {
+		return req, zero, fmt.Errorf("crop can have at most %d characters", maxFinancialCrop)
+	}
+	if math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount <= 0 {
+		return req, zero, errors.New("amount must be greater than zero")
+	}
+	req.Amount = math.Round(req.Amount*100) / 100
+	if req.Amount <= 0 {
+		return req, zero, errors.New("amount must be at least one centavo")
+	}
+	if req.Amount > maxFinancialAmount {
+		return req, zero, fmt.Errorf("amount can be at most %d pesos", maxFinancialAmount)
+	}
+	date := now
+	if req.Date != "" {
+		d, err := time.Parse("2006-01-02", req.Date)
+		if err != nil {
+			return req, zero, errors.New("date must look like 2026-09-25")
+		}
+		if d.After(now.Add(24 * time.Hour)) { // a day of room for time zones
+			return req, zero, errors.New("the date cannot be in the future")
+		}
+		date = d
+	}
+	return req, date, nil
+}
+
 // CreateEntry logs a farmer's income or expense item.
 func (s *FinancialService) CreateEntry(ctx context.Context, farmerID string, req models.CreateFinancialEntryRequest) (*models.FinancialEntry, error) {
 	fOID, err := bson.ObjectIDFromHex(farmerID)
@@ -26,16 +103,9 @@ func (s *FinancialService) CreateEntry(ctx context.Context, farmerID string, req
 		return nil, fmt.Errorf("invalid farmer ID: %w", err)
 	}
 
-	if req.Title == "" {
-		return nil, errors.New("title is required")
-	}
-	if req.Amount <= 0 {
-		return nil, errors.New("amount must be greater than zero")
-	}
-
-	entryDate, _ := time.Parse("2006-01-02", req.Date)
-	if entryDate.IsZero() {
-		entryDate = time.Now()
+	req, entryDate, err := cleanFinancialRequest(req, time.Now())
+	if err != nil {
+		return nil, err
 	}
 
 	var pOID *bson.ObjectID
