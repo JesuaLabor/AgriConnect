@@ -35,6 +35,13 @@ func (c *memCounter) Fail(_ context.Context, key string, _ time.Duration, _ time
 	return c.n[key], nil
 }
 
+// notNearMinuteEnd waits out the last seconds of a clock minute, so a test of a one-minute window is not split by the window changing.
+func notNearMinuteEnd() {
+	if s := time.Now().Second(); s > 48 {
+		time.Sleep(time.Duration(61-s) * time.Second)
+	}
+}
+
 func chatEnv(t *testing.T) (*profEnv, *models.User, *models.User) {
 	e := newProfEnv(t)
 	a := e.member("chat-a@x.com", "Ann", models.RoleFarmer, e.tenantA)
@@ -184,6 +191,7 @@ func TestChatLimitsNeverBlockWhenTheCounterIsDown(t *testing.T) {
 
 // The real shared counter (the one behind the HTTP rate limits) works as the chat limiter too.
 func TestChatLimitsWorkWithTheSharedMongoCounter(t *testing.T) {
+	notNearMinuteEnd()
 	e, a, b := chatEnv(t)
 	e.chat.SetLimits(repository.NewLoginAttemptRepository(e.db), ChatLimits{MessagesPerMinute: 2, NewChatsPerDay: 100, NewChatsPerDayStaff: 100})
 	conv := openChat(t, e, a, b, "")
@@ -223,6 +231,7 @@ func TestChatLimitRefusalsAreReportedByKind(t *testing.T) {
 // The wiring used in production: Redis counts, MongoDB behind it. When Redis goes away the limit still holds (counted by MongoDB from then
 // on, so the person gets a fresh allowance once at the switch, and is limited again after it).
 func TestChatLimitStillRefusesWhenRedisGoesAway(t *testing.T) {
+	notNearMinuteEnd() // this one takes several seconds (Redis timeouts)
 	e, a, b := chatEnv(t)
 	mr := miniredis.RunT(t)
 	rc, err := redisx.Connect("redis://" + mr.Addr())

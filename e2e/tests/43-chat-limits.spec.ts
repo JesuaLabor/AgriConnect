@@ -5,12 +5,16 @@ import { readState } from '../helpers/state';
 // The per-person chat limits as a person meets them (the stack runs with 30 messages a minute and 1 a day for members).
 const NEW_PER_DAY = 5;
 
+const METRICS_TOKEN = 'e2e-metrics-token-e2e-metrics-token-12'; // as in run-stack.mjs
+
 /** What the API copies have counted as refused chat requests of one kind (the numbers are per copy, so add them up). */
 async function limitedCount(kind: string) {
   const copies = (process.env.E2E_COPY_URLS ?? '').split(',').filter(Boolean);
   let total = 0;
   for (const url of copies.length ? copies : [API]) {
-    const text = await (await fetch(`${url}/api/internal/metrics`, { headers: { Authorization: 'Bearer e2e-metrics-token-e2e-metrics-token-12' } })).text();
+    const res = await fetch(`${url}/api/internal/metrics`, { headers: { Authorization: `Bearer ${METRICS_TOKEN}` } });
+    expect(res.status, 'the metrics route must answer (METRICS_TOKEN)').toBe(200);
+    const text = await res.text();
     total += Number(new RegExp(`agriconnect_chat_limited_total\\{kind="${kind}"\\} (\\d+)`).exec(text)?.[1] ?? 0);
   }
   return total;
@@ -81,7 +85,7 @@ test('five new conversations a day for a member; the sixth is refused, existing 
   }
   const refused = await post('/chat/conversations', sender.token, { recipientId: others[NEW_PER_DAY].id, initialMessage: 'hello six' });
   expect(refused.status).toBe(429);
-  expect(refused.retryAfter).toBe('3600');
+  expect(refused.retryAfter).toBe('86400');
   expect(refused.body.error).toMatch(/new conversations today/i);
   expect(((await call('GET', '/chat/conversations', undefined, sender.token)).body as unknown[]).length).toBe(NEW_PER_DAY); // nothing was created
 
@@ -107,7 +111,7 @@ test('on a profile, Message explains the daily limit instead of opening an empty
   await page.locator('.pf-actions').getByRole('button', { name: 'Message', exact: true }).click();
   await expect(page.getByText('Could not start this chat')).toBeVisible();
   await expect(page.getByText(/new conversations today/i)).toBeVisible();
-  await expect(page.getByText('Try again in about 1 hour.')).toBeVisible(); // read from the Retry-After header the server sends
+  await expect(page.getByText('Try again in about 24 hours.')).toBeVisible(); // read from the Retry-After header the server sends
   await expect(page).toHaveURL(/\/community\/profile\//); // stays where it was
   await ctx.close();
 });

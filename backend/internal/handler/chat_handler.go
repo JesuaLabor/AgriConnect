@@ -198,7 +198,7 @@ func writeChatLimitError(w http.ResponseWriter, err error) bool {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, err.Error())
 	case errors.Is(err, service.ErrTooManyNewChats):
-		w.Header().Set("Retry-After", "3600")
+		w.Header().Set("Retry-After", "86400") // the window is a day and the handler does not know how much of it is left: the longest wait, not a promise
 		writeError(w, http.StatusTooManyRequests, err.Error())
 	default:
 		return false

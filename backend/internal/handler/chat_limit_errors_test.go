@@ -21,7 +21,7 @@ func TestChatLimitErrorsMapToStatuses(t *testing.T) {
 		{service.ErrMessageEmpty, http.StatusBadRequest, ""},
 		{service.ErrMessageTooLong, http.StatusBadRequest, ""},
 		{service.ErrChatTooFast, http.StatusTooManyRequests, "60"},
-		{service.ErrTooManyNewChats, http.StatusTooManyRequests, "3600"},
+		{service.ErrTooManyNewChats, http.StatusTooManyRequests, "86400"},
 		{fmt.Errorf("wrapped: %w", service.ErrChatTooFast), http.StatusTooManyRequests, "60"},
 	}
 	for _, c := range cases {

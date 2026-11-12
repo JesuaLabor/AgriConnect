@@ -4,7 +4,7 @@ export const retryAfterText = (seconds: number): string => {
   if (seconds < 60) return 'less than a minute';
   const minutes = Math.ceil(seconds / 60);
   if (minutes < 60) return `about ${minutes} minute${minutes === 1 ? '' : 's'}`;
-  const hours = Math.round(seconds / 3600);
+  const hours = Math.ceil(seconds / 3600);
   return `about ${hours} hour${hours === 1 ? '' : 's'}`;
 };
 
