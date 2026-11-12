@@ -32,6 +32,7 @@ const PAGES: { name: string; path: string; role: Role | null }[] = [
   { name: 'billing and plan', path: '/billing', role: 'adminA' },
   { name: 'my crop listings', path: '/produce/manage', role: 'farmerA' },
   { name: 'farm finances', path: '/finances', role: 'farmerA' },
+  { name: 'farm calendar', path: '/finances#calendar', role: 'farmerA' },
   { name: 'price trends', path: '/price-trends', role: 'farmerA' },
   { name: 'staff and approvals (platform)', path: '/admin/approvals', role: 'super' },
   { name: 'billing (platform)', path: '/platform/billing', role: 'super' },

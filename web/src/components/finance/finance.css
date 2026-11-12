@@ -63,6 +63,8 @@
 .fin-textarea { width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; font-family: inherit; }
 
 @media (max-width: 640px) {
+  .fin-tab { padding: 6px 4px; gap: 0; font-size: 13px; justify-content: center; }
+  .fin-tab svg { display: none; }
   .fin-title { font-size: 24px; }
   .fin-head { margin-bottom: 12px; }
   .fin-card-value { font-size: 26px; }
@@ -79,3 +81,5 @@
 .fin-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px; border-radius: 10px; border: 0; background: transparent; color: var(--color-text-secondary); font-weight: 700; font-size: 14px; cursor: pointer; }
 .fin-tab[aria-pressed='true'] { background: var(--color-surface); color: var(--color-dark-green); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1); }
 @media (max-width: 640px) { .fin-tabs { width: 100%; } .fin-tab { flex: 1 1 0; justify-content: center; } }
+.fin-btn-danger { background: #B91C1C; color: #FFFFFF; border: 0; }
+.fin-btn-danger:hover:not(:disabled) { background: #991B1B; }

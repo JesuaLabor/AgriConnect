@@ -30,12 +30,11 @@ test('a new farmer starts empty, saves a sale and an expense that survive a relo
   const page = await ctx.newPage();
   await page.goto('/finances');
 
-  // nothing made up: no sample records, no invented comparison, no calendar
+  // nothing made up: no sample records, no invented comparison
   await expect(page.getByRole('heading', { name: 'Farm Earnings & Expenses' })).toBeVisible();
   await expect(page.getByText('No records for this month').first()).toBeVisible();
   await expect(page.locator('.fin-card-value')).toHaveText(['₱0.00', '₱0.00', '₱0.00']);
   for (const fake of ['Yellow Corn', 'Red Tomatoes', '14.2%', 'Healthy cash balance', 'Metro CDO']) await expect(page.getByText(fake)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Farm Calendar/ })).toHaveCount(0);
 
   // the form says what is wrong, and saves nothing
   const toolbar = page.locator('.fin-toolbar');
@@ -65,8 +64,12 @@ test('a new farmer starts empty, saves a sale and an expense that survive a relo
   await dialog.getByLabel('Date').fill(ymd(new Date()));
   // a sale offers only the categories that fit a sale
   await expect(dialog.getByLabel('Category').locator('option')).toHaveText(['Produce sale', 'Other']);
+  let listReads = 0;
+  page.on('request', (r) => { if (r.method() === 'GET' && r.url().includes('/api/finances/entries')) listReads++; });
   await dialog.getByRole('button', { name: 'Save record' }).click();
   await expect(page.getByText('Sale saved')).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(listReads, 'saving reloads the numbers once, and showing the toast does not reload them again').toBe(1);
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.fin-card--in .fin-card-value')).toHaveText('₱8,750.50');
 
