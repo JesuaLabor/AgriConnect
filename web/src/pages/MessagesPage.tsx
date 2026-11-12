@@ -135,10 +135,10 @@ export const MessagesPage: React.FC = () => {
       setMessages((prev) => [...prev, created]);
       refreshConversations();
     } catch (err: any) {
-      // The server refused it (bad text, blocked, too many messages): say so and give the text back, never show it as sent.
-      const refused = err?.response?.status;
-      if (refused === 400 || refused === 403 || refused === 429) {
-        toastError('Message not sent', err.response.data?.error || 'Please try again.');
+      // A real conversation: a message that did not go through (refused by the server, or no connection) is never shown as sent. The server's
+      // reason is shown as it is, and the text goes back into the box. Only the local "support" demo conversations keep the old fallback.
+      if (!activeConversation.id.startsWith('support_')) {
+        toastError('Message not sent', err?.response?.data?.error || 'Please check your connection and try again.');
         if (textToSend === undefined) setInputText(text);
         return;
       }

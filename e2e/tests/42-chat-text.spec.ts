@@ -33,7 +33,7 @@ test('the server refuses empty and over-long messages, and a refused first messa
   expect(((await call('GET', '/chat/conversations', undefined, s.tokens.farmerA)).body as unknown[]).length).toBe(before);
 });
 
-test('in the web app the message box stops at 2,000 characters, and a refused message is not shown as sent', async ({ browser }) => {
+test('in the web app the message box stops at 2,000 characters, and a refused or failed message is not shown as sent', async ({ browser }) => {
   const s = readState();
   const staff = (await call('GET', '/users/me', undefined, s.tokens.adminA)).body.id as string;
   const made = await call('POST', '/chat/conversations', { recipientId: staff, initialMessage: 'hello from the farmer' }, s.tokens.farmerA);
@@ -57,5 +57,15 @@ test('in the web app the message box stops at 2,000 characters, and a refused me
   await expect(box).toHaveValue('this message will be refused'); // the text is given back
   await expect(page.getByText('Message Dispatched')).toHaveCount(0);
   await expect(page.getByText('this message will be refused', { exact: true })).toHaveCount(0); // not in the thread as if sent
+
+  // no connection at all: the same, with a plain reason (it used to show the message as sent)
+  await page.unroute('**/api/chat/conversations/*/messages');
+  await page.route('**/api/chat/conversations/*/messages', (route) => (route.request().method() === 'POST' ? route.abort('failed') : route.fallback()));
+  await box.fill('sent while offline');
+  await box.press('Enter');
+  await expect(page.getByText('check your connection', { exact: false })).toBeVisible();
+  await expect(box).toHaveValue('sent while offline');
+  await expect(page.getByText('Message Dispatched')).toHaveCount(0);
+  await expect(page.getByText('sent while offline', { exact: true })).toHaveCount(0);
   await ctx.close();
 });

@@ -51,7 +51,8 @@ test('a blocked person cannot start a chat, and a long thread loads earlier mess
 
   // 40 messages, so the newest page (30) leaves 10 earlier ones.
   const conv = (await call('POST', '/chat/conversations', { recipientId: farmer }, buyer)).body.id as string;
-  for (let i = 1; i <= 40; i++) await call('POST', `/chat/conversations/${conv}/messages`, { content: `msg number ${i}` }, buyer);
+  // (the two people take turns: one person may send 30 messages a minute)
+  for (let i = 1; i <= 40; i++) await call('POST', `/chat/conversations/${conv}/messages`, { content: `msg number ${i}` }, i % 2 ? buyer : s.tokens.farmerA);
   await signIn(context, buyer);
   await page.goto(`/messages/${conv}`);
   await expect(page.getByRole('log').getByText('msg number 40')).toBeVisible();
