@@ -29,6 +29,16 @@ export function jobsHeaders(secret: string, at = Date.now()): Record<string, str
 }
 
 export async function call<T = any>(method: string, path: string, body?: unknown, token?: string): Promise<Reply<T>> {
+  // Invitations are limited to 30 a minute, and many specs run side by side: when the limit answers, wait out the window and ask again
+  // (any other route keeps its first answer, so the specs that test a refusal still see it).
+  for (let attempt = 0; ; attempt++) {
+    const r = await callOnce<T>(method, path, body, token);
+    if (r.status !== 429 || method !== 'POST' || path !== '/tenant/invites' || attempt >= 2) return r;
+    await new Promise((resolve) => setTimeout(resolve, 20_000));
+  }
+}
+
+async function callOnce<T = any>(method: string, path: string, body?: unknown, token?: string): Promise<Reply<T>> {
   const res = await fetch(`${API}/api${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },

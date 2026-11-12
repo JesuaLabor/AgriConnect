@@ -61,6 +61,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22 }
       - run: npm ci && npx tsc -b && npx oxlint --deny-warnings
+      - name: Unit tests of the pure page helpers (farm finances)
+        run: npm run test:unit
       - name: Dependencies that ship to browsers have no known high vulnerability
         run: npm audit --omit=dev --audit-level=high
       - name: No stray emoji in web/mobile UI code (use <Icon/>)

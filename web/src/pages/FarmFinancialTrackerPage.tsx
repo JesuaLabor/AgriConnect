@@ -1,617 +1,254 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { Skeleton } from '../components/Skeleton';
+import { Modal } from '../components/tenant/TenantUi';
+import { AddRecordModal } from '../components/finance/AddRecordModal';
+import { financialApi } from '../api/financial';
+import { useToast } from '../contexts/ToastContext';
+import type { EntryType, FinancialEntry, FinancialSummary } from '../types/financial';
+import { PERIODS, categoryLabel, dayLabel, percentChange, periodRanges, pesos, topExpenseCategory, type PeriodKey } from '../components/finance/financeUtils';
+import '../components/finance/finance.css';
 
-import { CloseButton } from '../components/CloseButton';
-const sampleFinances = {
-  income: 42500,
-  expenses: 18200,
-  netIncome: 24300,
+type Tab = 'overview' | 'records';
+type Filter = 'all' | EntryType;
+
+const Row: React.FC<{ e: FinancialEntry; onDelete?: (e: FinancialEntry) => void }> = ({ e, onDelete }) => {
+  const isIn = e.type === 'income';
+  return (
+    <li className={`fin-row ${isIn ? 'fin-row--in' : 'fin-row--out'}${onDelete ? ' has-del' : ''}`}>
+      <span className="fin-row-icon"><Icon name={isIn ? 'arrowIn' : 'arrowOut'} /></span>
+      <div style={{ minWidth: 0 }}>
+        <p className="fin-row-title">{e.title}</p>
+        <p className="fin-row-meta">{dayLabel(e.date)} · {categoryLabel(e.category)}{e.relatedCrop ? ` · ${e.relatedCrop}` : ''}</p>
+        {e.notes && <p className="fin-row-meta">{e.notes}</p>}
+      </div>
+      <span className="fin-row-amount"><span className="fin-sr">{isIn ? 'Money earned ' : 'Money spent '}</span>{isIn ? '+' : '-'}{pesos(e.amount)}</span>
+      {onDelete && (
+        <button type="button" className="fin-row-del" aria-label={`Delete record: ${e.title}`} onClick={() => onDelete(e)}><Icon name="trash" /></button>
+      )}
+    </li>
+  );
 };
-
-const initialTransactions = [
-  { id: 't1', title: 'Sold 350kg Yellow Corn to Bukidnon Wholesale', type: 'income', amount: 8750, date: 'Today, 2:15 PM' },
-  { id: 't2', title: 'Bought 3 Bags Complete Fertilizer (14-14-14)', type: 'expense', amount: 4800, date: 'Yesterday' },
-  { id: 't3', title: 'Delivered 200kg Red Tomatoes to Metro CDO', type: 'income', amount: 9000, date: 'Aug 29, 2026' },
-  { id: 't4', title: 'Irrigation Pump Diesel Fuel (20 Liters)', type: 'expense', amount: 1400, date: 'Aug 26, 2026' },
-  { id: 't5', title: 'Sold 150kg Eggplant to Local Market Vendor', type: 'income', amount: 4500, date: 'Aug 24, 2026' },
-];
-
-const sampleCalendar = [
-  { id: '1', title: 'Planting (Tomato & Corn)', date: 'September 8', icon: <Icon name="seedling" />, status: 'Upcoming' },
-  { id: '2', title: 'Irrigation & Watering', date: 'September 10', icon: <Icon name="water" />, status: 'Scheduled' },
-  { id: '3', title: 'Fertilizing Application', date: 'September 14', icon: <Icon name="crop" />, status: 'Scheduled' },
-  { id: '4', title: 'Main Crop Harvest', date: 'September 22', icon: <Icon name="basket" />, status: 'Scheduled' },
-];
 
 export const FarmFinancialTrackerPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const toast = useToast();
 
-  const [activeTab, setActiveTab] = useState<'finances' | 'calendar' | 'records'>(() => {
-    if (location.hash === '#calendar') return 'calendar';
-    if (location.hash === '#records') return 'records';
-    return 'finances';
-  });
+  // #records opens the log; anything else (including an old #calendar address) opens the overview
+  const tab: Tab = location.hash === '#records' ? 'records' : 'overview';
+  const setTab = (t: Tab) => navigate(t === 'records' ? '/finances#records' : '/finances', { replace: true });
 
-  useEffect(() => {
-    if (location.hash === '#calendar') {
-      setActiveTab('calendar');
-    } else if (location.hash === '#records') {
-      setActiveTab('records');
-    } else {
-      setActiveTab('finances');
+  const [period, setPeriod] = useState<PeriodKey>('month');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [entries, setEntries] = useState<FinancialEntry[]>([]);
+  const [before, setBefore] = useState<FinancialSummary | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'error' | 'forbidden'>('loading');
+  const [adding, setAdding] = useState<EntryType | null>(null);
+  const [deleting, setDeleting] = useState<FinancialEntry | null>(null);
+  const [busyDelete, setBusyDelete] = useState(false);
+  const latest = useRef(0);
+
+  const ranges = useMemo(() => periodRanges(period), [period]);
+
+  // quiet = a refresh after saving or deleting: what is on screen stays (no skeleton, no jump to the top) until the new numbers arrive
+  const load = useCallback(async (quiet = false) => {
+    const ticket = ++latest.current; // an answer for an older period must not replace a newer one
+    if (!quiet) setState('loading');
+    try {
+      const [list, prev] = await Promise.all([
+        financialApi.listEntries(ranges.current),
+        ranges.previous ? financialApi.getSummary(ranges.previous) : Promise.resolve(null),
+      ]);
+      if (ticket !== latest.current) return;
+      setEntries(list);
+      setBefore(prev);
+      setState('ready');
+    } catch (err: any) {
+      if (ticket !== latest.current) return;
+      if (err?.response?.status === 403) setState('forbidden');
+      else if (quiet) toast.error('Could not refresh your records', 'Your change was saved. Reload the page to see the new totals.');
+      else setState('error');
     }
-  }, [location.hash]);
+  }, [ranges, toast]);
 
-  const handleTabChange = (tab: 'finances' | 'calendar' | 'records') => {
-    setActiveTab(tab);
-    if (tab === 'calendar') {
-      navigate('/finances#calendar', { replace: true });
-    } else if (tab === 'records') {
-      navigate('/finances#records', { replace: true });
-    } else {
-      navigate('/finances', { replace: true });
+  useEffect(() => { void load(); }, [load]);
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setBusyDelete(true);
+    try {
+      await financialApi.deleteEntry(deleting.id);
+      toast.success('Record deleted', deleting.title);
+      setDeleting(null);
+      void load(true);
+    } catch (err: any) {
+      toast.error('Record not deleted', err?.response?.data?.error || 'Please check your connection and try again.');
+    } finally {
+      setBusyDelete(false);
     }
   };
 
-  const [finances, setFinances] = useState(sampleFinances);
-  const [transactions, setTransactions] = useState(initialTransactions);
-  const [activities, setActivities] = useState(sampleCalendar);
-  const [showAddFinance, setShowAddFinance] = useState(false);
-  const [financeType, setFinanceType] = useState<'income' | 'expense'>('income');
-  const [financeAmount, setFinanceAmount] = useState('');
-  const [financeTitle, setFinanceTitle] = useState('');
-  const [showAddActivity, setShowAddActivity] = useState(false);
-  const [activityTitle, setActivityTitle] = useState('');
-  const [activityDate, setActivityDate] = useState('');
-
-  const handleAddFinance = (e: React.FormEvent) => {
-    e.preventDefault();
-    const amt = Number(financeAmount);
-    if (!amt) return;
-
-    const newTx = {
-      id: `t-${Date.now()}`,
-      title: financeTitle,
-      type: financeType,
-      amount: amt,
-      date: 'Just now',
-    };
-
-    setTransactions([newTx, ...transactions]);
-
-    if (financeType === 'income') {
-      setFinances((prev) => ({
-        ...prev,
-        income: prev.income + amt,
-        netIncome: prev.netIncome + amt,
-      }));
-    } else {
-      setFinances((prev) => ({
-        ...prev,
-        expenses: prev.expenses + amt,
-        netIncome: prev.netIncome - amt,
-      }));
+  const periodName = PERIODS.find((p) => p.key === period)!.label.toLowerCase();
+  // the totals of the period come from the records on screen, added in whole centavos (no floating point drift)
+  const { income, expense, net } = useMemo(() => {
+    let inC = 0;
+    let outC = 0;
+    for (const e of entries) {
+      const c = Math.round(e.amount * 100);
+      if (e.type === 'income') inC += c;
+      else if (e.type === 'expense') outC += c;
     }
-    setShowAddFinance(false);
-    setFinanceAmount('');
-    setFinanceTitle('');
-  };
+    return { income: inC / 100, expense: outC / 100, net: (inC - outC) / 100 };
+  }, [entries]);
+  const incomeCount = entries.filter((e) => e.type === 'income').length;
+  const expenseCount = entries.filter((e) => e.type === 'expense').length;
+  const incomeChange = before ? percentChange(income, before.totalIncome) : null;
+  const topSpend = topExpenseCategory(entries);
+  const shown = filter === 'all' ? entries : entries.filter((e) => e.type === filter);
+  const empty = state === 'ready' && entries.length === 0;
 
-  const handleAddActivity = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activityTitle) return;
+  const earnedNote = incomeChange !== null
+    ? `${Math.abs(incomeChange)}% ${incomeChange >= 0 ? 'more' : 'less'} than ${ranges.previousName}`
+    : incomeCount > 0 ? `${incomeCount} sale${incomeCount === 1 ? '' : 's'} recorded` : 'Nothing recorded yet';
+  const spentNote = topSpend ? `Most spent on ${topSpend.label.toLowerCase()}` : expenseCount > 0 ? `${expenseCount} expense${expenseCount === 1 ? '' : 's'} recorded` : 'Nothing recorded yet';
+  const netNote = income === 0 && expense === 0 ? 'Add records to see your profit' : net > 0 ? 'You earned more than you spent' : net < 0 ? 'You spent more than you earned' : 'You earned exactly what you spent';
 
-    setActivities([
-      ...activities,
-      {
-        id: String(Date.now()),
-        title: activityTitle,
-        date: activityDate || 'September 25',
-        icon: <Icon name="calendar" />,
-        status: 'Upcoming',
-      },
-    ]);
-    setShowAddActivity(false);
-    setActivityTitle('');
-    setActivityDate('');
-  };
+  const addButtons = (
+    <div className="fin-actions">
+      <button type="button" className="btn btn-primary" onClick={() => setAdding('income')}><Icon name="plus" /> Add money earned</button>
+      <button type="button" className="btn btn-secondary" onClick={() => setAdding('expense')}><Icon name="plus" /> Add money spent</button>
+    </div>
+  );
+
+  if (state === 'forbidden') {
+    return (
+      <div className="app-container fin-page">
+        <h1 className="fin-title">Farm Earnings &amp; Expenses</h1>
+        <div className="fin-error" role="alert"><p>This page is for farmer accounts. Your account cannot keep farm records.</p></div>
+      </div>
+    );
+  }
 
   return (
-    <div className="app-container" style={{ paddingBottom: '50px' }}>
-      {/* ─── Page Header ─── */}
-      <div className="finance-header-wrap" style={{ marginBottom: '24px' }}>
-        <div className="finance-header-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <h1 className="finance-title" style={{ fontSize: '30px', fontWeight: 800, color: '#0E4A27', letterSpacing: '-0.02em', margin: 0 }}>
-              {activeTab === 'finances'
-                ? 'Farm Earnings & Expenses'
-                : activeTab === 'calendar'
-                ? 'Planting & Farm Calendar'
-                : 'Financial Transaction Records'}
-            </h1>
-            <p className="finance-subtitle" style={{ fontSize: '15px', color: '#525450', lineHeight: 1.5, marginTop: '6px', margin: '6px 0 0 0' }}>
-              {activeTab === 'finances'
-                ? 'Track crop sales revenue, supply input costs, and net farm profits.'
-                : activeTab === 'calendar'
-                ? 'Organize planting dates, irrigation schedules, and harvest milestones.'
-                : 'Detailed ledger of all farm sales collections and supply expenses.'}
-            </p>
-          </div>
-
-          {/* ─── Top Segregated Navigation Tabs ─── */}
-          <div
-            className="finance-tabs-nav segmented-tabs-bar"
-            style={{
-              display: 'inline-flex',
-              background: '#F1F3F0',
-              border: '1px solid #E2E8F0',
-              padding: '4px',
-              borderRadius: '14px',
-              gap: '4px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <button
-              onClick={() => handleTabChange('finances')}
-              className={`segmented-tab-btn ${activeTab === 'finances' ? 'active' : ''}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '8px 16px',
-                borderRadius: '10px',
-                border: 'none',
-                fontWeight: 700,
-                fontSize: '14px',
-                cursor: 'pointer',
-                transition: 'all 0.18s ease',
-                background: activeTab === 'finances' ? '#FFFFFF' : 'transparent',
-                color: activeTab === 'finances' ? '#0E4A27' : '#64748b',
-                boxShadow: activeTab === 'finances' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
-              }}
-            >
-              <span><Icon name="money" /></span>
-              <span>Farm Finances</span>
-            </button>
-
-            <button
-              onClick={() => handleTabChange('calendar')}
-              className={`segmented-tab-btn ${activeTab === 'calendar' ? 'active' : ''}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '8px 16px',
-                borderRadius: '10px',
-                border: 'none',
-                fontWeight: 700,
-                fontSize: '14px',
-                cursor: 'pointer',
-                transition: 'all 0.18s ease',
-                background: activeTab === 'calendar' ? '#FFFFFF' : 'transparent',
-                color: activeTab === 'calendar' ? '#0E4A27' : '#64748b',
-                boxShadow: activeTab === 'calendar' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
-              }}
-            >
-              <span><Icon name="calendar" /></span>
-              <span>Farm Calendar</span>
-            </button>
-
-            <button
-              onClick={() => handleTabChange('records')}
-              className={`segmented-tab-btn ${activeTab === 'records' ? 'active' : ''}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '8px 16px',
-                borderRadius: '10px',
-                border: 'none',
-                fontWeight: 700,
-                fontSize: '14px',
-                cursor: 'pointer',
-                transition: 'all 0.18s ease',
-                background: activeTab === 'records' ? '#FFFFFF' : 'transparent',
-                color: activeTab === 'records' ? '#0E4A27' : '#64748b',
-                boxShadow: activeTab === 'records' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
-              }}
-            >
-              <span><Icon name="list" /></span>
-              <span>Records Log</span>
-            </button>
-          </div>
+    <div className="app-container fin-page">
+      <div className="fin-head">
+        <div>
+          <h1 className="fin-title">Farm Earnings &amp; Expenses</h1>
+          <p className="fin-sub">{tab === 'overview' ? 'Track what you earn from crops, what you spend on your farm, and your profit.' : 'Every record you saved for the period you chose.'}</p>
+        </div>
+        <div className="fin-tabs" role="group" aria-label="Farm finances view">
+          <button type="button" className="fin-tab" aria-pressed={tab === 'overview'} onClick={() => setTab('overview')}><Icon name="money" /> Overview</button>
+          <button type="button" className="fin-tab" aria-pressed={tab === 'records'} onClick={() => setTab('records')}><Icon name="list" /> Records Log</button>
         </div>
       </div>
 
-      {/* ══════════════════════════════════════════════════════════════════════════
-          TAB 1: FINANCIAL OVERVIEW
-      ══════════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'finances' && (
-        <div>
-          {/* Financial Summary Cards */}
-          <div className="finance-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '28px' }}>
-            {/* Money Earned */}
-            <div className="card finance-summary-card finance-card-income" style={{ borderLeft: '5px solid #16A34A', background: '#FFFFFF', padding: '22px 24px' }}>
-              <div className="finance-card-label" style={{ fontSize: '13px', fontWeight: 800, color: '#525450', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span><Icon name="heart" /></span>
-                <span>Total Money Earned (Sales)</span>
-              </div>
-              <div className="finance-card-value" style={{ fontSize: '32px', fontWeight: 800, color: '#16A34A', letterSpacing: '-0.02em', margin: '8px 0 4px 0', lineHeight: 1.2 }}>
-                ₱{finances.income.toLocaleString()}
-              </div>
-              <div className="finance-card-sub" style={{ fontSize: '13px', color: '#15803d', fontWeight: 600 }}>
-                ↑ 14.2% higher than last harvest cycle
-              </div>
-            </div>
+      <div className="fin-toolbar">
+        <div className="fin-chips" role="group" aria-label="Period">
+          {PERIODS.map((p) => (
+            <button key={p.key} type="button" className="fin-chip" aria-pressed={period === p.key} onClick={() => setPeriod(p.key)}>{p.label}</button>
+          ))}
+        </div>
+        {addButtons}
+      </div>
 
-            {/* Money Spent */}
-            <div className="card finance-summary-card finance-card-expense" style={{ borderLeft: '5px solid #DC2626', background: '#FFFFFF', padding: '22px 24px' }}>
-              <div className="finance-card-label" style={{ fontSize: '13px', fontWeight: 800, color: '#525450', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span><Icon name="heart" /></span>
-                <span>Total Money Spent (Inputs)</span>
-              </div>
-              <div className="finance-card-value" style={{ fontSize: '32px', fontWeight: 800, color: '#DC2626', letterSpacing: '-0.02em', margin: '8px 0 4px 0', lineHeight: 1.2 }}>
-                ₱{finances.expenses.toLocaleString()}
-              </div>
-              <div className="finance-card-sub" style={{ fontSize: '13px', color: '#64748b', fontWeight: 500 }}>
-                Spent on seeds, fertilizers, fuel, transport
-              </div>
-            </div>
-
-            {/* Net Profit */}
-            <div className="card finance-summary-card finance-card-net" style={{ borderLeft: '5px solid #0E4A27', background: '#EAF6EE', padding: '22px 24px' }}>
-              <div className="finance-card-label" style={{ fontSize: '13px', fontWeight: 800, color: '#176B3A', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span><Icon name="cash" /></span>
-                <span>Net Farm Profit</span>
-              </div>
-              <div className="finance-card-value" style={{ fontSize: '32px', fontWeight: 800, color: '#0E4A27', letterSpacing: '-0.02em', margin: '8px 0 4px 0', lineHeight: 1.2 }}>
-                ₱{finances.netIncome.toLocaleString()}
-              </div>
-              <div className="finance-card-sub" style={{ fontSize: '13px', color: '#166534', fontWeight: 700 }}>
-                ✓ Healthy cash balance
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Action Buttons */}
-          <div className="finance-action-buttons" style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '32px' }}>
-            <button
-              onClick={() => { setFinanceType('income'); setShowAddFinance(true); }}
-              className="btn btn-primary finance-action-btn"
-              style={{ padding: '11px 22px', fontSize: '14px', fontWeight: 700, borderRadius: '12px' }}
-            >
-              + Add Money Earned (Sales)
-            </button>
-
-            <button
-              onClick={() => { setFinanceType('expense'); setShowAddFinance(true); }}
-              className="btn btn-secondary finance-action-btn"
-              style={{ padding: '11px 22px', fontSize: '14px', fontWeight: 700, borderRadius: '12px' }}
-            >
-              + Add Money Spent (Expense)
-            </button>
-          </div>
-
-          {/* Recent 3 Transactions Teaser */}
-          <div className="card finance-tx-card" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 className="finance-tx-header-title" style={{ fontSize: '18px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
-                Recent Cash Activity
-              </h3>
-              <button
-                onClick={() => handleTabChange('records')}
-                className="btn btn-secondary finance-view-all-btn"
-                style={{ fontSize: '13px', padding: '6px 14px', borderRadius: '10px' }}
-              >
-                View All Records ({transactions.length}) →
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {transactions.slice(0, 3).map((t) => (
-                <div
-                  key={t.id}
-                  className="finance-tx-row"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '14px 18px',
-                    borderRadius: '12px',
-                    background: '#F8FAF8',
-                    border: '1px solid #E2E8F0',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: 1 }}>
-                    <div
-                      className="finance-tx-icon"
-                      style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '50%',
-                        background: t.type === 'income' ? '#EAF6EE' : '#FDF2F2',
-                        color: t.type === 'income' ? '#176B3A' : '#BA3C3C',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '17px',
-                        fontWeight: 800,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {t.type === 'income' ? '↓' : '↑'}
-                    </div>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className="finance-tx-title" style={{ fontSize: '15px', fontWeight: 700, color: '#1A1C1A' }}>{t.title}</div>
-                      <div className="finance-tx-date" style={{ fontSize: '13px', color: '#64748b' }}>{t.date}</div>
-                    </div>
-                  </div>
-
-                  <div className="finance-tx-amount" style={{ fontSize: '17px', fontWeight: 800, color: t.type === 'income' ? '#176B3A' : '#BA3C3C', marginLeft: '12px', flexShrink: 0 }}>
-                    {t.type === 'income' ? '+' : '-'}₱{t.amount.toLocaleString()}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      {state === 'error' && (
+        <div className="fin-error" role="alert">
+          <p>Could not load your records. Check your connection and try again.</p>
+          <button type="button" className="btn btn-secondary" onClick={() => void load()}><Icon name="refresh" /> Try again</button>
         </div>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════════════════
-          TAB 2: FARM CALENDAR
-      ══════════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'calendar' && (
-        <section id="calendar">
-          <div className="finance-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px', flexWrap: 'wrap', gap: '16px' }}>
-            <div>
-              <h2 className="finance-section-title" style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
-                Scheduled Farm Activities & Milestones
-              </h2>
-              <p className="finance-section-sub" style={{ fontSize: '14px', color: '#525450', marginTop: '4px', margin: '4px 0 0 0' }}>
-                Dates for seedling transplanting, fertilization cycles, and planned harvest windows.
-              </p>
-            </div>
-
-            <button
-              onClick={() => setShowAddActivity(true)}
-              className="btn btn-primary finance-add-activity-btn"
-              style={{ padding: '10px 20px', fontSize: '14px', fontWeight: 700, borderRadius: '12px' }}
-            >
-              + Add Farm Activity
-            </button>
+      {state === 'loading' && (
+        <div role="status" aria-busy="true">
+          <span className="fin-sr">Loading your records</span>
+          <div className="fin-cards">
+            {[0, 1, 2].map((i) => <div key={i} className="fin-card"><Skeleton variant="text-sm" width="60%" /><Skeleton variant="title" width="50%" /><Skeleton variant="text-sm" width="70%" /></div>)}
           </div>
-
-          <div className="card finance-calendar-card" style={{ padding: '0', overflow: 'hidden' }}>
-            {activities.map((act, idx) => (
-              <div
-                key={act.id}
-                className="finance-calendar-item"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '18px 22px',
-                  borderBottom: idx < activities.length - 1 ? '1.5px solid #E4E2DC' : 'none',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0, flex: 1 }}>
-                  <div
-                    className="finance-calendar-icon"
-                    style={{
-                      width: '46px',
-                      height: '46px',
-                      borderRadius: '14px',
-                      background: '#EAF6EE',
-                      color: '#176B3A',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '22px',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {act.icon}
-                  </div>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div className="finance-calendar-title" style={{ fontSize: '16px', fontWeight: 700, color: '#1A1C1A' }}>
-                      {act.title}
-                    </div>
-                    <div className="finance-calendar-date" style={{ fontSize: '13px', color: '#176B3A', fontWeight: 700, marginTop: '2px' }}>
-                      <Icon name="calendar" /> Scheduled: {act.date}
-                    </div>
-                  </div>
-                </div>
-
-                <span className="badge badge-verified finance-calendar-badge" style={{ fontSize: '13px', padding: '5px 12px', flexShrink: 0 }}>
-                  {act.status}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
+          <div className="fin-panel"><Skeleton variant="rounded" height={56} count={3} style={{ marginBottom: 10 }} /></div>
+        </div>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════════════════
-          TAB 3: TRANSACTION RECORDS LEDGER
-      ══════════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'records' && (
-        <section id="records">
-          <div className="finance-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px', flexWrap: 'wrap', gap: '16px' }}>
-            <div>
-              <h2 className="finance-section-title" style={{ fontSize: '20px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
-                Complete Financial Ledger
-              </h2>
-              <p className="finance-section-sub" style={{ fontSize: '14px', color: '#525450', marginTop: '4px', margin: '4px 0 0 0' }}>
-                All documented earnings and expenses for this farming period.
-              </p>
+      {state === 'ready' && (
+        <>
+          <section aria-label={`Summary for ${periodName}`} className={`fin-cards${empty ? ' is-empty' : ''}`}>
+            <div className="fin-card fin-card--in">
+              <p className="fin-card-label"><Icon name="trend" /> Money earned</p>
+              <p className="fin-card-value">{pesos(income)}</p>
+              <p className="fin-card-note">{earnedNote}</p>
             </div>
-
-            <div className="finance-ledger-actions" style={{ display: 'flex', gap: '10px' }}>
-              <button
-                onClick={() => { setFinanceType('income'); setShowAddFinance(true); }}
-                className="btn btn-primary finance-ledger-btn"
-                style={{ padding: '9px 18px', fontSize: '13px', fontWeight: 700, borderRadius: '10px' }}
-              >
-                + Add Sale
-              </button>
-              <button
-                onClick={() => { setFinanceType('expense'); setShowAddFinance(true); }}
-                className="btn btn-secondary finance-ledger-btn"
-                style={{ padding: '9px 18px', fontSize: '13px', fontWeight: 700, borderRadius: '10px' }}
-              >
-                + Add Expense
-              </button>
+            <div className="fin-card fin-card--out">
+              <p className="fin-card-label"><Icon name="cash" /> Money spent</p>
+              <p className="fin-card-value">{pesos(expense)}</p>
+              <p className="fin-card-note">{spentNote}</p>
             </div>
-          </div>
+            <div className={`fin-card fin-card--net${net < 0 ? ' is-loss' : ''}`}>
+              <p className="fin-card-label"><Icon name={net < 0 ? 'trendDown' : 'money'} /> {net < 0 ? 'Net loss' : 'Net profit'}</p>
+              <p className="fin-card-value">{pesos(net)}</p>
+              <p className="fin-card-note">{netNote}</p>
+            </div>
+          </section>
 
-          <div className="card finance-ledger-card" style={{ padding: '0', overflow: 'hidden' }}>
-            <div className="finance-ledger-table-wrap" style={{ overflowX: 'auto' }}>
-              <table className="finance-ledger-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                <thead>
-                  <tr style={{ background: '#F8F7F3', borderBottom: '2px solid #E4E2DC' }}>
-                    <th style={{ padding: '14px 18px', fontSize: '12px', fontWeight: 800, color: '#0E4A27', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Type</th>
-                    <th style={{ padding: '14px 18px', fontSize: '12px', fontWeight: 800, color: '#0E4A27', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Description</th>
-                    <th style={{ padding: '14px 18px', fontSize: '12px', fontWeight: 800, color: '#0E4A27', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Date</th>
-                    <th style={{ padding: '14px 18px', fontSize: '12px', fontWeight: 800, color: '#0E4A27', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right' }}>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {transactions.map((tx) => (
-                    <tr key={tx.id} style={{ borderBottom: '1px solid #E4E2DC' }}>
-                      <td style={{ padding: '14px 18px' }}>
-                        <span
-                          className="badge"
-                          style={{
-                            background: tx.type === 'income' ? '#EAF6EE' : '#FDF2F2',
-                            color: tx.type === 'income' ? '#176B3A' : '#BA3C3C',
-                            fontSize: '13px',
-                            fontWeight: 800,
-                            padding: '4px 10px',
-                          }}
-                        >
-                          {tx.type === 'income' ? <><Icon name="dot" size="0.75em" color="#16A34A" fill="#16A34A" /> Income</> : <><Icon name="dot" size="0.75em" color="#DC2626" fill="#DC2626" /> Expense</>}
-                        </span>
-                      </td>
-                      <td style={{ padding: '14px 18px', fontSize: '15px', fontWeight: 600, color: '#1A1C1A' }}>
-                        {tx.title}
-                      </td>
-                      <td style={{ padding: '14px 18px', fontSize: '13px', color: '#64748b' }}>
-                        {tx.date}
-                      </td>
-                      <td style={{ padding: '14px 18px', fontSize: '16px', fontWeight: 800, textAlign: 'right', color: tx.type === 'income' ? '#176B3A' : '#BA3C3C' }}>
-                        {tx.type === 'income' ? '+' : '-'}₱{tx.amount.toLocaleString()}
-                      </td>
-                    </tr>
+          {tab === 'overview' && (
+            <section className="fin-panel" aria-label="Recent activity">
+              <div className="fin-panel-head">
+                <h2 className="fin-panel-title">Recent activity</h2>
+                {entries.length > 5 && <button type="button" className="btn btn-secondary" onClick={() => setTab('records')}>View all {entries.length} records</button>}
+              </div>
+              {empty ? (
+                <div className="fin-empty">
+                  <span className="fin-empty-icon"><Icon name="ledger" /></span>
+                  <h3>No records for {periodName}</h3>
+                  <p>Use Add money earned or Add money spent above to see your profit here. Your records are private to you. You can also choose another period.</p>
+                </div>
+              ) : (
+                <ul className="fin-list">{entries.slice(0, 5).map((e) => <Row key={e.id} e={e} />)}</ul>
+              )}
+            </section>
+          )}
+
+          {tab === 'records' && (
+            <section className="fin-panel" aria-label="All records">
+              <div className="fin-panel-head">
+                <h2 className="fin-panel-title">{entries.length} record{entries.length === 1 ? '' : 's'} for {periodName}</h2>
+                <div className="fin-chips" role="group" aria-label="Kind of record">
+                  {([['all', 'All'], ['income', 'Money earned'], ['expense', 'Money spent']] as [Filter, string][]).map(([k, label]) => (
+                    <button key={k} type="button" className="fin-chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
+                </div>
+              </div>
+              {shown.length === 0 ? (
+                <div className="fin-empty">
+                  <span className="fin-empty-icon"><Icon name="ledger" /></span>
+                  <h3>{empty ? `No records for ${periodName}` : 'No records of this kind'}</h3>
+                  <p>{empty ? 'Add a sale or an expense, or choose another period above.' : 'Choose All to see every record of this period.'}</p>
+                </div>
+              ) : (
+                <ul className="fin-list">{shown.map((e) => <Row key={e.id} e={e} onDelete={setDeleting} />)}</ul>
+              )}
+            </section>
+          )}
+        </>
       )}
 
-      {/* ─── Add Finance Modal ─── */}
-      {showAddFinance && (
-        <div className="modal-backdrop" onClick={() => setShowAddFinance(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '560px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-              <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
-                {financeType === 'income' ? '+ Add Money Earned (Sale)' : '+ Add Money Spent (Expense)'}
-              </h2>
-              <CloseButton onClick={() => setShowAddFinance(false)} label="Close" size="lg" />
-            </div>
+      {adding && <AddRecordModal startType={adding} onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void load(true); }} />}
 
-            <form onSubmit={handleAddFinance}>
-              <div className="form-group">
-                <label className="form-label">What is this record for?</label>
-                <input
-                  type="text"
-                  value={financeTitle}
-                  onChange={(e) => setFinanceTitle(e.target.value)}
-                  placeholder={financeType === 'income' ? 'e.g. Sold 100kg Tomato' : 'e.g. Bought Fertilizer'}
-                  required
-                  className="form-input"
-                  style={{ fontSize: '18px' }}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '28px' }}>
-                <label className="form-label">Amount in Pesos (₱)</label>
-                <input
-                  type="number"
-                  value={financeAmount}
-                  onChange={(e) => setFinanceAmount(e.target.value)}
-                  placeholder="e.g. 2500"
-                  required
-                  className="form-input"
-                  style={{ fontSize: '20px', fontWeight: 800 }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '14px' }}>
-                <button type="button" onClick={() => setShowAddFinance(false)} className="btn btn-secondary btn-large" style={{ flex: 1 }}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary btn-large" style={{ flex: 2 }}>
-                  Save Record →
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ─── Add Activity Modal ─── */}
-      {showAddActivity && (
-        <div className="modal-backdrop" onClick={() => setShowAddActivity(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '560px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-              <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
-                + Add Farm Activity
-              </h2>
-              <CloseButton onClick={() => setShowAddActivity(false)} label="Close" size="lg" />
-            </div>
-
-            <form onSubmit={handleAddActivity}>
-              <div className="form-group">
-                <label className="form-label">Activity Description</label>
-                <input
-                  type="text"
-                  value={activityTitle}
-                  onChange={(e) => setActivityTitle(e.target.value)}
-                  placeholder="e.g. Tomato Suckers Pruning, Irrigation, Planting"
-                  required
-                  className="form-input"
-                  style={{ fontSize: '18px' }}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '28px' }}>
-                <label className="form-label">Scheduled Date</label>
-                <input
-                  type="text"
-                  value={activityDate}
-                  onChange={(e) => setActivityDate(e.target.value)}
-                  placeholder="e.g. September 25"
-                  required
-                  className="form-input"
-                  style={{ fontSize: '18px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '14px' }}>
-                <button type="button" onClick={() => setShowAddActivity(false)} className="btn btn-secondary btn-large" style={{ flex: 1 }}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary btn-large" style={{ flex: 2 }}>
-                  Add to Calendar →
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {deleting && (
+        <Modal
+          title="Delete this record?"
+          subtitle={`${deleting.title}: ${deleting.type === 'income' ? '+' : '-'}${pesos(deleting.amount)}`}
+          onClose={() => !busyDelete && setDeleting(null)}
+          width={420}
+          footer={(requestClose) => (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={requestClose} disabled={busyDelete}>Keep it</button>
+              <button type="button" className="btn" style={{ background: '#B91C1C', color: '#FFFFFF' }} onClick={() => void confirmDelete()} disabled={busyDelete}>{busyDelete ? 'Deleting...' : 'Delete record'}</button>
+            </>
+          )}
+        >
+          <p style={{ margin: 0, lineHeight: 1.5 }}>It will be removed from your totals. This cannot be undone.</p>
+        </Modal>
       )}
     </div>
   );
