@@ -143,7 +143,8 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: `ubuntu-latest` moved to Ubuntu 26.04, which Playwright 1.56 cannot install browser dependencies on. Move it when Playwright supports the new release.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       mongo:
