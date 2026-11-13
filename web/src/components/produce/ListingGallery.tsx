@@ -7,7 +7,7 @@ import { Icon } from '../Icon';
  * The big picture of a listing: the whole photo is shown (never cropped) over a soft blurred copy of itself, with arrows
  * and thumbnails when there are several, and a full-screen view on click. Remount it (key) for each listing.
  */
-export const ListingGallery: React.FC<{ photos: string[]; alt: string; fallback: string; badge?: string }> = ({ photos, alt, fallback, badge }) => {
+export const ListingGallery: React.FC<{ photos: string[]; alt: string; fallback: string; badge?: string; emptyEmoji?: string }> = ({ photos, alt, fallback, badge, emptyEmoji }) => {
   const list = photos.length ? photos : [fallback];
   const [i, setI] = useState(0);
   const [full, setFull] = useState(false);
@@ -25,6 +25,19 @@ export const ListingGallery: React.FC<{ photos: string[]; alt: string; fallback:
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
   }, [full, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // No photo and a crop emoji to stand in: a plain tile, never a photo of some other crop
+  if (!photos.length && emptyEmoji) {
+    return (
+      <div>
+        <style>{`.lg-empty { position: relative; height: clamp(190px, 27vh, 320px); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 120px; background: linear-gradient(135deg, #EAF6EE, #FDF3D6); border: 1px solid var(--color-border, #E2E8F0); }`}</style>
+        <div className="lg-empty" role="img" aria-label={`${alt}, no photo yet`}>
+          <span aria-hidden="true">{emptyEmoji}</span>
+          {badge && <span className="lg-chip" style={{ left: 10, bottom: 10, position: 'absolute', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, background: 'rgba(15,23,42,0.65)', color: '#fff', fontSize: 12, fontWeight: 700 }}>{badge}</span>}
+        </div>
+      </div>
+    );
+  }
 
   const arrow = (side: 'previous' | 'next', label: string, style: React.CSSProperties) => (
     <button type="button" className="lg-btn" aria-label={label} onClick={(e) => { e.stopPropagation(); setI((n) => at(n + (side === 'next' ? 1 : -1))); }} style={style}>

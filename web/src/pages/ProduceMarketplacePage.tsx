@@ -14,6 +14,7 @@ import mayaLogo from '../assets/maya.webp';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
 import { RoleIcon } from '../components/RoleIcon';
+import { cropEmojiFor } from '../data/cropEmoji';
 
 import { CloseButton } from '../components/CloseButton';
 const PRODUCE_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80';
@@ -488,10 +489,14 @@ export const ProduceMarketplacePage: React.FC = () => {
                 onClick={() => handleOpenCheckout(item)}
               >
                 <div className="marketplace-card-image-box">
-                  <img
-                    src={getImageUrl(item.photos?.[0] || item.imageUrl, 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80')}
-                    alt={item.cropName}
-                  />
+                  {item.photos?.[0] || item.imageUrl ? (
+                    <img src={getImageUrl(item.photos?.[0] || item.imageUrl)} alt={item.cropName} />
+                  ) : (
+                    // no photo yet: the crop's own emoji on a plain tile, not a photo of another crop
+                    <div className="marketplace-card-emoji" role="img" aria-label={`${item.cropName}, no photo yet`}>
+                      <span aria-hidden="true">{cropEmojiFor(item.cropName)}</span>
+                    </div>
+                  )}
                   {qtyInCart > 0 && (
                     <div className="marketplace-cart-badge">
                       <Icon name="cart" /> {qtyInCart} <span className="marketplace-cart-badge-text">{item.unit || 'kg'} in cart</span>
@@ -796,6 +801,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                     photos={(selectedListing.photos?.length ? selectedListing.photos : selectedListing.imageUrl ? [selectedListing.imageUrl] : []).map((p: string) => getImageUrl(p))}
                     alt={selectedListing.cropName}
                     fallback={PRODUCE_FALLBACK_IMAGE}
+                    emptyEmoji={cropEmojiFor(selectedListing.cropName)}
                     badge={(selectedListing.quantity || 0) > 0 ? `${selectedListing.quantity} ${selectedListing.unit || 'kg'} available` : 'Sold out'}
                   />
                   {!isPurchaser ? (
