@@ -37,8 +37,9 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with: { go-version-file: backend/go.mod }
       - run: go build ./... && go vet ./...
+      # The one exception is the load-test data generator: a seeded generator makes the same fake data every time and never makes a secret.
       - name: Security values use crypto/rand, never math/rand
-        run: "! grep -rn --include='*.go' -e '\"math/rand' . | grep -v '_test.go'"
+        run: "! grep -rn --include='*.go' -e '\"math/rand' . | grep -v '_test.go' | grep -v 'cmd/loadseed/'"
       - name: Tests (Mongo-backed tests must run, not skip)
         run: |
           go test ./... -v 2>&1 | tee test.log

@@ -18,7 +18,7 @@ import (
 	"fmt"
 	"log"
 	"math"
-	mrand "math/rand/v2"
+	mrand "math/rand/v2" // nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used -- a seeded generator makes the same fake load-test data every time; it never makes a secret
 	"net/url"
 	"os"
 	"strings"
