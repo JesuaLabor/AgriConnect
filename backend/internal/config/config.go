@@ -107,6 +107,7 @@ type Config struct {
 	PlatformAllowedCIDRs string // PLATFORM_ALLOWED_CIDRS: optional; the Platform Admin API answers 404 to clients outside these ranges
 	TrustedProxies       string
 	AuthRatePerMinute    int // requests a minute per address to the public sign-in routes
+	AuthRefreshPerMinute int // session renewals a minute per address (every signed-in device renews; phones share addresses)
 	// StrictJSON refuses request bodies that carry a field the endpoint does not know. Off (log only) for the first release after the
 	// rule was added, so old PWA versions and phones with queued requests keep working; turn it on one release later.
 	StrictJSON bool
@@ -182,6 +183,7 @@ func Load() *Config {
 		LoginWindowMinutes:        getEnvInt("LOGIN_WINDOW_MINUTES", 15),
 		TrustedProxies:            getEnv("TRUSTED_PROXIES", ""),
 		AuthRatePerMinute:         getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
+		AuthRefreshPerMinute:      getEnvInt("AUTH_REFRESH_LIMIT_PER_MIN", 60),
 		StrictJSON:                getEnv("STRICT_JSON", "") == "true",
 		Production:                getEnv("APP_ENV", "") == "production",
 		PlatformAllowedCIDRs:      getEnv("PLATFORM_ALLOWED_CIDRS", ""),

@@ -515,3 +515,38 @@ func TestReadyzFollowsTheReadyCheck(t *testing.T) {
 		t.Error("a failing check must answer 503")
 	}
 }
+
+// Renewing a session has its own limit: the sign-in routes stay at AuthRatePerMinute, and a busy address that has used that up can still renew
+// (every signed-in device does, and phones share mobile-data addresses), until its own, wider limit.
+func TestRefreshHasItsOwnRateLimit(t *testing.T) {
+	r := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, secret, t.TempDir(), "")
+	post := func(path string) (code int) {
+		defer func() {
+			if recover() != nil {
+				code = http.StatusInternalServerError // reached the (empty) handler: the limiter let it through
+			}
+		}()
+		req := httptest.NewRequest("POST", path, strings.NewReader("{}"))
+		req.RemoteAddr = "203.0.113.9:4000"
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for i := 1; i <= AuthRatePerMinute; i++ {
+		if got := post("/api/auth/login"); got == http.StatusTooManyRequests {
+			t.Fatalf("login %d was limited too early", i)
+		}
+	}
+	if got := post("/api/auth/login"); got != http.StatusTooManyRequests {
+		t.Errorf("login past its limit: %d, want 429", got)
+	}
+	for i := 1; i <= AuthRefreshPerMinute; i++ {
+		if got := post("/api/auth/refresh"); got == http.StatusTooManyRequests {
+			t.Fatalf("refresh %d was limited, but the sign-in count must not be shared with it", i)
+		}
+	}
+	if got := post("/api/auth/refresh"); got != http.StatusTooManyRequests {
+		t.Errorf("refresh past its own limit: %d, want 429", got)
+	}
+}

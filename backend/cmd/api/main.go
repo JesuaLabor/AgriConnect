@@ -392,6 +392,7 @@ func main() {
 	// Build router
 	handler.StrictJSON = cfg.StrictJSON
 	router.AuthRatePerMinute = max(cfg.AuthRatePerMinute, 1)
+	router.AuthRefreshPerMinute = max(cfg.AuthRefreshPerMinute, 1)
 	r := router.New(
 		authHandler,
 		userHandler,

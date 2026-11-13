@@ -4,14 +4,18 @@ import { useAuth } from '../contexts/AuthContext';
 import { AppShellSkeleton } from './PageSkeletons';
 import { ForcePasswordChangePage } from '../pages/ForcePasswordChangePage';
 import { ConsentPage } from '../pages/ConsentPage';
+import { ReconnectingScreen } from './ReconnectingBanner';
 
 export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { token, user, loading } = useAuth();
+  const { token, user, loading, reconnecting, retryRestore } = useAuth();
   const location = useLocation();
 
   if (loading) {
     return <AppShellSkeleton />;
   }
+
+  // The app opened and the server could not be reached yet: the session may be fine, so do not send the person to the sign-in page
+  if (!token && reconnecting) return <ReconnectingScreen onRetry={retryRestore} />;
 
   if (!token) {
     return <Navigate to="/login" state={{ from: location }} replace />;

@@ -4,6 +4,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { ChatProvider } from './contexts/ChatContext';
 import { EventStreamHost } from './components/EventStreamHost';
+import { ReconnectingBanner } from './components/ReconnectingBanner';
 // import { FloatingChatDock } from './components/chat/FloatingChatDock';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppLayout } from './components/AppLayout';
@@ -57,6 +58,7 @@ export const App: React.FC = () => {
           <ChatProvider>
             {/* FloatingChatDock excluded from UI in all views as requested */}
             <EventStreamHost />
+            <ReconnectingBanner />
             <Suspense fallback={<div role="status" aria-live="polite" className="page-loading">Loading…</div>}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />

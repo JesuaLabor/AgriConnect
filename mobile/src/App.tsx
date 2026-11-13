@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { OfflineProvider } from './contexts/OfflineContext';
 import { OfflineBanner } from './components/OfflineBanner';
+import { ReconnectingBanner, ReconnectingScreen } from './components/ReconnectingBanner';
 import { EventStreamHost } from './components/EventStreamHost';
 import { BottomTabBar } from './components/BottomTabBar';
 import { LoginScreen } from './screens/LoginScreen';
@@ -48,7 +49,7 @@ const PageTitle: React.FC = () => {
 };
 
 const AppRoutes: React.FC = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, reconnecting, retryRestore } = useAuth();
 
   if (loading) {
     return (
@@ -59,6 +60,9 @@ const AppRoutes: React.FC = () => {
       </div>
     );
   }
+
+  // The app opened and the server could not be reached yet: the session may be fine, so do not send the person to the sign-in screen
+  if (!user && reconnecting) return <ReconnectingScreen onRetry={retryRestore} />;
 
   if (!user) {
     return (
@@ -81,6 +85,7 @@ const AppRoutes: React.FC = () => {
     <div className="app-shell">
       <PageTitle />
       <OfflineBanner />
+      <ReconnectingBanner />
       <div className="screen-content">
         <Routes>
           <Route path="/dashboard" element={<DashboardScreen />} />

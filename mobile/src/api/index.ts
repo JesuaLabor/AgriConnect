@@ -1,4 +1,5 @@
 import { noteApiResult } from '../utils/polling';
+import { REFRESH_TIMEOUT_MS, isTransientRefreshFailure, retryTransient, sessionStatus } from '../utils/sessionRefresh';
 import axios from 'axios';
 import type { AxiosError } from 'axios';
 import { Capacitor } from '@capacitor/core';
@@ -20,6 +21,7 @@ const tokenListeners = new Set<(token: string | null) => void>();
 export const getToken = () => userToken;
 
 export function setToken(token: string | null): void {
+  if (!token) sessionStatus.set('ok'); // a session that has ended is not "reconnecting"
   userToken = token;
   tokenListeners.forEach((fn) => fn(token));
 }
@@ -75,13 +77,22 @@ let refreshing: Promise<AuthResponse> | null = null;
  */
 export function refreshSession(): Promise<AuthResponse> {
   if (!refreshing) {
-    const run = async () => {
+    // A temporary failure (no network yet after the phone woke up, a server that is starting, a busy moment) is tried again; only a 401 ends the session.
+    const once = async () => {
       const body = native ? { refreshToken: await loadRefresh() } : undefined;
       if (native && !body?.refreshToken) throw new Error('no session');
-      return (await apiClient.post<AuthResponse>('/api/auth/refresh', body, { headers: CSRF_HEADER })).data;
+      return (await apiClient.post<AuthResponse>('/api/auth/refresh', body, { headers: CSRF_HEADER, timeout: REFRESH_TIMEOUT_MS })).data;
     };
+    const run = () => retryTransient(once, { onRetry: () => sessionStatus.set('reconnecting') });
     const locked = typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('agriconnect-refresh', run) : run();
-    refreshing = Promise.resolve(locked).then(adopt).finally(() => { refreshing = null; });
+    refreshing = Promise.resolve(locked).then(adopt).then((res) => {
+      sessionStatus.set('ok');
+      return res;
+    }, (err) => {
+      const temporary = isTransientRefreshFailure(err);
+      sessionStatus.set(temporary ? 'reconnecting' : 'ok'); // "Reconnecting" stays until a renewal works
+      throw err;
+    }).finally(() => { refreshing = null; });
   }
   return refreshing;
 }
@@ -128,11 +139,21 @@ apiClient.interceptors.response.use(undefined, async (error: AxiosError) => {
     const session = await refreshSession();
     original.headers.Authorization = `Bearer ${session.token}`;
     return apiClient(original);
-  } catch {
-    setToken(null); // the session is over: AuthContext signs the person out (queued offline work stays for the next sign-in)
+  } catch (renewal) {
+    // Only a real refusal ends the session. A temporary failure leaves the person signed in: this request fails, the next one tries again.
+    if (!isTransientRefreshFailure(renewal)) setToken(null); // AuthContext signs the person out (queued offline work stays for the next sign-in)
     return Promise.reject(error);
   }
 });
+
+/** Renews the session in the background (the app came back into view, or the token is about to stop working): a real refusal signs out, anything else waits. */
+export async function renewSession(): Promise<void> {
+  try {
+    await refreshSession();
+  } catch (err) {
+    if (!isTransientRefreshFailure(err)) setToken(null);
+  }
+}
 
 export const api = {
   /** Called once when the app opens: a valid refresh token signs the person back in, otherwise this rejects. */

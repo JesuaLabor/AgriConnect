@@ -18,6 +18,12 @@ import (
 // reset, accept-invite, two-step verify). Failed sign-ins are limited separately and more strictly (login_attempts). Set by main from AUTH_RATE_LIMIT_PER_MIN.
 var AuthRatePerMinute = 20
 
+// AuthRefreshPerMinute is how many silent session renewals (POST /api/auth/refresh) one client address may make a minute. It is separate from
+// the sign-in limit above because every signed-in device renews its session (every access-token lifetime, and each time a phone comes back
+// from the background), and many phones share one mobile-data address; with the sign-in limit a busy address was told "too many requests"
+// and its people were signed out.
+var AuthRefreshPerMinute = 60
+
 // ReadyCheck is set by main: nil from it means this copy may receive traffic (the database answers and it is not shutting down).
 // Unset (tests), a copy is always ready.
 var ReadyCheck func(ctx context.Context) error
@@ -122,22 +128,24 @@ func New(
 
 	// Public auth routes
 	r.Route("/api/auth", func(r chi.Router) {
-		r.Use(middleware.RateLimit(AuthRatePerMinute, time.Minute))
-		r.Post("/register", authHandler.Register)
-		r.Post("/login", authHandler.Login)
-		r.Post("/forgot-password", authHandler.ForgotPassword)
-		r.Post("/reset-password", authHandler.ResetPassword)
-		r.Post("/accept-invite", authHandler.AcceptInvite)
-		r.Post("/verify-email", authHandler.VerifyEmail)       // the e-mailed link is the credential
-		r.Post("/cancel-deletion", authHandler.CancelDeletion) // the e-mailed link is the credential
-		r.Post("/mfa/verify", authHandler.MFAVerify)           // the challenge token in the body is the credential
+		limit := middleware.RateLimit(AuthRatePerMinute, time.Minute) // one counter for every sign-in route, as before
+		r.With(limit).Post("/register", authHandler.Register)
+		r.With(limit).Post("/login", authHandler.Login)
+		r.With(limit).Post("/forgot-password", authHandler.ForgotPassword)
+		r.With(limit).Post("/reset-password", authHandler.ResetPassword)
+		r.With(limit).Post("/accept-invite", authHandler.AcceptInvite)
+		r.With(limit).Post("/verify-email", authHandler.VerifyEmail)       // the e-mailed link is the credential
+		r.With(limit).Post("/cancel-deletion", authHandler.CancelDeletion) // the e-mailed link is the credential
+		r.With(limit).Post("/mfa/verify", authHandler.MFAVerify)           // the challenge token in the body is the credential
 
 		// The refresh cookie is the credential of these two, so they need the custom header and an allowed Origin (no cross-site requests).
-		r.With(middleware.RequireIntent(corsOrigins)).Post("/refresh", authHandler.Refresh)
-		r.With(middleware.RequireIntent(corsOrigins)).Post("/logout", authHandler.Logout)
+		// Renewing a session has its own, wider limit (AuthRefreshPerMinute): everybody signed in does it, so it must not share the sign-in count.
+		r.With(middleware.RateLimit(AuthRefreshPerMinute, time.Minute), middleware.RequireIntent(corsOrigins)).Post("/refresh", authHandler.Refresh)
+		r.With(limit, middleware.RequireIntent(corsOrigins)).Post("/logout", authHandler.Logout)
 
 		// Where I am signed in.
 		r.Group(func(r chi.Router) {
+			r.Use(limit)
 			r.Use(middleware.JWTAuth(jwtSecret))
 			r.Get("/sessions", authHandler.ListSessions)
 			r.Delete("/sessions/{id}", authHandler.RevokeSession)
@@ -146,6 +154,7 @@ func New(
 
 		// Two-step sign-in set-up: an enrollment-only token (before the first session) or a normal session.
 		r.Group(func(r chi.Router) {
+			r.Use(limit)
 			r.Use(middleware.EnrollOrJWT(jwtSecret))
 			r.Get("/mfa/status", authHandler.MFAStatus)
 			r.Post("/mfa/setup", authHandler.MFASetup)
