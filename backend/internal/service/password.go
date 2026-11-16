@@ -14,13 +14,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/agriconnect/backend/internal/models"
 	"golang.org/x/crypto/bcrypt"
 )
 
 const (
-	minPasswordRunes = 12
-	maxPasswordBytes = 72 // bcrypt ignores everything after 72 bytes
-	minIdentityPart  = 3  // shorter name or e-mail parts would reject too many passwords
+	minStaffPasswordRunes  = 12 // staff and administrators handle the City's data; the Platform Admin too
+	minMemberPasswordRunes = 8  // farmers, buyers and suppliers (NIST: at least 8, with the breached-password check)
+	maxPasswordBytes       = 72 // bcrypt ignores everything after 72 bytes
+	minIdentityPart        = 3  // shorter name or e-mail parts would reject too many passwords
 )
 
 // ErrWeakPassword is matched with errors.Is by the handlers: a password the policy refused (the message is for the person).
@@ -39,10 +41,20 @@ type BreachChecker interface {
 // PasswordPolicy is the one password rule used by sign-up, invitation, reset and change. A nil Breaches skips that check.
 type PasswordPolicy struct{ Breaches BreachChecker }
 
-// Check returns nil, or an error matching ErrWeakPassword. email and names are the account's own details.
-func (p PasswordPolicy) Check(ctx context.Context, password, email string, names ...string) error {
-	if utf8.RuneCountInString(password) < minPasswordRunes {
-		return weakPassword("password must be at least 12 characters")
+// MinPasswordRunes is the shortest password allowed for a role: 8 for members (farmer, buyer, supplier), 12 for everybody else (staff,
+// municipal administrators, the Platform Admin). Only the length differs: the name, e-mail and breach rules are the same for all.
+func MinPasswordRunes(role models.Role) int {
+	switch role {
+	case models.RoleFarmer, models.RoleBuyer, models.RoleSupplier:
+		return minMemberPasswordRunes
+	}
+	return minStaffPasswordRunes
+}
+
+// Check returns nil, or an error matching ErrWeakPassword. role decides the shortest length; email and names are the account's own details.
+func (p PasswordPolicy) Check(ctx context.Context, role models.Role, password, email string, names ...string) error {
+	if min := MinPasswordRunes(role); utf8.RuneCountInString(password) < min {
+		return weakPassword(fmt.Sprintf("password must be at least %d characters", min))
 	}
 	if len(password) > maxPasswordBytes {
 		return weakPassword("password must be 72 bytes or fewer")

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { minPasswordLength } from '../utils/password';
 import { useToast } from '../contexts/ToastContext';
 import { api } from '../api';
 import { Icon } from '../components/Icon';
@@ -30,6 +31,7 @@ export const SettingsPage: React.FC = () => {
   }, []);
 
   if (!user) return null;
+  const minPw = minPasswordLength(user.role); // 8 for members, 12 for staff and administrators
 
   // ─── Password change handler ───
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -39,8 +41,8 @@ export const SettingsPage: React.FC = () => {
       toastWarning('Missing Fields', 'All password fields are required.');
       return;
     }
-    if (newPassword.length < 12) {
-      toastWarning('Password Too Short', 'New password must be at least 12 characters.');
+    if (newPassword.length < minPw) {
+      toastWarning('Password Too Short', `New password must be at least ${minPw} characters.`);
       return;
     }
     if (newPassword !== confirmNewPassword) {
@@ -76,7 +78,7 @@ export const SettingsPage: React.FC = () => {
   // Password strength indicator
   const getPasswordStrength = (pw: string): { label: string; color: string; width: string } => {
     if (!pw) return { label: '', color: 'transparent', width: '0%' };
-    if (pw.length < 12) return { label: 'Too short', color: '#BA3C3C', width: '20%' };
+    if (pw.length < minPw) return { label: 'Too short', color: '#BA3C3C', width: '20%' };
     const hasUpper = /[A-Z]/.test(pw);
     const hasLower = /[a-z]/.test(pw);
     const hasNumber = /[0-9]/.test(pw);
@@ -222,7 +224,7 @@ export const SettingsPage: React.FC = () => {
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 12 characters"
+                    placeholder={`At least ${minPw} characters`}
                     style={{ fontSize: '17px', paddingRight: '52px' }}
                   />
                   <button

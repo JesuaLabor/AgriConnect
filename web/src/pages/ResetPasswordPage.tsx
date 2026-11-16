@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { MEMBER_MIN_PASSWORD, STAFF_MIN_PASSWORD } from '../utils/password';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api';
 import agriConnectPng from '../assets/AgriConnect.png';
@@ -49,8 +50,8 @@ export const ResetPasswordPage: React.FC = () => {
       setErrorMsg('Invalid or missing reset token. Please request a new password reset link.');
       return;
     }
-    if (newPassword.length < 12) {
-      setErrorMsg('password must be at least 12 characters.');
+    if (newPassword.length < MEMBER_MIN_PASSWORD) {
+      setErrorMsg(`password must be at least ${MEMBER_MIN_PASSWORD} characters (staff accounts need ${STAFF_MIN_PASSWORD}).`);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -184,7 +185,7 @@ export const ResetPasswordPage: React.FC = () => {
               )}
 
               <p style={{ fontSize: '14px', color: '#4B5563', lineHeight: 1.6, margin: '0 0 24px 0' }}>
-                Enter your new password below. It must be at least 12 characters long.
+                Enter your new password below. It must be at least 8 characters long (12 for staff and administrator accounts).
               </p>
 
               {/* New Password */}
@@ -215,7 +216,7 @@ export const ResetPasswordPage: React.FC = () => {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 12 characters"
+                    placeholder="At least 8 characters"
                     style={{
                       width: '100%',
                       height: '48px',

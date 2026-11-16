@@ -218,7 +218,7 @@ func (s *AuthService) Register(ctx context.Context, req models.RegisterRequest) 
 	if req.FirstName == "" || req.LastName == "" {
 		return nil, errors.New("first name and last name are required")
 	}
-	if err := s.policy.Check(ctx, req.Password, req.Email, req.FirstName, req.LastName); err != nil {
+	if err := s.policy.Check(ctx, req.Role, req.Password, req.Email, req.FirstName, req.LastName); err != nil {
 		return nil, err
 	}
 
@@ -408,7 +408,7 @@ func (s *AuthService) AcceptInvite(ctx context.Context, rawToken, password strin
 	} else if !ok {
 		return nil, errors.New("Your municipality's AgriConnect subscription is not active. Please contact your administrator.")
 	}
-	if err := s.policy.Check(ctx, password, user.Email, user.FirstName, user.LastName); err != nil {
+	if err := s.policy.Check(ctx, user.Role, password, user.Email, user.FirstName, user.LastName); err != nil {
 		return nil, err
 	}
 
@@ -586,7 +586,7 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawToken, newPassword s
 	if err != nil {
 		return errors.New("reset token is invalid or has expired")
 	}
-	if err := s.policy.Check(ctx, newPassword, user.Email, user.FirstName, user.LastName); err != nil {
+	if err := s.policy.Check(ctx, user.Role, newPassword, user.Email, user.FirstName, user.LastName); err != nil {
 		return err
 	}
 

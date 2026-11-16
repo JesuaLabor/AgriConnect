@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MEMBER_MIN_PASSWORD, STAFF_MIN_PASSWORD } from '../utils/password';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
@@ -30,8 +31,8 @@ export const AcceptInvitePage: React.FC = () => {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProblem('');
-    if (password.length < 12) {
-      setProblem('Your password must be at least 12 characters.');
+    if (password.length < MEMBER_MIN_PASSWORD) {
+      setProblem(`Your password must be at least ${MEMBER_MIN_PASSWORD} characters (staff accounts need ${STAFF_MIN_PASSWORD}).`);
       return;
     }
     if (password !== confirm) {
@@ -81,7 +82,7 @@ export const AcceptInvitePage: React.FC = () => {
           <form onSubmit={submit} noValidate>
             <div className="form-group" style={{ marginBottom: '14px' }}>
               <label className="form-label" htmlFor="invite-password">New password</label>
-              <PasswordInput id="invite-password" className="form-input" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 12 characters" />
+              <PasswordInput id="invite-password" className="form-input" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters (staff: 12)" />
             </div>
             <div className="form-group" style={{ marginBottom: '14px' }}>
               <label className="form-label" htmlFor="invite-confirm">Confirm password</label>

@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon';
 import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 import { PasswordInput } from '../components/PasswordInput';
 import { usePageTitle } from '../utils/usePageTitle';
+import { minPasswordLength } from '../utils/password';
 
 const rolesList: { role: Role; title: string; desc: string; icon: React.ReactNode }[] = [
   { role: 'farmer', title: 'Farmer', desc: 'Sell produce and access live market rates', icon: <Icon name="farmer" /> },
@@ -69,8 +70,8 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    if (password.length < 12) {
-      toastWarning('Password Too Short', 'password must be at least 12 characters.');
+    if (password.length < minPasswordLength(role)) {
+      toastWarning('Password Too Short', `password must be at least ${minPasswordLength(role)} characters.`);
       return;
     }
 
@@ -379,7 +380,7 @@ export const RegisterPage: React.FC = () => {
             <label htmlFor="reg-password" className="form-label">
               Password{' '}
               <span style={{ fontWeight: 400, color: 'var(--color-text-light)' }}>
-                (12+ characters)
+                (8+ characters)
               </span>
             </label>
             <PasswordInput
@@ -393,7 +394,7 @@ export const RegisterPage: React.FC = () => {
               aria-describedby="reg-password-hint"
             />
             <div id="reg-password-hint" style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '6px' }}>
-              Use 12 or more characters. Do not use your name or email, or a password that appeared in a data leak.
+              Use 8 or more characters. Do not use your name or email, or a password that appeared in a data leak.
             </div>
           </div>
 

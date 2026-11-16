@@ -38,8 +38,8 @@ export const RegisterScreen: React.FC = () => {
     if (!email || !password || !firstName || !lastName) {
       setError('Please fill in all required fields.'); return;
     }
-    if (password.length < 12) {
-      setError('password must be at least 12 characters.'); return;
+    if (password.length < 8) {
+      setError('password must be at least 8 characters.'); return;
     }
     if (!locationCode || !municipality || !barangay) {
       setError('Please choose your region, city or municipality, and barangay.'); return;
@@ -191,7 +191,7 @@ export const RegisterScreen: React.FC = () => {
         </div>
 
         <div className="field">
-          <label className="label" htmlFor="reg-password">Password (min. 12 characters)</label>
+          <label className="label" htmlFor="reg-password">Password (min. 8 characters)</label>
           <input
             id="reg-password"
             className="input"

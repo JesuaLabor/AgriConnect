@@ -42,7 +42,7 @@ func (b *BreakGlass) CreatePlatformAdmin(ctx context.Context, email, password, f
 	if last == "" {
 		last = "Admin"
 	}
-	if err := (PasswordPolicy{}).Check(ctx, password, email, first, last); err != nil {
+	if err := (PasswordPolicy{}).Check(ctx, models.RoleSuperAdmin, password, email, first, last); err != nil {
 		return err
 	}
 	if _, err := b.users.FindByEmail(ctx, email); err == nil {
@@ -72,7 +72,7 @@ func (b *BreakGlass) ResetPlatformAdmin(ctx context.Context, email, password str
 	if u.Role != models.RoleSuperAdmin {
 		return errors.New("that account is not a Platform Admin; this command is only for them")
 	}
-	if err := (PasswordPolicy{}).Check(ctx, password, u.Email, u.FirstName, u.LastName); err != nil {
+	if err := (PasswordPolicy{}).Check(ctx, u.Role, password, u.Email, u.FirstName, u.LastName); err != nil {
 		return err
 	}
 	hash, err := HashPassword(password)

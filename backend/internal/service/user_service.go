@@ -299,7 +299,7 @@ func (s *UserService) ChangePassword(ctx context.Context, userID string, req mod
 		return nil, errors.New("current password is incorrect")
 	}
 
-	if err := s.policy.Check(ctx, req.NewPassword, user.Email, user.FirstName, user.LastName); err != nil {
+	if err := s.policy.Check(ctx, user.Role, req.NewPassword, user.Email, user.FirstName, user.LastName); err != nil {
 		return nil, err
 	}
 

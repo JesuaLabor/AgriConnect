@@ -8,7 +8,7 @@
 |---|---|
 | **May imbitasyon ka ba?** Buksan ang link na ipinadala sa iyo, piliin ang sarili mong password sa pahinang **Set your password**, lagyan ng tsek ang pahintulot sa **privacy notice**, at pindutin ang tuloy. | **Invited?** Open the link you were sent, choose your own password on the **Set your password** page, tick the **privacy notice** box and continue. |
 | **Walang imbitasyon?** Pumunta sa **Create your account**, piliin ang iyong papel (magsasaka, mamimili o supplier), at punan ang form. Maghintay ng pag-apruba ng inyong munisipyo: makikita mo ang mensaheng *pending*. | **No invitation?** Go to **Create your account**, choose your role (farmer, buyer or supplier) and fill in the form. Wait for your municipality to approve it: you will see a *pending* message. |
-| Gumamit ng password na hindi bababa sa **12 titik o numero** at hindi naglalaman ng iyong pangalan o email. | Use a password of at least **12 characters** that does not contain your name or email. |
+| Gumamit ng password na hindi bababa sa **8 titik o numero** at hindi naglalaman ng iyong pangalan o email. | Use a password of at least **8 characters** that does not contain your name or email. |
 
 ## 2. Ang mga kaya mong gawin / What you can do (farmer menu)
 

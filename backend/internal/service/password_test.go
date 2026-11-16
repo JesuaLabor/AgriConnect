@@ -27,24 +27,40 @@ type fakeBreaches struct {
 func (f fakeBreaches) Pwned(_ context.Context, p string) (bool, error) { return f.bad[p], f.err }
 
 func TestPasswordPolicy(t *testing.T) {
-	p := PasswordPolicy{Breaches: fakeBreaches{bad: map[string]bool{"correct horse battery": true}}}
+	p := PasswordPolicy{Breaches: fakeBreaches{bad: map[string]bool{"correct horse battery": true, "sunflower": true}}}
 	long73 := strings.Repeat("x", 73)
 	cases := []struct {
-		name, password string
-		wantErr        string
+		name     string
+		role     models.Role
+		password string
+		wantErr  string
 	}{
-		{"short", "short1", "at least 12"},
-		{"eleven", "elevenchars", "at least 12"},
-		{"ok", "a long enough phrase", ""},
-		{"twelve runes of two bytes still fit", strings.Repeat("é", 12), ""},
-		{"over 72 bytes", long73, "72 bytes"},
-		{"contains email part", "xx-maria.santos-xx", "name or e-mail"},
-		{"contains first name any case", "my MARIAnne is fun", "name or e-mail"},
-		{"short name part is ignored", "alpha beta gamma delta", ""},
-		{"breached", "correct horse battery", "data breaches"},
+		// staff and administrators keep the 12-character minimum
+		{"staff short", models.RoleLGUStaff, "short1", "at least 12"},
+		{"staff eight", models.RoleLGUStaff, "eightchr", "at least 12"},
+		{"admin eleven", models.RoleTenantAdmin, "elevenchars", "at least 12"},
+		{"platform admin eleven", models.RoleSuperAdmin, "elevenchars", "at least 12"},
+		{"staff ok", models.RoleLGUStaff, "a long enough phrase", ""},
+		// members need 8
+		{"farmer seven", models.RoleFarmer, "sevench", "at least 8"},
+		{"buyer seven", models.RoleBuyer, "abc1234", "at least 8"},
+		{"supplier six", models.RoleSupplier, "short1", "at least 8"},
+		{"farmer eight", models.RoleFarmer, "tomatoes", ""},
+		{"buyer eight with digits", models.RoleBuyer, "tomato12", ""},
+		{"supplier long phrase", models.RoleSupplier, "a long enough phrase", ""},
+		{"an unknown role is treated as staff", models.Role("ghost"), "tomatoes", "at least 12"},
+		// the other rules are the same for everybody
+		{"twelve runes of two bytes still fit", models.RoleLGUStaff, strings.Repeat("é", 12), ""},
+		{"eight runes of two bytes still fit a member", models.RoleFarmer, strings.Repeat("é", 8), ""},
+		{"over 72 bytes", models.RoleFarmer, long73, "72 bytes"},
+		{"contains email part", models.RoleFarmer, "xx-maria.santos-xx", "name or e-mail"},
+		{"contains first name any case", models.RoleBuyer, "my MARIAnne is fun", "name or e-mail"},
+		{"short name part is ignored", models.RoleFarmer, "alpha beta gamma delta", ""},
+		{"breached long", models.RoleLGUStaff, "correct horse battery", "data breaches"},
+		{"breached eight", models.RoleFarmer, "sunflower", "data breaches"},
 	}
 	for _, c := range cases {
-		err := p.Check(context.Background(), c.password, "maria.santos@x.com", "Marianne", "Al")
+		err := p.Check(context.Background(), c.role, c.password, "maria.santos@x.com", "Marianne", "Al")
 		if c.wantErr == "" {
 			if err != nil {
 				t.Errorf("%s: %v", c.name, err)
@@ -59,10 +75,10 @@ func TestPasswordPolicy(t *testing.T) {
 
 func TestPasswordPolicyFailsOpen(t *testing.T) {
 	p := PasswordPolicy{Breaches: fakeBreaches{err: errors.New("down")}}
-	if err := p.Check(context.Background(), "a long enough phrase", "a@b.co", "A", "B"); err != nil {
+	if err := p.Check(context.Background(), models.RoleFarmer, "a long enough phrase", "a@b.co", "A", "B"); err != nil {
 		t.Fatal(err)
 	}
-	if err := (PasswordPolicy{}).Check(context.Background(), "a long enough phrase", "a@b.co", "A", "B"); err != nil {
+	if err := (PasswordPolicy{}).Check(context.Background(), models.RoleFarmer, "a long enough phrase", "a@b.co", "A", "B"); err != nil {
 		t.Fatal(err)
 	}
 }
