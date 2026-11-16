@@ -7687,4 +7687,4 @@ details[open] .help-faq-summary::after {
   .co-bar-btn:disabled { background: #94a3b8; cursor: not-allowed; }
 }
 
-@media (max-width: 768px) { .co-page { padding-bottom: 170px !important; } }
+@media (max-width: 768px) { .co-page { padding-bottom: 84px !important; } }
