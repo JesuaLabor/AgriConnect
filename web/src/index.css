@@ -7654,3 +7654,37 @@ details[open] .help-faq-summary::after {
 .reconnecting-screen p { max-width: 420px; margin: 0; line-height: 1.5; color: var(--color-text-secondary); }
 .reconnecting-link { font-size: 15px; font-weight: 600; text-decoration: underline; color: inherit; }
 [data-theme='dark'] .reconnecting-banner { background: #3A2A08; color: #F4D78A; border-bottom-color: #B7791F; }
+
+/* ─── Checkout: one column on a phone ─────────────────────────────────────────────────────────────
+   The page used a fixed two-column grid (items, then a 360 px summary), so on a phone the summary was cut off at the right edge. */
+.co-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
+.co-steps-compact { display: none; margin: 0; }
+.co-bar { display: none; }
+
+@media (max-width: 900px) {
+  .co-layout { grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; }
+  .co-summary-card { position: static !important; }
+  .co-head { padding: 10px 14px !important; }
+  .co-steps-full { display: none !important; }
+  .co-steps-compact { display: block; width: 100%; font-size: 13px; font-weight: 700; color: #16a34a; background: #dcfce7; padding: 6px 12px; border-radius: 999px; text-align: center; }
+  .co-layout div[style*="padding: 20px 24px"], .co-layout div[style*="padding: 24px"] { padding: 14px !important; }
+  .co-item { display: grid !important; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px !important; }
+  .co-item-img { width: 56px !important; height: 56px !important; }
+  .co-item-text { min-width: 0 !important; overflow-wrap: anywhere; }
+  .co-item-price { min-width: 0 !important; white-space: nowrap; }
+}
+
+/* With the bottom navigation (phones), the total and Place Order stay in reach in a bar above it and the summary card's own button is hidden (one button). */
+@media (max-width: 768px) {
+  /* the button in the summary card is replaced by the bar below */
+  .co-cta { display: none !important; }
+  .co-bar { position: fixed; left: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 90; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: #ffffff; border-top: 1px solid #e2e8f0; box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08); }
+  .co-bar-total { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+  .co-bar-total span { font-size: 12px; font-weight: 700; color: #64748b; }
+  .co-bar-total strong { font-size: 20px; font-weight: 900; color: #16a34a; }
+  .co-bar-total small { font-size: 11px; color: #b45309; font-weight: 600; }
+  .co-bar-btn { flex-shrink: 0; min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 800; color: #ffffff; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); cursor: pointer; }
+  .co-bar-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+}
+
+@media (max-width: 768px) { .co-page { padding-bottom: 170px !important; } }

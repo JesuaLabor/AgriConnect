@@ -390,9 +390,9 @@ export const CheckoutPage: React.FC = () => {
   };
 
   return (
-    <div style={{ background: '#f8fafc', minHeight: '100vh', paddingBottom: '60px' }}>
+    <div className="co-page" style={{ background: '#f8fafc', minHeight: '100vh', paddingBottom: '60px' }}>
       {/* Top Header & Steps Bar */}
-      <div style={{ background: '#ffffff', borderBottom: '1px solid #e2e8f0', padding: '16px 24px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <div className="co-head" style={{ background: '#ffffff', borderBottom: '1px solid #e2e8f0', padding: '16px 24px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
         <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <button
@@ -419,7 +419,8 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
           {/* Shopee-style Progress Indicator */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', fontWeight: 600 }}>
+          <p className="co-steps-compact" aria-label="Step 2 of 3">Step 2 of 3 · Checkout &amp; Payment</p>
+          <div className="co-steps-full" style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', fontWeight: 600 }}>
             <span style={{ color: '#64748b' }}>1. Shopping Cart</span>
             <span style={{ color: '#cbd5e1' }}>›</span>
             <span style={{ color: '#16a34a', background: '#dcfce7', padding: '4px 10px', borderRadius: '20px' }}>2. Checkout & Payment</span>
@@ -430,7 +431,7 @@ export const CheckoutPage: React.FC = () => {
       </div>
 
       <div style={{ maxWidth: '1100px', margin: '24px auto', padding: '0 16px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: '24px' }}>
+        <div className="co-layout" style={{ gap: '24px' }}>
           
           {/* Main Left Column */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -559,17 +560,18 @@ export const CheckoutPage: React.FC = () => {
                     {pkg.items.map((item) => {
                       const img = item.product.images?.[0] ? getImageUrl(item.product.images[0]) : '';
                       return (
-                        <div key={item.product.id} style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                        <div key={item.product.id} className="co-item" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
                           <img
+                            className="co-item-img"
                             src={img || 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=200&q=80'}
                             alt={item.product.name}
                             style={{ width: '64px', height: '64px', objectFit: 'cover', borderRadius: '10px', border: '1px solid #e2e8f0' }}
                           />
-                          <div style={{ flex: 1, minWidth: '180px' }}>
+                          <div className="co-item-text" style={{ flex: 1, minWidth: '180px' }}>
                             <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '14px' }}>{item.product.name}</div>
                             <div style={{ fontSize: '12px', color: '#64748b' }}>Unit: {item.product.unit}</div>
                           </div>
-                          <div style={{ textAlign: 'right', minWidth: '100px' }}>
+                          <div className="co-item-price" style={{ textAlign: 'right', minWidth: '100px' }}>
                             <div style={{ fontSize: '13px', color: '#64748b' }}>₱{item.product.price.toLocaleString()} × {item.quantity}</div>
                             <div style={{ fontWeight: 800, color: '#16a34a', fontSize: '15px' }}>
                               ₱{(item.product.price * item.quantity).toLocaleString()}
@@ -641,8 +643,9 @@ export const CheckoutPage: React.FC = () => {
                         ? getImageUrl(producePhoto, getCropImageFallback(item.listing?.cropName))
                         : getCropImageFallback(item.listing?.cropName);
                       return (
-                        <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                        <div key={item.id} className="co-item" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
                           <img
+                            className="co-item-img"
                             src={img}
                             alt={item.listing?.cropName || 'Crop'}
                             style={{ width: '64px', height: '64px', objectFit: 'cover', borderRadius: '10px', border: '1px solid #e2e8f0' }}
@@ -653,11 +656,11 @@ export const CheckoutPage: React.FC = () => {
                               }
                             }}
                           />
-                          <div style={{ flex: 1, minWidth: '180px' }}>
+                          <div className="co-item-text" style={{ flex: 1, minWidth: '180px' }}>
                             <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '14px' }}>{item.listing?.cropName}</div>
                             <div style={{ fontSize: '12px', color: '#64748b' }}>Variety: {item.listing?.variety || 'Standard'}</div>
                           </div>
-                          <div style={{ textAlign: 'right', minWidth: '100px' }}>
+                          <div className="co-item-price" style={{ textAlign: 'right', minWidth: '100px' }}>
                             <div style={{ fontSize: '13px', color: '#64748b' }}>₱{item.listing?.pricePerUnit} × {item.quantity}</div>
                             <div style={{ fontWeight: 800, color: '#16a34a', fontSize: '15px' }}>
                               ₱{((item.listing?.pricePerUnit || 0) * item.quantity).toLocaleString()}
@@ -857,8 +860,9 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
           {/* Right Sticky Order Summary Card (Shopee Style) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="co-summary" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div
+              className="co-summary-card"
               style={{
                 background: '#ffffff',
                 borderRadius: '16px',
@@ -914,6 +918,7 @@ export const CheckoutPage: React.FC = () => {
               {/* Primary Place Order CTA */}
               <button
                 type="button"
+                className="co-cta"
                 onClick={handlePlaceOrder}
                 disabled={placingOrder}
                 style={{
@@ -942,6 +947,18 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
         </div>
+      </div>
+
+      {/* On a phone the total and the Place Order button stay in reach at the bottom (the card above is hidden there, so there is one button) */}
+      <div className="co-bar">
+        <div className="co-bar-total">
+          <span>Total</span>
+          <strong>₱{grandTotal.toLocaleString()}</strong>
+          {deliveryMethod === 'delivery' && <small>+ delivery fee from the seller</small>}
+        </div>
+        <button type="button" className="co-bar-btn" onClick={handlePlaceOrder} disabled={placingOrder}>
+          {placingOrder ? 'Processing…' : isMultiSeller ? `Place ${sellerCount} Orders` : 'Place Order'}
+        </button>
       </div>
 
       {/* Edit Address Modal */}
