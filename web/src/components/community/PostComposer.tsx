@@ -191,7 +191,7 @@ export const PostComposer: React.FC<{ expanded: boolean; setExpanded: (v: boolea
                   }}
                 >
                   <span className="community-composer-placeholder-full">What's happening on your farm, {user?.firstName || 'farmer'}? Share photo, video or advice...</span>
-                  <span className="community-composer-placeholder-compact">What's happening on your farm? Share update...</span>
+                  <span className="community-composer-placeholder-compact">What's on your farm?</span>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -323,6 +323,7 @@ export const PostComposer: React.FC<{ expanded: boolean; setExpanded: (v: boolea
               <button
                 type="button"
                 onClick={() => triggerFileSelect('image/*')}
+                aria-label="Photo"
                 className="community-composer-tool-btn community-composer-btn-photo"
                 style={{
                   display: 'inline-flex',
@@ -348,6 +349,7 @@ export const PostComposer: React.FC<{ expanded: boolean; setExpanded: (v: boolea
               <button
                 type="button"
                 onClick={() => triggerFileSelect('video/*')}
+                aria-label="Video"
                 className="community-composer-tool-btn community-composer-btn-video"
                 style={{
                   display: 'inline-flex',
