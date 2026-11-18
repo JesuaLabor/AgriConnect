@@ -4,6 +4,7 @@ import { getImageUrl } from '../../api';
 import type { PostReaction, ReactionType } from '../../types/community';
 import { REACTION_DEFINITIONS } from './ReactionPicker';
 import { Icon } from '../Icon';
+import { RoleIcon } from '../RoleIcon';
 
 import { CloseButton } from '../CloseButton';
 interface ReactionModalProps {
@@ -67,16 +68,16 @@ export const ReactionModal: React.FC<ReactionModalProps> = ({
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case 'farmer':
-        return { label: <><Icon name="crop" /> Farmer</>, bg: '#DCFCE7', color: '#15803D' };
+        return { label: <><RoleIcon role="farmer" /> Farmer</>, bg: '#DCFCE7', color: '#15803D' };
       case 'supplier':
-        return { label: <><Icon name="store" /> Supplier</>, bg: '#E0F2FE', color: '#0369A1' };
+        return { label: <><RoleIcon role="supplier" /> Supplier</>, bg: '#E0F2FE', color: '#0369A1' };
       case 'lgu':
       case 'tenant_admin':
       case 'lgu_staff':
       case 'lgu_officer':
         return { label: <><Icon name="government" /> LGU Staff</>, bg: '#FEF3C7', color: '#B45309' };
       case 'buyer':
-        return { label: <><Icon name="cart" /> Buyer</>, bg: '#F1F5F9', color: '#475569' };
+        return { label: <><RoleIcon role="buyer" /> Buyer</>, bg: '#F1F5F9', color: '#475569' };
       case 'super_admin':
         return { label: <><Icon name="bolt" /> Platform Admin</>, bg: '#EDE9FE', color: '#6D28D9' };
       default:

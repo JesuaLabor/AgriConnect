@@ -12,5 +12,5 @@ const PICTURES: Record<string, string> = { farmer, buyer, supplier };
 export const RoleIcon: React.FC<{ role?: string; size?: number; fallback?: React.ReactNode; style?: React.CSSProperties }> = ({ role, size = 20, fallback = null, style }) => {
   const src = role ? PICTURES[role] : undefined;
   if (!src) return <>{fallback}</>;
-  return <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', verticalAlign: 'middle', flexShrink: 0, ...style }} />;
+  return <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, display: 'inline-block', borderRadius: '50%', objectFit: 'cover', verticalAlign: 'middle', flexShrink: 0, ...style }} />;
 };

@@ -10,6 +10,7 @@ import { SUPPLY_CATEGORIES } from '../types/supply';
 import { MarketplaceGridSkeleton } from '../components/PageSkeletons';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 import { ListingGallery } from '../components/produce/ListingGallery';
 import { UserLink } from '../components/community/UserLink';
 
@@ -540,7 +541,7 @@ export const SupplyStorePage: React.FC = () => {
                     title={`Supplier: ${item.supplierName || 'Verified Supplier'} • ${item.location || 'Northern Mindanao'}`}
                   >
                     <span className="marketplace-seller-name-full">Supplier: {item.supplierName || 'Verified Supplier'} • <Icon name="location" /> {item.location || 'Northern Mindanao'}</span>
-                    <span className="marketplace-seller-name-compact"><Icon name="store" /> {item.supplierName || 'Verified Supplier'}</span>
+                    <span className="marketplace-seller-name-compact"><RoleIcon role="supplier" /> {item.supplierName || 'Verified Supplier'}</span>
                   </div>
 
                   {/* Row 2: Product Name */}
@@ -1148,7 +1149,7 @@ export const SupplyStorePage: React.FC = () => {
                     <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                       <span style={{ color: '#16A34A', fontWeight: 800 }}>₱{viewProduct.price.toLocaleString()} / {viewProduct.unit}</span>
                       <span>•</span>
-                      <UserLink userId={viewProduct.supplierId} label={viewProduct.supplierName || 'Supplier'}><span><Icon name="user" /> {viewProduct.supplierName || 'Supplier'}</span></UserLink>
+                      <UserLink userId={viewProduct.supplierId} label={viewProduct.supplierName || 'Supplier'}><span><RoleIcon role="supplier" /> {viewProduct.supplierName || 'Supplier'}</span></UserLink>
                       <span>•</span>
                       <span><Icon name="location" /> {viewProduct.location || 'Northern Mindanao'}</span>
                     </div>

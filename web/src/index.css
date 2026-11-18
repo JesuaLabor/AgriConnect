@@ -3652,7 +3652,7 @@ details[open] .help-faq-summary::after {
 
   .marketplace-card-seller {
     font-size: 10.5px !important;
-    height: 15px !important;
+    height: 22px !important; /* room for the 20 px role picture */
     margin-bottom: 3px !important;
   }
 
@@ -3668,6 +3668,7 @@ details[open] .help-faq-summary::after {
     white-space: nowrap !important;
     color: #4B5563 !important;
     font-weight: 700 !important;
+    line-height: 22px !important; /* tall enough for the 20 px role picture, which overflow:hidden used to clip */
   }
 
   .marketplace-card-title {

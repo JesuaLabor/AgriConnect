@@ -1,18 +1,19 @@
 import { Icon } from '../Icon';
+import { RoleIcon } from '../RoleIcon';
 
 export const getRoleBadge = (role?: string) => {
   switch (role) {
     case 'farmer':
-      return { label: <><Icon name="crop" /> Farmer</>, bg: '#dcfce7', color: '#15803d' };
+      return { label: <><RoleIcon role="farmer" /> Farmer</>, bg: '#dcfce7', color: '#15803d' };
     case 'supplier':
-      return { label: <><Icon name="store" /> Supplier</>, bg: '#e0f2fe', color: '#0369a1' };
+      return { label: <><RoleIcon role="supplier" /> Supplier</>, bg: '#e0f2fe', color: '#0369a1' };
     case 'lgu':
     case 'tenant_admin':
     case 'lgu_staff':
     case 'lgu_officer':
       return { label: <><Icon name="government" /> LGU Staff</>, bg: '#fef3c7', color: '#b45309' };
     case 'buyer':
-      return { label: <><Icon name="cart" /> Buyer</>, bg: '#f1f5f9', color: '#475569' };
+      return { label: <><RoleIcon role="buyer" /> Buyer</>, bg: '#f1f5f9', color: '#475569' };
     default:
       return { label: <><Icon name="user" /> Member</>, bg: '#f1f5f9', color: '#475569' };
   }

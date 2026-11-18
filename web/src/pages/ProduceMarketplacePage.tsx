@@ -13,6 +13,7 @@ import gcashLogo from '../assets/gcash.png';
 import mayaLogo from '../assets/maya.webp';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 
 import { CloseButton } from '../components/CloseButton';
 const PRODUCE_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80';
@@ -505,7 +506,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                     title={`Farmer: ${item.farmerName || item.sellerName || 'Verified Farmer'} • ${item.location || 'Northern Mindanao'}`}
                   >
                     <span className="marketplace-seller-name-full">Farmer: {item.farmerName || item.sellerName || 'Verified Farmer'}{item.location ? <> • <Icon name="location" /> {item.location}</> : <> • <Icon name="location" /> Northern Mindanao</>}</span>
-                    <span className="marketplace-seller-name-compact"><Icon name="farmer" /> {item.farmerName || item.sellerName || 'Verified Farmer'}</span>
+                    <span className="marketplace-seller-name-compact"><RoleIcon role="farmer" /> {item.farmerName || item.sellerName || 'Verified Farmer'}</span>
                   </div>
 
                   {/* Row 2: Product Name */}
@@ -696,7 +697,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                       <span style={{ fontSize: '13px', color: 'var(--color-text-secondary, #64748B)', fontWeight: 600 }}>Farmer / Seller</span>
                       <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--color-text, #1A1C1A)' }}>
-                        <Icon name="user" /> {placedOrder.farmerName || selectedListing.sellerName || 'Verified Farmer'}
+                        <RoleIcon role="farmer" /> {placedOrder.farmerName || selectedListing.sellerName || 'Verified Farmer'}
                       </span>
                     </div>
 
@@ -780,7 +781,7 @@ export const ProduceMarketplacePage: React.FC = () => {
                       <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <span style={{ color: '#16A34A', fontWeight: 800 }}>₱{selectedListing.pricePerUnit} / {selectedListing.unit || 'kg'}</span>
                         <span>•</span>
-                        <UserLink userId={selectedListing.farmerId} label={selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}><span><Icon name="user" /> {selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}</span></UserLink>
+                        <UserLink userId={selectedListing.farmerId} label={selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}><span><RoleIcon role="farmer" /> {selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}</span></UserLink>
                         <span>•</span>
                         <span><Icon name="location" /> {selectedListing.location || 'Northern Mindanao'}</span>
                       </div>
