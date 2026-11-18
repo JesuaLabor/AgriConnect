@@ -57,7 +57,7 @@ export const CommunityTabs: React.FC<{ active: CommunityTab; onSelect?: (tab: 'c
       <div className="community-tabs-row">
         <div className="community-tabs-bar segmented-tabs-bar" style={{ display: 'inline-flex', background: '#EAECE9', padding: '5px', borderRadius: '16px', gap: '4px' }}>
           <button type="button" onClick={() => select('community')} className={`segmented-tab-btn ${active === 'community' ? 'active' : ''}`} style={tabStyle(active === 'community')} aria-current={active === 'community' ? 'page' : undefined}>
-            <span><Icon name="crop" /></span>
+            <span><Icon name="community" /></span>
             <span>
               <span className="community-tab-text-full">Community Feed</span>
               <span className="community-tab-text-short">Community</span>

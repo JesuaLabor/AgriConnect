@@ -8,7 +8,7 @@ import {
   MessageCircleText, MessageSquare, NotebookText, Package, PartyPopper, Paperclip, Pause, Pencil, Phone, Pin, Plus, Receipt, RefreshCw,
   Rocket, Scale, ScrollText, Search, Send, Settings, ShieldCheck, ShoppingBag, ShoppingBasket, ShoppingCart,
   Smartphone, Sparkles, Sprout, Store, Sun, Syringe, Tag, Timer, Trash2, TrendingDown, TrendingUp, Tractor, Truck, TriangleAlert, Undo2, User,
-  Users, Video, Wallet, Wheat, Wrench, X, Zap,
+  UserRoundGroup, Users, Video, Wallet, Wheat, Wrench, X, Zap,
 } from 'lucide-react';
 import type { LucideProps } from 'lucide-react';
 
@@ -18,7 +18,7 @@ const ICONS = {
   approved: CircleCheck, close: X, attach: Paperclip, bag: ShoppingBag, bank: Landmark, basket: ShoppingBasket, bell: Bell,
   blocked: Ban, bolt: Zap, book: BookOpen, bookmark: Bookmark, bug: Bug, building: Building2, calculator: Calculator,
   calendar: Calendar, camera: Camera, card: CreditCard, cart: ShoppingCart, cash: Banknote, celebrate: PartyPopper,
-  chart: ChartColumn, clock: Clock, crop: Wheat, delivery: Truck, dot: Circle, download: Download, edit: Pencil, farmer: Wheat,
+  chart: ChartColumn, clock: Clock, community: UserRoundGroup, crop: Wheat, delivery: Truck, dot: Circle, download: Download, edit: Pencil, farmer: Wheat,
   file: FileText, flag: Flag, flask: FlaskConical, fund: CircleDollarSign, gift: Gift, globe: Globe,
   government: Landmark, graduation: GraduationCap, heart: Heart, help: CircleHelp, hide: EyeOff, home: House,
   id: IdCard, image: Image, info: Info, key: KeyRound, laptop: Laptop, leaf: Leaf, ledger: NotebookText, link: Link,
