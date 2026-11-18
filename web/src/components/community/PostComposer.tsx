@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/ToastContext';
 import type { Post, PostCategory } from '../../types/community';
 import { CloseButton } from '../CloseButton';
 import { Icon } from '../Icon';
+import { RoleIcon } from '../RoleIcon';
 
 /**
  * The post box ("What's happening on your farm?"): text, an optional title, a photo or a video, and a category. `expanded` is controlled by
@@ -159,7 +160,7 @@ export const PostComposer: React.FC<{ expanded: boolean; setExpanded: (v: boolea
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               ) : (
-                user?.firstName ? user.firstName.charAt(0).toUpperCase() : <Icon name="farmer" />
+                user?.firstName ? user.firstName.charAt(0).toUpperCase() : <RoleIcon role={user?.role} size={36} fallback={<Icon name="farmer" />} />
               )}
             </div>
 

@@ -7,6 +7,7 @@ import type { LGUDashboardSummary } from '../types/analytics';
 import { usePlaceLists } from '../hooks/usePlaceLists';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 
 function fmt(n: number) {
   return `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -75,7 +76,7 @@ export const LGUDashboardPage: React.FC = () => {
 
   const kpiCards = data ? [
     {
-      icon: <Icon name="farmer" />,
+      icon: <RoleIcon role="farmer" size={24} />,
       label: 'Registered Farmers',
       value: data.totalRegisteredFarmers.toLocaleString(),
       sub: activeMunName ? `Verified accounts in ${activeMunName}` : 'Verified accounts across area',

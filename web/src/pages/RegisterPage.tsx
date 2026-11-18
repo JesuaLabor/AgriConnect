@@ -7,15 +7,16 @@ import type { Role } from '../types/auth';
 import { LocationSelector } from '../components/LocationSelector';
 import agriConnectLogo from '../assets/AgriConnect.png';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 import { PasswordInput } from '../components/PasswordInput';
 import { usePageTitle } from '../utils/usePageTitle';
 import { minPasswordLength } from '../utils/password';
 
 const rolesList: { role: Role; title: string; desc: string; icon: React.ReactNode }[] = [
-  { role: 'farmer', title: 'Farmer', desc: 'Sell produce and access live market rates', icon: <Icon name="farmer" /> },
-  { role: 'buyer', title: 'Buyer', desc: 'Source fresh crops and livestock directly', icon: <Icon name="package" /> },
-  { role: 'supplier', title: 'Supplier', desc: 'Sell seeds, fertilizers, and machinery', icon: <Icon name="store" /> },
+  { role: 'farmer', title: 'Farmer', desc: 'Sell produce and access live market rates', icon: <RoleIcon role="farmer" size={44} /> },
+  { role: 'buyer', title: 'Buyer', desc: 'Source fresh crops and livestock directly', icon: <RoleIcon role="buyer" size={44} /> },
+  { role: 'supplier', title: 'Supplier', desc: 'Sell seeds, fertilizers, and machinery', icon: <RoleIcon role="supplier" size={44} /> },
 ];
 
 export const RegisterPage: React.FC = () => {

@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getImageUrl } from '../api';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
 import { Icon } from './Icon';
+import { RoleIcon } from './RoleIcon';
 
 import { CloseButton } from './CloseButton';
 interface MobileBottomNavProps {
@@ -18,9 +19,9 @@ interface QuickAction {
 }
 
 const roleDisplayNames: Record<string, { label: string; badgeIcon: React.ReactNode }> = {
-  farmer: { label: 'Farmer', badgeIcon: <Icon name="farmer" /> },
-  buyer: { label: 'Buyer', badgeIcon: <Icon name="cart" /> },
-  supplier: { label: 'Supplier', badgeIcon: <Icon name="package" /> },
+  farmer: { label: 'Farmer', badgeIcon: <RoleIcon role="farmer" /> },
+  buyer: { label: 'Buyer', badgeIcon: <RoleIcon role="buyer" /> },
+  supplier: { label: 'Supplier', badgeIcon: <RoleIcon role="supplier" /> },
   lgu_staff: { label: 'LGU Staff', badgeIcon: <Icon name="government" /> },
   tenant_admin: { label: 'Municipal / City Admin', badgeIcon: <Icon name="government" /> },
   super_admin: { label: 'Platform Admin', badgeIcon: <Icon name="shield" /> },

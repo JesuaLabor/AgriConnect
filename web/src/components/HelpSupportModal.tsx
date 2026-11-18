@@ -7,6 +7,7 @@ import { chatApi } from '../api/chat';
 import type { Role } from '../types/auth';
 import type { Conversation } from '../types/chat';
 import { Icon } from './Icon';
+import { RoleIcon } from './RoleIcon';
 
 import { CloseButton } from './CloseButton';
 interface HelpSupportModalProps {
@@ -647,9 +648,9 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingBottom: '4px' }}>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', flexShrink: 0 }}>Filter Role:</span>
                 {[
-                  { r: 'farmer', label: <><Icon name="farmer" /> Farmer</> },
-                  { r: 'buyer', label: <><Icon name="cart" /> Buyer</> },
-                  { r: 'supplier', label: <><Icon name="package" /> Supplier</> },
+                  { r: 'farmer', label: <><RoleIcon role="farmer" /> Farmer</> },
+                  { r: 'buyer', label: <><RoleIcon role="buyer" /> Buyer</> },
+                  { r: 'supplier', label: <><RoleIcon role="supplier" /> Supplier</> },
                   { r: 'lgu_staff', label: <><Icon name="government" /> LGU Staff</> },
                 ].map((item) => (
                   <button

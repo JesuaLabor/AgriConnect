@@ -8,6 +8,7 @@ import { api, getImageUrl } from '../api';
 import type { ChatMessage, ProductCard } from '../types/chat';
 import { isLguRole, roleLabel } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 
 import { CloseButton } from '../components/CloseButton';
 import { pollWhileVisible } from '../utils/polling';
@@ -722,7 +723,7 @@ export const MessagesPage: React.FC = () => {
                             textTransform: 'capitalize',
                           }}
                         >
-                          {other?.role === 'farmer' ? <><Icon name="farmer" /> Farmer</> : other?.role === 'supplier' ? <><Icon name="building" /> Supplier</> : <><Icon name="cart" /> Buyer</>}
+                          {other?.role === 'farmer' ? <><RoleIcon role="farmer" /> Farmer</> : other?.role === 'supplier' ? <><RoleIcon role="supplier" /> Supplier</> : <><RoleIcon role="buyer" /> Buyer</>}
                         </span>
 
                         {c.context?.title && (

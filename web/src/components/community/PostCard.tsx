@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import type { Post } from '../../types/community';
 import { isLguRole } from '../../utils/roles';
 import { Icon } from '../Icon';
+import { RoleIcon } from '../RoleIcon';
 import { formatTimeAgo, getCategoryLabel, getRoleBadge } from './postHelpers';
 import { ReactionBadgeList, ReactionPicker } from './ReactionPicker';
 import type { PostThread } from './usePostThread';
@@ -555,7 +556,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
                   position: 'relative',
                 }}
               >
-                <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : <Icon name="farmer" />}</span>
+                <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : <RoleIcon role={user?.role} size={36} fallback={<Icon name="farmer" />} />}</span>
                 {user?.photoUrl && (
                   <img loading="lazy" decoding="async"
                     src={getImageUrl(user.photoUrl)}

@@ -7,6 +7,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { Skeleton } from '../components/Skeleton';
 import type { User } from '../types/auth';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 import { RejectReasonDialog } from '../components/RejectReasonDialog';
 
 export const LGUAccountApprovalsPage: React.FC = () => {
@@ -125,11 +126,11 @@ export const LGUAccountApprovalsPage: React.FC = () => {
   const getRoleIcon = (role: string) => {
     switch (role) {
       case 'farmer':
-        return <Icon name="farmer" />;
+        return <RoleIcon role="farmer" />;
       case 'supplier':
-        return <Icon name="tractor" />;
+        return <RoleIcon role="supplier" />;
       case 'buyer':
-        return <Icon name="package" />;
+        return <RoleIcon role="buyer" />;
       default:
         return <Icon name="user" />;
     }

@@ -12,6 +12,7 @@ import gcashLogo from '../assets/gcash.png';
 import mayaLogo from '../assets/maya.webp';
 import { isLguRole, MAX_POSITION_LENGTH, STAFF_POSITIONS } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 
 const roleLabelMap: Record<string, string> = {
   farmer: 'Farmer Producer',
@@ -371,10 +372,10 @@ export const ProfilePage: React.FC = () => {
                       : isLguRole(user.role)
                         ? <><Icon name="government" /> Verified LGU Officer</>
                         : user.role === 'supplier'
-                          ? <><Icon name="tractor" /> Verified Agri-Supplier</>
+                          ? <><RoleIcon role="supplier" /> Verified Agri-Supplier</>
                           : user.role === 'buyer'
-                            ? <><Icon name="package" /> Verified Wholesale Buyer</>
-                            : <><Icon name="farmer" /> Verified Farmer</>}
+                            ? <><RoleIcon role="buyer" /> Verified Wholesale Buyer</>
+                            : <><RoleIcon role="farmer" /> Verified Farmer</>}
               </span>
             </div>
 

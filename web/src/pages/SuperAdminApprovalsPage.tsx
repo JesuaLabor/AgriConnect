@@ -7,6 +7,7 @@ import type { User } from '../types/auth';
 import { usePlaceLists } from '../hooks/usePlaceLists';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 import { RejectReasonDialog } from '../components/RejectReasonDialog';
 
 const ROLE_FILTER_DEFAULT = 'all';
@@ -375,7 +376,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
                 super_admin: { bg: '#FCE4EC', text: '#880E4F' },
               };
               const roleColor = roleColors[u.role] || { bg: '#F5F5F5', text: '#333' };
-              const roleEmoji = u.role === 'farmer' ? <Icon name="farmer" /> : u.role === 'buyer' ? <Icon name="cart" /> : u.role === 'supplier' ? <Icon name="package" /> : isLguRole(u.role) ? <Icon name="government" /> : <Icon name="secure" />;
+              const roleEmoji = <RoleIcon role={u.role} fallback={isLguRole(u.role) ? <Icon name="government" /> : <Icon name="secure" />} />;
               const roleLabel = isLguRole(u.role) ? 'LGU Staff' : u.role === 'super_admin' ? 'Platform Admin' : u.role.charAt(0).toUpperCase() + u.role.slice(1);
               const initials = `${u.firstName?.[0] ?? ''}${u.lastName?.[0] ?? ''}`.toUpperCase();
               const locationParts = [u.municipality, u.province, u.region].filter(Boolean);

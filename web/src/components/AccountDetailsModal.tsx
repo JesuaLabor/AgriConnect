@@ -3,6 +3,7 @@ import { UserAvatar } from './UserAvatar';
 import type { User } from '../types/auth';
 import { isLguRole } from '../utils/roles';
 import { Icon } from './Icon';
+import { RoleIcon } from './RoleIcon';
 
 import { CloseButton } from './CloseButton';
 interface AccountDetailsModalProps {
@@ -66,7 +67,7 @@ export const AccountDetailsModal: React.FC<AccountDetailsModalProps> = ({
     super_admin: { bg: '#FCE4EC', text: '#880E4F' },
   };
   const roleColor = roleColors[user.role] || { bg: '#F5F5F5', text: '#333333' };
-  const roleEmoji = user.role === 'farmer' ? <Icon name="farmer" /> : user.role === 'buyer' ? <Icon name="cart" /> : user.role === 'supplier' ? <Icon name="package" /> : isLguRole(user.role) ? <Icon name="government" /> : <Icon name="shield" />;
+  const roleEmoji = <RoleIcon role={user.role} fallback={isLguRole(user.role) ? <Icon name="government" /> : <Icon name="shield" />} />;
   const roleLabel = isLguRole(user.role) ? 'LGU Staff' : user.role === 'super_admin' ? 'Platform Admin' : user.role.charAt(0).toUpperCase() + user.role.slice(1);
   const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Unnamed User';
   const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase() || '?';

@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import type { Post, PostCategory } from '../../types/community';
 import { Icon } from '../Icon';
+import { RoleIcon } from '../RoleIcon';
 
 import { CloseButton } from '../CloseButton';
 interface ShareModalProps {
@@ -254,7 +255,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                     position: 'relative',
                   }}
                 >
-                  <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : <Icon name="farmer" />}</span>
+                  <span>{user?.firstName ? user.firstName.charAt(0).toUpperCase() : <RoleIcon role={user?.role} size={36} fallback={<Icon name="farmer" />} />}</span>
                   {user?.photoUrl && (
                     <img
                       src={getImageUrl(user.photoUrl)}

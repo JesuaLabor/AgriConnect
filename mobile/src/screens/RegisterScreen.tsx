@@ -6,11 +6,12 @@ import { Spinner } from '../components/Spinner';
 import { PrivacyCheckbox } from '../components/PrivacyCheckbox';
 import { LocationPicker } from '../components/LocationPicker';
 import { Icon } from '../components/Icon';
+import { RoleIcon } from '../components/RoleIcon';
 
 const roles: { role: Role; label: string; icon: React.ReactNode; desc: string }[] = [
-  { role: 'farmer', label: 'Farmer', icon: <Icon name="farmer" />, desc: 'Sell produce & access market rates' },
-  { role: 'buyer', label: 'Buyer', icon: <Icon name="package" />, desc: 'Source fresh crops from local farms' },
-  { role: 'supplier', label: 'Supplier', icon: <Icon name="store" />, desc: 'Sell seeds, fertilizers & machinery' },
+  { role: 'farmer', label: 'Farmer', icon: <RoleIcon role="farmer" size={40} />, desc: 'Sell produce & access market rates' },
+  { role: 'buyer', label: 'Buyer', icon: <RoleIcon role="buyer" size={40} />, desc: 'Source fresh crops from local farms' },
+  { role: 'supplier', label: 'Supplier', icon: <RoleIcon role="supplier" size={40} />, desc: 'Sell seeds, fertilizers & machinery' },
 ];
 
 export const RegisterScreen: React.FC = () => {
