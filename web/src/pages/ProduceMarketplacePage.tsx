@@ -778,12 +778,10 @@ export const ProduceMarketplacePage: React.FC = () => {
                           ✓ Verified
                         </span>
                       </div>
-                      <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span style={{ color: '#16A34A', fontWeight: 800 }}>₱{selectedListing.pricePerUnit} / {selectedListing.unit || 'kg'}</span>
-                        <span>•</span>
-                        <UserLink userId={selectedListing.farmerId} label={selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}><span><RoleIcon role="farmer" /> {selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}</span></UserLink>
-                        <span>•</span>
-                        <span><Icon name="location" /> {selectedListing.location || 'Northern Mindanao'}</span>
+                      <div className="listing-meta">
+                        <span className="listing-meta-price">₱{selectedListing.pricePerUnit} / {selectedListing.unit || 'kg'}</span>
+                        <UserLink userId={selectedListing.farmerId} label={selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}><span className="listing-meta-seller"><RoleIcon role="farmer" size={24} /> {selectedListing.sellerName || selectedListing.farmerName || 'Farmer'}</span></UserLink>
+                        <span className="listing-meta-place"><Icon name="location" /> {selectedListing.location || 'Northern Mindanao'}</span>
                       </div>
                     </div>
                   </div>

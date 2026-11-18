@@ -7705,3 +7705,11 @@ details[open] .help-faq-summary::after {
   .community-composer-card.collapsed .community-composer-tool-btn span:last-child { display: none !important; }
   .community-composer-card.expanded .community-composer-row { align-items: flex-start !important; }
 }
+
+/* Listing and product pop-ups: price, seller (with picture) and place sit in one wrapping row, no "•" separators that could be left alone on a line. */
+.listing-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; font-size: 13px; color: var(--color-text-secondary, #64748B); }
+.listing-meta-price { color: #16A34A; font-weight: 800; font-size: 15px; }
+.listing-meta-seller { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; color: var(--color-text, #0F172A); }
+.listing-meta-place { display: inline-flex; align-items: center; gap: 4px; }
+.listing-meta { line-height: 1.3; }
+.listing-meta > a { display: inline-flex; align-items: center; min-width: 0; }

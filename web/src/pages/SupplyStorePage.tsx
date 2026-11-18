@@ -1146,12 +1146,10 @@ export const SupplyStorePage: React.FC = () => {
                       </h2>
                       <span className="badge badge-verified" style={{ fontSize: '10px', padding: '1px 6px' }}>✓ Certified</span>
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <span style={{ color: '#16A34A', fontWeight: 800 }}>₱{viewProduct.price.toLocaleString()} / {viewProduct.unit}</span>
-                      <span>•</span>
-                      <UserLink userId={viewProduct.supplierId} label={viewProduct.supplierName || 'Supplier'}><span><RoleIcon role="supplier" /> {viewProduct.supplierName || 'Supplier'}</span></UserLink>
-                      <span>•</span>
-                      <span><Icon name="location" /> {viewProduct.location || 'Northern Mindanao'}</span>
+                    <div className="listing-meta">
+                      <span className="listing-meta-price">₱{viewProduct.price.toLocaleString()} / {viewProduct.unit}</span>
+                      <UserLink userId={viewProduct.supplierId} label={viewProduct.supplierName || 'Supplier'}><span className="listing-meta-seller"><RoleIcon role="supplier" size={24} /> {viewProduct.supplierName || 'Supplier'}</span></UserLink>
+                      <span className="listing-meta-place"><Icon name="location" /> {viewProduct.location || 'Northern Mindanao'}</span>
                     </div>
                   </div>
                   <CloseButton onClick={() => setViewProduct(null)} label="Close modal" />
