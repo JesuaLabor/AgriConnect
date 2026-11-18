@@ -15,6 +15,8 @@ import { ListingGallery } from '../components/produce/ListingGallery';
 import { UserLink } from '../components/community/UserLink';
 
 import { CloseButton } from '../components/CloseButton';
+import gcashLogo from '../assets/gcash.png';
+import mayaLogo from '../assets/maya.webp';
 const categories: { key: string; label: string; icon: React.ReactNode }[] = [
   { key: 'all', label: 'All Inputs', icon: <Icon name="store" /> },
   { key: 'fertilizer', label: 'Fertilizers', icon: <Icon name="seedling" /> },
@@ -100,13 +102,11 @@ export const SupplyStorePage: React.FC = () => {
   const [viewProduct, setViewProduct] = useState<SupplyProduct | null>(null);
   const [viewQuantity, setViewQuantity] = useState<number>(1);
 
-  // Buy Now Express Checkout Modal state (Shopee-style direct checkout without cart)
-  const [buyNowProduct, setBuyNowProduct] = useState<SupplyProduct | null>(null);
-  const [buyNowQuantity, setBuyNowQuantity] = useState<number>(1);
-  const [buyNowDeliveryMethod, setBuyNowDeliveryMethod] = useState<DeliveryMethod>('delivery');
-  const [buyNowAddress, setBuyNowAddress] = useState('');
-  const [buyNowPhone, setBuyNowPhone] = useState('');
-  const [buyNowPaymentMethod, setBuyNowPaymentMethod] = useState<PaymentMethod>('cod');
+  // Order form inside the product pop-up (same steps as the Farm Produce pop-up)
+  const [viewDelivery, setViewDelivery] = useState<DeliveryMethod>('delivery');
+  const [viewAddress, setViewAddress] = useState('');
+  const [viewPhone, setViewPhone] = useState('');
+  const [viewPayment, setViewPayment] = useState<PaymentMethod>('cod');
   const [isSubmittingBuyNow, setIsSubmittingBuyNow] = useState(false);
   const [placedSupplyOrder, setPlacedSupplyOrder] = useState<SupplyOrder | null>(null);
 
@@ -336,6 +336,18 @@ export const SupplyStorePage: React.FC = () => {
     );
   };
 
+  // Opens the product pop-up with a fresh order form (a card, its Buy button and an own-product view all use it).
+  const openProduct = (item: SupplyProduct, qty: number = 1) => {
+    const userAddr = user ? [user.barangay, user.municipality, user.province].filter(Boolean).join(', ') || user.address || '' : '';
+    setViewProduct(item);
+    setViewQuantity(Math.max(1, Math.min(qty, item.stockQuantity || 1)));
+    setViewDelivery('delivery');
+    setViewAddress(userAddr);
+    setViewPhone(user?.phone || '');
+    setViewPayment('cod');
+    setPlacedSupplyOrder(null);
+  };
+
   const handleOpenSupplyBuyNow = (item: SupplyProduct, qty: number = 1, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (!isPurchaser) {
@@ -343,50 +355,38 @@ export const SupplyStorePage: React.FC = () => {
       return;
     }
     if (item.stockQuantity <= 0) return;
-
-    // Close quick-view if open
-    setViewProduct(null);
-
-    const userAddr = user ? [user.barangay, user.municipality, user.province].filter(Boolean).join(', ') || user.address || '' : '';
-    setBuyNowProduct(item);
-    setBuyNowQuantity(Math.min(qty, item.stockQuantity || 1));
-    setBuyNowDeliveryMethod('delivery');
-    setBuyNowAddress(userAddr);
-    setBuyNowPhone(user?.phone || '');
-    setBuyNowPaymentMethod('cod');
-    setPlacedSupplyOrder(null);
+    openProduct(item, qty);
   };
 
   const handlePlaceSupplyBuyNow = async () => {
-    if (!buyNowProduct) return;
-    if (buyNowQuantity <= 0) {
+    if (!viewProduct) return;
+    if (viewQuantity <= 0) {
       toastWarning('Invalid Quantity', 'Please enter a valid quantity of at least 1.');
       return;
     }
-    if (buyNowQuantity > buyNowProduct.stockQuantity) {
-      toastWarning('Stock Exceeded', `Maximum available stock is ${buyNowProduct.stockQuantity} ${buyNowProduct.unit}s.`);
+    if (viewQuantity > viewProduct.stockQuantity) {
+      toastWarning('Stock Exceeded', `Maximum available stock is ${viewProduct.stockQuantity} ${viewProduct.unit}s.`);
       return;
     }
-    if (buyNowDeliveryMethod === 'delivery' && !buyNowAddress.trim()) {
+    if (viewDelivery === 'delivery' && !viewAddress.trim()) {
       toastWarning('Address Required', 'Please provide your complete delivery address or barangay.');
       return;
     }
-    if (!buyNowPhone.trim()) {
+    if (!viewPhone.trim()) {
       toastWarning('Contact Required', 'Please provide your contact phone number so the supplier can coordinate fulfillment.');
       return;
     }
 
     setIsSubmittingBuyNow(true);
-
     try {
       const order = await supplyApi.createOrder({
-        items: [{ productId: buyNowProduct.id, quantity: buyNowQuantity }],
-        deliveryMethod: buyNowDeliveryMethod,
-        deliveryAddress: buyNowDeliveryMethod === 'delivery' ? buyNowAddress.trim() : undefined,
-        paymentMethod: buyNowPaymentMethod,
+        items: [{ productId: viewProduct.id, quantity: viewQuantity }],
+        deliveryMethod: viewDelivery,
+        deliveryAddress: viewDelivery === 'delivery' ? viewAddress.trim() : undefined,
+        paymentMethod: viewPayment,
       });
       setPlacedSupplyOrder(order);
-      // NOTE: Cart in localStorage is completely untouched!
+      // The cart in localStorage is untouched.
     } catch (err: any) {
       toastError('Order Failed', err.response?.data?.error || 'Failed to place order. Please try again.');
     } finally {
@@ -517,10 +517,7 @@ export const SupplyStorePage: React.FC = () => {
               <div
                 key={item.id}
                 className="card card-interactive marketplace-card"
-                onClick={() => {
-                  setViewProduct(item);
-                  setViewQuantity(1);
-                }}
+                onClick={() => openProduct(item)}
               >
                 <div className="marketplace-card-image-box">
                   <img
@@ -587,10 +584,7 @@ export const SupplyStorePage: React.FC = () => {
                     {isOwnProduct ? (
                       <button
                         type="button"
-                        onClick={() => {
-                          setViewProduct(item);
-                          setViewQuantity(1);
-                        }}
+                        onClick={() => openProduct(item)}
                         className="marketplace-btn-own"
                       >
                         <Icon name="store" /> <span className="marketplace-btn-manage-full">Your Product (View)</span><span className="marketplace-btn-manage-compact">View</span>
@@ -1156,141 +1150,8 @@ export const SupplyStorePage: React.FC = () => {
                 </div>
 
                 <div className="produce-buy-modal-body">
-                  <ListingGallery
-                    key={viewProduct.id}
-                    photos={(viewProduct.images ?? []).filter(Boolean).map((img) => getImageUrl(img))}
-                    alt={viewProduct.name}
-                    fallback={categoryImages[viewProduct.category] ?? 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=600&q=80'}
-                    badge={inStock ? `${viewProduct.stockQuantity} ${viewProduct.unit} in stock` : 'Out of stock'}
-                  />
-
-                  <div className="produce-buy-step-card">
-                    <div className="produce-buy-step-header">
-                      <div className="produce-buy-step-title">
-                        <span>{categories.find((c) => c.key === viewProduct.category)?.label || 'Agri-Supply'}</span>
-                      </div>
-                    </div>
-                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--color-text, #0F172A)', marginBottom: '2px' }}>Product description</div>
-                    <div style={{ fontSize: '13.5px', color: 'var(--color-text-secondary, #475569)', lineHeight: 1.5 }}>
-                      {viewProduct.description || 'Certified agricultural supply input suitable for regional farming conditions in Northern Mindanao.'}
-                    </div>
-                  </div>
-
-                  {!isPurchaser ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '2px 0' }}>
-                      <div style={{
-                        padding: '14px 18px', borderRadius: '12px', backgroundColor: 'var(--color-background, #F8FAFC)',
-                        border: '1.5px solid var(--color-border, #E2E8F0)', color: 'var(--color-text-secondary, #475569)',
-                        fontWeight: 700, fontSize: '13.5px', textAlign: 'center', lineHeight: 1.5,
-                      }}>
-                        <Icon name="info" /> Only registered Farmers and Buyers can order supplies or use the cart. Platform, municipality and supplier accounts can browse but not buy or chat about a listing.
-                      </div>
-                      <button type="button" onClick={() => setViewProduct(null)} className="btn btn-secondary btn-large" style={{ minHeight: '42px', fontSize: '14px', fontWeight: 800 }}>
-                        Close Details
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="produce-buy-step-card">
-                      <div className="produce-buy-step-header">
-                        <div className="produce-buy-step-title">
-                          <span className="produce-buy-step-badge">1</span>
-                          <span>Quantity ({viewProduct.unit})</span>
-                        </div>
-                        <span style={{ fontSize: '15px', fontWeight: 800, color: '#16A34A' }}>₱{viewProduct.price.toLocaleString()} <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--color-text-secondary, #64748B)' }}>/ {viewProduct.unit}</span></span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <button type="button" aria-label="Decrease quantity" disabled={!inStock} onClick={() => setViewQuantity((prev) => Math.max(1, prev - 1))} style={stepBtn}>−</button>
-                        <input
-                          type="number"
-                          aria-label="Quantity"
-                          value={viewQuantity}
-                          disabled={!inStock}
-                          onChange={(e) => setViewQuantity(Math.max(1, Math.min(viewProduct.stockQuantity, Number(e.target.value) || 1)))}
-                          min="1"
-                          max={viewProduct.stockQuantity}
-                          className="form-input"
-                          style={{ fontSize: '16px', fontWeight: 800, textAlign: 'center', height: '36px', minHeight: '36px', maxWidth: '100px' }}
-                        />
-                        <button type="button" aria-label="Increase quantity" disabled={!inStock} onClick={() => setViewQuantity((prev) => Math.min(viewProduct.stockQuantity, prev + 1))} style={stepBtn}>+</button>
-                        <span style={{ fontSize: '11.5px', fontWeight: 700, color: inStock ? '#16A34A' : '#DC2626', marginLeft: 'auto' }}>
-                          <Icon name="package" /> {inStock ? `${viewProduct.stockQuantity} available` : 'Out of stock'}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {isPurchaser && (
-                  <div className="produce-buy-modal-footer">
-                    <div className="produce-buy-footer-summary">
-                      <div>
-                        <div style={{ fontSize: '11px', color: 'var(--color-text-secondary, #64748B)', fontWeight: 600 }}>Total Payable:</div>
-                        {inStock ? (
-                          <div style={{ fontSize: '20px', fontWeight: 800, color: '#16A34A', letterSpacing: '-0.2px', lineHeight: 1.1 }}>
-                            ₱{total.toLocaleString()}
-                            <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--color-text-secondary, #64748B)', marginLeft: '4px' }}>
-                              ({viewQuantity} {viewProduct.unit})
-                            </span>
-                          </div>
-                        ) : (
-                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#DC2626', lineHeight: 1.3 }}>Currently out of stock</div>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleChatWithSupplier(viewProduct);
-                          setViewProduct(null);
-                        }}
-                        className="btn btn-secondary"
-                        style={{ padding: '5px 12px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-                        title={`Chat with ${viewProduct.supplierName || 'Supplier'}`}
-                      >
-                        <Icon name="message" /> Chat Supplier
-                      </button>
-                    </div>
-                    <div className="produce-buy-actions-row">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleDirectAddToCart(viewProduct, viewQuantity);
-                          setViewProduct(null);
-                        }}
-                        disabled={!inStock}
-                        className="btn btn-secondary btn-large"
-                        style={{ minHeight: '42px', fontSize: '13.5px', fontWeight: 800, borderRadius: '10px' }}
-                      >
-                        <Icon name="cart" /> Add to Cart
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSupplyBuyNow(viewProduct, viewQuantity)}
-                        disabled={!inStock}
-                        className="btn btn-primary btn-large"
-                        style={{ minHeight: '42px', fontSize: '14px', fontWeight: 800, borderRadius: '10px' }}
-                      >
-                        <Icon name="bag" /> Buy Now{inStock ? ` (₱${total.toLocaleString()})` : ''}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ─── Supply Express Checkout Modal (Buy Now) ─── */}
-      {buyNowProduct && (
-        <div className="modal-backdrop" onClick={() => setBuyNowProduct(null)}>
-          <div
-            className="modal-content"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '660px', maxHeight: '90vh', overflowY: 'auto', padding: '28px' }}
-          >
-            {placedSupplyOrder ? (
-              /* ─── Order Placed Successfully Screen ─── */
-              <div style={{ textAlign: 'center', padding: '10px 0' }}>
+                  {placedSupplyOrder ? (
+<div style={{ textAlign: 'center', padding: '10px 0' }}>
                 <div
                   style={{
                     width: '80px',
@@ -1336,21 +1197,21 @@ export const SupplyStorePage: React.FC = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <span style={{ fontSize: '15px', color: '#525450', fontWeight: 600 }}>Product</span>
                     <span style={{ fontSize: '16px', fontWeight: 800, color: '#1A1C1A' }}>
-                      {buyNowProduct.name}
+                      {viewProduct.name}
                     </span>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <span style={{ fontSize: '15px', color: '#525450', fontWeight: 600 }}>Supplier</span>
                     <span style={{ fontSize: '16px', fontWeight: 700, color: '#1A1C1A' }}>
-                      {buyNowProduct.supplierName}
+                      {viewProduct.supplierName}
                     </span>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <span style={{ fontSize: '15px', color: '#525450', fontWeight: 600 }}>Quantity</span>
                     <span style={{ fontSize: '16px', fontWeight: 800, color: '#1A1C1A' }}>
-                      {buyNowQuantity} {buyNowProduct.unit}
+                      {viewQuantity} {viewProduct.unit}
                     </span>
                   </div>
 
@@ -1365,7 +1226,7 @@ export const SupplyStorePage: React.FC = () => {
                   >
                     <span style={{ fontSize: '17px', fontWeight: 800, color: '#1A1C1A' }}>Total Amount</span>
                     <span style={{ fontSize: '26px', fontWeight: 800, color: '#0E4A27' }}>
-                      ₱{(buyNowQuantity * buyNowProduct.price).toLocaleString()}
+                      ₱{(viewQuantity * viewProduct.price).toLocaleString()}
                     </span>
                   </div>
 
@@ -1380,13 +1241,13 @@ export const SupplyStorePage: React.FC = () => {
                       color: '#525450',
                     }}
                   >
-                    <Icon name="location" /> <strong>Fulfillment:</strong> {buyNowDeliveryMethod === 'delivery' ? `Delivery to ${buyNowAddress}` : 'In-Store Pickup'} • Phone: {buyNowPhone} • {buyNowPaymentMethod === 'cod' ? 'Cash on Delivery/Pickup' : 'GCash'}
+                    <Icon name="location" /> <strong>Fulfillment:</strong> {viewDelivery === 'delivery' ? `Delivery to ${viewAddress}` : 'In-Store Pickup'} • Phone: {viewPhone} • {viewPayment === 'cod' ? 'Cash on Delivery/Pickup' : 'GCash'}
                   </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                   <button
-                    onClick={() => setBuyNowProduct(null)}
+                    onClick={() => { setViewProduct(null); setPlacedSupplyOrder(null); }}
                     className="btn btn-secondary btn-large"
                     style={{ minHeight: '52px', fontSize: '16px' }}
                   >
@@ -1394,7 +1255,7 @@ export const SupplyStorePage: React.FC = () => {
                   </button>
                   <button
                     onClick={() => {
-                      setBuyNowProduct(null);
+                      setViewProduct(null); setPlacedSupplyOrder(null);
                       navigate('/supply/orders');
                     }}
                     className="btn btn-primary btn-large"
@@ -1404,251 +1265,249 @@ export const SupplyStorePage: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ) : (
-              /* ─── Express Checkout Form ─── */
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span className="badge badge-warning" style={{ fontSize: '12px' }}>
-                        <Icon name="bag" /> Express Buy Now
-                      </span>
-                      <span style={{ fontSize: '13px', color: '#525450' }}>Cart items untouched</span>
-                    </div>
-                    <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', marginTop: '4px' }}>
-                      {buyNowProduct.name}
-                    </h2>
-                    <div style={{ fontSize: '15px', color: '#525450' }}>
-                      Supplier: <strong>{buyNowProduct.supplierName}</strong>
-                    </div>
-                  </div>
-                  <CloseButton onClick={() => setBuyNowProduct(null)} label="Close" size="lg" />
-                </div>
+                  ) : (
+                    <>
+                  <ListingGallery
+                    key={viewProduct.id}
+                    photos={(viewProduct.images ?? []).filter(Boolean).map((img) => getImageUrl(img))}
+                    alt={viewProduct.name}
+                    fallback={categoryImages[viewProduct.category] ?? 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=600&q=80'}
+                    badge={inStock ? `${viewProduct.stockQuantity} ${viewProduct.unit} in stock` : 'Out of stock'}
+                  />
 
-                {/* 1. Quantity & Subtotal */}
-                <div style={{ marginBottom: '20px' }}>
-                  <label style={{ fontSize: '16px', fontWeight: 800, color: '#1A1C1A', display: 'block', marginBottom: '8px' }}>
-                    1. Quantity to Buy
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setBuyNowQuantity((prev) => Math.max(1, prev - 1))}
-                      style={{
-                        width: '46px',
-                        height: '46px',
-                        borderRadius: '12px',
-                        border: '2px solid #D8D6CF',
-                        background: '#FFFFFF',
-                        fontSize: '22px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      -
-                    </button>
-                    <input
-                      type="number"
-                      value={buyNowQuantity}
-                      onChange={(e) => setBuyNowQuantity(Math.max(1, Math.min(buyNowProduct.stockQuantity, Number(e.target.value) || 1)))}
-                      min="1"
-                      max={buyNowProduct.stockQuantity}
-                      className="form-input"
-                      style={{
-                        fontSize: '20px',
-                        fontWeight: 800,
-                        textAlign: 'center',
-                        maxWidth: '120px',
-                        minHeight: '46px',
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setBuyNowQuantity((prev) => Math.min(buyNowProduct.stockQuantity, prev + 1))}
-                      style={{
-                        width: '46px',
-                        height: '46px',
-                        borderRadius: '12px',
-                        border: '2px solid #D8D6CF',
-                        background: '#FFFFFF',
-                        fontSize: '22px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      +
-                    </button>
-                    <div style={{ flex: 1, textAlign: 'right' }}>
-                      <div style={{ fontSize: '13px', color: '#525450', fontWeight: 700 }}>Total:</div>
-                      <div style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27' }}>
-                        ₱{(buyNowQuantity * buyNowProduct.price).toLocaleString()}
+                  <div className="produce-buy-step-card">
+                    <div className="produce-buy-step-header">
+                      <div className="produce-buy-step-title">
+                        <span>{categories.find((c) => c.key === viewProduct.category)?.label || 'Agri-Supply'}</span>
                       </div>
                     </div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--color-text, #0F172A)', marginBottom: '2px' }}>Product description</div>
+                    <div style={{ fontSize: '13.5px', color: 'var(--color-text-secondary, #475569)', lineHeight: 1.5 }}>
+                      {viewProduct.description || 'Certified agricultural supply input suitable for regional farming conditions in Northern Mindanao.'}
+                    </div>
                   </div>
-                </div>
 
-                {/* 2. Fulfillment Method */}
-                <div style={{ marginBottom: '20px' }}>
-                  <label style={{ fontSize: '16px', fontWeight: 800, color: '#1A1C1A', display: 'block', marginBottom: '8px' }}>
-                    2. Fulfillment Method
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setBuyNowDeliveryMethod('delivery')}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: '12px',
-                        border: `2.5px solid ${buyNowDeliveryMethod === 'delivery' ? '#176B3A' : '#D8D6CF'}`,
-                        background: buyNowDeliveryMethod === 'delivery' ? '#EAF6EE' : '#FFFFFF',
-                        color: buyNowDeliveryMethod === 'delivery' ? '#0E4A27' : '#1A1C1A',
-                        fontWeight: 800,
-                        fontSize: '15px',
-                        cursor: 'pointer',
-                        textAlign: 'center',
-                      }}
-                    >
-                      <Icon name="delivery" /> Delivery to Address
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBuyNowDeliveryMethod('pickup')}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: '12px',
-                        border: `2.5px solid ${buyNowDeliveryMethod === 'pickup' ? '#176B3A' : '#D8D6CF'}`,
-                        background: buyNowDeliveryMethod === 'pickup' ? '#EAF6EE' : '#FFFFFF',
-                        color: buyNowDeliveryMethod === 'pickup' ? '#0E4A27' : '#1A1C1A',
-                        fontWeight: 800,
-                        fontSize: '15px',
-                        cursor: 'pointer',
-                        textAlign: 'center',
-                      }}
-                    >
-                      <Icon name="building" /> In-Store Pickup
-                    </button>
-                  </div>
-                  {buyNowDeliveryMethod === 'delivery' ? (
-                    <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '13px', color: '#475569', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span><Icon name="delivery" /></span>
-                      <span><strong>Delivery Fee:</strong> To be confirmed by the supplier upon order acceptance based on cargo size and transport vehicle.</span>
+                  {!isPurchaser ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '2px 0' }}>
+                      <div style={{
+                        padding: '14px 18px', borderRadius: '12px', backgroundColor: 'var(--color-background, #F8FAFC)',
+                        border: '1.5px solid var(--color-border, #E2E8F0)', color: 'var(--color-text-secondary, #475569)',
+                        fontWeight: 700, fontSize: '13.5px', textAlign: 'center', lineHeight: 1.5,
+                      }}>
+                        <Icon name="info" /> Only registered Farmers and Buyers can order supplies or use the cart. Platform, municipality and supplier accounts can browse but not buy or chat about a listing.
+                      </div>
+                      <button type="button" onClick={() => setViewProduct(null)} className="btn btn-secondary btn-large" style={{ minHeight: '42px', fontSize: '14px', fontWeight: 800 }}>
+                        Close Details
+                      </button>
                     </div>
                   ) : (
-                    <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: '10px', background: '#F0FDF4', border: '1px solid #BBF7D0', fontSize: '13px', color: '#166534', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span>✓</span>
-                      <span><strong>Store Pickup:</strong> ₱0 (FREE) — Pickup directly at the supplier's store/warehouse.</span>
-                    </div>
+                    <>
+                      {/* 1. Quantity */}
+                      <div className="produce-buy-step-card">
+                        <div className="produce-buy-step-header">
+                          <div className="produce-buy-step-title">
+                            <span className="produce-buy-step-badge">1</span>
+                            <span>Order Quantity ({viewProduct.unit})</span>
+                          </div>
+                          <span style={{ fontSize: '11.5px', fontWeight: 700, color: inStock ? '#16A34A' : '#DC2626' }}>
+                            <Icon name="package" /> {inStock ? `${viewProduct.stockQuantity} ${viewProduct.unit} available` : 'Out of stock'}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <button type="button" aria-label="Decrease quantity" disabled={!inStock} onClick={() => setViewQuantity((prev) => Math.max(1, prev - 1))} style={stepBtn}>−</button>
+                          <input
+                            type="number"
+                            aria-label="Quantity"
+                            value={viewQuantity}
+                            disabled={!inStock}
+                            onChange={(e) => setViewQuantity(Math.max(1, Math.min(viewProduct.stockQuantity, Number(e.target.value) || 1)))}
+                            min="1"
+                            max={viewProduct.stockQuantity}
+                            className="form-input"
+                            style={{ fontSize: '16px', fontWeight: 800, textAlign: 'center', height: '36px', minHeight: '36px', maxWidth: '100px' }}
+                          />
+                          <button type="button" aria-label="Increase quantity" disabled={!inStock} onClick={() => setViewQuantity((prev) => Math.min(viewProduct.stockQuantity, prev + 1))} style={stepBtn}>+</button>
+                          <div style={{ flex: 1, textAlign: 'right' }}>
+                            <div style={{ fontSize: '11px', color: 'var(--color-text-secondary, #64748B)', fontWeight: 600 }}>Calculated Subtotal:</div>
+                            <div style={{ fontSize: '18px', fontWeight: 800, color: '#16A34A', letterSpacing: '-0.2px' }}>₱{total.toLocaleString()}</div>
+                          </div>
+                        </div>
+                        <div className="produce-qty-preset-wrap">
+                          <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--color-text-secondary, #64748B)' }}>Quick Pick:</span>
+                          {[1, 5, 10, 25].filter((qty) => qty <= viewProduct.stockQuantity).map((qty) => (
+                            <button key={qty} type="button" disabled={!inStock} onClick={() => setViewQuantity(qty)} className={`produce-qty-preset-chip ${viewQuantity === qty ? 'is-active' : ''}`}>
+                              {qty} {viewProduct.unit}
+                            </button>
+                          ))}
+                          <button type="button" disabled={!inStock} onClick={() => setViewQuantity(viewProduct.stockQuantity || 1)} className={`produce-qty-preset-chip ${viewQuantity === viewProduct.stockQuantity ? 'is-active' : ''}`}>
+                            Max ({viewProduct.stockQuantity} {viewProduct.unit})
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 2. Fulfillment */}
+                      <div className="produce-buy-step-card">
+                        <div className="produce-buy-step-header">
+                          <div className="produce-buy-step-title">
+                            <span className="produce-buy-step-badge">2</span>
+                            <span>Fulfillment Method</span>
+                          </div>
+                        </div>
+                        <div className="produce-choice-grid">
+                          <div onClick={() => setViewDelivery('delivery')} className={`produce-choice-card ${viewDelivery === 'delivery' ? 'is-selected' : ''}`}>
+                            <div className="produce-choice-icon-wrap"><Icon name="delivery" /></div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-text, #0F172A)' }}>Delivery to Address</div>
+                              <div style={{ fontSize: '11px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px' }}>Fee quoted by the supplier</div>
+                            </div>
+                            {viewDelivery === 'delivery' && <span style={{ color: '#16A34A', fontWeight: 900, fontSize: '14px' }}>✓</span>}
+                          </div>
+                          <div onClick={() => setViewDelivery('pickup')} className={`produce-choice-card ${viewDelivery === 'pickup' ? 'is-selected' : ''}`}>
+                            <div className="produce-choice-icon-wrap"><Icon name="store" /></div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-text, #0F172A)' }}>Store Pickup</div>
+                              <div style={{ fontSize: '11px', color: '#16A34A', fontWeight: 700, marginTop: '1px' }}>Pickup at Store • FREE</div>
+                            </div>
+                            {viewDelivery === 'pickup' && <span style={{ color: '#16A34A', fontWeight: 900, fontSize: '14px' }}>✓</span>}
+                          </div>
+                        </div>
+                        {viewDelivery === 'delivery' ? (
+                          <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '8px', background: 'var(--color-background, #F8FAFC)', border: '1px solid var(--color-border, #E2E8F0)', fontSize: '11.5px', color: 'var(--color-text-secondary, #475569)', display: 'flex', alignItems: 'center', gap: '6px', lineHeight: 1.4 }}>
+                            <span><Icon name="delivery" /></span>
+                            <span><strong>Delivery Fee:</strong> Confirmed by the supplier after accepting your order, based on cargo size and vehicle.</span>
+                          </div>
+                        ) : (
+                          <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '8px', background: '#F0FDF4', border: '1px solid #BBF7D0', fontSize: '11.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '6px', lineHeight: 1.4 }}>
+                            <span>✓</span>
+                            <span><strong>Store Pickup:</strong> ₱0 (FREE) — pick up directly at the supplier's store or warehouse.</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3. Contact & destination */}
+                      <div className="produce-buy-step-card">
+                        <div className="produce-buy-step-header">
+                          <div className="produce-buy-step-title">
+                            <span className="produce-buy-step-badge">3</span>
+                            <span>Contact & Destination</span>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {viewDelivery === 'delivery' && (
+                            <div>
+                              <label htmlFor="supply-view-address" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-text, #334155)', marginBottom: '3px' }}>
+                                <Icon name="location" /> Delivery Address / Barangay *
+                              </label>
+                              <input id="supply-view-address" type="text" value={viewAddress} onChange={(e) => setViewAddress(e.target.value)} placeholder="e.g. Purok 4, Poblacion, Valencia City, Bukidnon" className="form-input" style={{ fontSize: '13px', borderRadius: '8px', minHeight: '36px', height: '36px', padding: '6px 10px' }} />
+                            </div>
+                          )}
+                          <div>
+                            <label htmlFor="supply-view-phone" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-text, #334155)', marginBottom: '3px' }}>
+                              <Icon name="phone" /> Contact Phone Number (for updates) *
+                            </label>
+                            <input id="supply-view-phone" type="tel" value={viewPhone} onChange={(e) => setViewPhone(e.target.value)} placeholder="e.g. 0917-123-4567" className="form-input" style={{ fontSize: '13px', borderRadius: '8px', minHeight: '36px', height: '36px', padding: '6px 10px' }} />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 4. Payment */}
+                      <div className="produce-buy-step-card">
+                        <div className="produce-buy-step-header">
+                          <div className="produce-buy-step-title">
+                            <span className="produce-buy-step-badge">4</span>
+                            <span>Payment Preference</span>
+                          </div>
+                        </div>
+                        <div className="produce-choice-grid">
+                          {([
+                            { key: 'cod', icon: <Icon name="cash" />, title: viewDelivery === 'pickup' ? 'Cash on Pickup' : 'Cash on Delivery', sub: viewDelivery === 'pickup' ? 'Pay upon store pickup' : 'Pay cash upon arrival' },
+                            { key: 'gcash', icon: <img src={gcashLogo} alt="GCash" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />, title: 'GCash Direct', sub: 'Scan QR or Send Money' },
+                            { key: 'maya', icon: <img src={mayaLogo} alt="Maya" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />, title: 'Maya Direct', sub: 'Direct Maya E-Wallet' },
+                            { key: 'bank_transfer', icon: <Icon name="bank" />, title: 'Bank Transfer', sub: 'InstaPay / PESONet' },
+                          ] as { key: PaymentMethod; icon: React.ReactNode; title: string; sub: string }[]).map((m) => (
+                            <div key={m.key} onClick={() => setViewPayment(m.key)} className={`produce-choice-card ${viewPayment === m.key ? 'is-selected' : ''}`}>
+                              <div className="produce-choice-icon-wrap">{m.icon}</div>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--color-text, #0F172A)' }}>{m.title}</div>
+                                <div style={{ fontSize: '10px', color: 'var(--color-text-secondary, #64748B)', marginTop: '1px' }}>{m.sub}</div>
+                              </div>
+                              {viewPayment === m.key && <span style={{ color: '#16A34A', fontWeight: 900, fontSize: '14px' }}>✓</span>}
+                            </div>
+                          ))}
+                        </div>
+                        {viewPayment !== 'cod' && (
+                          <div style={{ marginTop: '8px', padding: '7px 10px', borderRadius: '8px', background: '#F0FDF4', border: '1px solid #BBF7D0', fontSize: '11px', color: '#166534', display: 'flex', alignItems: 'center', gap: '6px', lineHeight: 1.35 }}>
+                            <span><Icon name="info" /></span>
+                            <span><strong>Direct Payment:</strong> After placing the order, the supplier's verified payment details and QR code are in <strong>My Orders</strong>, where you upload your proof of payment.</span>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                    </>
                   )}
                 </div>
 
-                {/* 3. Address & Phone */}
-                <div style={{ marginBottom: '20px' }}>
-                  {buyNowDeliveryMethod === 'delivery' && (
-                    <div style={{ marginBottom: '12px' }}>
-                      <label style={{ fontSize: '15px', fontWeight: 800, color: '#1A1C1A', display: 'block', marginBottom: '6px' }}>
-                        Delivery Address / Barangay *
-                      </label>
-                      <input
-                        type="text"
-                        value={buyNowAddress}
-                        onChange={(e) => setBuyNowAddress(e.target.value)}
-                        placeholder="e.g. Purok 5, Poblacion, Malaybalay, Bukidnon"
-                        className="form-input"
-                        style={{ fontSize: '15px' }}
-                      />
+                {isPurchaser && !placedSupplyOrder && (
+                  <div className="produce-buy-modal-footer">
+                    <div className="produce-buy-footer-summary">
+                      <div>
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-secondary, #64748B)', fontWeight: 600 }}>Total Payable:</div>
+                        {inStock ? (
+                          <div style={{ fontSize: '20px', fontWeight: 800, color: '#16A34A', letterSpacing: '-0.2px', lineHeight: 1.1 }}>
+                            ₱{total.toLocaleString()}
+                            <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--color-text-secondary, #64748B)', marginLeft: '4px' }}>
+                              ({viewQuantity} {viewProduct.unit})
+                            </span>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#DC2626', lineHeight: 1.3 }}>Currently out of stock</div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleChatWithSupplier(viewProduct);
+                          setViewProduct(null);
+                        }}
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 12px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        title={`Chat with ${viewProduct.supplierName || 'Supplier'}`}
+                      >
+                        <Icon name="message" /> Chat Supplier
+                      </button>
                     </div>
-                  )}
-
-                  <div>
-                    <label style={{ fontSize: '15px', fontWeight: 800, color: '#1A1C1A', display: 'block', marginBottom: '6px' }}>
-                      Contact Phone Number *
-                    </label>
-                    <input
-                      type="tel"
-                      value={buyNowPhone}
-                      onChange={(e) => setBuyNowPhone(e.target.value)}
-                      placeholder="e.g. 0917 123 4567"
-                      className="form-input"
-                      style={{ fontSize: '15px' }}
-                    />
+                    <div className="produce-buy-actions-row">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleDirectAddToCart(viewProduct, viewQuantity);
+                          setViewProduct(null);
+                        }}
+                        disabled={!inStock}
+                        className="btn btn-secondary btn-large"
+                        style={{ minHeight: '42px', fontSize: '13.5px', fontWeight: 800, borderRadius: '10px' }}
+                      >
+                        <Icon name="cart" /> Add to Cart
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handlePlaceSupplyBuyNow}
+                        disabled={!inStock || isSubmittingBuyNow}
+                        className="btn btn-primary btn-large"
+                        style={{ minHeight: '42px', fontSize: '14px', fontWeight: 800, borderRadius: '10px' }}
+                      >
+                        <Icon name="bag" /> {isSubmittingBuyNow ? 'Placing Order…' : `Place Order${inStock ? ` (₱${total.toLocaleString()})` : ''}`}
+                      </button>
+                    </div>
                   </div>
-                </div>
-
-                {/* 4. Payment Method */}
-                <div style={{ marginBottom: '20px' }}>
-                  <label style={{ fontSize: '16px', fontWeight: 800, color: '#1A1C1A', display: 'block', marginBottom: '8px' }}>
-                    3. Payment Method
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setBuyNowPaymentMethod('cod')}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: '12px',
-                        border: `2.5px solid ${buyNowPaymentMethod === 'cod' ? '#176B3A' : '#D8D6CF'}`,
-                        background: buyNowPaymentMethod === 'cod' ? '#EAF6EE' : '#FFFFFF',
-                        color: buyNowPaymentMethod === 'cod' ? '#0E4A27' : '#1A1C1A',
-                        fontWeight: 800,
-                        fontSize: '15px',
-                        cursor: 'pointer',
-                        textAlign: 'center',
-                      }}
-                    >
-                      <Icon name="cash" /> {buyNowDeliveryMethod === 'pickup' ? 'Cash on Pickup' : 'Cash on Delivery (COD)'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBuyNowPaymentMethod('gcash')}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: '12px',
-                        border: `2.5px solid ${buyNowPaymentMethod === 'gcash' ? '#176B3A' : '#D8D6CF'}`,
-                        background: buyNowPaymentMethod === 'gcash' ? '#EAF6EE' : '#FFFFFF',
-                        color: buyNowPaymentMethod === 'gcash' ? '#0E4A27' : '#1A1C1A',
-                        fontWeight: 800,
-                        fontSize: '15px',
-                        cursor: 'pointer',
-                        textAlign: 'center',
-                      }}
-                    >
-                      <Icon name="mobile" /> GCash / E-Wallet
-                    </button>
-                  </div>
-                </div>
-
-                {/* 5. Action Buttons */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '14px', marginTop: '24px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setBuyNowProduct(null)}
-                    className="btn btn-secondary btn-large"
-                    style={{ minHeight: '52px', fontSize: '16px' }}
-                  >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handlePlaceSupplyBuyNow}
-                    disabled={isSubmittingBuyNow}
-                    className="btn btn-primary btn-large"
-                    style={{
-                      minHeight: '52px',
-                      fontSize: '17px',
-                      fontWeight: 800,
-                      opacity: isSubmittingBuyNow ? 0.7 : 1,
-                      cursor: isSubmittingBuyNow ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    {isSubmittingBuyNow ? 'Placing Order...' : <><Icon name="cart" /> Place Order (₱{(buyNowQuantity * buyNowProduct.price).toLocaleString()})</>}
-                  </button>
-                </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
+
     </div>
   );
 };
