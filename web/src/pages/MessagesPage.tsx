@@ -36,6 +36,7 @@ export const MessagesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   // The details panel is open on wide screens only, and the choice is remembered (a convenience: nothing depends on storage working).
   const [showInspector, setShowInspector] = useState(() => {
+    if (window.innerWidth <= 768) return false; // on a phone the details are a full-screen panel opened by the button
     try {
       const saved = localStorage.getItem('agri_msg_details');
       if (saved === '1' || saved === '0') return saved === '1';
@@ -44,7 +45,7 @@ export const MessagesPage: React.FC = () => {
   });
   useEffect(() => { if (!inputText && inputRef.current) inputRef.current.style.height = '40px'; }, [inputText]); // the box shrinks back after a send
   const toggleInspector = () => setShowInspector((open) => {
-    try { localStorage.setItem('agri_msg_details', open ? '0' : '1'); } catch { /* storage can be blocked */ }
+    if (window.innerWidth > 768) { try { localStorage.setItem('agri_msg_details', open ? '0' : '1'); } catch { /* storage can be blocked */ } }
     return !open;
   });
   const [showQuick, setShowQuick] = useState(false);
@@ -110,10 +111,11 @@ export const MessagesPage: React.FC = () => {
         if (!activeConversation || activeConversation.id !== match.id) {
           openConversation(match);
         }
-      } else if (!activeConversation) {
+      } else if (!activeConversation && window.innerWidth > 768) {
         openConversation(conversations[0]);
       }
-    } else if (!activeConversation && conversations.length > 0) {
+    } else if (!activeConversation && conversations.length > 0 && window.innerWidth > 768) {
+      // Only where the list and the chat sit side by side: on a phone this re-opened a chat the moment Back closed it.
       openConversation(conversations[0]);
     }
   }, [conversations, activeConversation, openConversation]);
@@ -131,6 +133,20 @@ export const MessagesPage: React.FC = () => {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  const goBack = () => {
+    try { sessionStorage.removeItem('agriconnect_active_conv_id'); } catch { /* storage can be blocked */ }
+    setShowInspector(false);
+    setActiveConversation(null);
+  };
+
+  // On a phone the details panel is a full-screen overlay: Escape closes it.
+  useEffect(() => {
+    if (!showInspector || window.innerWidth > 768) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowInspector(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showInspector]);
 
   if (!user) return null;
 
@@ -747,7 +763,7 @@ export const MessagesPage: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                   <button
                     type="button"
-                    onClick={() => setActiveConversation(null)}
+                    onClick={goBack}
                     className="msg-mobile-back-btn"
                     title="Back to conversations list"
                     aria-label="Back to conversations"
@@ -1440,6 +1456,8 @@ export const MessagesPage: React.FC = () => {
         {showInspector && activeConversation && (
           <div
             className="msg-col-inspector"
+            role="dialog"
+            aria-label="Chat details"
             style={{
               borderLeft: '1px solid #E2E8F0',
               background: '#F8FAFC',

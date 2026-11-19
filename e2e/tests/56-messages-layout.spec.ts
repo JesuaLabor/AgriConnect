@@ -23,6 +23,7 @@ test('on a phone the chat reaches the bottom bar, and nothing scrolls sideways a
     await signInAs(ctx, 'farmerA');
     const page = await ctx.newPage();
     await page.goto('/messages');
+    if (width <= 768) await page.locator('.msg-col-sidebar').getByText(`reply ${run}`).first().click(); // a phone opens on the list
     await expect(page.locator('.msg-bubble', { hasText: `reply ${run}` })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px wide`).toBe(true);
     if (width < 700) {
@@ -60,5 +61,38 @@ test('a quick reply fills the box and sends nothing; a run of messages has one t
   await details.focus();
   await page.keyboard.press('Enter');
   expect(await details.getAttribute('aria-pressed')).not.toBe(was);
+  await ctx.close();
+});
+
+test('on a phone the Back arrow returns to the list and stays there, and Details opens a panel that Close and Escape dismiss', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  await signInAs(ctx, 'farmerA');
+  const page = await ctx.newPage();
+  await page.goto('/messages');
+  await expect(page.locator('.msg-input-area'), 'a phone opens on the list').toHaveCount(0);
+  await page.locator('.msg-col-sidebar').getByText(`reply ${run}`).first().click();
+  await expect(page.locator('.msg-bubble', { hasText: `reply ${run}` })).toBeVisible();
+
+  // Details: a real, visible panel above the chat and clear of the bottom bar
+  const panel = page.getByRole('dialog', { name: 'Chat details' });
+  await page.getByRole('button', { name: 'Details' }).click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('Participant & Deal Info')).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  const nav = (await page.locator('.mobile-bottom-nav').boundingBox())!;
+  expect(Math.abs(box.y + box.height - nav.y), 'the panel ends at the bottom bar').toBeLessThanOrEqual(2);
+  await page.getByRole('button', { name: 'Close inspector' }).click();
+  await expect(panel).toBeHidden();
+  await page.getByRole('button', { name: 'Details' }).click();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+
+  // Back: the list shows and the chat does not come back by itself
+  await page.getByRole('button', { name: 'Back to conversations' }).click();
+  await expect(page.locator('.msg-input-area')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.msg-input-area'), 'Back must not re-open a chat').toHaveCount(0);
+  await expect(page.locator('.msg-col-sidebar')).toBeVisible();
   await ctx.close();
 });

@@ -4466,7 +4466,11 @@ details[open] .help-faq-summary::after {
   }
 
   .msg-col-inspector {
-    display: none !important;
+    position: fixed !important;
+    inset: 0 0 var(--bottomnav-height) 0 !important;
+    z-index: 650 !important;
+    border-left: 0 !important;
+    padding-top: max(env(safe-area-inset-top, 0px), 16px) !important;
   }
 
   .msg-mobile-back-btn {
