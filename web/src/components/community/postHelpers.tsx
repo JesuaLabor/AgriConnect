@@ -4,18 +4,18 @@ import { RoleIcon } from '../RoleIcon';
 export const getRoleBadge = (role?: string) => {
   switch (role) {
     case 'farmer':
-      return { label: <><RoleIcon role="farmer" /> Farmer</>, bg: '#dcfce7', color: '#15803d' };
+      return { label: <span className="role-chip"><RoleIcon role="farmer" size={16} /> Farmer</span>, bg: '#dcfce7', color: '#15803d' };
     case 'supplier':
-      return { label: <><RoleIcon role="supplier" /> Supplier</>, bg: '#e0f2fe', color: '#0369a1' };
+      return { label: <span className="role-chip"><RoleIcon role="supplier" size={16} /> Supplier</span>, bg: '#e0f2fe', color: '#0369a1' };
     case 'lgu':
     case 'tenant_admin':
     case 'lgu_staff':
     case 'lgu_officer':
-      return { label: <><Icon name="government" /> LGU Staff</>, bg: '#fef3c7', color: '#b45309' };
+      return { label: <span className="role-chip"><Icon name="government" /> LGU Staff</span>, bg: '#fef3c7', color: '#b45309' };
     case 'buyer':
-      return { label: <><RoleIcon role="buyer" /> Buyer</>, bg: '#f1f5f9', color: '#475569' };
+      return { label: <span className="role-chip"><RoleIcon role="buyer" size={16} /> Buyer</span>, bg: '#f1f5f9', color: '#475569' };
     default:
-      return { label: <><Icon name="user" /> Member</>, bg: '#f1f5f9', color: '#475569' };
+      return { label: <span className="role-chip"><Icon name="user" /> Member</span>, bg: '#f1f5f9', color: '#475569' };
   }
 };
 

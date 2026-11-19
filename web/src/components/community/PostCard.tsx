@@ -85,9 +85,9 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
             </div>
             </UserLink>
 
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <UserLink userId={post.authorId} label={post.authorName}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '2px 8px', flexWrap: 'wrap', marginBottom: '2px' }}>
+                <UserLink userId={post.authorId} label={post.authorName} style={{ display: 'flex', alignItems: 'center', lineHeight: 1.3 }}>
                 <span style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
                   {post.authorName}
                 </span>

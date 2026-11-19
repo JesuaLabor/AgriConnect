@@ -11,7 +11,7 @@ import { ShareModal } from '../components/community/ShareModal';
 import { CommunityPostSkeleton } from '../components/PageSkeletons';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
-import { RoleIcon } from '../components/RoleIcon';
+import { getRoleBadge } from '../components/community/postHelpers';
 
 export const CommunityPostDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -114,24 +114,6 @@ export const CommunityPostDetailPage: React.FC = () => {
       error('Failed to post reply', err.response?.data?.error || 'Please check your connection and try again.');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const getRoleBadge = (role?: string) => {
-    switch (role) {
-      case 'farmer':
-        return { label: <><RoleIcon role="farmer" /> Farmer</>, bg: '#dcfce7', color: '#15803d' };
-      case 'supplier':
-        return { label: <><RoleIcon role="supplier" /> Agri Supplier</>, bg: '#e0f2fe', color: '#0369a1' };
-      case 'lgu':
-      case 'tenant_admin':
-      case 'lgu_staff':
-      case 'lgu_officer':
-        return { label: <><Icon name="government" /> LGU Staff</>, bg: '#fef3c7', color: '#b45309' };
-      case 'buyer':
-        return { label: <><RoleIcon role="buyer" /> Buyer</>, bg: '#f1f5f9', color: '#475569' };
-      default:
-        return { label: <><Icon name="user" /> Member</>, bg: '#f1f5f9', color: '#475569' };
     }
   };
 

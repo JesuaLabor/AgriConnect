@@ -7713,3 +7713,6 @@ details[open] .help-faq-summary::after {
 .listing-meta-place { display: inline-flex; align-items: center; gap: 4px; }
 .listing-meta { line-height: 1.3; }
 .listing-meta > a { display: inline-flex; align-items: center; min-width: 0; }
+
+/* The role pill (picture or icon + role name) next to an author's name: one centred row, so the pill does not grow lopsided around the picture. */
+.role-chip { display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; white-space: nowrap; }

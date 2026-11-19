@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/ToastContext';
 import type { Post, PostCategory } from '../../types/community';
 import { Icon } from '../Icon';
 import { RoleIcon } from '../RoleIcon';
+import { getRoleBadge } from './postHelpers';
 
 import { CloseButton } from '../CloseButton';
 interface ShareModalProps {
@@ -36,24 +37,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   const postUrl = `${window.location.origin}/community/posts/${post.id}`;
   const shareText = `Check out this agricultural update from ${post.authorName} on AgriConnect: "${post.title || post.body?.slice(0, 60) || 'Farm Update'}"`;
-
-  const getRoleBadge = (role?: string) => {
-    switch (role) {
-      case 'farmer':
-        return { label: <><RoleIcon role="farmer" /> Farmer</>, bg: '#dcfce7', color: '#15803d' };
-      case 'supplier':
-        return { label: <><RoleIcon role="supplier" /> Supplier</>, bg: '#e0f2fe', color: '#0369a1' };
-      case 'lgu':
-      case 'tenant_admin':
-      case 'lgu_staff':
-      case 'lgu_officer':
-        return { label: <><Icon name="government" /> LGU Staff</>, bg: '#fef3c7', color: '#b45309' };
-      case 'buyer':
-        return { label: <><RoleIcon role="buyer" /> Buyer</>, bg: '#f1f5f9', color: '#475569' };
-      default:
-        return { label: <><Icon name="user" /> Member</>, bg: '#F1F5F9', color: '#64748B' };
-    }
-  };
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(postUrl);
