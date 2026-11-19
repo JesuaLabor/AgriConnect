@@ -7,6 +7,7 @@ import type { Post, PostCategory } from '../../types/community';
 import { Icon } from '../Icon';
 import { RoleIcon } from '../RoleIcon';
 import { getRoleBadge } from './postHelpers';
+import { PresenceDot } from '../PresenceDot';
 
 import { CloseButton } from '../CloseButton';
 interface ShareModalProps {
@@ -322,7 +323,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                       width: '32px',
                       height: '32px',
                       borderRadius: '50%',
-                      overflow: 'hidden',
+                      overflow: 'visible',
                       backgroundColor: '#0E4A27',
                       color: '#FFFFFF',
                       display: 'flex',
@@ -343,6 +344,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                           e.currentTarget.style.display = 'none';
                         }}
                         style={{
+                          borderRadius: '50%',
                           position: 'absolute',
                           top: 0,
                           left: 0,
@@ -352,6 +354,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         }}
                       />
                     )}
+                    <PresenceDot userId={post.authorId} size={8} />
                   </div>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

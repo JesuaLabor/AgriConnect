@@ -12,6 +12,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/events"
 	"github.com/agriconnect/backend/internal/middleware"
+	"github.com/agriconnect/backend/internal/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -206,5 +207,40 @@ func TestEventStreamEndsWhenTheServerShutsDown(t *testing.T) {
 	res, _ := open(t, srv, "507f1f77bcf86cd799439011")
 	if res.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("a new stream during shutdown: %d", res.StatusCode)
+	}
+}
+
+type noOne struct{}
+
+func (noOne) Online(context.Context, []string) map[string]bool { return map[string]bool{} }
+
+func TestPresenceRoute(t *testing.T) {
+	get := func(h *EventsHandler, query string, auth bool) *httptest.ResponseRecorder {
+		r := chi.NewRouter()
+		r.With(middleware.JWTAuth(eventsSecret)).Get("/api/presence", h.Presence)
+		req := httptest.NewRequest(http.MethodGet, "/api/presence"+query, nil)
+		if auth {
+			req.Header.Set("Authorization", "Bearer "+eventsToken(t, "507f1f77bcf86cd799439011"))
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+	// the service stops at an empty answer or a too long question before it needs the database, so none is needed here
+	on := &EventsHandler{hub: events.NewHub(), presence: service.NewPresenceService(nil, nil, noOne{})}
+
+	if rec := get(on, "?ids=", false); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without a session: %d", rec.Code)
+	}
+	rec := get(on, "?ids=507f1f77bcf86cd799439013", true)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"online":[]}` {
+		t.Errorf("nobody online: %d %q", rec.Code, rec.Body.String())
+	}
+	ids := strings.Repeat("507f1f77bcf86cd799439013,", service.MaxPresenceIDs+1)
+	if rec := get(on, "?ids="+ids, true); rec.Code != http.StatusBadRequest {
+		t.Errorf("51 ids: %d", rec.Code)
+	}
+	if rec := get(&EventsHandler{hub: events.NewHub()}, "?ids=x", true); rec.Code != http.StatusNotFound {
+		t.Errorf("presence switched off should be a 404, got %d", rec.Code)
 	}
 }

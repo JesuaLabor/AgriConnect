@@ -11,6 +11,7 @@ import { ShareModal } from '../components/community/ShareModal';
 import { CommunityPostSkeleton } from '../components/PageSkeletons';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { PresenceDot } from '../components/PresenceDot';
 import { getRoleBadge } from '../components/community/postHelpers';
 
 export const CommunityPostDetailPage: React.FC = () => {
@@ -194,7 +195,8 @@ export const CommunityPostDetailPage: React.FC = () => {
                 width: '48px',
                 height: '48px',
                 borderRadius: '50%',
-                overflow: 'hidden',
+                overflow: 'visible',
+                position: 'relative',
                 backgroundColor: isLguRole(post.authorRole) ? '#0D9488' : '#16a34a',
                 color: '#fff',
                 display: 'flex',
@@ -205,10 +207,11 @@ export const CommunityPostDetailPage: React.FC = () => {
               }}
             >
               {post.authorPhotoUrl ? (
-                <img src={getImageUrl(post.authorPhotoUrl)} alt={post.authorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src={getImageUrl(post.authorPhotoUrl)} alt={post.authorName} style={{ borderRadius: '50%', width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
                 post.authorName ? post.authorName[0]?.toUpperCase() : 'U'
               )}
+              <PresenceDot userId={post.authorId} size={11} />
             </div>
             <div>
               <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -521,7 +524,7 @@ export const CommunityPostDetailPage: React.FC = () => {
                           width: '38px',
                           height: '38px',
                           borderRadius: '50%',
-                          overflow: 'hidden',
+                          overflow: 'visible',
                           backgroundColor: isLguRole(c.authorRole) ? '#0D9488' : '#16a34a',
                           color: '#fff',
                           display: 'flex',
@@ -542,6 +545,7 @@ export const CommunityPostDetailPage: React.FC = () => {
                               e.currentTarget.style.display = 'none';
                             }}
                             style={{
+                              borderRadius: '50%',
                               position: 'absolute',
                               top: 0,
                               left: 0,
@@ -551,6 +555,7 @@ export const CommunityPostDetailPage: React.FC = () => {
                             }}
                           />
                         )}
+                        <PresenceDot userId={c.authorId} size={9} />
                       </div>
                       <div>
                         <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>

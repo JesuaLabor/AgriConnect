@@ -39,7 +39,7 @@ export const FindPeopleModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
         {(results ?? []).map((p) => (
           <li key={p.id}>
             <Link to={`/community/profile/${p.id}`} onClick={onClose} style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none', color: 'inherit', padding: 6, borderRadius: 12 }}>
-              <PersonAvatar name={p.name} photoUrl={p.photoUrl} size={44} />
+              <PersonAvatar name={p.name} photoUrl={p.photoUrl} size={44} userId={p.id} />
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 800 }}>{p.name}</span>
                 <span style={{ display: 'block', fontSize: 13, color: 'var(--color-text-secondary, #64748B)' }}>

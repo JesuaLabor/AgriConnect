@@ -60,6 +60,7 @@ These copy the person's name or picture into the record, so a rename or deletion
 | `ai_usage` | token counts per person per day | none | TTL |
 | `job_runs` | counts only | none | 90 days |
 | `counters` | invoice-number counter | none | |
+| online presence (memory of the API copy, and with Redis one key `agri:presence:<user id>`) | that a person's app is open right now (for the green dot other members see) | none | **never written to MongoDB**; the key expires after 70 s and is deleted when the last live stream of the person closes; no history, no "last seen"; nothing to export or anonymise |
 
 ## 5. What each right means here
 

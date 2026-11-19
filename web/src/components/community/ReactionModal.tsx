@@ -4,6 +4,7 @@ import { getImageUrl } from '../../api';
 import type { PostReaction, ReactionType } from '../../types/community';
 import { REACTION_DEFINITIONS } from './ReactionPicker';
 import { getRoleBadge } from './postHelpers';
+import { PresenceDot } from '../PresenceDot';
 
 import { CloseButton } from '../CloseButton';
 interface ReactionModalProps {
@@ -257,7 +258,7 @@ export const ReactionModal: React.FC<ReactionModalProps> = ({
                           width: '100%',
                           height: '100%',
                           borderRadius: '50%',
-                          overflow: 'hidden',
+                          overflow: 'visible',
                           backgroundColor: '#0E4A27',
                           color: '#FFFFFF',
                           display: 'flex',
@@ -277,6 +278,7 @@ export const ReactionModal: React.FC<ReactionModalProps> = ({
                               e.currentTarget.style.display = 'none';
                             }}
                             style={{
+                              borderRadius: '50%',
                               position: 'absolute',
                               top: 0,
                               left: 0,
@@ -286,6 +288,7 @@ export const ReactionModal: React.FC<ReactionModalProps> = ({
                             }}
                           />
                         )}
+                        <PresenceDot userId={r.userId} size={9} />
                       </div>
 
                       {/* Small Reaction Icon Badge at Bottom-Right of Avatar */}

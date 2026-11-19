@@ -120,3 +120,39 @@ func (c *Client) Count(ctx context.Context, key string, window time.Duration) (i
 	}
 	return n.Val(), nil
 }
+
+// Mark sets key with a lifetime (an existing one is renewed).
+func (c *Client) Mark(ctx context.Context, key string, ttl time.Duration) error {
+	if !c.Enabled() {
+		return ErrDisabled
+	}
+	return c.rdb.Set(ctx, key, 1, ttl).Err()
+}
+
+// Drop removes key.
+func (c *Client) Drop(ctx context.Context, key string) error {
+	if !c.Enabled() {
+		return ErrDisabled
+	}
+	return c.rdb.Del(ctx, key).Err()
+}
+
+// Exist reports, for each key, whether it is set (one round trip).
+func (c *Client) Exist(ctx context.Context, keys []string) ([]bool, error) {
+	if !c.Enabled() {
+		return nil, ErrDisabled
+	}
+	pipe := c.rdb.Pipeline()
+	cmds := make([]*redis.IntCmd, len(keys))
+	for i, k := range keys {
+		cmds[i] = pipe.Exists(ctx, k)
+	}
+	if _, err := pipe.Exec(ctx); err != nil {
+		return nil, err
+	}
+	out := make([]bool, len(keys))
+	for i, cmd := range cmds {
+		out[i] = cmd.Val() > 0
+	}
+	return out, nil
+}

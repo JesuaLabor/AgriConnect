@@ -2,6 +2,7 @@ import React from 'react';
 import { getImageUrl } from '../../api';
 import type { PublicProfile } from '../../types/profile';
 import { Icon } from '../Icon';
+import { PresenceDot } from '../PresenceDot';
 import { MoreMenu } from './MoreMenu';
 import type { MenuEntry } from './MoreMenu';
 
@@ -80,6 +81,7 @@ export const ProfileHeader: React.FC<{
             <span aria-hidden="true">{profile.name.charAt(0).toUpperCase()}</span>
             {profile.photoUrl && <img loading="lazy" decoding="async" src={getImageUrl(profile.photoUrl)} alt={profile.name} onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
           </div>
+          <PresenceDot userId={profile.id} size={16} offset={10} />
           {canEditLook && (
             <button type="button" className="pf-round-btn pf-avatar-badge" aria-label="Change profile photo" disabled={photoBusy} onClick={actions.onPickPhoto}>
               <Icon name="camera" />

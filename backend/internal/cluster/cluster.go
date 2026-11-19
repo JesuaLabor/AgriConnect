@@ -192,3 +192,41 @@ func (c *Cluster) CounterStore(fallback middleware.CounterStore) middleware.Coun
 	}
 	return counter{c: c, fallback: fallback}
 }
+
+// presenceTTL outlives three missed 25 s heartbeats; a copy that dies leaves its people "online" for at most this long.
+const presenceTTL = 70 * time.Second
+
+type redisPresence struct{ rdb *redisx.Client }
+
+func presenceKey(id string) string { return "agri:presence:" + id }
+
+func (p redisPresence) Mark(ctx context.Context, id string) error {
+	return p.rdb.Mark(ctx, presenceKey(id), presenceTTL)
+}
+func (p redisPresence) Clear(ctx context.Context, id string) error {
+	return p.rdb.Drop(ctx, presenceKey(id))
+}
+func (p redisPresence) Online(ctx context.Context, ids []string) (map[string]bool, error) {
+	keys := make([]string, len(ids))
+	for i, id := range ids {
+		keys[i] = presenceKey(id)
+	}
+	found, err := p.rdb.Exist(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for i, id := range ids {
+		if found[i] {
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
+// AttachPresence lets every copy see who has the app open on any copy (the green dot). Without Redis each copy answers for its own streams.
+func (c *Cluster) AttachPresence(hub *events.Hub) {
+	if c.Enabled() {
+		hub.SetPresence(redisPresence{rdb: c.rdb})
+	}
+}

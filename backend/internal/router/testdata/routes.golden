@@ -81,6 +81,7 @@ GET    /api/platform/tenants/{id}/ai                        role
 GET    /api/platform/tenants/{id}/export                    role
 GET    /api/platform/tenants/{id}/quote                     role
 GET    /api/platform/tenants/{id}/staff                     role
+GET    /api/presence                                        authenticated
 GET    /api/price-watches                                   role
 GET    /api/privacy                                         public
 GET    /api/produce/listings                                public

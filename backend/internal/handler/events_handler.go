@@ -6,10 +6,12 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/agriconnect/backend/internal/events"
 	"github.com/agriconnect/backend/internal/middleware"
+	"github.com/agriconnect/backend/internal/service"
 )
 
 // Timings of an event stream. A stream is rebuilt by the client at least once an hour, so a long-lived one never outlives its access
@@ -23,7 +25,8 @@ const (
 
 // EventsHandler serves GET /api/events: one server-sent event stream per open tab or phone.
 type EventsHandler struct {
-	hub *events.Hub
+	hub      *events.Hub
+	presence *service.PresenceService
 	// signedIn re-checks the session without the cache (middleware.StillSignedIn; replaced in tests).
 	signedIn func(context.Context) bool
 	// timings, overridable in tests
@@ -105,6 +108,7 @@ func (h *EventsHandler) Stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-beat.C:
+			h.hub.Touch(userID) // still here: keeps this person "online" for other members
 			if !write(": ping\n\n") {
 				return
 			}
@@ -118,4 +122,33 @@ func (h *EventsHandler) Stream(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// SetPresence enables GET /api/presence.
+func (h *EventsHandler) SetPresence(p *service.PresenceService) { h.presence = p }
+
+// Presence handles GET /api/presence?ids=a,b,c: which of those people are online (the green dot). The answer is the list of ids and nothing
+// else; it is never cached, and the person's own question is not stored.
+func (h *EventsHandler) Presence(w http.ResponseWriter, r *http.Request) {
+	if h.presence == nil {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	var ids []string
+	for _, id := range strings.Split(r.URL.Query().Get("ids"), ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	online, err := h.presence.Online(r.Context(), middleware.GetUserID(r.Context()), ids)
+	if errors.Is(err, service.ErrTooManyPresenceIDs) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read presence")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string][]string{"online": online})
 }

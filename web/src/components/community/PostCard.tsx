@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import type { Post } from '../../types/community';
 import { isLguRole } from '../../utils/roles';
 import { Icon } from '../Icon';
+import { PresenceDot } from '../PresenceDot';
 import { RoleIcon } from '../RoleIcon';
 import { formatTimeAgo, getCategoryLabel, getRoleBadge } from './postHelpers';
 import { ReactionBadgeList, ReactionPicker } from './ReactionPicker';
@@ -46,7 +47,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <UserLink userId={post.authorId} label={post.authorName} style={{ display: 'block', flexShrink: 0 }}>
+            <UserLink userId={post.authorId} label={post.authorName} style={{ display: 'block', flexShrink: 0, position: 'relative' }}>
             <div
               style={{
                 width: '44px',
@@ -83,6 +84,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
                 />
               )}
             </div>
+            <PresenceDot userId={post.authorId} />
             </UserLink>
 
             <div style={{ minWidth: 0 }}>
@@ -454,7 +456,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
                     const cBadge = getRoleBadge(c.authorRole);
                     return (
                       <div key={c.id} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                        <UserLink userId={c.authorId} label={c.authorName} style={{ display: 'block', flexShrink: 0 }}>
+                        <UserLink userId={c.authorId} label={c.authorName} style={{ display: 'block', flexShrink: 0, position: 'relative' }}>
                         <div
                           style={{
                             width: '34px',
@@ -491,6 +493,7 @@ export const PostCard: React.FC<{ post: Post; thread: PostThread }> = ({ post, t
                             />
                           )}
                         </div>
+                        <PresenceDot userId={c.authorId} size={8} />
                         </UserLink>
                         <div
                           style={{

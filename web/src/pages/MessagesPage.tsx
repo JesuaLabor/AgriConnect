@@ -8,6 +8,7 @@ import { api, getImageUrl } from '../api';
 import type { ChatMessage, ProductCard } from '../types/chat';
 import { isLguRole, roleLabel } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { PresenceDot, OnlineText } from '../components/PresenceDot';
 import { RoleIcon } from '../components/RoleIcon';
 
 import { CloseButton } from '../components/CloseButton';
@@ -669,18 +670,7 @@ export const MessagesPage: React.FC = () => {
                           (other?.name?.[0] || 'U').toUpperCase()
                         )}
                       </div>
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: '0',
-                          right: '0',
-                          width: '10px',
-                          height: '10px',
-                          borderRadius: '50%',
-                          background: '#22C55E',
-                          border: '2px solid #FFFFFF',
-                        }}
-                      />
+                      <PresenceDot userId={other?.userId} />
                     </div>
 
                     {/* Content Info */}
@@ -821,6 +811,7 @@ export const MessagesPage: React.FC = () => {
                       fontWeight: 800,
                       fontSize: '16px',
                       flexShrink: 0,
+                      position: 'relative',
                     }}
                   >
                     {otherParticipant?.photoUrl ? (
@@ -832,6 +823,7 @@ export const MessagesPage: React.FC = () => {
                     ) : (
                       (otherParticipant?.name?.[0] || 'U').toUpperCase()
                     )}
+                    <PresenceDot userId={otherParticipant?.userId} />
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -864,8 +856,7 @@ export const MessagesPage: React.FC = () => {
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-                      <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#22C55E' }}></span>
-                      <span className="msg-header-status" style={{ fontSize: '12px', color: '#64748B' }}>{otherParticipant?.position ? `${otherParticipant.name} · ${otherParticipant.position}` : 'Verified AgriConnect Member'} · Online</span>
+                      <span className="msg-header-status" style={{ fontSize: '12px', color: '#64748B' }}>{otherParticipant?.position ? `${otherParticipant.name} · ${otherParticipant.position}` : 'Verified AgriConnect Member'}<OnlineText userId={otherParticipant?.userId} /></span>
                     </div>
                   </div>
                 </div>
@@ -1567,6 +1558,7 @@ export const MessagesPage: React.FC = () => {
                 boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
               }}
             >
+              <div style={{ position: 'relative', width: '64px', margin: '0 auto 10px auto' }}>
               <div
                 style={{
                   width: '64px',
@@ -1574,7 +1566,7 @@ export const MessagesPage: React.FC = () => {
                   borderRadius: '50%',
                   background: 'linear-gradient(135deg, #0E4A27 0%, #166534 100%)',
                   color: '#FFFFFF',
-                  margin: '0 auto 10px auto',
+                  margin: 0,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1593,6 +1585,8 @@ export const MessagesPage: React.FC = () => {
                 ) : (
                   (otherParticipant?.name?.[0] || 'U').toUpperCase()
                 )}
+              </div>
+              <PresenceDot userId={otherParticipant?.userId} size={12} />
               </div>
               <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
                 {getParticipantDisplayName(otherParticipant)}

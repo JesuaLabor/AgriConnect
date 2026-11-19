@@ -314,6 +314,8 @@ func New(
 	// One server-sent event stream per open tab or phone: "something changed for you" (see package events). A busy route that clients
 	// retry with backoff, so the limit is counted per process.
 	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimitLocal(120, time.Minute)).Get("/api/events", eventsHandler.Stream)
+	// The green "online" dot: which of up to 50 people have the app open. Polled by every open screen, so counted per process.
+	r.With(middleware.JWTAuth(jwtSecret), middleware.RateLimitLocal(30, time.Minute)).Get("/api/presence", eventsHandler.Presence)
 
 	// The privacy notice is public; accepting it needs a session (and is allowed before the notice is accepted).
 	r.Get("/api/privacy", authHandler.PrivacyNotice)

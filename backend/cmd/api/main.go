@@ -329,6 +329,7 @@ func main() {
 		eventHub.Publish(n.UserID.Hex(), events.Event{Type: "notification", Kind: string(n.Type)})
 	})
 	notifHandler.SetEvents(eventHub)
+	link.AttachPresence(eventHub)
 	if link.Enabled() {
 		if err := link.AttachEvents(context.Background(), eventHub); err != nil {
 			log.Printf("❌ Redis: live events will not reach other API copies: %v", err)
@@ -393,6 +394,8 @@ func main() {
 	handler.StrictJSON = cfg.StrictJSON
 	router.AuthRatePerMinute = max(cfg.AuthRatePerMinute, 1)
 	router.AuthRefreshPerMinute = max(cfg.AuthRefreshPerMinute, 1)
+	eventsHandler := handler.NewEventsHandler(eventHub)
+	eventsHandler.SetPresence(service.NewPresenceService(userRepo, socialRepo, eventHub))
 	r := router.New(
 		authHandler,
 		userHandler,
@@ -422,7 +425,7 @@ func main() {
 		guideHandler,
 		handler.NewPushHandler(pushService),
 		handler.NewMetricsHandler(metrics.Default, cfg.MetricsToken),
-		handler.NewEventsHandler(eventHub),
+		eventsHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

@@ -5,9 +5,11 @@
 package events
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // MaxPerPerson is how many streams one person may hold open (a few tabs and a phone). The next one is refused rather than pushing an older
@@ -49,9 +51,22 @@ type Bus interface {
 	Publish(userID string, e Event)
 }
 
+// Presence remembers who has a stream open on ANY API copy (a key per person that expires, so a copy that dies cannot leave someone online
+// forever). Without it (a single copy) the hub answers from its own streams. Nothing about the past is kept.
+type Presence interface {
+	Mark(ctx context.Context, userID string) error
+	Clear(ctx context.Context, userID string) error
+	Online(ctx context.Context, ids []string) (map[string]bool, error)
+}
+
+// presenceTimeout bounds one call to the shared store; presence never delays a stream or a request for longer.
+const presenceTimeout = 2 * time.Second
+
 // Hub holds the open streams by person.
 type Hub struct {
-	bus    Bus
+	bus      Bus
+	presence Presence
+	marks    chan presenceOp // marks and clears are applied one by one, in order, so a clear is never undone by a late mark
 	mu     sync.Mutex
 	subs   map[string]map[*Sub]struct{}
 	done   chan struct{}
@@ -60,6 +75,73 @@ type Hub struct {
 
 // NewHub returns an empty hub.
 func NewHub() *Hub { return &Hub{subs: map[string]map[*Sub]struct{}{}, done: make(chan struct{})} }
+
+type presenceOp struct {
+	userID string
+	clear  bool
+}
+
+// SetPresence shares who is online with the other API copies. Call it once, before serving.
+func (h *Hub) SetPresence(p Presence) {
+	h.presence = p
+	h.marks = make(chan presenceOp, 1024)
+	go func() {
+		for {
+			select {
+			case <-h.done:
+				return
+			case op := <-h.marks:
+				ctx, cancel := context.WithTimeout(context.Background(), presenceTimeout)
+				if op.clear {
+					_ = p.Clear(ctx, op.userID)
+				} else {
+					_ = p.Mark(ctx, op.userID)
+				}
+				cancel()
+			}
+		}
+	}()
+}
+
+// queue hands a mark or clear to the worker; a full queue drops it (the next heartbeat or the key's own expiry repairs the gap).
+func (h *Hub) queue(op presenceOp) {
+	select {
+	case h.marks <- op:
+	default:
+	}
+}
+
+// Touch tells the shared store that the person's stream is alive (called on every heartbeat, so the key outlives only a few missed ones).
+func (h *Hub) Touch(userID string) {
+	if h.presence != nil {
+		h.queue(presenceOp{userID: userID})
+	}
+}
+
+// Online reports which of ids have a stream open: here, or (with a shared store) on another copy. A store that fails is ignored, the local
+// answer stands (the key then only expires on its own, which is the slower path).
+func (h *Hub) Online(ctx context.Context, ids []string) map[string]bool {
+	out := map[string]bool{}
+	h.mu.Lock()
+	for _, id := range ids {
+		if len(h.subs[id]) > 0 {
+			out[id] = true
+		}
+	}
+	h.mu.Unlock()
+	if h.presence != nil {
+		cctx, cancel := context.WithTimeout(ctx, presenceTimeout)
+		defer cancel()
+		if shared, err := h.presence.Online(cctx, ids); err == nil {
+			for id, on := range shared {
+				if on {
+					out[id] = true
+				}
+			}
+		}
+	}
+	return out
+}
 
 // SetBus makes Publish also reach the streams held by other API copies. Call it once, before serving.
 func (h *Hub) SetBus(b Bus) { h.bus = b }
@@ -94,6 +176,7 @@ func (h *Hub) Subscribe(userID string) (*Sub, func(), error) {
 	}
 	s := &Sub{C: make(chan Event, bufferSize)}
 	set[s] = struct{}{}
+	h.Touch(userID)
 	var once sync.Once
 	return s, func() {
 		once.Do(func() {
@@ -102,6 +185,9 @@ func (h *Hub) Subscribe(userID string) (*Sub, func(), error) {
 			delete(h.subs[userID], s)
 			if len(h.subs[userID]) == 0 {
 				delete(h.subs, userID)
+				if h.presence != nil { // the last stream of this person on this copy has ended
+					h.queue(presenceOp{userID: userID, clear: true})
+				}
 			}
 		})
 	}, nil
