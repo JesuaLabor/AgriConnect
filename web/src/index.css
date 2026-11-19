@@ -4363,10 +4363,29 @@ details[open] .help-faq-summary::after {
     height: 100% !important;
   }
 
+  /* An open chat fills the screen between the top edge and the bottom bar (it used to be 100dvh - 60px high inside a page that already had a
+     header, a breadcrumb and the bottom bar, so it overflowed and left an empty strip above the bar). */
   .msg-page-container.has-active-conv {
+    position: fixed !important;
+    inset: 0 0 var(--bottomnav-height) 0 !important;
+    z-index: 600 !important;
     padding: 0 !important;
-    height: calc(100vh - 60px) !important;
-    height: calc(100dvh - 60px) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    background: var(--color-bg, #F8FAFC);
+  }
+
+  .msg-page-container.has-active-conv .msg-grid-container {
+    border-radius: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    height: 100% !important;
+  }
+
+  .msg-page-container.has-active-conv .msg-col-chat > div:first-child {
+    padding-top: max(env(safe-area-inset-top, 0px), 10px) !important;
   }
 
   .msg-header-status {
@@ -4425,10 +4444,10 @@ details[open] .help-faq-summary::after {
   }
 
   .msg-attach-btn {
-    width: 38px !important;
-    height: 38px !important;
-    border-radius: 10px !important;
-    font-size: 16px !important;
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    font-size: 17px !important;
     flex-shrink: 0 !important;
   }
 
@@ -4439,10 +4458,10 @@ details[open] .help-faq-summary::after {
   }
 
   .msg-send-btn {
-    height: 38px !important;
-    padding: 0 14px !important;
-    border-radius: 20px !important;
-    font-size: 13px !important;
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
     flex-shrink: 0 !important;
   }
 
@@ -4454,12 +4473,14 @@ details[open] .help-faq-summary::after {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    padding: 6px 10px !important;
-    border-radius: 8px !important;
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
     border: 1px solid #E2E8F0 !important;
     background: #F8FAFC !important;
     font-weight: 800 !important;
-    font-size: 13px !important;
+    font-size: 20px !important;
     color: #0E4A27 !important;
     cursor: pointer !important;
     flex-shrink: 0 !important;

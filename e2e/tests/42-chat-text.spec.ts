@@ -78,7 +78,7 @@ test('in the web app the message box stops at 2,000 characters, and a refused or
   await expect(page.getByText('Try again in about 1 minute.')).toBeVisible(); // the wait comes from the Retry-After header
   await expect(box).toHaveValue('this message will be refused'); // the text is given back
   await expect(page.getByText('Message Dispatched')).toHaveCount(0);
-  await expect(page.getByText('this message will be refused', { exact: true })).toHaveCount(0); // not in the thread as if sent
+  await expect(page.locator('.msg-bubble', { hasText: 'this message will be refused' })).toHaveCount(0); // not in the thread (the text is still in the message box) // not in the thread as if sent
 
   // no connection at all: the same, with a plain reason (it used to show the message as sent)
   await page.unroute('**/api/chat/conversations/*/messages');
@@ -88,6 +88,6 @@ test('in the web app the message box stops at 2,000 characters, and a refused or
   await expect(page.getByText('check your connection', { exact: false })).toBeVisible();
   await expect(box).toHaveValue('sent while offline');
   await expect(page.getByText('Message Dispatched')).toHaveCount(0);
-  await expect(page.getByText('sent while offline', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.msg-bubble', { hasText: 'sent while offline' })).toHaveCount(0); // not in the thread (the text is still in the message box)
   await ctx.close();
 });

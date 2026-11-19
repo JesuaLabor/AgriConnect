@@ -34,7 +34,21 @@ export const MessagesPage: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'produce' | 'supply' | 'orders'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showInspector, setShowInspector] = useState(true);
+  // The details panel is open on wide screens only, and the choice is remembered (a convenience: nothing depends on storage working).
+  const [showInspector, setShowInspector] = useState(() => {
+    try {
+      const saved = localStorage.getItem('agri_msg_details');
+      if (saved === '1' || saved === '0') return saved === '1';
+    } catch { /* storage can be blocked */ }
+    return window.innerWidth >= 1440;
+  });
+  useEffect(() => { if (!inputText && inputRef.current) inputRef.current.style.height = '40px'; }, [inputText]); // the box shrinks back after a send
+  const toggleInspector = () => setShowInspector((open) => {
+    try { localStorage.setItem('agri_msg_details', open ? '0' : '1'); } catch { /* storage can be blocked */ }
+    return !open;
+  });
+  const [showQuick, setShowQuick] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -404,90 +418,31 @@ export const MessagesPage: React.FC = () => {
         boxSizing: 'border-box',
       }}
     >
-      {/* ─── Top Header Bar ─── */}
-      <div
-        className="msg-header-banner"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '16px',
-          flexShrink: 0,
-        }}
-      >
-        <div className="msg-header-left">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '26px' }}><Icon name="message" /></span>
-            <h1
-              className="msg-header-title"
-              style={{
-                fontSize: '24px',
-                fontWeight: 900,
-                color: '#0E4A27',
-                margin: 0,
-                letterSpacing: '-0.02em',
-              }}
-            >
-              Negotiation & Messages Hub
-            </h1>
-            <span
-              className="msg-header-badge"
-              style={{
-                background: '#EFFDF5',
-                color: '#15803D',
-                fontSize: '12px',
-                fontWeight: 800,
-                padding: '3px 10px',
-                borderRadius: '14px',
-                border: '1px solid #BBF7D0',
-              }}
-            >
-              {conversations.length} {conversations.length === 1 ? 'chat' : 'chats'}
-            </span>
-          </div>
-          <p className="msg-header-desc" style={{ fontSize: '13px', color: '#64748B', margin: '3px 0 0 36px' }}>
-            Coordinate crop purchases, agricultural inputs, and direct delivery terms with verified participants.
-          </p>
+      {/* ─── Top Header Bar (one slim line, the chat gets the height) ─── */}
+      <div className="msg-header-banner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexShrink: 0, gap: '10px' }}>
+        <div className="msg-header-left" style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+          <span style={{ fontSize: '22px', display: 'inline-flex' }}><Icon name="message" /></span>
+          <h1 className="msg-header-title" style={{ fontSize: '20px', fontWeight: 900, color: '#0E4A27', margin: 0, letterSpacing: '-0.02em' }}>Messages</h1>
+          <span className="msg-header-badge" style={{ background: '#EFFDF5', color: '#15803D', fontSize: '12px', fontWeight: 800, padding: '3px 10px', borderRadius: '14px', border: '1px solid #BBF7D0' }}>
+            {conversations.length} {conversations.length === 1 ? 'chat' : 'chats'}
+          </span>
         </div>
-
-        <div className="msg-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="msg-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <button
+            type="button"
             onClick={() => refreshConversations()}
             className="msg-refresh-btn"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 14px',
-              borderRadius: '10px',
-              border: '1px solid #E2E8F0',
-              background: '#FFFFFF',
-              color: '#334155',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            }}
+            aria-label="Refresh inbox"
+            title="Refresh inbox"
+            style={{ width: '36px', height: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '10px', border: '1px solid #E2E8F0', background: '#FFFFFF', color: '#334155', fontSize: '16px', cursor: 'pointer' }}
           >
-            ↻ Refresh Inbox
+            <Icon name="refresh" />
           </button>
           <button
+            type="button"
             onClick={() => navigate('/produce')}
             className="market-btn"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 14px',
-              borderRadius: '10px',
-              border: 'none',
-              background: '#0E4A27',
-              color: '#FFFFFF',
-              fontSize: '13px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(14, 74, 39, 0.25)',
-            }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '0 14px', height: '36px', borderRadius: '10px', border: '1px solid #BBF7D0', background: '#EFFDF5', color: '#0E4A27', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
           >
             <Icon name="crop" /> Browse Marketplace
           </button>
@@ -795,8 +750,9 @@ export const MessagesPage: React.FC = () => {
                     onClick={() => setActiveConversation(null)}
                     className="msg-mobile-back-btn"
                     title="Back to conversations list"
+                    aria-label="Back to conversations"
                   >
-                    ← Back
+                    <Icon name="previous" />
                   </button>
                   <div
                     style={{
@@ -863,24 +819,18 @@ export const MessagesPage: React.FC = () => {
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                   <button
-                    onClick={() => setShowInspector(!showInspector)}
+                    type="button"
+                    onClick={toggleInspector}
+                    aria-pressed={showInspector}
+                    aria-label="Details"
+                    title={showInspector ? 'Hide details panel' : 'Show details panel'}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '7px 12px',
-                      borderRadius: '8px',
-                      border: '1px solid #CBD5E1',
-                      background: showInspector ? '#EFFDF5' : '#FFFFFF',
-                      color: showInspector ? '#0E4A27' : '#334155',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
+                      width: '38px', height: '38px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '10px',
+                      border: '1px solid #CBD5E1', background: showInspector ? '#EFFDF5' : '#FFFFFF', color: showInspector ? '#0E4A27' : '#334155',
+                      fontSize: '18px', cursor: 'pointer',
                     }}
-                    title="Toggle Item & Seller Information Panel"
                   >
-                    <span><Icon name="info" /></span>
-                    <span className="msg-details-btn-text">{showInspector ? 'Hide Details' : 'View Item Info'}</span>
+                    <Icon name="info" />
                   </button>
                 </div>
               </div>
@@ -1160,8 +1110,13 @@ export const MessagesPage: React.FC = () => {
                       </span>
                     </div>
 
-                    {group.items.map((msg) => {
+                    {group.items.map((msg, mIdx) => {
                       const isMe = msg.senderId === user.id;
+                      // Messages from the same person within 2 minutes read as one block: tight spacing, one timestamp, the name only once (and only in group chats).
+                      const near = (x?: ChatMessage, y?: ChatMessage) => !!x && !!y && x.senderId === y.senderId && Math.abs(new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime()) < 120000;
+                      const joinsPrev = near(group.items[mIdx - 1], msg);
+                      const joinsNext = near(msg, group.items[mIdx + 1]);
+                      const showName = !isMe && !joinsPrev && (activeConversation?.participants.length ?? 0) > 2;
                       return (
                         <div
                           key={msg.id}
@@ -1170,10 +1125,11 @@ export const MessagesPage: React.FC = () => {
                             display: 'flex',
                             flexDirection: 'column',
                             alignItems: isMe ? 'flex-end' : 'flex-start',
+                            marginTop: joinsPrev ? '-8px' : 0,
                           }}
                         >
                           {/* Sender name for other participant */}
-                          {!isMe && (
+                          {showName && (
                             <span
                               style={{
                                 fontSize: '11px',
@@ -1249,8 +1205,8 @@ export const MessagesPage: React.FC = () => {
                                 background: isMe ? 'linear-gradient(135deg, #0E4A27 0%, #15803D 100%)' : '#FFFFFF',
                                 color: isMe ? '#FFFFFF' : '#0F172A',
                                 padding: '11px 16px',
-                                borderRadius: isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                                maxWidth: '72%',
+                                borderRadius: isMe ? (joinsNext ? '18px 6px 6px 18px' : '18px 18px 4px 18px') : (joinsNext ? '6px 18px 18px 6px' : '18px 18px 18px 4px'),
+                                maxWidth: '68%',
                                 fontSize: '14px',
                                 lineHeight: '1.5',
                                 wordBreak: 'break-word',
@@ -1264,7 +1220,8 @@ export const MessagesPage: React.FC = () => {
                             </div>
                           )}
 
-                          {/* Timestamp & Read Indicator */}
+                          {/* Timestamp & Read Indicator (once per block) */}
+                          {!joinsNext && (
                           <div
                             style={{
                               fontSize: '10px',
@@ -1289,6 +1246,7 @@ export const MessagesPage: React.FC = () => {
                               </span>
                             )}
                           </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1297,164 +1255,126 @@ export const MessagesPage: React.FC = () => {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Dynamic Quick Reply Chips */}
-              <div
-                className="msg-quick-reply-bar"
-                style={{
-                  padding: '8px 16px',
-                  background: '#FFFFFF',
-                  borderTop: '1px solid #F1F5F9',
-                  display: 'flex',
-                  gap: '8px',
-                  overflowX: 'auto',
-                  flexShrink: 0,
-                }}
-              >
-                {getContextChips().map((chip, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSendMessage(chip)}
-                    className="msg-quick-reply-chip"
-                    style={{
-                      background: '#F8FAFC',
-                      color: '#334155',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: '16px',
-                      padding: '5px 12px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                      transition: 'all 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = '#EFFDF5';
-                      e.currentTarget.style.borderColor = '#86EFAC';
-                      e.currentTarget.style.color = '#0E4A27';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = '#F8FAFC';
-                      e.currentTarget.style.borderColor = '#E2E8F0';
-                      e.currentTarget.style.color = '#334155';
-                    }}
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-
-              {/* Modern Message Input Area */}
+              {/* Composer: attach, quick replies, message box, send */}
               <div
                 className="msg-input-area"
-                style={{
-                  padding: '12px 18px',
-                  borderTop: '1px solid #E2E8F0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  background: '#FFFFFF',
-                  flexShrink: 0,
-                }}
+                style={{ position: 'relative', padding: '12px 18px', borderTop: '1px solid #E2E8F0', display: 'flex', alignItems: 'flex-end', gap: '8px', background: '#FFFFFF', flexShrink: 0 }}
               >
-                {/* Hidden File Input */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileUpload}
-                  style={{ display: 'none' }}
-                />
+                <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} style={{ display: 'none' }} />
 
-                {/* Attach Photo Button */}
+                {showQuick && (
+                  <div
+                    role="menu"
+                    aria-label="Quick replies"
+                    className="msg-quick-menu"
+                    style={{ position: 'absolute', left: 18, bottom: 'calc(100% + 6px)', zIndex: 20, background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '14px', boxShadow: '0 10px 30px rgba(15,23,42,0.16)', padding: '6px', width: 'min(360px, calc(100% - 36px))', display: 'flex', flexDirection: 'column', gap: '2px' }}
+                  >
+                    {getContextChips().map((chip, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setInputText(chip); setShowQuick(false); inputRef.current?.focus(); }}
+                        style={{ textAlign: 'left', padding: '10px 12px', border: 'none', background: 'transparent', borderRadius: '10px', fontSize: '13.5px', color: '#0F172A', cursor: 'pointer', lineHeight: 1.35 }}
+                        onMouseEnter={(e) => { e.currentTarget.style.background = '#F0FDF4'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading}
                   className="msg-attach-btn"
-                  style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: '10px',
-                    border: '1px solid #CBD5E1',
-                    background: '#F8FAFC',
-                    color: '#475569',
-                    fontSize: '18px',
-                    cursor: isUploading ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    transition: 'all 0.15s ease',
-                  }}
-                  title="Upload / Send Photo"
+                  aria-label="Send a photo"
+                  title="Send a photo"
+                  style={{ width: '40px', height: '40px', borderRadius: '50%', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#475569', fontSize: '18px', cursor: isUploading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                 >
                   {isUploading ? <Icon name="pending" /> : <Icon name="camera" />}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQuick((v) => !v)}
+                  aria-haspopup="menu"
+                  aria-expanded={showQuick}
+                  aria-label="Quick replies"
+                  title="Quick replies"
+                  className="msg-attach-btn"
+                  style={{ width: '40px', height: '40px', borderRadius: '50%', border: '1px solid #CBD5E1', background: showQuick ? '#EFFDF5' : '#F8FAFC', color: showQuick ? '#0E4A27' : '#475569', fontSize: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                >
+                  <Icon name="bolt" />
+                </button>
 
-                {/* Input Field */}
-                <input
-                  type="text"
-                  placeholder={`Write a message or make an offer to ${getParticipantDisplayName(otherParticipant)}...`}
+                <textarea
+                  ref={inputRef}
+                  rows={1}
+                  placeholder="Message"
                   value={inputText}
                   maxLength={2000}
                   aria-label="Message"
-                  onChange={(e) => setInputText(e.target.value)}
+                  onChange={(e) => {
+                    setInputText(e.target.value);
+                    e.currentTarget.style.height = 'auto';
+                    e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 120)}px`;
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
                       handleSendMessage();
                     }
+                    if (e.key === 'Escape') setShowQuick(false);
                   }}
                   disabled={isSending}
                   className="msg-input-field"
                   style={{
                     flex: 1,
                     minWidth: 0, // without it the box keeps its default width and pushes the Send button out of the panel
-                    padding: '11px 16px',
-                    borderRadius: '24px',
+                    resize: 'none',
+                    height: '40px',
+                    maxHeight: '120px',
+                    padding: '9px 16px',
+                    lineHeight: 1.4,
+                    borderRadius: '20px',
                     border: '1.5px solid #CBD5E1',
                     fontSize: '14px',
+                    fontFamily: 'inherit',
                     outline: 'none',
                     background: '#F8FAFC',
                     color: '#0F172A',
-                    transition: 'border-color 0.15s ease, background 0.15s ease',
                   }}
-                  onFocus={(e) => {
-                    e.currentTarget.style.borderColor = '#16A34A';
-                    e.currentTarget.style.background = '#FFFFFF';
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.style.borderColor = '#CBD5E1';
-                    e.currentTarget.style.background = '#F8FAFC';
-                  }}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = '#16A34A'; e.currentTarget.style.background = '#FFFFFF'; }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = '#CBD5E1'; e.currentTarget.style.background = '#F8FAFC'; }}
                 />
 
-                {/* Send Button */}
                 <button
+                  type="button"
                   onClick={() => handleSendMessage()}
                   disabled={!inputText.trim() || isSending}
                   className="msg-send-btn"
+                  aria-label="Send"
+                  title="Send"
                   style={{
-                    height: '42px',
-                    padding: '0 20px',
-                    borderRadius: '24px',
+                    width: '40px',
+                    height: '40px',
+                    padding: 0,
+                    borderRadius: '50%',
                     border: 'none',
                     background: inputText.trim() && !isSending ? '#0E4A27' : '#CBD5E1',
                     color: '#FFFFFF',
-                    fontWeight: 800,
-                    fontSize: '14px',
+                    fontSize: '16px',
                     cursor: inputText.trim() && !isSending ? 'pointer' : 'default',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '6px',
+                    justifyContent: 'center',
                     boxShadow: inputText.trim() ? '0 3px 8px rgba(14, 74, 39, 0.3)' : 'none',
-                    transition: 'all 0.15s ease',
                     flexShrink: 0,
                   }}
                 >
-                  <span className="msg-send-text">Send</span>
-                  <span style={{ fontSize: '14px' }}>➤</span>
+                  <Icon name="send" />
                 </button>
               </div>
             </>
