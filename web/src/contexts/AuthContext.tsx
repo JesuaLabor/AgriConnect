@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { User, LoginPayload, RegisterPayload, AuthResponse } from '../types/auth';
-import { api, getAccessToken, onAccessTokenChange, renewSession, setAccessToken, signOut } from '../api';
+import { api, getAccessToken, onAccessTokenChange, onConsentRequired, renewSession, setAccessToken, signOut } from '../api';
 import { isTransientRefreshFailure, startKeepAlive } from '../utils/sessionRefresh';
 
 interface AuthContextType {
@@ -101,6 +101,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Failed to fetch profile:', err);
     }
   };
+
+  // A changed privacy notice makes the server refuse calls: reload the account so the consent page shows.
+  useEffect(() => onConsentRequired(() => void fetchProfile()), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleStartSession = (res: AuthResponse) => {
     hadSession.current = true;

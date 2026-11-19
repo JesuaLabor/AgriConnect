@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { User, LoginPayload, RegisterPayload, AuthResponse } from '../types/auth';
-import { api, getToken, onTokenChange, renewSession, signOut } from '../api';
+import { api, getToken, onConsentRequired, onTokenChange, renewSession, signOut } from '../api';
 import { isTransientRefreshFailure, startKeepAlive } from '../utils/sessionRefresh';
 import { prefetchOwnArea } from '../api/location';
 import { adoptUser, clearUserData } from '../db/userData';
@@ -107,6 +107,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       /* a refresh failure already signed the person out */
     }
   };
+
+  // A changed privacy notice makes the server refuse calls: reload the account so the consent page shows.
+  useEffect(() => onConsentRequired(() => void fetchProfile()), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLogin = async (payload: LoginPayload) => {
     const res = await api.login(payload);

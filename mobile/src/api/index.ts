@@ -116,10 +116,23 @@ apiClient.interceptors.response.use((response) => {
 
 // A server fault (5xx) carries the request's id. It is added to the message every screen already shows, so a person can quote it to
 // support ("something went wrong on our side (reference 3f9c...)") and the operator finds the line in the log and the trail.
+// The privacy notice can change while the app is open: the server then refuses every call with 403 privacy_consent_required until it is
+// accepted. The app is told (at most once every 5 s) so it reloads the account, and the account says "accept the notice" (the consent page).
+const consentListeners = new Set<() => void>();
+let lastConsentSignal = 0;
+export function onConsentRequired(listener: () => void): () => void {
+  consentListeners.add(listener);
+  return () => { consentListeners.delete(listener); };
+}
+
 apiClient.interceptors.response.use(undefined, (error: AxiosError) => {
   const res = error.response;
   noteApiResult(!!res && res.status < 500 && res.status !== 429); // no answer, too many requests or a server fault: the pollers slow down
   const data = res?.data as { error?: unknown; requestId?: unknown } | undefined;
+  if (res?.status === 403 && data && typeof data === 'object' && data.error === 'privacy_consent_required' && Date.now() - lastConsentSignal > 5000) {
+    lastConsentSignal = Date.now();
+    consentListeners.forEach((l) => l());
+  }
   if (res && res.status >= 500 && data && typeof data === 'object' && typeof data.error === 'string' && typeof data.requestId === 'string' && !data.error.includes(data.requestId)) {
     data.error = `${data.error} (reference ${data.requestId})`;
   }
