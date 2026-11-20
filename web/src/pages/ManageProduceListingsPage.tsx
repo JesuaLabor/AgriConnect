@@ -5,6 +5,7 @@ import { produceApi } from '../api/produce';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { ManageHeader, ManageToolbar, ManageList, ManageCard, ManageDeleteButton, ManageEmpty } from '../components/manage/ManageList';
 import { ManageItemSkeleton } from '../components/PageSkeletons';
 import { PRODUCE_CATEGORIES, type ProduceListing, type ListingStatus } from '../types/produce';
 import { Icon } from '../components/Icon';
@@ -372,125 +373,40 @@ export const ManageProduceListingsPage: React.FC = () => {
 
   return (
     <div className="app-container" style={{ paddingBottom: '40px' }}>
-      {/* ─── Page Header ─── */}
-      <div className="manage-header-wrap" style={{ marginBottom: '24px' }}>
-        <div className="manage-header-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <h1 className="manage-title" style={{ fontSize: '32px', fontWeight: 800, color: '#0E4A27', margin: 0 }}>
-              My Farm Listings (Crops & Livestock)
-            </h1>
-            <p className="manage-subtitle" style={{ fontSize: '16px', color: '#525450', marginTop: '6px', margin: 0 }}>
-              Manage and list real harvests, livestock, and farm goods you are selling on the AgriConnect Marketplace.
-            </p>
-          </div>
+      <ManageHeader
+        title="My Farm Listings (Crops & Livestock)"
+        subtitle="Manage and list real harvests, livestock, and farm goods you are selling on the AgriConnect Marketplace."
+        primary={{ label: '+ Add Listing for Sale', compactLabel: '+ Add', onClick: () => openAddModal() }}
+      />
 
-          <button
-            onClick={() => openAddModal()}
-            className="btn btn-primary btn-large manage-add-btn"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', fontSize: '15px', fontWeight: 800 }}
-          >
-            <span className="manage-add-btn-full">+ Add Listing for Sale</span>
-            <span className="manage-add-btn-compact">+ Add</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ─── Search & Category Filter Bar ─── */}
-      <div
-        className="manage-search-card"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '14px',
-          marginBottom: '24px',
-          backgroundColor: '#ffffff',
-          padding: '16px 20px',
-          borderRadius: '16px',
-          border: '1px solid #e2e8f0',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div className="manage-search-box" style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
-            <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '16px', color: '#94a3b8' }}>
-              <Icon name="search" />
-            </span>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search your listings by name, location, or notes..."
-              className="form-input manage-search-input"
-              style={{ paddingLeft: '38px', paddingRight: '14px', height: '42px', fontSize: '14px', width: '100%' }}
-            />
-          </div>
-
-          <div className="manage-count-label" style={{ fontSize: '13px', fontWeight: 700, color: '#64748b' }}>
-            Showing {filteredMyListings.length} of {myListings.length} listing{myListings.length !== 1 ? 's' : ''}
-          </div>
-        </div>
-
-        {/* Category Pills */}
-        <div className="manage-categories-scroll" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-          <button
-            type="button"
-            onClick={() => setFilterCategory('All')}
-            className={`manage-category-chip ${filterCategory === 'All' ? 'active' : ''}`}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '20px',
-              border: filterCategory === 'All' ? '1.5px solid #0E4A27' : '1px solid #cbd5e1',
-              backgroundColor: filterCategory === 'All' ? '#0E4A27' : '#f8fafc',
-              color: filterCategory === 'All' ? '#ffffff' : '#475569',
-              fontSize: '13px',
-              fontWeight: filterCategory === 'All' ? 700 : 500,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <Icon name="seedling" /> All ({myListings.length})
-          </button>
-
-          {PRODUCE_CATEGORIES.map((cat) => {
-            const count = myListings.filter((l) => {
+      <ManageToolbar
+        query={searchQuery}
+        onQuery={setSearchQuery}
+        placeholder="Search by name, location or notes"
+        searchLabel="Search your listings"
+        countText={`Showing ${filteredMyListings.length} of ${myListings.length} listing${myListings.length !== 1 ? 's' : ''}`}
+        chipsLabel="Filter listings by category"
+        active={filterCategory}
+        onPick={setFilterCategory}
+        chips={[
+          { key: 'All', icon: <Icon name="seedling" />, label: 'All', count: myListings.length },
+          ...PRODUCE_CATEGORIES.map((cat) => ({
+            key: cat.name,
+            icon: <span aria-hidden="true">{cat.icon}</span>,
+            label: cat.name,
+            count: myListings.filter((l) => {
               const c = (l.category || '').toLowerCase();
               return c.includes(cat.name.toLowerCase()) || c.includes(cat.id.toLowerCase());
-            }).length;
-
-            const isSelected = filterCategory === cat.name;
-
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setFilterCategory(cat.name)}
-                className={`manage-category-chip ${isSelected ? 'active' : ''}`}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '20px',
-                  border: isSelected ? '1.5px solid #0E4A27' : '1px solid #cbd5e1',
-                  backgroundColor: isSelected ? '#0E4A27' : '#f8fafc',
-                  color: isSelected ? '#ffffff' : '#475569',
-                  fontSize: '13px',
-                  fontWeight: isSelected ? 700 : 500,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {cat.icon} {cat.name} ({count})
-              </button>
-            );
-          })}
-        </div>
-      </div>
+            }).length,
+          })),
+        ]}
+      />
 
       {/* ─── Add / Edit Modal Form ─── */}
       {showFormModal && (
         <div className="modal-backdrop" onClick={() => setShowFormModal(false)}>
           <div
-            className="modal-content"
+            className="modal-content manage-form-modal"
             onClick={(e) => e.stopPropagation()}
             style={{ maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto', padding: '28px' }}
           >
@@ -795,7 +711,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                 )}
               </div>
 
-              <div style={{ display: 'flex', gap: '12px' }}>
+              <div className="manage-form-actions" style={{ display: 'flex', gap: '12px' }}>
                 <button
                   type="button"
                   onClick={() => setShowFormModal(false)}
@@ -825,13 +741,13 @@ export const ManageProduceListingsPage: React.FC = () => {
 
       {/* ─── Crop / Livestock List or Empty State ─── */}
       {isLoading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }} role="status" aria-label="Loading your farm listings...">
+        <div className="manage-list" role="status" aria-label="Loading your farm listings...">
           <ManageItemSkeleton />
           <ManageItemSkeleton />
           <ManageItemSkeleton />
         </div>
       ) : filteredMyListings.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        <ManageList>
           {filteredMyListings.map((item) => {
             const isSoldOut = item.status === 'sold' || item.quantity <= 0;
             const isLive = item.status === 'available' && item.quantity > 0;
@@ -847,178 +763,55 @@ export const ManageProduceListingsPage: React.FC = () => {
             const cleanDesc = item.description ? item.description.replace(/\n*Tags:\s*.+$/i, '').trim() : '';
 
             return (
-              <div
+              <ManageCard
                 key={item.id}
-                className="card manage-listing-card"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '20px',
-                  padding: '20px 24px',
-                  borderRadius: '16px',
-                  boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+                image={photoUrl}
+                imageAlt={item.cropName}
+                title={item.cropName}
+                badge={item.category ? { icon: getCategoryIcon(item.category), label: item.category, warm: isItemLivestock } : undefined}
+                price={`₱${item.pricePerUnit} per ${item.unit || 'kg'}`}
+                meta={
+                  <>
+                    <span>{item.quantity} {item.unit || 'kg'} available</span>
+                    <span><Icon name="location" /> {item.location || 'Region X'}</span>
+                    <span>Ready: {item.harvestDate ? String(item.harvestDate).split('T')[0] : 'Ready'}</span>
+                  </>
+                }
+                tags={itemTags}
+                description={cleanDesc}
+                status={{
+                  tone: isLive ? 'verified' : isSoldOut ? 'danger' : 'warning',
+                  label: isLive ? '✓ Live & Selling' : isSoldOut ? <><Icon name="package" /> Sold Out</> : <><Icon name="pause" /> Temporarily Paused</>,
                 }}
-              >
-                <div className="manage-listing-main" style={{ display: 'flex', alignItems: 'center', gap: '20px', flex: 1, minWidth: '280px' }}>
-                  <img
-                    src={photoUrl}
-                    alt={item.cropName}
-                    className="manage-listing-img"
-                    style={{ width: '95px', height: '95px', borderRadius: '14px', objectFit: 'cover', border: '1px solid #e2e8f0', flexShrink: 0 }}
-                  />
-                  <div className="manage-listing-info" style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <h3 className="manage-listing-title" style={{ fontSize: '20px', fontWeight: 800, color: '#1A1C1A', margin: 0 }}>
-                        {item.cropName}
-                      </h3>
-                      {item.category && (
-                        <span
-                          className="manage-listing-cat-badge"
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            padding: '3px 10px',
-                            borderRadius: '10px',
-                            backgroundColor: isItemLivestock ? '#FEF3C7' : '#E8F5E9',
-                            color: isItemLivestock ? '#92400E' : '#0E4A27',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          <span>{getCategoryIcon(item.category)}</span>
-                          <span>{item.category}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="manage-listing-price" style={{ fontSize: '18px', fontWeight: 800, color: '#0E4A27', margin: '4px 0' }}>
-                      ₱{item.pricePerUnit} per {item.unit || 'kg'} • {item.quantity} {item.unit || 'kg'} available
-                    </div>
-                    <div className="manage-listing-meta" style={{ fontSize: '14px', color: '#525450', fontWeight: 500 }}>
-                      <Icon name="location" /> {item.location || 'Region X'} • Ready: {item.harvestDate ? String(item.harvestDate).split('T')[0] : 'Ready'}
-                    </div>
-
-                    {/* Highlight Tags */}
-                    {itemTags.length > 0 && (
-                      <div className="manage-listing-tags" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-                        {itemTags.map((t) => (
-                          <span
-                            key={t}
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              backgroundColor: '#F0FDF4',
-                              color: '#166534',
-                              border: '1px solid #BBF7D0',
-                              padding: '2px 8px',
-                              borderRadius: '6px',
-                            }}
-                          >
-                            ✓ {t}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {cleanDesc && (
-                      <p className="manage-listing-desc" style={{ fontSize: '13px', color: '#64748b', margin: '6px 0 0 0', lineHeight: 1.4 }}>
-                        {cleanDesc}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="manage-listing-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <span
-                    className={`manage-listing-status-badge ${isLive ? 'badge badge-verified' : isSoldOut ? 'badge badge-danger' : 'badge badge-warning'}`}
-                    style={{ fontSize: '14px', padding: '6px 14px', borderRadius: '20px' }}
-                  >
-                    {isLive ? '✓ Live & Selling' : isSoldOut ? <><Icon name="package" /> Sold Out</> : <><Icon name="pause" /> Temporarily Paused</>}
-                  </span>
-
-                  <button
-                    onClick={() => togglePauseStatus(item)}
-                    className="btn btn-secondary manage-btn-action"
-                    style={{ fontSize: '14px', padding: '8px 16px', fontWeight: 700 }}
-                  >
-                    {isLive ? 'Pause Sale' : 'Resume Sale'}
-                  </button>
-
-                  <button
-                    onClick={() => openEditModal(item)}
-                    className="btn btn-accent manage-btn-action"
-                    style={{ fontSize: '14px', padding: '8px 16px', fontWeight: 700 }}
-                  >
-                    Edit Details
-                  </button>
-
-                  <button
-                    onClick={() => setListingToDelete(item)}
-                    aria-label={`Delete listing: ${item.cropName}`}
-                    title="Delete listing"
-                    className="manage-btn-delete"
-                    style={{
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      border: '1.5px solid #fecdd3',
-                      backgroundColor: '#fff1f2',
-                      color: '#be123c',
-                      fontWeight: 700,
-                      fontSize: '14px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = '#fff1f2';
-                    }}
-                  >
-                    <Icon name="trash" />
-                  </button>
-                </div>
-              </div>
+                actions={
+                  <>
+                    <button type="button" onClick={() => togglePauseStatus(item)} className="btn btn-secondary manage-btn-action">
+                      {isLive ? 'Pause Sale' : 'Resume Sale'}
+                    </button>
+                    <button type="button" onClick={() => openEditModal(item)} className="btn btn-accent manage-btn-action">
+                      Edit Details
+                    </button>
+                    <ManageDeleteButton label={`Delete listing: ${item.cropName}`} onClick={() => setListingToDelete(item)} />
+                  </>
+                }
+              />
             );
           })}
-        </div>
+        </ManageList>
       ) : myListings.length > 0 ? (
-        <div className="card" style={{ padding: '40px 20px', textAlign: 'center', borderRadius: '20px' }}>
-          <div style={{ fontSize: '40px', marginBottom: '8px' }}><Icon name="search" /></div>
-          <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#1A1C1A', margin: '0 0 6px 0' }}>
-            No listings matched your filter
-          </h3>
-          <p style={{ color: '#64748b', fontSize: '14px', margin: '0 0 16px 0' }}>
-            No products found matching "{searchQuery || filterCategory}".
-          </p>
-          <button
-            onClick={() => {
-              setSearchQuery('');
-              setFilterCategory('All');
-            }}
-            className="btn btn-secondary"
-          >
-            Clear Filters
-          </button>
-        </div>
+        <ManageEmpty
+          icon={<Icon name="search" />}
+          title="No listings matched your filter"
+          text={`No products found matching "${searchQuery || filterCategory}".`}
+          action={{ label: 'Clear Filters', onClick: () => { setSearchQuery(''); setFilterCategory('All'); } }}
+        />
       ) : (
-        <div className="card" style={{ padding: '60px 20px', textAlign: 'center', borderRadius: '20px' }}>
-          <div style={{ fontSize: '56px', marginBottom: '12px' }}><Icon name="crop" /></div>
-          <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#0E4A27', marginBottom: '8px' }}>
-            You don't have any farm listings yet
-          </h2>
-          <p style={{ fontSize: '16px', color: '#525450', marginBottom: '24px', maxWidth: '520px', margin: '0 auto 24px' }}>
-            Publish your fresh harvest, livestock, or agricultural goods to connect directly with wholesale buyers and local vendors.
-          </p>
-          <button
-            onClick={() => openAddModal()}
-            className="btn btn-primary btn-large"
-            style={{ padding: '12px 28px', fontSize: '16px', fontWeight: 800 }}
-          >
-            + Add Your First Listing
-          </button>
-        </div>
+        <ManageEmpty
+          icon={<Icon name="crop" />}
+          title="You don't have any farm listings yet"
+          text="Publish your fresh harvest, livestock, or agricultural goods to connect directly with wholesale buyers and local vendors."
+          action={{ label: '+ Add Your First Listing', onClick: () => openAddModal(), primary: true }}
+        />
       )}
 
       {/* Modern UI/UX Destructive Confirmation Modal */}
