@@ -1,0 +1,18 @@
+{
+  "note": "Shared by the Go tests and (Phase 4) the web unit tests, so the server and the drawing screen refuse the same outlines. Corners are [longitude, latitude].",
+  "cases": [
+    {"name": "a one hectare square", "ring": [[125.0800,7.9000],[125.0809,7.9000],[125.0809,7.9009],[125.0800,7.9009]], "areaHa": 1.0, "tolerance": 0.05},
+    {"name": "a closed ring is the same field", "ring": [[125.0800,7.9000],[125.0809,7.9000],[125.0809,7.9009],[125.0800,7.9009],[125.0800,7.9000]], "areaHa": 1.0, "tolerance": 0.05},
+    {"name": "a triangle", "ring": [[125.0800,7.9000],[125.0818,7.9000],[125.0800,7.9018]], "areaHa": 2.0, "tolerance": 0.1},
+    {"name": "two corners", "ring": [[125.0800,7.9000],[125.0809,7.9000]], "error": "at least 3 corners"},
+    {"name": "a bow-tie crosses itself", "ring": [[125.0800,7.9000],[125.0809,7.9009],[125.0809,7.9000],[125.0800,7.9009]], "error": "crosses itself"},
+    {"name": "a corner touching a far edge", "ring": [[125.0800,7.9000],[125.0820,7.9000],[125.0820,7.9020],[125.0810,7.9000],[125.0800,7.9020]], "error": "crosses itself"},
+    {"name": "too small", "ring": [[125.0800,7.9000],[125.0802,7.9000],[125.0802,7.9002],[125.0800,7.9002]], "error": "smaller than"},
+    {"name": "too large", "ring": [[125.0800,7.9000],[125.0900,7.9000],[125.0900,7.9100],[125.0800,7.9100]], "error": "larger than"},
+    {"name": "a thin long strip", "ring": [[125.0800,7.9000],[125.1400,7.9000],[125.1400,7.9002],[125.0800,7.9002]], "error": "too long"},
+    {"name": "outside the Philippines", "ring": [[100.0000,7.9000],[100.0009,7.9000],[100.0009,7.9009],[100.0000,7.9009]], "error": "outside the Philippines"},
+    {"name": "latitude out of range", "ring": [[125.0800,95.0000],[125.0809,95.0000],[125.0809,95.0009]], "error": "outside the Philippines"},
+    {"name": "a repeated corner", "ring": [[125.0800,7.9000],[125.0800,7.9000],[125.0809,7.9000],[125.0809,7.9009]], "error": "same spot"},
+    {"name": "three points on a line", "ring": [[125.0800,7.9000],[125.0805,7.9000],[125.0810,7.9000]], "error": "smaller than"}
+  ]
+}

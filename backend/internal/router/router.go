@@ -87,6 +87,7 @@ func New(
 	pushHandler *handler.PushHandler,
 	metricsHandler *handler.MetricsHandler,
 	eventsHandler *handler.EventsHandler,
+	fieldReportHandler *handler.FieldReportHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -462,6 +463,14 @@ func New(
 		r.Put("/activities/{id}", farmCalendarHandler.Update)
 		r.Post("/activities/{id}/done", farmCalendarHandler.SetDone)
 		r.Delete("/activities/{id}", farmCalendarHandler.Delete)
+	})
+
+	// Field report: a farmer's drawn field is checked and read in memory only (never stored). One analysis is slow and costly, so a few an hour.
+	r.Route("/api/field-report", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleFarmer))
+
+		r.With(middleware.RateLimit(6, time.Hour)).Post("/analyze", fieldReportHandler.Analyze)
 	})
 
 	// Rotation planner: a farmer's own planning aid. Suggesting stores nothing; keeping a plan adds activities to the farmer's calendar.

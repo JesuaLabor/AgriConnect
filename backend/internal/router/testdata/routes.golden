@@ -144,6 +144,7 @@ POST   /api/community/reports                               authenticated
 POST   /api/crop-requests                                   role
 POST   /api/farm-calendar/activities                        role
 POST   /api/farm-calendar/activities/{id}/done              role
+POST   /api/field-report/analyze                            role
 POST   /api/files                                           authenticated
 POST   /api/finances/entries                                role
 POST   /api/guides                                          authenticated

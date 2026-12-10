@@ -310,6 +310,7 @@ func main() {
 	financialHandler := handler.NewFinancialHandler(financialService)
 	farmCalendarHandler := handler.NewFarmCalendarHandler(farmCalendarService)
 	rotationHandler := handler.NewRotationHandler(rotationService)
+	fieldReportHandler := handler.NewFieldReportHandler(service.NewFieldReportService())
 	programHandler := handler.NewProgramHandler(programService)
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)
@@ -432,6 +433,7 @@ func main() {
 		handler.NewPushHandler(pushService),
 		handler.NewMetricsHandler(metrics.Default, cfg.MetricsToken),
 		eventsHandler,
+		fieldReportHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,
