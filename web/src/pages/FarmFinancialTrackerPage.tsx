@@ -10,9 +10,10 @@ import type { EntryType, FinancialEntry, FinancialSummary } from '../types/finan
 import { PERIODS, categoryLabel, dayLabel, percentChange, periodRanges, pesos, topExpenseCategory, type PeriodKey } from '../components/finance/financeUtils';
 import { FarmCalendarTab } from '../components/calendar/FarmCalendarTab';
 import { ComingUp } from '../components/calendar/ComingUp';
+import { RotationTab } from '../components/rotation/RotationTab';
 import '../components/finance/finance.css';
 
-type Tab = 'overview' | 'calendar' | 'records';
+type Tab = 'overview' | 'calendar' | 'rotation' | 'records';
 type Filter = 'all' | EntryType;
 
 const Row: React.FC<{ e: FinancialEntry; onDelete?: (e: FinancialEntry) => void }> = ({ e, onDelete }) => {
@@ -38,8 +39,9 @@ export const FarmFinancialTrackerPage: React.FC = () => {
   const location = useLocation();
   const { success: toastSuccess, error: toastError } = useToast(); // the functions are stable; the context object is not
 
-  const tab: Tab = location.hash === '#records' ? 'records' : location.hash === '#calendar' ? 'calendar' : 'overview';
-  const setTab = (t: Tab) => navigate(t === 'records' ? '/finances#records' : t === 'calendar' ? '/finances#calendar' : '/finances', { replace: true });
+  const tab: Tab = location.hash === '#records' ? 'records' : location.hash === '#calendar' ? 'calendar' : location.hash === '#rotation' ? 'rotation' : 'overview';
+  const setTab = (t: Tab) => navigate(t === 'overview' ? '/finances' : `/finances#${t}`, { replace: true });
+  const finTab = tab === 'overview' || tab === 'records'; // the tabs that show the money records
 
   const [period, setPeriod] = useState<PeriodKey>('month');
   const [filter, setFilter] = useState<Filter>('all');
@@ -136,19 +138,22 @@ export const FarmFinancialTrackerPage: React.FC = () => {
     <div className="app-container fin-page">
       <div className="fin-head">
         <div>
-          <h1 className="fin-title">{tab === 'calendar' ? 'Farm Calendar' : 'Farm Earnings & Expenses'}</h1>
-          <p className="fin-sub">{tab === 'overview' ? 'Track what you earn from crops, what you spend on your farm, and your profit.' : tab === 'calendar' ? 'Plan planting, watering, fertilizing and harvest, and tick off the work as you finish it.' : 'Every record you saved for the period you chose.'}</p>
+          <h1 className="fin-title">{tab === 'calendar' ? 'Farm Calendar' : tab === 'rotation' ? 'Rotation Planner' : 'Farm Earnings & Expenses'}</h1>
+          <p className="fin-sub">{tab === 'overview' ? 'Track what you earn from crops, what you spend on your farm, and your profit.' : tab === 'calendar' ? 'Plan planting, watering, fertilizing and harvest, and tick off the work as you finish it.' : tab === 'rotation' ? 'Choose what matters to you and see what to plant next, season after season.' : 'Every record you saved for the period you chose.'}</p>
         </div>
         <div className="fin-tabs" role="group" aria-label="Farm finances view">
           <button type="button" className="fin-tab" aria-pressed={tab === 'overview'} onClick={() => setTab('overview')}><Icon name="money" /> Overview</button>
           <button type="button" className="fin-tab" aria-pressed={tab === 'calendar'} onClick={() => setTab('calendar')}><Icon name="calendar" /> Farm Calendar</button>
+          <button type="button" className="fin-tab" aria-pressed={tab === 'rotation'} onClick={() => setTab('rotation')}><Icon name="seedling" /> Rotation Planner</button>
           <button type="button" className="fin-tab" aria-pressed={tab === 'records'} onClick={() => setTab('records')}><Icon name="list" /> Records Log</button>
         </div>
       </div>
 
       {tab === 'calendar' && <FarmCalendarTab />}
 
-      {tab !== 'calendar' && (
+      {tab === 'rotation' && <RotationTab onOpenCalendar={() => setTab('calendar')} />}
+
+      {finTab && (
       <div className="fin-toolbar">
         <div className="fin-chips" role="group" aria-label="Period">
           {PERIODS.map((p) => (
@@ -159,14 +164,14 @@ export const FarmFinancialTrackerPage: React.FC = () => {
       </div>
       )}
 
-      {tab !== 'calendar' && state === 'error' && (
+      {finTab && state === 'error' && (
         <div className="fin-error" role="alert">
           <p>Could not load your records. Check your connection and try again.</p>
           <button type="button" className="btn btn-secondary" onClick={() => void load()}><Icon name="refresh" /> Try again</button>
         </div>
       )}
 
-      {tab !== 'calendar' && state === 'loading' && (
+      {finTab && state === 'loading' && (
         <div role="status" aria-busy="true">
           <span className="fin-sr">Loading your records</span>
           <div className="fin-cards">
@@ -176,7 +181,7 @@ export const FarmFinancialTrackerPage: React.FC = () => {
         </div>
       )}
 
-      {tab !== 'calendar' && state === 'ready' && (
+      {finTab && state === 'ready' && (
         <>
           <section aria-label={`Summary for ${periodName}`} className={`fin-cards${empty ? ' is-empty' : ''}`}>
             <div className="fin-card fin-card--in">

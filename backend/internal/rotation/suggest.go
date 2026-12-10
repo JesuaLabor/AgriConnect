@@ -174,11 +174,13 @@ func (d *Dataset) Suggest(req Request, limit int) ([]Option, error) {
 	if limit < 1 || limit > MaxOptions {
 		return nil, invalidf("limit must be 1 to %d", MaxOptions)
 	}
-	return d.ranked(req, limit)
+	return d.ranked(req, limit, true)
 }
 
-// ranked validates the request and returns the best limit rotations, best first (every valid one when limit is 0).
-func (d *Dataset) ranked(req Request, limit int) ([]Option, error) {
+// ranked validates the request and returns the best limit rotations, best first (every valid one when limit is 0). With distinct, two
+// rotations that use the same set of crops (only the order differs) count as one, and the better of them is kept, so a list of five
+// ideas is five different ideas.
+func (d *Dataset) ranked(req Request, limit int, distinct bool) ([]Option, error) {
 	if len(req.Goals) < 1 || len(req.Goals) > 3 {
 		return nil, invalidf("choose one to three goals")
 	}
@@ -210,7 +212,8 @@ func (d *Dataset) ranked(req Request, limit int) ([]Option, error) {
 		steps [MaxSteps]Step
 		n     int
 		score float64
-		used  int // cropped months
+		used  int    // cropped months
+		mask  uint64 // the set of crops used, one bit per dataset row
 	}
 	// better orders candidates: higher score, then more cropped months, then crop keys, so the order is total and repeatable.
 	better := func(a, b *cand) bool {
@@ -228,7 +231,14 @@ func (d *Dataset) ranked(req Request, limit int) ([]Option, error) {
 		return a.n < b.n
 	}
 	var all []cand
+	best := map[uint64]cand{} // distinct mode: the best candidate of each set of crops
 	add := func(c cand) {
+		if distinct {
+			if old, ok := best[c.mask]; !ok || better(&c, &old) {
+				best[c.mask] = c
+			}
+			return
+		}
 		if limit == 0 {
 			all = append(all, c)
 			return
@@ -245,8 +255,8 @@ func (d *Dataset) ranked(req Request, limit int) ([]Option, error) {
 		all[at] = c
 	}
 	var cur [MaxSteps]Step
-	var walk func(n int, last *Crop, cursor int)
-	walk = func(n int, last *Crop, cursor int) {
+	var walk func(n int, last *Crop, cursor int, mask uint64)
+	walk = func(n int, last *Crop, cursor int, mask uint64) {
 		for i := range d.Crops {
 			c := &d.Crops[i]
 			if last != nil && last.Family == c.Family {
@@ -262,18 +272,26 @@ func (d *Dataset) ranked(req Request, limit int) ([]Option, error) {
 			}
 			if n+1 >= MinSteps {
 				if used := cropped(cur[:n+1]); used >= MinCroppedMonths {
-					add(cand{steps: cur, n: n + 1, score: d.measure(cur[:n+1], prev).score(req.Goals), used: used})
+					add(cand{steps: cur, n: n + 1, score: d.measure(cur[:n+1], prev).score(req.Goals), used: used, mask: mask | 1<<uint(i)})
 				}
 			}
 			if n+1 < MaxSteps {
-				walk(n+1, c, t+c.Months())
+				walk(n+1, c, t+c.Months(), mask|1<<uint(i))
 			}
 		}
 	}
-	walk(0, prev, 0)
+	walk(0, prev, 0, 0)
 
-	if limit == 0 {
+	if distinct {
+		for _, c := range best {
+			all = append(all, c)
+		}
+	}
+	if distinct || limit == 0 {
 		sort.Slice(all, func(i, j int) bool { return better(&all[i], &all[j]) })
+	}
+	if limit > 0 && len(all) > limit {
+		all = all[:limit]
 	}
 	out := make([]Option, len(all))
 	for i, c := range all {

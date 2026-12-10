@@ -113,6 +113,9 @@ func Load(data []byte) (*Dataset, error) {
 	if len(d.Crops) == 0 {
 		return nil, fmt.Errorf("rotation dataset: no crops")
 	}
+	if len(d.Crops) > 64 {
+		return nil, fmt.Errorf("rotation dataset: at most 64 crops (a plan's crop set is a 64-bit mask)")
+	}
 	d.byKey = make(map[string]*Crop, len(d.Crops))
 	for i := range d.Crops {
 		c := &d.Crops[i]

@@ -77,7 +77,7 @@ func (s *RotationService) Suggest(req models.RotationSuggestRequest) (*models.Ro
 	return resp, nil
 }
 
-const rotationNote = "From the Rotation Planner, a planning aid and not an official advisory. The date is the start (planting) or the end (harvest) of the month it is planned for."
+const rotationNote = "From the Rotation Planner, a planning aid. Planting is set for the start of its month and harvest for the end of its month."
 
 // Apply puts a plan on the farmer's calendar: a planting and a harvest for each crop, with dates the server works out from the plan (the
 // first day of the planting month, the last day of the harvest month; today when the plan starts this month). An activity that is already

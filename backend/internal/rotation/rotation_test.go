@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -210,13 +211,13 @@ func TestRequestValidation(t *testing.T) {
 func TestSameFamilyNeverTwiceInARow(t *testing.T) {
 	// Two crops of one family can never form a rotation.
 	d := tiny(t, Crop{Key: "a", Family: "same", CycleDays: 150}, Crop{Key: "b", Family: "same", CycleDays: 150})
-	got, _ := d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 1}, 10)
+	got, _ := d.ranked(Request{Goals: goals(GoalWater), StartMonth: 1}, 0, false)
 	if len(got) != 0 {
 		t.Fatalf("got %d options from a single family", len(got))
 	}
 	// With a third family, the two of the same family are never adjacent.
 	d = tiny(t, Crop{Key: "a", Family: "same", CycleDays: 90}, Crop{Key: "b", Family: "same", CycleDays: 90}, Crop{Key: "c", Family: "other", CycleDays: 90})
-	got, _ = d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 1}, 10)
+	got, _ = d.ranked(Request{Goals: goals(GoalWater), StartMonth: 1}, 0, false)
 	if len(got) == 0 {
 		t.Fatal("expected options")
 	}
@@ -228,7 +229,7 @@ func TestSameFamilyNeverTwiceInARow(t *testing.T) {
 func TestPreviousCropFamilyCannotComeFirst(t *testing.T) {
 	d := tiny(t, Crop{Key: "rice", Family: "grass", CycleDays: 120}, Crop{Key: "corn", Family: "grass", CycleDays: 120}, Crop{Key: "bean", Family: "pea", Kind: Legume, Nitrogen: -1, CycleDays: 90}, Crop{Key: "okra", Family: "mallow", CycleDays: 90})
 	req := Request{Goals: goals(GoalSoil), StartMonth: 1, PreviousCrop: "rice"}
-	got, _ := d.Suggest(req, 10)
+	got, _ := d.ranked(req, 0, false)
 	if len(got) == 0 {
 		t.Fatal("expected options")
 	}
@@ -240,7 +241,7 @@ func TestPreviousCropFamilyCannotComeFirst(t *testing.T) {
 	}
 	// Without a previous crop the grass crops may start.
 	req.PreviousCrop = ""
-	got, _ = d.Suggest(req, 10)
+	got, _ = d.ranked(req, 0, false)
 	starts := map[string]bool{}
 	for _, o := range got {
 		starts[o.Steps[0].Crop] = true
@@ -255,7 +256,7 @@ func TestSeasonWindowAndWaitingLimit(t *testing.T) {
 	any := Crop{Key: "any", Family: "f2", CycleDays: 120}
 	d := tiny(t, dry, any)
 	// Start in June (wet): the dry crop cannot be planted until December (6 months), more than the 2-month wait allowed.
-	got, _ := d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 6}, 10)
+	got, _ := d.ranked(Request{Goals: goals(GoalWater), StartMonth: 6}, 0, false)
 	for _, o := range got {
 		if o.Steps[0].Crop == "dry" {
 			t.Fatalf("%s: dry crop planted first in June", keys(o))
@@ -263,7 +264,7 @@ func TestSeasonWindowAndWaitingLimit(t *testing.T) {
 	}
 	// Start in November (wet): December is one month away, within the wait.
 	req := Request{Goals: goals(GoalWater), StartMonth: 11}
-	got, _ = d.Suggest(req, 10)
+	got, _ = d.ranked(req, 0, false)
 	found := false
 	for _, o := range got {
 		checkInvariants(t, d, o, req)
@@ -282,12 +283,12 @@ func TestSeasonWindowAndWaitingLimit(t *testing.T) {
 func TestPlanMustFitInTwelveMonths(t *testing.T) {
 	// Each crop needs 7 months: two would take 14, so no rotation fits.
 	d := tiny(t, Crop{Key: "a", Family: "f1", CycleDays: 210}, Crop{Key: "b", Family: "f2", CycleDays: 210})
-	if got, _ := d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 1}, 10); len(got) != 0 {
+	if got, _ := d.ranked(Request{Goals: goals(GoalWater), StartMonth: 1}, 0, false); len(got) != 0 {
 		t.Fatalf("got %d options that run past 12 months", len(got))
 	}
 	// 6 months each fit exactly.
 	d = tiny(t, Crop{Key: "a", Family: "f1", CycleDays: 180}, Crop{Key: "b", Family: "f2", CycleDays: 180})
-	got, _ := d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 1}, 10)
+	got, _ := d.ranked(Request{Goals: goals(GoalWater), StartMonth: 1}, 0, false)
 	if len(got) == 0 {
 		t.Fatal("two 6-month crops should fit")
 	}
@@ -301,17 +302,17 @@ func TestPlanMustFitInTwelveMonths(t *testing.T) {
 func TestMinimumCroppedMonths(t *testing.T) {
 	// Four 1-month crops (the most steps allowed) cover 4 months, which leaves the land idle, so none is offered.
 	d := tiny(t, Crop{Key: "a", Family: "f1", CycleDays: 30}, Crop{Key: "b", Family: "f2", CycleDays: 30})
-	if got, _ := d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 1}, 10); len(got) != 0 {
+	if got, _ := d.ranked(Request{Goals: goals(GoalWater), StartMonth: 1}, 0, false); len(got) != 0 {
 		t.Fatalf("got %d options that leave the land idle", len(got))
 	}
 	// Exactly MinCroppedMonths is enough: four 2-month crops.
 	d = tiny(t, Crop{Key: "a", Family: "f1", CycleDays: 60}, Crop{Key: "b", Family: "f2", CycleDays: 60})
-	if got, _ := d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 1}, 10); len(got) == 0 {
+	if got, _ := d.ranked(Request{Goals: goals(GoalWater), StartMonth: 1}, 0, false); len(got) == 0 {
 		t.Fatal("four 2-month crops reach 8 months and should be offered")
 	}
 	// Enough short crops to reach 8 cropped months are offered, and never more than MaxSteps.
 	d = tiny(t, Crop{Key: "a", Family: "f1", CycleDays: 60}, Crop{Key: "b", Family: "f2", CycleDays: 60}, Crop{Key: "c", Family: "f3", CycleDays: 60})
-	got, _ := d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 1}, 10)
+	got, _ := d.ranked(Request{Goals: goals(GoalWater), StartMonth: 1}, 0, false)
 	for _, o := range got {
 		if len(o.Steps) != 4 {
 			t.Fatalf("%s has %d steps; only 4 steps reach 8 months here", keys(o), len(o.Steps))
@@ -325,7 +326,7 @@ func TestLegumeAfterHeavyFeederBuildsSoil(t *testing.T) {
 	neutral := Crop{Key: "okra", Family: "mallow", Nitrogen: 0, CycleDays: 120}
 	d := tiny(t, heavy, bean, neutral)
 	req := Request{Goals: goals(GoalSoil), StartMonth: 1}
-	got, _ := d.ranked(req, 0)
+	got, _ := d.ranked(req, 0, false)
 	rank := map[string]int{}
 	byKeys := map[string]Option{}
 	for i, o := range got {
@@ -353,7 +354,7 @@ func TestLegumeAfterHeavyFeederBuildsSoil(t *testing.T) {
 	}
 	// The bonus also applies to a previous crop that was a heavy feeder.
 	req.PreviousCrop = "corn"
-	got, _ = d.Suggest(req, 10)
+	got, _ = d.ranked(req, 0, false)
 	if len(got) == 0 || got[0].Steps[0].Crop != "bean" {
 		t.Fatalf("after corn the soil goal should start with beans, got %v", got)
 	}
@@ -411,8 +412,8 @@ func TestFirstGoalOutweighsThird(t *testing.T) {
 func TestDeterministic(t *testing.T) {
 	d, _ := Default()
 	req := Request{Goals: goals(GoalIncome, GoalSoil), StartMonth: 3}
-	a, _ := d.Suggest(req, 10)
-	b, _ := d.Suggest(req, 10)
+	a, _ := d.ranked(req, 0, false)
+	b, _ := d.ranked(req, 0, false)
 	if !reflect.DeepEqual(a, b) {
 		t.Fatal("the same request gave different answers")
 	}
@@ -499,7 +500,7 @@ func TestTopNEqualsHeadOfFullRanking(t *testing.T) {
 		{Goals: goals(GoalIncome, GoalSoil, GoalLabor), StartMonth: 6},
 		{Goals: goals(GoalRisk, GoalWater), StartMonth: 11, PreviousCrop: "palay"},
 	} {
-		full, err := d.ranked(req, 0)
+		full, err := d.ranked(req, 0, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -515,12 +516,12 @@ func TestTopNEqualsHeadOfFullRanking(t *testing.T) {
 func TestWaitingForASeasonIsCapped(t *testing.T) {
 	// "dry" can only be planted December to May. After a 3-month crop started in June, the land would wait 3 months (Sep, Oct, Nov) for it: too long.
 	d := tiny(t, Crop{Key: "any", Family: "f1", CycleDays: 90}, Crop{Key: "dry", Family: "f2", CycleDays: 150, Seasons: []Season{Dry}})
-	if got, _ := d.Suggest(Request{Goals: goals(GoalWater), StartMonth: 6}, 10); len(got) != 0 {
+	if got, _ := d.ranked(Request{Goals: goals(GoalWater), StartMonth: 6}, 0, false); len(got) != 0 {
 		t.Fatalf("got %v, want none: the wait before the dry crop is 3 months", keys(got[0]))
 	}
 	// Started in July the wait is 2 months (Oct, Nov), which is allowed.
 	req := Request{Goals: goals(GoalWater), StartMonth: 7}
-	got, _ := d.Suggest(req, 10)
+	got, _ := d.ranked(req, 0, false)
 	if len(got) != 1 || keys(got[0]) != "any>dry" {
 		t.Fatalf("got %d options, want exactly any>dry", len(got))
 	}
@@ -564,7 +565,7 @@ func TestResolveReproducesEverySuggestion(t *testing.T) {
 	for month := 1; month <= 12; month++ {
 		for _, prev := range []string{"", "palay", "mungbean"} {
 			req := Request{Goals: goals(GoalIncome, GoalWater), StartMonth: month, PreviousCrop: prev}
-			full, err := d.ranked(req, 0)
+			full, err := d.ranked(req, 0, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -625,5 +626,68 @@ func TestResolveRefusals(t *testing.T) {
 	short := tiny(t, Crop{Key: "a", Family: "f1", CycleDays: 30}, Crop{Key: "b", Family: "f2", CycleDays: 30})
 	if _, err := short.Resolve(1, "", []string{"a", "b"}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("idle land: err = %v, want ErrInvalid", err)
+	}
+}
+
+func cropSet(o Option) string {
+	k := make([]string, len(o.Steps))
+	for i, s := range o.Steps {
+		k[i] = s.Crop
+	}
+	sort.Strings(k)
+	return strings.Join(slicesCompact(k), ",")
+}
+
+func slicesCompact(k []string) []string {
+	out := k[:0:0]
+	for i, s := range k {
+		if i == 0 || s != k[i-1] {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// A list of ideas never shows the same crops twice in another order, and the one kept is the better of the two.
+func TestSuggestionsUseDistinctSetsOfCrops(t *testing.T) {
+	d, _ := Default()
+	for _, req := range []Request{
+		{Goals: goals(GoalWater, GoalIncome), StartMonth: 12},
+		{Goals: goals(GoalSoil), StartMonth: 6},
+		{Goals: goals(GoalIncome, GoalSoil, GoalLabor), StartMonth: 3, PreviousCrop: "palay"},
+	} {
+		got, _ := d.Suggest(req, MaxOptions)
+		if len(got) < 5 {
+			t.Fatalf("%v: only %d options", req, len(got))
+		}
+		seen := map[string]bool{}
+		for _, o := range got {
+			if seen[cropSet(o)] {
+				t.Fatalf("%v: crops {%s} listed twice", req, cropSet(o))
+			}
+			seen[cropSet(o)] = true
+		}
+		// the kept one is the best of its set: nothing in the full list with the same set scores higher
+		full, _ := d.ranked(req, 0, false)
+		for _, o := range got {
+			for _, f := range full {
+				if cropSet(f) == cropSet(o) && f.Score > o.Score {
+					t.Fatalf("%v: {%s} kept at %.3f but %s scores %.3f", req, cropSet(o), o.Score, keys(f), f.Score)
+				}
+			}
+		}
+	}
+	// without the filter the same crops do appear twice in the full list (so the filter is doing something)
+	full, _ := d.ranked(Request{Goals: goals(GoalWater, GoalIncome), StartMonth: 12}, 0, false)
+	count := map[string]int{}
+	dup := false
+	for _, o := range full {
+		count[cropSet(o)]++
+		if count[cropSet(o)] > 1 {
+			dup = true
+		}
+	}
+	if !dup {
+		t.Fatal("expected reordered duplicates in the unfiltered list")
 	}
 }
