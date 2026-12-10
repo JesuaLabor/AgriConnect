@@ -164,3 +164,34 @@ func (s *FarmCalendarService) Delete(ctx context.Context, farmerID, id string) e
 	}
 	return s.repo.Delete(ctx, fid, aid)
 }
+
+// CreateMany adds several activities at once, all or none as far as the rules go: every one is checked, and the cap is checked for the
+// whole batch, before anything is stored. Like Create, the cap check is not atomic.
+func (s *FarmCalendarService) CreateMany(ctx context.Context, farmerID string, reqs []models.FarmActivityRequest) ([]models.FarmActivity, error) {
+	fid, err := farmerOID(farmerID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	acts := make([]*models.FarmActivity, 0, len(reqs))
+	for _, req := range reqs {
+		req, day, err := cleanActivity(req, now.AddDate(-2, 0, -1), now.AddDate(3, 0, 1))
+		if err != nil {
+			return nil, err
+		}
+		acts = append(acts, &models.FarmActivity{FarmerID: fid, Kind: req.Kind, Title: req.Title, Date: day, Crop: req.Crop, Notes: req.Notes})
+	}
+	if n, err := s.repo.Count(ctx, fid); err != nil {
+		return nil, err
+	} else if n+int64(len(acts)) > repository.MaxFarmActivities {
+		return nil, ErrActivityLimit
+	}
+	if err := s.repo.CreateMany(ctx, acts); err != nil {
+		return nil, err
+	}
+	out := make([]models.FarmActivity, len(acts))
+	for i, a := range acts {
+		out[i] = *a
+	}
+	return out, nil
+}

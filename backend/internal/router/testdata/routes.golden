@@ -95,6 +95,7 @@ GET    /api/programs/{id}                                   public
 GET    /api/programs/{id}/applications                      role
 GET    /api/programs/{id}/list                              authenticated
 GET    /api/push/config                                     authenticated
+GET    /api/rotation-planner/crops                          role
 GET    /api/supply/orders                                   authenticated
 GET    /api/supply/orders/{id}                              authenticated
 GET    /api/supply/products                                 public
@@ -172,6 +173,8 @@ POST   /api/produce/transactions/{id}/quote-decision        authenticated
 POST   /api/programs                                        role
 POST   /api/programs/{id}/applications                      role
 POST   /api/push/subscriptions                              authenticated
+POST   /api/rotation-planner/apply                          role
+POST   /api/rotation-planner/suggest                        role
 POST   /api/supply/orders                                   role
 POST   /api/supply/orders/{id}/quote-decision               authenticated
 POST   /api/supply/products                                 role

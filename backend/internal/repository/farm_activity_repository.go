@@ -128,3 +128,26 @@ func (r *FarmActivityRepository) Delete(ctx context.Context, farmer, id bson.Obj
 	}
 	return nil
 }
+
+// CreateMany stores several activities in one call. It is not a transaction: the service checks every one first, so a failure here is a database fault.
+func (r *FarmActivityRepository) CreateMany(ctx context.Context, as []*models.FarmActivity) error {
+	if len(as) == 0 {
+		return nil
+	}
+	now := time.Now()
+	docs := make([]any, len(as))
+	for i, a := range as {
+		a.CreatedAt, a.UpdatedAt = now, now
+		docs[i] = a
+	}
+	res, err := r.coll.InsertMany(ctx, docs)
+	if err != nil {
+		return fmt.Errorf("insert farm activities: %w", err)
+	}
+	for i, id := range res.InsertedIDs {
+		if oid, ok := id.(bson.ObjectID); ok {
+			as[i].ID = oid
+		}
+	}
+	return nil
+}

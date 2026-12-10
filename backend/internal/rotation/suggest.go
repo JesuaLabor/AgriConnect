@@ -111,6 +111,64 @@ func levelOfNorm(n float64) int {
 
 func monthAt(start, idx int) int { return (start-1+idx)%PlanMonths + 1 }
 
+// place finds when a crop can follow the land being free from month index cursor: the first in-season planting month within MaxGapMonths
+// of it, provided the whole cycle still fits in the plan.
+func place(c *Crop, startMonth, cursor int) (int, bool) {
+	for idx := cursor; idx <= cursor+MaxGapMonths; idx++ {
+		if c.inSeason(monthAt(startMonth, idx)) {
+			if idx+c.Months() > PlanMonths {
+				return 0, false
+			}
+			return idx, true
+		}
+	}
+	return 0, false
+}
+
+// Resolve plans exactly these crops, in this order, for the start month, the way Suggest places them, and refuses a sequence that breaks
+// a rule. The dates of a plan a client wants to keep are therefore always the server's, never the client's.
+func (d *Dataset) Resolve(startMonth int, previousCrop string, cropKeys []string) ([]Step, error) {
+	if startMonth < 1 || startMonth > 12 {
+		return nil, invalidf("start month must be 1 to 12")
+	}
+	if len(cropKeys) < MinSteps || len(cropKeys) > MaxSteps {
+		return nil, invalidf("a rotation has %d to %d crops", MinSteps, MaxSteps)
+	}
+	var last *Crop
+	if previousCrop != "" {
+		p, ok := d.Crop(previousCrop)
+		if !ok {
+			return nil, invalidf("unknown previous crop %q", previousCrop)
+		}
+		last = p
+	}
+	steps := make([]Step, 0, len(cropKeys))
+	cursor := 0
+	for _, k := range cropKeys {
+		c, ok := d.Crop(k)
+		if !ok {
+			return nil, invalidf("unknown crop %q", k)
+		}
+		if last != nil && last.Family == c.Family {
+			return nil, invalidf("%s cannot follow %s: same plant family", c.Name, last.Name)
+		}
+		t, ok := place(c, startMonth, cursor)
+		if !ok {
+			return nil, invalidf("%s does not fit in this plan (season or length)", c.Name)
+		}
+		steps = append(steps, Step{
+			Crop: c.Key, Name: c.Name, StartIdx: t, Months: c.Months(),
+			PlantMonth: monthAt(startMonth, t), HarvestMonth: monthAt(startMonth, t+c.Months()-1),
+		})
+		cursor = t + c.Months()
+		last = c
+	}
+	if cropped(steps) < MinCroppedMonths {
+		return nil, invalidf("the land would be idle too long: the crops cover %d of the %d months, at least %d are needed", cropped(steps), PlanMonths, MinCroppedMonths)
+	}
+	return steps, nil
+}
+
 // Suggest returns up to limit rotations, best first. It is deterministic: the same request always gives the same list.
 func (d *Dataset) Suggest(req Request, limit int) ([]Option, error) {
 	if limit < 1 || limit > MaxOptions {
@@ -194,14 +252,8 @@ func (d *Dataset) ranked(req Request, limit int) ([]Option, error) {
 			if last != nil && last.Family == c.Family {
 				continue // the same plant family twice in a row feeds the same pests and diseases
 			}
-			t := -1
-			for idx := cursor; idx <= cursor+MaxGapMonths; idx++ {
-				if c.inSeason(monthAt(req.StartMonth, idx)) {
-					t = idx
-					break
-				}
-			}
-			if t < 0 || t+c.Months() > PlanMonths {
+			t, ok := place(c, req.StartMonth, cursor)
+			if !ok {
 				continue
 			}
 			cur[n] = Step{

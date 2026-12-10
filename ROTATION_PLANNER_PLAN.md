@@ -45,7 +45,7 @@ Loading refuses any row with a field out of range, a duplicate key, a legume tha
 - Unit tests for any pure web helper (`cd web && npm run test:unit`).
 
 ## Status
-Step 1 is done on branch `feat/rotation-planner` (not committed): `backend/internal/rotation` (dataset, rules, ranking) with tests and mutation checks. Suggest takes about 3.5 ms.
+Steps 1 and 2 are done on branch `feat/rotation-planner`. Step 1: `backend/internal/rotation` (dataset, rules, ranking) with tests and mutation checks. Suggest takes about 3.5 ms. Step 2: `service/rotation_service.go`, `handler/rotation_handler.go`, `models/rotation.go`, routes `GET /api/rotation-planner/crops`, `POST .../suggest` (30 a minute), `POST .../apply` (10 a minute), all farmer-only. `apply` takes the crop keys in order and the server works out and validates the dates (`rotation.Resolve`), skips activities already on the calendar (so a second press adds nothing) and adds the whole plan or nothing (`FarmCalendarService.CreateMany`). Routes golden file and AUTHZ_MATRIX updated.
 
 ## Steps
 1. Dataset and the `rotation` package with tests (the core; reviewable on its own).

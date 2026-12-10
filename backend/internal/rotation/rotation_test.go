@@ -557,3 +557,73 @@ func TestSoilScoreExactValues(t *testing.T) {
 		}
 	}
 }
+
+// Whatever Suggest offers, Resolve gives back the very same steps: the "keep this plan" path cannot drift from the "show me plans" path.
+func TestResolveReproducesEverySuggestion(t *testing.T) {
+	d, _ := Default()
+	for month := 1; month <= 12; month++ {
+		for _, prev := range []string{"", "palay", "mungbean"} {
+			req := Request{Goals: goals(GoalIncome, GoalWater), StartMonth: month, PreviousCrop: prev}
+			full, err := d.ranked(req, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, o := range full {
+				if i%37 != 0 { // a spread of thousands of options, kept quick
+					continue
+				}
+				ks := make([]string, len(o.Steps))
+				for j, s := range o.Steps {
+					ks[j] = s.Crop
+				}
+				got, err := d.Resolve(month, prev, ks)
+				if err != nil {
+					t.Fatalf("month %d prev %q %v: %v", month, prev, ks, err)
+				}
+				if !reflect.DeepEqual(got, o.Steps) {
+					t.Fatalf("month %d prev %q %v: Resolve differs from Suggest", month, prev, ks)
+				}
+			}
+		}
+	}
+}
+
+func TestResolveRefusals(t *testing.T) {
+	d := tiny(t,
+		Crop{Key: "rice", Family: "grass", CycleDays: 120},
+		Crop{Key: "corn", Family: "grass", CycleDays: 120},
+		Crop{Key: "okra", Family: "mallow", CycleDays: 120},
+		Crop{Key: "dry", Family: "dry", CycleDays: 120, Seasons: []Season{Dry}},
+		Crop{Key: "long", Family: "long", CycleDays: 270},
+	)
+	if _, err := d.Resolve(1, "", []string{"rice", "okra"}); err != nil {
+		t.Fatalf("a valid plan was refused: %v", err)
+	}
+	type tc struct {
+		month int
+		prev  string
+		keys  []string
+	}
+	cases := map[string]tc{
+		"month 0":                {0, "", []string{"rice", "okra"}},
+		"month 13":               {13, "", []string{"rice", "okra"}},
+		"one crop":               {1, "", []string{"rice"}},
+		"one long crop":          {1, "", []string{"long"}},
+		"five crops":             {1, "", []string{"rice", "okra", "rice", "okra", "rice"}},
+		"unknown crop":           {1, "", []string{"rice", "nope"}},
+		"unknown previous":       {1, "nope", []string{"rice", "okra"}},
+		"same family":            {1, "", []string{"rice", "corn"}},
+		"previous family":        {1, "corn", []string{"rice", "okra"}},
+		"does not fit the year":  {1, "", []string{"okra", "long"}},
+		"dry crop first in June": {6, "", []string{"dry", "okra"}},
+	}
+	for name, c := range cases {
+		if _, err := d.Resolve(c.month, c.prev, c.keys); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: err = %v, want ErrInvalid", name, err)
+		}
+	}
+	short := tiny(t, Crop{Key: "a", Family: "f1", CycleDays: 30}, Crop{Key: "b", Family: "f2", CycleDays: 30})
+	if _, err := short.Resolve(1, "", []string{"a", "b"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("idle land: err = %v, want ErrInvalid", err)
+	}
+}
