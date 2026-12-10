@@ -80,6 +80,9 @@ export const RotationTab: React.FC<{ onOpenCalendar: () => void }> = ({ onOpenCa
     return () => { live = false; };
   }, []);
 
+  // a new answer takes focus (after it is on screen), so a screen-reader user hears how many ideas there are
+  useEffect(() => { if (answer) resultsRef.current?.focus(); }, [answer]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (goals.length === 0 || state === 'loading') return;
@@ -93,7 +96,6 @@ export const RotationTab: React.FC<{ onOpenCalendar: () => void }> = ({ onOpenCa
       setAnswer({ res, asked });
       setNotice({ reviewed: res.reviewed, note: res.note, disclaimer: res.disclaimer });
       setState('idle');
-      setTimeout(() => resultsRef.current?.focus(), 0);
     } catch (err: any) {
       if (ticket !== latest.current) return;
       setErrorText(err?.response?.data?.error || 'Could not get rotation ideas. Check your connection and try again.');
