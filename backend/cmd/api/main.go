@@ -17,11 +17,13 @@ import (
 	"github.com/agriconnect/backend/internal/config"
 	"github.com/agriconnect/backend/internal/database"
 	"github.com/agriconnect/backend/internal/events"
+	"github.com/agriconnect/backend/internal/fieldreport"
 	"github.com/agriconnect/backend/internal/handler"
 	"github.com/agriconnect/backend/internal/logmask"
 	"github.com/agriconnect/backend/internal/metrics"
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/netguard"
 	"github.com/agriconnect/backend/internal/observability"
 	"github.com/agriconnect/backend/internal/privacy"
 	"github.com/agriconnect/backend/internal/privatefile"
@@ -310,7 +312,14 @@ func main() {
 	financialHandler := handler.NewFinancialHandler(financialService)
 	farmCalendarHandler := handler.NewFarmCalendarHandler(farmCalendarService)
 	rotationHandler := handler.NewRotationHandler(rotationService)
-	fieldReportHandler := handler.NewFieldReportHandler(service.NewFieldReportService())
+	fieldSource := fieldreport.NewSource(netguard.NewClient(cfg.FieldReportAllowPrivate))
+	if cfg.FieldReportSTACURL != "" {
+		fieldSource.STACURL = cfg.FieldReportSTACURL
+	}
+	if cfg.FieldReportAssetBase != "" {
+		fieldSource.AssetBase = cfg.FieldReportAssetBase
+	}
+	fieldReportHandler := handler.NewFieldReportHandler(service.NewFieldReportService(fieldSource, service.FieldReportOptions{Enabled: cfg.FieldReportEnabled, MaxConcurrent: cfg.FieldReportMaxConcurrent}))
 	programHandler := handler.NewProgramHandler(programService)
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)

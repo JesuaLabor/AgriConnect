@@ -101,6 +101,9 @@ func (c *Config) Problems() []string {
 	if c.AIAllowPrivateURLs {
 		add("AI_ALLOW_PRIVATE_URLS lets the assistant call addresses on the server's own network; it exists for tests only")
 	}
+	if c.FieldReportAllowPrivate || c.FieldReportSTACURL != "" || c.FieldReportAssetBase != "" {
+		add("FIELD_REPORT_STAC_URL, FIELD_REPORT_ASSET_BASE and FIELD_REPORT_ALLOW_PRIVATE_URLS point the field report at other imagery hosts; they exist for tests only")
+	}
 	if c.AccessTokenMinutes > 15 {
 		add("JWT_ACCESS_MINUTES must be at most 15 in production (a revoked session works until its access token expires)")
 	}

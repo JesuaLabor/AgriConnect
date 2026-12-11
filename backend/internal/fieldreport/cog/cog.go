@@ -18,7 +18,7 @@ import (
 
 const (
 	headBytes     = 16 << 10
-	maxTile       = 4096
+	maxTile       = 2048
 	maxTiles      = 1 << 20
 	maxWindowPix  = 1 << 24
 	maxTileBytes  = 16 << 20
@@ -198,7 +198,14 @@ func (r *reader) at(off int64, n int) ([]byte, error) {
 	if off+int64(n) <= int64(len(r.head)) {
 		return r.head[off : off+int64(n)], nil
 	}
-	return r.img.rangeGet(r.ctx, off, n)
+	b, err := r.img.rangeGet(r.ctx, off, n)
+	if err != nil {
+		return nil, err
+	}
+	if len(b) != n {
+		return nil, fmt.Errorf("%w: the file ends before its directory does", ErrUnsupported)
+	}
+	return b, nil
 }
 
 func (im *Image) rangeGet(ctx context.Context, off int64, n int) ([]byte, error) {

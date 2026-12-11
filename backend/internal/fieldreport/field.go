@@ -96,16 +96,39 @@ func NewField(in []Point) (*Field, error) {
 	return &Field{Ring: ring, AreaHa: ha, Zone: zone, XY: xy}, nil
 }
 
+// Project returns the outline in the metres of another UTM zone (a field near a zone edge is read from a scene of the neighbouring zone).
+func (f *Field) Project(zone int) [][2]float64 {
+	if zone == f.Zone {
+		return f.XY
+	}
+	out := make([][2]float64, len(f.Ring))
+	for i, p := range f.Ring {
+		x, y := UTM(p[0], p[1], zone)
+		out[i] = [2]float64{x, y}
+	}
+	return out
+}
+
 // Contains reports whether a UTM point (the field's zone) is inside the outline.
-func (f *Field) Contains(x, y float64) bool {
+func (f *Field) Contains(x, y float64) bool { return containsXY(f.XY, x, y) }
+
+func containsXY(p [][2]float64, x, y float64) bool {
 	in := false
-	p := f.XY
 	for i, j := 0, len(p)-1; i < len(p); j, i = i, i+1 {
 		if (p[i][1] > y) != (p[j][1] > y) && x < (p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0] {
 			in = !in
 		}
 	}
 	return in
+}
+
+// BBox returns the outline's box as west, south, east, north in degrees.
+func (f *Field) BBox() [4]float64 {
+	b := [4]float64{math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)}
+	for _, p := range f.Ring {
+		b[0], b[1], b[2], b[3] = math.Min(b[0], p[0]), math.Min(b[1], p[1]), math.Max(b[2], p[0]), math.Max(b[3], p[1])
+	}
+	return b
 }
 
 // crosses reports whether any two edges that are not neighbours touch or cross.
