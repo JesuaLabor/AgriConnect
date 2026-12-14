@@ -43,6 +43,13 @@ type Rules struct {
 	WatchAlertDrop  float64 // and of this much an alert
 	WatchMinGapDays int
 	RecentPhotoDays int // the latest photo must be this recent to say what the field is doing now
+
+	// The drawn outline itself (see OutlineReading).
+	SmallPixels    int     // a median below this many pixels away from the edge: the field is small for these pictures
+	MixedMinPixels int     // a photo's pixel spread counts only when it rests on at least this many pixels
+	MixedMinPhotos int     // and a verdict needs at least this many such photos
+	MixedSD        float64 // median spread (standard deviation of pixel NDVI) from here: the outline seems to cover more than one kind of land
+	MixedHardSD    float64 // from here the crop is not named at all
 }
 
 // DefaultRules are the pilot's numbers.
@@ -52,6 +59,7 @@ var DefaultRules = Rules{
 	RiceToHarvest: [2]int{100, 125}, CornToHarvest: [2]int{95, 120}, RiceAfterPeak: [2]int{25, 45}, CornAfterPeak: [2]int{30, 50},
 	MinScore: 0.6, MinMargin: 0.15, HealthGood: 0.9, HealthLook: 0.75,
 	MinSeasonDays: 75, WatchDays: 45, WatchDrop: 0.2, WatchAlertDrop: 0.3, WatchMinGapDays: 5, RecentPhotoDays: 40,
+	SmallPixels: 6, MixedMinPixels: 6, MixedMinPhotos: 6, MixedSD: 0.15, MixedHardSD: 0.22,
 }
 
 // CropReading says what the field grows and how sure the reading is.
@@ -102,8 +110,18 @@ type RotationLink struct {
 	Note         string `json:"note"`
 }
 
+// OutlineReading says whether the drawn outline can be read as one field. Status ok, small (few pixels away from its edge) or mixed
+// (the pixels inside differ a lot, as when two crops, or a crop and a road or house, share the outline).
+type OutlineReading struct {
+	Status  string `json:"status"`
+	Pixels  int    `json:"pixels"` // typical number of pixels, away from the outline's edge, each photo is read from
+	Message string `json:"message,omitempty"`
+	hard    bool
+}
+
 // Analysis is everything read from one field's photos.
 type Analysis struct {
+	Outline  OutlineReading `json:"outline"`
 	Crop     CropReading    `json:"crop"`
 	Health   HealthReading  `json:"health"`
 	Stage    *StageReading  `json:"stage,omitempty"`
@@ -467,7 +485,8 @@ func fmtDate(t time.Time) string { return t.Format("2006-01-02") }
 func (r Rules) Analyze(s *Series, now time.Time) *Analysis {
 	p := toPoints(s.Observations)
 	cs := r.cycles(p)
-	a := &Analysis{Crop: r.readCrop(p, cs)}
+	a := &Analysis{Crop: r.readCrop(p, cs), Outline: r.outline(s.Observations)}
+	r.applyOutline(&a.Crop, a.Outline)
 	cur := r.current(p, cs)
 	a.Health = r.health(a.Crop.Crop, p, cs, cur, now)
 	a.Watch = r.watch(a.Crop.Crop, p, cs, cur, now)
@@ -643,4 +662,51 @@ func (r Rules) harvest(crop Crop, p []point, cs []cycle, cur *cycle, now time.Ti
 		from = now
 	}
 	return &HarvestWindow{From: fmtDate(from), To: fmtDate(to), Note: note + " A typical range, not a promise: weather and variety move it."}
+}
+
+// outline judges the drawn outline from the photos: how many pixels each rests on and how alike those pixels are.
+func (r Rules) outline(obs []Observation) OutlineReading {
+	if len(obs) == 0 {
+		return OutlineReading{Status: "ok"}
+	}
+	var px, spreads []float64
+	edgeOnly := 0
+	for _, o := range obs {
+		px = append(px, float64(o.Pixels))
+		if o.EdgeOnly {
+			edgeOnly++
+		}
+		if o.Pixels >= r.MixedMinPixels {
+			spreads = append(spreads, o.Spread)
+		}
+	}
+	out := OutlineReading{Status: "ok", Pixels: int(math.Round(percentile(px, 0.5)))}
+	if len(spreads) >= r.MixedMinPhotos {
+		if sd := percentile(spreads, 0.5); sd >= r.MixedSD {
+			out.Status, out.hard = "mixed", sd >= r.MixedHardSD
+			out.Message = "This outline seems to cover more than one kind of land or crop: the pixels inside it differ a lot from each other. Draw each part as its own field for a clearer answer."
+			return out
+		}
+	}
+	if edgeOnly*2 >= len(obs) || out.Pixels < r.SmallPixels {
+		out.Status = "small"
+		out.Message = fmt.Sprintf("Your field is small for these pictures: each photo is read from only about %d pixels, some of them at the field's edge, so the answer is rougher than for a bigger field.", out.Pixels)
+	}
+	return out
+}
+
+// applyOutline lowers the confidence of a crop reading that rests on a doubtful outline; a clearly mixed outline names no crop.
+func (r Rules) applyOutline(c *CropReading, o OutlineReading) {
+	if o.Status == "ok" {
+		return
+	}
+	switch {
+	case c.Crop == Unclear:
+	case o.hard:
+		*c = CropReading{Crop: Unclear, Name: cropNames[Unclear], Reasons: []string{o.Message}}
+		return
+	default:
+		c.Confidence = map[string]string{"high": "medium", "medium": "low", "low": "low"}[c.Confidence]
+	}
+	c.Reasons = append(c.Reasons, o.Message)
 }

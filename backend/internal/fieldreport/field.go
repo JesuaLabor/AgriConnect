@@ -177,3 +177,18 @@ func UTM(lon, lat float64, zone int) (x, y float64) {
 	y = k0 * (m + n*math.Tan(phi)*(aa*aa/2+(5-t+9*c+4*c*c)*math.Pow(aa, 4)/24+(61-58*t+t*t+600*c-330*ep2)*math.Pow(aa, 6)/720))
 	return x, y
 }
+
+// distToRing is the distance in metres from a UTM point to the nearest edge of the outline.
+func distToRing(p [][2]float64, x, y float64) float64 {
+	best := math.Inf(1)
+	for i, j := 0, len(p)-1; i < len(p); j, i = i, i+1 {
+		ax, ay, bx, by := p[j][0], p[j][1], p[i][0], p[i][1]
+		dx, dy := bx-ax, by-ay
+		t := 0.0
+		if l := dx*dx + dy*dy; l > 0 {
+			t = math.Max(0, math.Min(1, ((x-ax)*dx+(y-ay)*dy)/l))
+		}
+		best = math.Min(best, math.Hypot(x-(ax+t*dx), y-(ay+t*dy)))
+	}
+	return best
+}

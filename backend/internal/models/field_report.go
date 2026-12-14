@@ -20,6 +20,8 @@ type FieldObservation struct {
 	WaterPct float64 `json:"waterPct"`
 	BarePct  float64 `json:"barePct"`
 	Pixels   int     `json:"pixels"`
+	Spread   float64 `json:"spread"`
+	EdgeOnly bool    `json:"edgeOnly,omitempty"`
 }
 
 // FieldReportResponse is the answer for one outline. It carries no coordinate: the farmer already has the outline.

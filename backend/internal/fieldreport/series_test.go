@@ -27,6 +27,9 @@ type fakeScene struct {
 	cloudCols     int    // mask columns left of this are cloud (the field spans columns 66 to 70)
 	broken        bool   // its band files answer 500
 	href          string // overrides the address of its files (to test the guard)
+	// field, when set, gives the mask value and the two bands at a 10 m grid cell (x and y count cells from the grid's top-left corner);
+	// it replaces the uniform scl, red and nir, so a scene can have a crop inside the field and something else around it.
+	field func(x, y int) (scl, red, nir uint16)
 }
 
 const (
@@ -53,18 +56,35 @@ func newFakeHost(t *testing.T, scenes []fakeScene) *fakeHost {
 	t.Helper()
 	h := &fakeHost{t: t, scenes: scenes, files: map[string][]byte{}, hits: map[string]int{}}
 	for _, s := range scenes {
-		mk := func(width int, val uint16) []byte {
-			return cogtest.Build(cogtest.Spec{Width: width, Height: width, Tile: 128, Bits: 16, Predictor: true, Levels: 2, Pixel: func(int, int, int) uint16 { return val }})
+		mk := func(width int, val uint16, band int) []byte {
+			return cogtest.Build(cogtest.Spec{Width: width, Height: width, Tile: 128, Bits: 16, Predictor: true, Levels: 2, Pixel: func(l, x, y int) uint16 {
+				if s.field != nil { // level l is 2^l times coarser: its cell is the average of the 10 m cells it covers, as a real pixel is
+					sum, cnt := 0, 0
+					for dy := 0; dy < 1<<l; dy++ {
+						for dx := 0; dx < 1<<l; dx++ {
+							_, r, n := s.field(x<<l+dx, y<<l+dy)
+							sum += int([2]uint16{r, n}[band])
+							cnt++
+						}
+					}
+					return uint16(sum / cnt)
+				}
+				return val
+			}})
 		}
-		sclData := cogtest.Build(cogtest.Spec{Width: gridW / 2, Height: gridW / 2, Tile: 128, Bits: 8, Levels: 1, Pixel: func(_, x, _ int) uint16 {
+		sclData := cogtest.Build(cogtest.Spec{Width: gridW / 2, Height: gridW / 2, Tile: 128, Bits: 8, Levels: 1, Pixel: func(_, x, y int) uint16 {
 			if x < s.cloudCols {
 				return 9
+			}
+			if s.field != nil {
+				v, _, _ := s.field(x*2, y*2)
+				return v
 			}
 			return s.scl
 		}})
 		h.files[s.id+"/SCL.tif"] = sclData
-		h.files[s.id+"/B04.tif"] = mk(gridW, s.red)
-		h.files[s.id+"/B08.tif"] = mk(gridW, s.nir)
+		h.files[s.id+"/B04.tif"] = mk(gridW, s.red, 0)
+		h.files[s.id+"/B08.tif"] = mk(gridW, s.nir, 1)
 	}
 	h.srv = httptest.NewServer(http.HandlerFunc(h.serve))
 	t.Cleanup(h.srv.Close)
@@ -179,7 +199,7 @@ func TestAClearPhotoGivesTheFieldsNDVI(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 	o := s.Observations[0]
-	if o.NDVI != wantNDVI || o.ClearPct != 100 || o.WaterPct != 0 || o.Pixels < 20 {
+	if o.NDVI != wantNDVI || o.ClearPct != 100 || o.WaterPct != 0 || o.Pixels < 12 || o.EdgeOnly {
 		t.Errorf("%+v, want NDVI %v, all clear, no water", o, wantNDVI)
 	}
 	if s.Level != 1 || s.ScenesFound != 2 || s.ScenesRead != 2 {
@@ -254,11 +274,12 @@ func TestFloodedPaddyShowsAsWater(t *testing.T) {
 }
 
 func TestAPhotoCountsOnlyWhenHalfTheFieldIsClear(t *testing.T) {
-	// the field covers mask columns 66 to 70 (five), so clouds left of 68 hide 2 of 5 and clouds left of 69 hide 3 of 5
+	// 16 pixels away from the field's edge are counted: clouds up to column 68 leave 8 of them clear (50%: exactly half is enough),
+	// up to column 70 leave 4 (25%) and the photo is skipped
 	sixty := clear("a", "2026-03-05", 5)
 	sixty.cloudCols = 68
 	forty := clear("b", "2026-04-05", 5)
-	forty.cloudCols = 69
+	forty.cloudCols = 70
 	h := newFakeHost(t, []fakeScene{sixty, forty})
 	s, err := h.source().Series(context.Background(), testField(t))
 	if err != nil {
@@ -267,8 +288,8 @@ func TestAPhotoCountsOnlyWhenHalfTheFieldIsClear(t *testing.T) {
 	if len(s.Observations) != 1 || s.Observations[0].Date != "2026-03-05" || s.Skipped != 1 {
 		t.Fatalf("%+v", s)
 	}
-	if o := s.Observations[0]; o.ClearPct < 55 || o.ClearPct > 65 || o.Pixels != 15 || o.NDVI != wantNDVI {
-		t.Errorf("%+v: want 60%% clear, 15 of 25 pixels, NDVI %v", o, wantNDVI)
+	if o := s.Observations[0]; o.ClearPct != 50 || o.Pixels != 8 || o.NDVI != wantNDVI {
+		t.Errorf("%+v: want 50%% clear, 8 of 16 pixels, NDVI %v", o, wantNDVI)
 	}
 }
 
@@ -279,8 +300,8 @@ func TestSmallFieldsKeepTenMetrePixels(t *testing.T) {
 	}
 	h := newFakeHost(t, []fakeScene{clear("a", "2026-03-05", 5)})
 	s, err := h.source().Series(context.Background(), small)
-	if err != nil || s.Level != 0 || len(s.Observations) != 1 || s.Observations[0].NDVI != wantNDVI {
-		t.Fatalf("%v %+v", err, s)
+	if err != nil || s.Level != 0 || len(s.Observations) != 1 || s.Observations[0].NDVI != wantNDVI || !s.Observations[0].EdgeOnly {
+		t.Fatalf("%v %+v (a field this small cannot keep away from its edge and must say so)", err, s)
 	}
 }
 

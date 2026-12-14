@@ -13,7 +13,7 @@ test('a day is shown without the time zone moving it', () => {
 });
 
 test('the CSV has a byte-order mark, quotes cells and never starts a cell with a formula character', () => {
-  const csv = reportCsv({ ...base, observations: obs, analysis: { crop: { crop: 'rice', name: 'Rice', confidence: 'medium', reasons: [] }, health: { status: 'good', basis: '=SUM(A1)' }, watch: { status: 'none', message: '-1+1' }, rotation: { note: '' } } });
+  const csv = reportCsv({ ...base, observations: obs, analysis: { outline: { status: 'ok', pixels: 16 }, crop: { crop: 'rice', name: 'Rice', confidence: 'medium', reasons: [] }, health: { status: 'good', basis: '=SUM(A1)' }, watch: { status: 'none', message: '-1+1' }, rotation: { note: '' } } });
   assert.ok(csv.startsWith('﻿'));
   assert.ok(csv.includes("'=SUM(A1)") && csv.includes("'-1+1"));
   assert.ok(csv.includes('"A pilot, ""estimate"""'));

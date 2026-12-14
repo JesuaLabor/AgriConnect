@@ -12,9 +12,13 @@ export interface FieldObservation {
   waterPct: number;
   barePct: number;
   pixels: number;
+  spread: number;
+  edgeOnly?: boolean;
 }
 
 export interface FieldAnalysis {
+  /** Whether the outline can be read as one field: ok, small (few pixels away from its edge) or mixed (it seems to cover more than one kind of land). */
+  outline: { status: 'ok' | 'small' | 'mixed'; pixels: number; message?: string };
   crop: { crop: FieldCrop; name: string; confidence: FieldConfidence; reasons: string[] };
   health: { status: FieldHealthStatus; basis: string };
   stage?: { current: string; timeline: { date: string; stage: string; ndvi: number }[] };

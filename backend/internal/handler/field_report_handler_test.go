@@ -48,7 +48,7 @@ func TestAValidFieldGetsTheSeriesWithThePilotNotice(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	for _, want := range []string{`"areaHa":1`, `"pixelMeters":20`, `"scenesUsed":1`, `"scenesCloudy":3`, `"ndvi":0.71`, `"analysis":{"crop":{"crop":"unclear"`, "at least 8", `"reviewed":false`, "pilot estimate", "not an official advisory"} {
+	for _, want := range []string{`"areaHa":1`, `"pixelMeters":20`, `"scenesUsed":1`, `"scenesCloudy":3`, `"ndvi":0.71`, `"analysis":{"outline":{"status":"ok","pixels":25},"crop":{"crop":"unclear"`, "at least 8", `"reviewed":false`, "pilot estimate", "not an official advisory"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("answer lacks %q: %s", want, rec.Body)
 		}

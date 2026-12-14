@@ -31,12 +31,14 @@ func NewSource(client *http.Client) *Source {
 // Observation is what one clear photo says about the field.
 type Observation struct {
 	Date     string  `json:"date"`
-	Cloud    float64 `json:"cloud"`    // cloud cover of the whole scene, percent
-	ClearPct float64 `json:"clearPct"` // share of the field's pixels that are not cloud or shadow
-	NDVI     float64 `json:"ndvi"`     // mean over the clear pixels, -1 to 1
-	WaterPct float64 `json:"waterPct"` // share of clear pixels the satellite calls water (a flooded paddy)
-	BarePct  float64 `json:"barePct"`  // share of clear pixels with no vegetation
-	Pixels   int     `json:"pixels"`   // clear pixels the numbers are from
+	Cloud    float64 `json:"cloud"`              // cloud cover of the whole scene, percent
+	ClearPct float64 `json:"clearPct"`           // share of the field's pixels that are not cloud or shadow
+	NDVI     float64 `json:"ndvi"`               // mean over the clear pixels, -1 to 1
+	WaterPct float64 `json:"waterPct"`           // share of clear pixels the satellite calls water (a flooded paddy)
+	BarePct  float64 `json:"barePct"`            // share of clear pixels with no vegetation
+	Pixels   int     `json:"pixels"`             // clear pixels the numbers are from (away from the outline's edge when the field is big enough)
+	Spread   float64 `json:"spread"`             // standard deviation of the pixels' NDVI: high when the outline covers more than one kind of land
+	EdgeOnly bool    `json:"edgeOnly,omitempty"` // the field was too small to keep away from its edge, so edge pixels are included
 }
 
 // Series is a year of observations, oldest first.
@@ -53,6 +55,10 @@ type Series struct {
 
 // overviewMinHa is the smallest field read from the 20 m overview.
 const overviewMinHa = 0.75
+
+// minCore is the fewest pixels, away from the outline's edge, a photo needs; a smaller field uses every pixel inside it and says so.
+// Pixels the outline only just covers are mixed with the road, dike or neighbour next to it, so they are left out when they can be.
+const minCore = 4
 
 // minClear is the share of the field that must be clear for a photo to count.
 const minClear = 0.5
@@ -219,8 +225,23 @@ func (s *Source) observe(ctx context.Context, f *Field, sc Scene, level int) (*O
 			}
 		}
 	}
+	edgeOnly := false
 	if len(cells) == 0 {
 		cells = append(cells, cell{(minX + maxX) / 2, (minY + maxY) / 2})
+		edgeOnly = true
+	} else {
+		// keep the pixels whose whole square lies inside: the centre is at least half a pixel from every edge
+		var core []cell
+		for _, c := range cells {
+			if distToRing(xy, c.x, c.y) >= scl.res/2 {
+				core = append(core, c)
+			}
+		}
+		if len(core) >= minCore {
+			cells = core
+		} else {
+			edgeOnly = true
+		}
 	}
 	var clear []cell
 	var water, bare int
@@ -258,7 +279,7 @@ func (s *Source) observe(ctx context.Context, f *Field, sc Scene, level int) (*O
 		}
 		return float64(dn)*w.scale + w.offset
 	}
-	var sum float64
+	var sum, sumSq float64
 	n := 0
 	for _, c := range clear {
 		r, ok1 := red.at(c.x, c.y)
@@ -267,14 +288,21 @@ func (s *Source) observe(ctx context.Context, f *Field, sc Scene, level int) (*O
 			continue // no data
 		}
 		rr, ii := math.Max(refl(r, red), 1e-4), math.Max(refl(i, nir), 1e-4)
-		sum += (ii - rr) / (ii + rr)
+		v := (ii - rr) / (ii + rr)
+		sum += v
+		sumSq += v * v
 		n++
 	}
 	if n == 0 {
 		return nil, nil
 	}
+	mean := sum / float64(n)
+	spread := 0.0
+	if n > 1 {
+		spread = math.Sqrt(math.Max(0, sumSq/float64(n)-mean*mean))
+	}
 	return &Observation{
-		Date: sc.Day, Cloud: round2(sc.Cloud), ClearPct: round2(clearFrac * 100), NDVI: round2(sum / float64(n)),
+		Date: sc.Day, Cloud: round2(sc.Cloud), ClearPct: round2(clearFrac * 100), NDVI: round2(mean), Spread: round2(spread), EdgeOnly: edgeOnly,
 		WaterPct: round2(float64(water) / float64(len(clear)) * 100), BarePct: round2(float64(bare) / float64(len(clear)) * 100), Pixels: n,
 	}, nil
 }

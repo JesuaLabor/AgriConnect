@@ -36,6 +36,8 @@ export const reportCsv = (r: FieldReport): string => {
     ['Health', a ? HEALTH_LABEL[a.health.status] : '', a?.health.basis ?? ''],
     ['Growth stage now', a?.stage?.current ?? ''],
     ['30-day watch', a ? watchLabel(a) : '', a?.watch.message ?? ''],
+    ['Outline', a ? a.outline.status : '', a?.outline.message ?? ''],
+    ['Pixels per photo', a?.outline.pixels ?? ''],
     ['Harvest window', a?.harvest ? `${a.harvest.from} to ${a.harvest.to}` : '', a?.harvest?.note ?? ''],
     ['Clear photos used', r.scenesUsed],
     [],

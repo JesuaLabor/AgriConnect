@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { expect, test, signIn } from '../helpers/fixtures';
-import { call, PASSWORD } from '../helpers/api';
+import { call, ONE_COPY, PASSWORD } from '../helpers/api';
 import { readState } from '../helpers/state';
 
 // The Field Report reads a drawn field from satellite photos. The stack points it at a fake image host (backend/cmd/fakeimagery) that
@@ -94,13 +94,20 @@ test('a drawn field is read from the photos: the answer says rice, carries the p
   expect(JSON.stringify(r.body)).not.toMatch(/125\.1[23]|8\.1[45]\d{2}/); // no corner comes back
 });
 
+// The one-at-a-time lock lives in each API copy, so both requests go to the same copy (behind a round-robin proxy the second could land on
+// the other copy and run).
+const onCopy = async (token: string) => {
+  const res = await fetch(`${ONE_COPY}/api/field-report/analyze`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ polygon: SQUARE }) });
+  return { status: res.status, body: await res.json().catch(() => ({})) };
+};
+
 test('one reading at a time per farmer: a second one is refused with a wait while the first runs', async () => {
   const farmer = await member('farmer', 'fldbusy');
   await imagery('/__delay?ms=1500');
   try {
-    const first = call('POST', '/field-report/analyze', { polygon: SQUARE }, farmer);
+    const first = onCopy(farmer);
     await new Promise((r) => setTimeout(r, 700));
-    const second = await call('POST', '/field-report/analyze', { polygon: SQUARE }, farmer);
+    const second = await onCopy(farmer);
     expect(second.status).toBe(429);
     expect(String(second.body.error)).toMatch(/already running/);
     expect((await first).status).toBe(200);

@@ -81,7 +81,7 @@ export const FieldReportView: React.FC<Props> = ({ report, onPlanNext, onDraw })
         <p className="fr-big">{CROP_LABEL[a.crop.crop]}</p>
         {!unclear && a.crop.confidence && <p className={`fr-badge fr-badge--${a.crop.confidence}`}>{CONFIDENCE_LABEL[a.crop.confidence]}</p>}
         <ul className="fr-list">{a.crop.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-        <p className="fr-help">Field size {report.areaHa.toFixed(2)} ha. Read from {report.scenesUsed} clear photos between {dayText(report.from)} and {dayText(report.to)}.</p>
+        <p className="fr-help">Field size {report.areaHa.toFixed(2)} ha. Read from {report.scenesUsed} clear photos between {dayText(report.from)} and {dayText(report.to)}.{a.outline.pixels > 0 && ` Each photo rests on about ${a.outline.pixels} pixels inside your field, kept away from its edge.`}</p>
       </section>
 
       <div className="fr-grid2">
