@@ -56,7 +56,7 @@ try {
   console.log('building the API, the web app and the mobile app...');
   run('go', ['build', '-o', join(work, 'api'), './cmd/api/main.go'], { cwd: join(root, 'backend') });
   run('go', ['build', '-o', join(work, 'fakeimagery'), './cmd/fakeimagery'], { cwd: join(root, 'backend') });
-  run('npx', ['vite', 'build', '--outDir', join(work, 'web'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'web'), env: { ...process.env, VITE_API_URL: apiUrl } });
+  run('npx', ['vite', 'build', '--outDir', join(work, 'web'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'web'), env: { ...process.env, VITE_API_URL: apiUrl, VITE_MAPBOX_TOKEN: 'pk.e2e-not-a-real-token', VITE_TILE_BUDGET: '30' } });
 
   // A fake AI provider in its own process (spawnSync below blocks this one while the tests run).
   children.push(spawn('node', [join(dirname(fileURLToPath(import.meta.url)), 'fake-ai.mjs'), String(AI_PORT)], { stdio: 'ignore' }));

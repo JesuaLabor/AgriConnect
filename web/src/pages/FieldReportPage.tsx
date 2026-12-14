@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { fieldReportApi } from '../api/fieldReport';
 import { FieldReportView } from '../components/field/FieldReportView';
 import type { FieldMapHandle } from '../components/field/FieldMap';
+import { FIELD_MAP } from '../components/field/mapConfig';
 import { checkOutline, roughAreaHa, type Corner } from '../utils/fieldGeometry';
 import { withRetryHint } from '../utils/retryAfter';
 import { handToPlanner } from '../utils/fieldReportPlanner';
@@ -31,6 +32,7 @@ export const FieldReportPage: React.FC = () => {
   const [report, setReport] = useState<FieldReport | null>(null);
   const [failure, setFailure] = useState('');
   const [seconds, setSeconds] = useState(0);
+  const [budgetUsed, setBudgetUsed] = useState(false);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -116,9 +118,11 @@ export const FieldReportPage: React.FC = () => {
           <p className="fr-intro">Tap the corners of your field in order, going around it. You can drag a corner to move it. We use free Sentinel-2 satellite photos (about 10 metres a pixel), so small fields give rougher answers. This is a pilot: it shows an estimate, never advice.</p>
           <p className="fr-privacy"><Icon name="lock" /> The outline you draw is sent to our server only to read the photos. It is not saved.</p>
 
-          <Suspense fallback={<div className="fr-map" role="status" aria-busy="true"><span className="cal-sr">Loading the map</span></div>}>
-            <FieldMap ref={mapRef} corners={corners} invalid={problem !== ''} disabled={phase === 'reading'} onAdd={addCorner} onMove={moveCorner} />
-          </Suspense>
+          {!FIELD_MAP.ready && <div className="cal-alert cal-alert--error fr-problem" role="alert"><span>The map is not available right now. Please try again later.</span></div>}
+          {budgetUsed && <div className="cal-alert fr-problem" role="status"><span>The map pictures have stopped loading for this visit to keep the service free for everyone. Reload the page to continue.</span></div>}
+          {FIELD_MAP.ready && <Suspense fallback={<div className="fr-map" role="status" aria-busy="true"><span className="cal-sr">Loading the map</span></div>}>
+            <FieldMap ref={mapRef} corners={corners} invalid={problem !== ''} disabled={phase === 'reading'} onAdd={addCorner} onMove={moveCorner} onBudget={() => setBudgetUsed(true)} />
+          </Suspense>}
 
           <div className="fr-bar">
             <span className={`fr-area${problem ? ' fr-area--bad' : ''}`} role="status">

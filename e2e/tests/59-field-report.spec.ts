@@ -26,7 +26,7 @@ const SQUARE: [number, number][] = [[125.13 - D, 8.15 - D], [125.13 + D, 8.15 - 
 
 async function open(browser: Browser, token: string, viewport?: { width: number; height: number }) {
   const ctx = await browser.newContext(viewport ? { viewport } : undefined);
-  await ctx.route('**/tile.openstreetmap.org/**', (r) => r.abort()); // no real map tiles in a test
+  await ctx.route('**/api.mapbox.com/**', (r) => r.abort()); // no real map tiles in a test (and the free allowance is never spent)
   await signIn(ctx, token);
   const page = await ctx.newPage();
   await page.goto('/field-report');
@@ -197,6 +197,34 @@ test('on a 360 px phone nothing scrolls sideways and the buttons are easy to tap
     const box = (await page.getByRole('button', { name }).boundingBox())!;
     expect(box.height, String(name)).toBeGreaterThanOrEqual(44);
   }
+  await ctx.close();
+});
+
+test('the map is Mapbox Satellite on 512 px tiles with a public token, and a visit stops loading pictures after its tile budget', async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const urls: string[] = [];
+  await ctx.route('**/api.mapbox.com/**', (r) => { urls.push(r.request().url()); return r.abort(); });
+  await signIn(ctx, await member('farmer', 'fldtiles'));
+  const page = await ctx.newPage();
+  await page.goto('/field-report');
+  await expect(page.locator('.fr-map .leaflet-tile-pane')).toBeAttached();
+  await expect.poll(() => urls.length).toBeGreaterThan(0);
+  expect(urls[0]).toMatch(/^https:\/\/api\.mapbox\.com\/styles\/v1\/mapbox\/satellite-v9\/tiles\/512\/\d+\/\d+\/\d+\?access_token=pk\./);
+  expect(urls.some((u) => /access_token=sk\./.test(u))).toBe(false);
+  // keep moving and zooming: the budget (30 in this build) must stop the requests
+  const zoomIn = page.getByRole('button', { name: 'Zoom in' });
+  for (let i = 0; i < 6; i++) {
+    await zoomIn.click();
+    await page.waitForTimeout(450);
+  }
+  await page.locator('.fr-map').focus();
+  for (let i = 0; i < 30; i++) await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.getByText(/map pictures have stopped loading for this visit/)).toBeVisible();
+  const atStop = urls.length;
+  for (let i = 0; i < 10; i++) await page.keyboard.press('Shift+ArrowDown');
+  await page.waitForTimeout(500);
+  expect(urls.length, 'no more tile requests once the budget is used').toBe(atStop);
+  expect(atStop).toBeLessThanOrEqual(30 + 12); // the budget plus the tiles already on their way
   await ctx.close();
 });
 

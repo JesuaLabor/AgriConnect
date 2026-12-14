@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { FIELD_MAP } from './mapConfig';
+import { FIELD_MAP, TILE_BUDGET } from './mapConfig';
 import type { Corner } from '../../utils/fieldGeometry';
 
 export interface FieldMapHandle {
@@ -15,26 +15,38 @@ interface Props {
   disabled: boolean;
   onAdd: (c: Corner) => void;
   onMove: (index: number, c: Corner) => void;
+  /** Called once when this visit has used its tile budget and the map pictures stop loading. */
+  onBudget?: () => void;
 }
 
 const toLatLng = (c: Corner): L.LatLngTuple => [c[1], c[0]];
 const fromLatLng = (p: L.LatLng): Corner => [p.lng, p.lat];
 
 // The map is drawn only here; the page keeps the corners. Colors are literal because Leaflet paints them itself (both pass 3:1 on a map).
-export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ corners, invalid, disabled, onAdd, onMove }, ref) {
+export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ corners, invalid, disabled, onAdd, onMove, onBudget }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const shape = useRef<L.Polygon | L.Polyline | null>(null);
   const pins = useRef<L.Marker[]>([]);
-  const latest = useRef({ onAdd, onMove, disabled });
-  latest.current = { onAdd, onMove, disabled };
+  const latest = useRef({ onAdd, onMove, onBudget, disabled });
+  latest.current = { onAdd, onMove, onBudget, disabled };
 
   useImperativeHandle(ref, () => ({ centre: () => fromLatLng(map.current!.getCenter()) }), []);
 
   useEffect(() => {
     if (!host.current) return;
-    const m = L.map(host.current, { center: FIELD_MAP.start, zoom: FIELD_MAP.startZoom, maxZoom: FIELD_MAP.maxZoom, worldCopyJump: false });
-    L.tileLayer(FIELD_MAP.tiles, { attribution: FIELD_MAP.attribution, maxZoom: FIELD_MAP.maxZoom }).addTo(m);
+    const m = L.map(host.current, {
+      center: FIELD_MAP.start, zoom: FIELD_MAP.startZoom, minZoom: FIELD_MAP.minZoom, maxZoom: FIELD_MAP.maxZoom,
+      maxBounds: FIELD_MAP.bounds, maxBoundsViscosity: 1, worldCopyJump: false,
+    });
+    const layer = L.tileLayer(FIELD_MAP.tiles, { attribution: FIELD_MAP.attribution, maxZoom: FIELD_MAP.maxZoom, tileSize: FIELD_MAP.tileSize, zoomOffset: FIELD_MAP.zoomOffset }).addTo(m);
+    let loaded = 0;
+    layer.on('tileloadstart', () => {
+      if (++loaded === TILE_BUDGET) {
+        layer.remove(); // the free allowance is protected: no more pictures this visit (corners can still be placed)
+        latest.current.onBudget?.();
+      }
+    });
     m.on('click', (e: L.LeafletMouseEvent) => {
       if (!latest.current.disabled) latest.current.onAdd(fromLatLng(e.latlng));
     });
