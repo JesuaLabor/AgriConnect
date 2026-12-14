@@ -583,6 +583,9 @@ func (r Rules) watch(crop Crop, p []point, cs []cycle, cur *cycle, now time.Time
 		// past the peak a fall is the crop ripening, not damage
 		return WatchReading{Status: "none", Message: "The crop is past its peak, so a fall in greenness is the grain ripening."}
 	}
+	if crop == Unclear {
+		return WatchReading{Status: "none", Message: "No crop was found in the photos, so there is nothing to compare."}
+	}
 	if cur == nil && crop != Sugarcane {
 		return WatchReading{Status: "none", Message: "The field is bare now, so there is nothing to compare. If you have not harvested, something may have destroyed the crop: please look at the field."}
 	}

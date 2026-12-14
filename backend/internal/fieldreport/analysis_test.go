@@ -595,3 +595,19 @@ func TestACaneReadingWarnsThatOtherEvergreenCoverLooksTheSame(t *testing.T) {
 		t.Errorf("no warning: %v", c.Reasons)
 	}
 }
+
+func TestWatchSaysNoCropWhenNoneWasFound(t *testing.T) {
+	// a flat middling field reads as no crop: the watch must not talk about a destroyed crop
+	rng := rand.New(rand.NewSource(4))
+	s := &Series{}
+	for d := 0; d < 365; d += 5 {
+		s.Observations = append(s.Observations, Observation{Date: fmtDate(dayOf(d)), NDVI: 0.45 + (rng.Float64()-0.5)*0.16, BarePct: 20, Pixels: 25})
+	}
+	a := DefaultRules.Analyze(s, dayOf(365))
+	if a.Crop.Crop != Unclear {
+		t.Fatalf("expected no crop, got %s", a.Crop.Crop)
+	}
+	if strings.Contains(a.Watch.Message, "destroyed") || !strings.Contains(a.Watch.Message, "No crop was found") {
+		t.Errorf("watch: %+v", a.Watch)
+	}
+}

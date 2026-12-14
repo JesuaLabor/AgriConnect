@@ -1,4 +1,4 @@
-import type { FieldConfidence, FieldCrop, FieldHealthStatus, FieldReport, FieldWatchStatus } from '../../types/fieldReport';
+import type { FieldConfidence, FieldCrop, FieldHealthStatus, FieldAnalysis, FieldReport, FieldWatchStatus } from '../../types/fieldReport';
 
 export const CROP_LABEL: Record<FieldCrop, string> = { rice: 'Rice (palay)', corn: 'Corn', sugarcane: 'Sugarcane', unclear: 'Could not tell the crop' };
 export const CONFIDENCE_LABEL: Record<Exclude<FieldConfidence, ''>, string> = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' };
@@ -10,6 +10,7 @@ export const HEALTH_LABEL: Record<FieldHealthStatus, string> = {
   unknown: 'Too early to tell',
 };
 export const WATCH_LABEL: Record<FieldWatchStatus, string> = { none: 'Nothing unusual', watch: 'Keep an eye on it', alert: 'Please check the field', no_data: 'Not enough photos' };
+export const watchLabel = (a: FieldAnalysis): string => (a.crop.crop === 'unclear' && a.watch.status === 'none' ? 'No crop to compare' : WATCH_LABEL[a.watch.status]);
 
 /** "12 Mar 2026" from a "2026-03-12" day, without letting the time zone move it. */
 export const dayText = (iso: string): string => {
@@ -34,7 +35,7 @@ export const reportCsv = (r: FieldReport): string => {
     ['Crop', a ? CROP_LABEL[a.crop.crop] : 'not read', a?.crop.confidence ?? ''],
     ['Health', a ? HEALTH_LABEL[a.health.status] : '', a?.health.basis ?? ''],
     ['Growth stage now', a?.stage?.current ?? ''],
-    ['30-day watch', a ? WATCH_LABEL[a.watch.status] : '', a?.watch.message ?? ''],
+    ['30-day watch', a ? watchLabel(a) : '', a?.watch.message ?? ''],
     ['Harvest window', a?.harvest ? `${a.harvest.from} to ${a.harvest.to}` : '', a?.harvest?.note ?? ''],
     ['Clear photos used', r.scenesUsed],
     [],

@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import { Icon } from '../Icon';
 import type { FieldReport } from '../../types/fieldReport';
-import { CONFIDENCE_LABEL, CROP_LABEL, HEALTH_LABEL, WATCH_LABEL, chartPoints, dayText, reportCsv } from './reportUtils';
+import { CONFIDENCE_LABEL, CROP_LABEL, HEALTH_LABEL, watchLabel, chartPoints, dayText, reportCsv } from './reportUtils';
 
 interface Props {
   report: FieldReport;
@@ -92,7 +92,7 @@ export const FieldReportView: React.FC<Props> = ({ report, onPlanNext, onDraw })
         </section>
         <section className="fr-card" aria-labelledby="fr-watch">
           <h2 id="fr-watch" className="fr-h">Last 30 days</h2>
-          <p className={`fr-big fr-watch--${a.watch.status}`}>{WATCH_LABEL[a.watch.status]}</p>
+          <p className={`fr-big fr-watch--${a.watch.status}`}>{watchLabel(a)}</p>
           <p className="fr-help">{a.watch.message}</p>
         </section>
       </div>
