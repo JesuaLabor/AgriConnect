@@ -7,6 +7,7 @@ import { fieldReportApi } from '../api/fieldReport';
 import { FieldReportView } from '../components/field/FieldReportView';
 import type { FieldMapHandle } from '../components/field/FieldMap';
 import { FIELD_MAP } from '../components/field/mapConfig';
+import { placeSearchUrl } from '../components/field/mapConfig';
 import { PlaceSearch } from '../components/field/PlaceSearch';
 import { checkOutline, roughAreaHa, type Corner } from '../utils/fieldGeometry';
 import { withRetryHint } from '../utils/retryAfter';
@@ -25,6 +26,7 @@ export const FieldReportPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const mapRef = useRef<FieldMapHandle>(null);
+  const [names, setNames] = useState(true);
   const abort = useRef<AbortController | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -123,13 +125,14 @@ export const FieldReportPage: React.FC = () => {
           {budgetUsed && <div className="cal-alert fr-problem" role="status"><span>The map pictures have stopped loading for this visit to keep the service free for everyone. Reload the page to continue.</span></div>}
           {FIELD_MAP.ready && <PlaceSearch disabled={phase === 'reading'} onPick={(p) => mapRef.current?.goTo(p.lng, p.lat, p.bbox)} />}
           {FIELD_MAP.ready && <Suspense fallback={<div className="fr-map" role="status" aria-busy="true"><span className="cal-sr">Loading the map</span></div>}>
-            <FieldMap ref={mapRef} corners={corners} invalid={problem !== ''} disabled={phase === 'reading'} onAdd={addCorner} onMove={moveCorner} onBudget={() => setBudgetUsed(true)} />
+            <FieldMap ref={mapRef} names={names} corners={corners} invalid={problem !== ''} disabled={phase === 'reading'} onAdd={addCorner} onMove={moveCorner} onBudget={() => setBudgetUsed(true)} />
           </Suspense>}
 
           <div className="fr-bar">
             <span className={`fr-area${problem ? ' fr-area--bad' : ''}`} role="status">
               {corners.length === 0 ? 'No corners yet' : `${corners.length} ${corners.length === 1 ? 'corner' : 'corners'}${corners.length >= 3 ? `, about ${area.toFixed(2)} ha` : ''}`}
             </span>
+            {placeSearchUrl('x') !== null && <button type="button" className="btn btn-secondary" aria-pressed={names} onClick={() => setNames((v) => !v)}><Icon name="map" /> Place names: {names ? 'on' : 'off'}</button>}
             <button type="button" className="btn btn-secondary" disabled={phase === 'reading'} onClick={() => mapRef.current && addCorner(mapRef.current.centre())}><Icon name="pin" /> Add a corner at the map centre</button>
             <button type="button" className="btn btn-secondary" disabled={corners.length === 0 || phase === 'reading'} onClick={() => setCorners((c) => c.slice(0, -1))}><Icon name="undo" /> Undo last corner</button>
             <button type="button" className="btn btn-secondary" disabled={corners.length === 0 || phase === 'reading'} onClick={() => setCorners([])}><Icon name="trash" /> Clear</button>

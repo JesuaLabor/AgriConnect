@@ -200,7 +200,7 @@ test('on a 360 px phone nothing scrolls sideways and the buttons are easy to tap
   await ctx.close();
 });
 
-test('the map is Mapbox Satellite on 512 px tiles with a public token, and a visit stops loading pictures after its tile budget', async ({ browser }) => {
+test('the map is Mapbox Satellite (with place names, which can be turned off) on 512 px tiles with a public token, and a visit stops loading pictures after its tile budget', async ({ browser }) => {
   const ctx = await browser.newContext();
   const urls: string[] = [];
   await ctx.route('**/api.mapbox.com/**', (r) => { urls.push(r.request().url()); return r.abort(); });
@@ -209,8 +209,19 @@ test('the map is Mapbox Satellite on 512 px tiles with a public token, and a vis
   await page.goto('/field-report');
   await expect(page.locator('.fr-map .leaflet-tile-pane')).toBeAttached();
   await expect.poll(() => urls.length).toBeGreaterThan(0);
-  expect(urls[0]).toMatch(/^https:\/\/api\.mapbox\.com\/styles\/v1\/mapbox\/satellite-v9\/tiles\/512\/\d+\/\d+\/\d+\?access_token=pk\./);
+  expect(urls[0]).toMatch(/^https:\/\/api\.mapbox\.com\/styles\/v1\/mapbox\/satellite-streets-v12\/tiles\/512\/\d+\/\d+\/\d+\?access_token=pk\./);
   expect(urls.some((u) => /access_token=sk\./.test(u))).toBe(false);
+  // the "Place names" button switches between the labelled and the plain satellite style
+  const names = page.getByRole('button', { name: /Place names/ });
+  await expect(names).toHaveAttribute('aria-pressed', 'true');
+  urls.length = 0;
+  await names.click();
+  await expect(names).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => urls.some((u) => u.includes('/mapbox/satellite-v9/tiles/'))).toBe(true);
+  const credit = await page.locator('.fr-map .leaflet-control-attribution').innerText();
+  expect(credit).toContain('Mapbox'); // the credit Mapbox asks for stays
+  expect(credit).toContain('OpenStreetMap');
+  expect(credit).not.toContain('Leaflet'); // the library's own optional credit is hidden
   // keep moving and zooming: the budget (30 in this build) must stop the requests
   const zoomIn = page.getByRole('button', { name: 'Zoom in' });
   for (let i = 0; i < 6; i++) {

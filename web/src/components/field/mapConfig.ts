@@ -12,11 +12,13 @@ const token = (import.meta.env.VITE_MAPBOX_TOKEN as string | undefined)?.trim() 
 export const placeSearchUrl = (q: string): string | null =>
   token ? `https://api.mapbox.com/search/geocode/v6/forward?q=${encodeURIComponent(q)}&country=ph&types=region,district,place,locality,neighborhood&limit=5&access_token=${token}` : null;
 
+/** Satellite picture, with town, barangay and road names on top or without them (both are Mapbox styles, same 512 px tile requests). */
+export const tileUrl = (names: boolean): string =>
+  token ? `https://api.mapbox.com/styles/v1/mapbox/${names ? 'satellite-streets-v12' : 'satellite-v9'}/tiles/512/{z}/{x}/{y}?access_token=${token}` : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
 export const FIELD_MAP = {
   ready: token !== '' || import.meta.env.DEV,
-  tiles: token
-    ? `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/512/{z}/{x}/{y}?access_token=${token}`
-    : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  tiles: tileUrl(true), // names on by default: a farmer finds the barangay first
   tileSize: token ? 512 : 256,
   zoomOffset: token ? -1 : 0, // a 512 px tile is one zoom level coarser
   // Attribution Mapbox asks for. Check the current Mapbox terms for the wordmark rule before launch.

@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { FIELD_MAP, TILE_BUDGET } from './mapConfig';
+import { FIELD_MAP, TILE_BUDGET, tileUrl } from './mapConfig';
 import type { Corner } from '../../utils/fieldGeometry';
 
 export interface FieldMapHandle {
@@ -15,6 +15,8 @@ interface Props {
   corners: Corner[];
   invalid: boolean;
   disabled: boolean;
+  /** Show place and road names on the satellite picture. */
+  names?: boolean;
   onAdd: (c: Corner) => void;
   onMove: (index: number, c: Corner) => void;
   /** Called once when this visit has used its tile budget and the map pictures stop loading. */
@@ -25,11 +27,12 @@ const toLatLng = (c: Corner): L.LatLngTuple => [c[1], c[0]];
 const fromLatLng = (p: L.LatLng): Corner => [p.lng, p.lat];
 
 // The map is drawn only here; the page keeps the corners. Colors are literal because Leaflet paints them itself (both pass 3:1 on a map).
-export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ corners, invalid, disabled, onAdd, onMove, onBudget }, ref) {
+export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ corners, invalid, disabled, names = true, onAdd, onMove, onBudget }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const shape = useRef<L.Polygon | L.Polyline | null>(null);
   const pins = useRef<L.Marker[]>([]);
+  const layerRef = useRef<L.TileLayer | null>(null);
   const latest = useRef({ onAdd, onMove, onBudget, disabled });
   latest.current = { onAdd, onMove, onBudget, disabled };
 
@@ -48,8 +51,11 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ co
     const m = L.map(host.current, {
       center: FIELD_MAP.start, zoom: FIELD_MAP.startZoom, minZoom: FIELD_MAP.minZoom, maxZoom: FIELD_MAP.maxZoom,
       maxBounds: FIELD_MAP.bounds, maxBoundsViscosity: 1, worldCopyJump: false,
+      attributionControl: false,
     });
+    L.control.attribution({ prefix: false }).addTo(m); // no "Leaflet" credit (optional); the data credits the tile provider asks for stay
     const layer = L.tileLayer(FIELD_MAP.tiles, { attribution: FIELD_MAP.attribution, maxZoom: FIELD_MAP.maxZoom, tileSize: FIELD_MAP.tileSize, zoomOffset: FIELD_MAP.zoomOffset }).addTo(m);
+    layerRef.current = layer;
     let loaded = 0;
     layer.on('tileloadstart', () => {
       if (++loaded === TILE_BUDGET) {
@@ -62,12 +68,18 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ co
     });
     map.current = m;
     return () => {
+      layerRef.current = null;
       m.remove();
       map.current = null;
       shape.current = null;
       pins.current = [];
     };
   }, []);
+
+  // Names on or off: the same picture from the other Mapbox style (a layer removed by the tile budget stays removed).
+  useEffect(() => {
+    layerRef.current?.setUrl(tileUrl(names));
+  }, [names]);
 
   // Redraw the outline and its corner handles whenever the corners change.
   useEffect(() => {
