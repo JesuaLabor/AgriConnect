@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"sync"
 	"time"
 
@@ -16,6 +17,8 @@ var (
 	ErrFieldReportOff = errors.New("the field report is not switched on")
 	// ErrFieldReportBusy: this farmer already has an analysis running.
 	ErrFieldReportBusy = errors.New("an analysis of your field is already running; wait for it to finish")
+	// ErrFieldReportTooMany: this farmer has read the hour's allowance of fields.
+	ErrFieldReportTooMany = errors.New("you have read many fields this hour; please try again later")
 	// ErrFieldReportOverloaded: every analysis slot of this server is taken.
 	ErrFieldReportOverloaded = errors.New("many fields are being read right now; try again in a minute")
 )
@@ -41,6 +44,8 @@ type FieldReportService struct {
 	opt FieldReportOptions
 
 	now     func() time.Time
+	counter Counter // per-farmer allowance, in the same shared counter as the HTTP rate limits
+	perHour int
 	mu      sync.Mutex
 	running map[string]bool
 	slots   chan struct{}
@@ -53,6 +58,11 @@ func NewFieldReportService(src SeriesReader, opt FieldReportOptions) *FieldRepor
 	}
 	return &FieldReportService{src: src, opt: opt, now: time.Now, running: map[string]bool{}, slots: make(chan struct{}, opt.MaxConcurrent)}
 }
+
+// SetLimit gives each farmer perHour readings an hour (a fixed window, so a ceiling on cost and abuse rather than an exact rate). It
+// counts the person, not the network address: phones share addresses. A refused reading is counted too, and a failing counter lets the
+// reading through (logged), because a counting problem must not stop a farmer.
+func (s *FieldReportService) SetLimit(c Counter, perHour int) { s.counter, s.perHour = c, perHour }
 
 // Timeout is how long one analysis may take.
 func (s *FieldReportService) Timeout() time.Duration { return s.opt.Timeout }
@@ -99,6 +109,14 @@ func (s *FieldReportService) Analyze(ctx context.Context, farmerID string, req m
 		<-s.slots
 	}()
 
+	if s.counter != nil && s.perHour > 0 {
+		n, cerr := s.counter.Fail(ctx, "fieldreport:"+farmerID, time.Hour, s.now())
+		if cerr != nil {
+			log.Printf("⚠️  field report limit counter: %v", cerr)
+		} else if n > s.perHour {
+			return nil, ErrFieldReportTooMany
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, s.opt.Timeout)
 	defer cancel()
 	series, err := s.src.Series(ctx, f)

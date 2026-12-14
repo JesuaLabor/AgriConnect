@@ -112,3 +112,76 @@ func TestSwitchedOffNeverTouchesTheImagery(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+type tallyCounter struct {
+	mu   sync.Mutex
+	n    map[string]int
+	fail bool
+}
+
+func (c *tallyCounter) Fail(_ context.Context, key string, _ time.Duration, _ time.Time) (int, error) {
+	if c.fail {
+		return 0, errors.New("store down")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.n[key]++
+	return c.n[key], nil
+}
+
+type okSeries struct{}
+
+func (okSeries) Series(context.Context, *fieldreport.Field) (*fieldreport.Series, error) {
+	return &fieldreport.Series{}, nil
+}
+
+func TestEachFarmerHasAnHourlyAllowanceCountedPerPerson(t *testing.T) {
+	svc := NewFieldReportService(okSeries{}, FieldReportOptions{Enabled: true})
+	c := &tallyCounter{n: map[string]int{}}
+	svc.SetLimit(c, 3)
+	for i := 0; i < 3; i++ {
+		if _, err := svc.Analyze(context.Background(), "farmer-a", fieldReq); err != nil {
+			t.Fatalf("reading %d: %v", i+1, err)
+		}
+	}
+	if _, err := svc.Analyze(context.Background(), "farmer-a", fieldReq); !errors.Is(err, ErrFieldReportTooMany) {
+		t.Fatalf("a fourth reading: %v", err)
+	}
+	if _, err := svc.Analyze(context.Background(), "farmer-b", fieldReq); err != nil {
+		t.Fatalf("another farmer shares nothing: %v", err)
+	}
+}
+
+func TestRefusedOutlinesAndBusyFarmersDoNotSpendTheAllowance(t *testing.T) {
+	g := &gateSeries{started: make(chan struct{}, 1), release: make(chan struct{})}
+	svc := NewFieldReportService(g, FieldReportOptions{Enabled: true})
+	c := &tallyCounter{n: map[string]int{}}
+	svc.SetLimit(c, 5)
+	if _, err := svc.Analyze(context.Background(), "f", models.FieldReportRequest{Polygon: [][]float64{{125.08, 7.9}}}); !errors.Is(err, fieldreport.ErrInvalid) {
+		t.Fatal(err)
+	}
+	if c.n["fieldreport:f"] != 0 {
+		t.Fatalf("a bad outline was counted: %v", c.n)
+	}
+	done := make(chan struct{})
+	go func() { _, _ = svc.Analyze(context.Background(), "f", fieldReq); close(done) }()
+	<-g.started
+	if _, err := svc.Analyze(context.Background(), "f", fieldReq); !errors.Is(err, ErrFieldReportBusy) {
+		t.Fatal(err)
+	}
+	close(g.release)
+	<-done
+	if c.n["fieldreport:f"] != 1 {
+		t.Fatalf("only the running reading counts: %v", c.n)
+	}
+}
+
+func TestAFailingCounterNeverStopsAFarmer(t *testing.T) {
+	svc := NewFieldReportService(okSeries{}, FieldReportOptions{Enabled: true})
+	svc.SetLimit(&tallyCounter{n: map[string]int{}, fail: true}, 1)
+	for i := 0; i < 3; i++ {
+		if _, err := svc.Analyze(context.Background(), "f", fieldReq); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

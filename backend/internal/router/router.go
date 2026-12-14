@@ -465,12 +465,12 @@ func New(
 		r.Delete("/activities/{id}", farmCalendarHandler.Delete)
 	})
 
-	// Field report: a farmer's drawn field is checked and read in memory only (never stored). One analysis is slow and costly, so a few an hour.
+	// Field report: a farmer's drawn field is checked and read in memory only (never stored). One analysis is slow and costly, so each farmer has a few an hour (FieldReportService.SetLimit, counted per person); this address limit only stops a flood.
 	r.Route("/api/field-report", func(r chi.Router) {
 		r.Use(middleware.JWTAuth(jwtSecret))
 		r.Use(middleware.RequireRole(models.RoleFarmer))
 
-		r.With(middleware.RateLimit(6, time.Hour)).Post("/analyze", fieldReportHandler.Analyze)
+		r.With(middleware.RateLimit(120, time.Hour)).Post("/analyze", fieldReportHandler.Analyze)
 	})
 
 	// Rotation planner: a farmer's own planning aid. Suggesting stores nothing; keeping a plan adds activities to the farmer's calendar.

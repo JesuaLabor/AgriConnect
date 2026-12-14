@@ -99,6 +99,7 @@ type Config struct {
 	// public Earth Search ones; the three overrides exist for tests only and production refuses them.
 	FieldReportEnabled       bool
 	FieldReportMaxConcurrent int
+	FieldReportPerHour       int // readings per farmer an hour
 	FieldReportSTACURL       string
 	FieldReportAssetBase     string
 	FieldReportAllowPrivate  bool
@@ -185,6 +186,7 @@ func Load() *Config {
 		AIAllowPrivateURLs:        getEnv("AI_ALLOW_PRIVATE_URLS", "") == "true",
 		FieldReportEnabled:        getEnv("FIELD_REPORT_ENABLED", "") == "true",
 		FieldReportMaxConcurrent:  min(max(getEnvInt("FIELD_REPORT_MAX_CONCURRENT", 2), 1), 8),
+		FieldReportPerHour:        min(max(getEnvInt("FIELD_REPORT_PER_HOUR", 6), 1), 60),
 		FieldReportSTACURL:        strings.TrimSpace(getEnv("FIELD_REPORT_STAC_URL", "")),
 		FieldReportAssetBase:      strings.TrimSpace(getEnv("FIELD_REPORT_ASSET_BASE", "")),
 		FieldReportAllowPrivate:   getEnv("FIELD_REPORT_ALLOW_PRIVATE_URLS", "") == "true",

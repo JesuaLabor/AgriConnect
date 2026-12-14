@@ -40,6 +40,9 @@ func (h *FieldReportHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, service.ErrFieldReportBusy):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, err.Error())
+	case errors.Is(err, service.ErrFieldReportTooMany):
+		w.Header().Set("Retry-After", "3600") // the longest wait: the window's start is not known
+		writeError(w, http.StatusTooManyRequests, err.Error())
 	case errors.Is(err, service.ErrFieldReportOverloaded):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusServiceUnavailable, err.Error())

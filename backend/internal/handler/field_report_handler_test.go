@@ -151,3 +151,20 @@ func TestASecondAnalysisWhileOneRunsIs429(t *testing.T) {
 		t.Errorf("the first analysis: %d", rec.Code)
 	}
 }
+
+type countsEverything struct{}
+
+func (countsEverything) Fail(context.Context, string, time.Duration, time.Time) (int, error) {
+	return 99, nil
+}
+
+func TestAFarmerOverTheHourlyAllowanceIs429WithALongWait(t *testing.T) {
+	src := &stubSeries{series: okSeries()}
+	svc := service.NewFieldReportService(src, service.FieldReportOptions{Enabled: true, MaxConcurrent: 2, Timeout: time.Second})
+	svc.SetLimit(countsEverything{}, 6)
+	rec := httptest.NewRecorder()
+	NewFieldReportHandler(svc).Analyze(rec, httptest.NewRequest(http.MethodPost, "/api/field-report/analyze", strings.NewReader(goodOutline)))
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "3600" || src.calls != 0 {
+		t.Errorf("%d %v calls=%d", rec.Code, rec.Header(), src.calls)
+	}
+}

@@ -319,7 +319,9 @@ func main() {
 	if cfg.FieldReportAssetBase != "" {
 		fieldSource.AssetBase = cfg.FieldReportAssetBase
 	}
-	fieldReportHandler := handler.NewFieldReportHandler(service.NewFieldReportService(fieldSource, service.FieldReportOptions{Enabled: cfg.FieldReportEnabled, MaxConcurrent: cfg.FieldReportMaxConcurrent}))
+	fieldReportService := service.NewFieldReportService(fieldSource, service.FieldReportOptions{Enabled: cfg.FieldReportEnabled, MaxConcurrent: cfg.FieldReportMaxConcurrent})
+	fieldReportService.SetLimit(link.CounterStore(attemptRepo), cfg.FieldReportPerHour)
+	fieldReportHandler := handler.NewFieldReportHandler(fieldReportService)
 	programHandler := handler.NewProgramHandler(programService)
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)

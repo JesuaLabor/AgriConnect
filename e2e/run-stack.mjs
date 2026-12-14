@@ -22,6 +22,8 @@ const mongo = process.env.MONGO_URI ?? 'mongodb://localhost:27017';
 const work = mkdtempSync(join(tmpdir(), 'agri-e2e-'));
 const children = [];
 const AI_PORT = Number(process.env.E2E_AI_PORT ?? 8099);
+const IMAGERY_PORT = Number(process.env.E2E_IMAGERY_PORT ?? 8098);
+const imageryUrl = `http://127.0.0.1:${IMAGERY_PORT}`;
 
 const run = (cmd, args, opts) => {
   const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts });
@@ -53,11 +55,16 @@ let code = 1;
 try {
   console.log('building the API, the web app and the mobile app...');
   run('go', ['build', '-o', join(work, 'api'), './cmd/api/main.go'], { cwd: join(root, 'backend') });
+  run('go', ['build', '-o', join(work, 'fakeimagery'), './cmd/fakeimagery'], { cwd: join(root, 'backend') });
   run('npx', ['vite', 'build', '--outDir', join(work, 'web'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'web'), env: { ...process.env, VITE_API_URL: apiUrl } });
 
   // A fake AI provider in its own process (spawnSync below blocks this one while the tests run).
   children.push(spawn('node', [join(dirname(fileURLToPath(import.meta.url)), 'fake-ai.mjs'), String(AI_PORT)], { stdio: 'ignore' }));
   await waitFor(`http://127.0.0.1:${AI_PORT}/__last`, 'the fake AI provider');
+
+  // A fake Sentinel-2 image host (Go: it builds real GeoTIFFs) for the Field Report.
+  children.push(spawn(join(work, 'fakeimagery'), [String(IMAGERY_PORT)], { stdio: 'ignore' }));
+  await waitFor(`${imageryUrl}/__searches`, 'the fake imagery host');
 
   // A sender key pair for notifications on phones (P-256: the public key is the 65-byte uncompressed point, the private one the 32-byte scalar).
   const vapid = (() => {
@@ -79,6 +86,7 @@ try {
       JOBS_SECRET: 'e2e-jobs-secret', METRICS_TOKEN: 'e2e-metrics-token-e2e-metrics-token-12',
       AI_KEY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), AI_ALLOW_PRIVATE_URLS: 'true', // the fake provider is on localhost
       WEBPUSH_VAPID_PUBLIC_KEY: vapid.pub, WEBPUSH_VAPID_PRIVATE_KEY: vapid.priv, WEBPUSH_SUBJECT: 'mailto:e2e@example.test', WEBPUSH_ALLOW_PRIVATE_URLS: 'true', // the fake push service is on localhost
+      FIELD_REPORT_ENABLED: 'true', FIELD_REPORT_STAC_URL: `${imageryUrl}/v1`, FIELD_REPORT_ASSET_BASE: `${imageryUrl}/cogs/`, FIELD_REPORT_ALLOW_PRIVATE_URLS: 'true', // the fake image host is on localhost
       ...extra,
     },
   });
@@ -116,7 +124,7 @@ try {
   const test = spawnSync('npx', ['playwright', 'test', ...process.argv.slice(2)], {
     cwd: dirname(fileURLToPath(import.meta.url)),
     stdio: 'inherit',
-    env: { ...process.env, E2E_API_URL: apiUrl, E2E_WEB_URL: webUrl, E2E_MOBILE_URL: mobileUrl, E2E_COPY_URLS: copyUrls.join(',') },
+    env: { ...process.env, E2E_API_URL: apiUrl, E2E_WEB_URL: webUrl, E2E_MOBILE_URL: mobileUrl, E2E_COPY_URLS: copyUrls.join(','), E2E_IMAGERY_URL: imageryUrl },
   });
   code = test.status ?? 1;
   // E2E_HOLD=<file>: keep the stack running after the tests (for a security scan against it) until that file is deleted.
