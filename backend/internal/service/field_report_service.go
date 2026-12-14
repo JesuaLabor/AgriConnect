@@ -40,6 +40,7 @@ type FieldReportService struct {
 	src SeriesReader
 	opt FieldReportOptions
 
+	now     func() time.Time
 	mu      sync.Mutex
 	running map[string]bool
 	slots   chan struct{}
@@ -50,7 +51,7 @@ func NewFieldReportService(src SeriesReader, opt FieldReportOptions) *FieldRepor
 	if opt.Timeout <= 0 {
 		opt.Timeout = 90 * time.Second
 	}
-	return &FieldReportService{src: src, opt: opt, running: map[string]bool{}, slots: make(chan struct{}, opt.MaxConcurrent)}
+	return &FieldReportService{src: src, opt: opt, now: time.Now, running: map[string]bool{}, slots: make(chan struct{}, opt.MaxConcurrent)}
 }
 
 // Timeout is how long one analysis may take.
@@ -116,6 +117,7 @@ func (s *FieldReportService) Analyze(ctx context.Context, farmerID string, req m
 		ScenesFound: series.ScenesFound, ScenesRead: series.ScenesRead, ScenesUsed: len(series.Observations),
 		ScenesCloudy: series.Skipped, ScenesFailed: series.Failed,
 		Observations: make([]models.FieldObservation, len(series.Observations)),
+		Analysis:     fieldreport.DefaultRules.Analyze(series, s.now()),
 		Reviewed:     false, Note: fieldReportNote, Disclaimer: models.FieldReportDisclaimer,
 	}
 	for i, o := range series.Observations {

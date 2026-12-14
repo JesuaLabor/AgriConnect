@@ -1,5 +1,7 @@
 package models
 
+import "github.com/agriconnect/backend/internal/fieldreport"
+
 // FieldReportRequest carries the outline a farmer drew: corners as [longitude, latitude] pairs. It is the farmer's
 // location, so it is read, used in memory and forgotten: never stored, logged or audited.
 type FieldReportRequest struct {
@@ -22,17 +24,18 @@ type FieldObservation struct {
 
 // FieldReportResponse is the answer for one outline. It carries no coordinate: the farmer already has the outline.
 type FieldReportResponse struct {
-	AreaHa       float64            `json:"areaHa"`
-	From         string             `json:"from"`
-	To           string             `json:"to"`
-	PixelMeters  int                `json:"pixelMeters"`
-	ScenesFound  int                `json:"scenesFound"`  // photos over the field in the period
-	ScenesRead   int                `json:"scenesRead"`   // photos looked at (spread over the year)
-	ScenesUsed   int                `json:"scenesUsed"`   // clear enough to count
-	ScenesCloudy int                `json:"scenesCloudy"` // looked at but too cloudy over the field
-	ScenesFailed int                `json:"scenesFailed"` // could not be read
-	Observations []FieldObservation `json:"observations"`
-	Reviewed     bool               `json:"reviewed"`
-	Note         string             `json:"note"`
-	Disclaimer   string             `json:"disclaimer"`
+	AreaHa       float64               `json:"areaHa"`
+	From         string                `json:"from"`
+	To           string                `json:"to"`
+	PixelMeters  int                   `json:"pixelMeters"`
+	ScenesFound  int                   `json:"scenesFound"`  // photos over the field in the period
+	ScenesRead   int                   `json:"scenesRead"`   // photos looked at (spread over the year)
+	ScenesUsed   int                   `json:"scenesUsed"`   // clear enough to count
+	ScenesCloudy int                   `json:"scenesCloudy"` // looked at but too cloudy over the field
+	ScenesFailed int                   `json:"scenesFailed"` // could not be read
+	Observations []FieldObservation    `json:"observations"`
+	Analysis     *fieldreport.Analysis `json:"analysis"` // crop, health, rice stages, 30-day watch, harvest window, planner link
+	Reviewed     bool                  `json:"reviewed"`
+	Note         string                `json:"note"`
+	Disclaimer   string                `json:"disclaimer"`
 }
