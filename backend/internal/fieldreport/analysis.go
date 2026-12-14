@@ -357,6 +357,7 @@ func (r Rules) readCrop(p []point, cs []cycle) CropReading {
 		reasons = append(reasons, "Rice grown in the dry season can look the same when its flooded stage falls between photos.")
 	case Sugarcane:
 		reasons = append(reasons, "The field stayed green nearly all year with only small swings, which is how sugarcane looks.")
+		reasons = append(reasons, "Other year-round green cover, such as trees, pasture, banana or pineapple, looks the same from space, so please check what is really growing.")
 	}
 	if longestGap > 90 {
 		reasons = append(reasons, fmt.Sprintf("There is a gap of %d days with no clear photo, so the reading is less sure.", longestGap))
@@ -375,6 +376,9 @@ func confidenceOf(score, margin float64, photos, months, longestGap int, crop Cr
 	}
 	if crop == Corn && conf == "high" {
 		conf = "medium" // without a flooded stage, rice in the dry season looks much the same
+	}
+	if crop == Sugarcane && conf == "high" {
+		conf = "medium" // trees, pasture, banana and pineapple stay green all year too: a real check on the smoke-test field read "high" for what was almost surely not cane
 	}
 	if longestGap > 90 && conf != "low" {
 		conf = map[string]string{"high": "medium", "medium": "low"}[conf]

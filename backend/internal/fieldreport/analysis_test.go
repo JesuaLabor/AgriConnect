@@ -412,6 +412,8 @@ func TestConfidenceGrades(t *testing.T) {
 		"medium but nine photos":    {0.9, 0.5, 9, 12, 10, Rice, "low"},
 		"medium but low score":      {0.64, 0.5, 20, 12, 10, Rice, "low"},
 		"corn never high":           {0.95, 0.6, 30, 12, 10, Corn, "medium"},
+		"cane never high":           {0.95, 0.6, 30, 12, 10, Sugarcane, "medium"},
+		"cane can be low":           {0.5, 0.6, 30, 12, 10, Sugarcane, "low"},
 		"a long gap lowers high":    {0.9, 0.5, 20, 12, 91, Rice, "medium"},
 		"a long gap lowers medium":  {0.7, 0.2, 12, 8, 91, Rice, "low"},
 		"a gap of 90 days is fine":  {0.9, 0.5, 20, 12, 90, Rice, "high"},
@@ -581,5 +583,15 @@ func TestASeasonStaysOnAfterADipThatPartlyRecovers(t *testing.T) {
 	p := toPoints(s.Observations)
 	if DefaultRules.current(p, DefaultRules.cycles(p)) == nil {
 		t.Error("a dip that is above soil level and recovering ended the season")
+	}
+}
+
+func TestACaneReadingWarnsThatOtherEvergreenCoverLooksTheSame(t *testing.T) {
+	c := cropOf(cane(3, 0.1))
+	if c.Crop != Sugarcane || c.Confidence == "high" {
+		t.Fatalf("%+v", c)
+	}
+	if !strings.Contains(strings.Join(c.Reasons, " "), "trees, pasture, banana or pineapple") {
+		t.Errorf("no warning: %v", c.Reasons)
 	}
 }
