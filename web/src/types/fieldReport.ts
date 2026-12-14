@@ -1,0 +1,41 @@
+// Answer of POST /api/field-report/analyze (backend/internal/models/field_report.go and fieldreport/analysis.go).
+export type FieldCrop = 'rice' | 'corn' | 'sugarcane' | 'unclear';
+export type FieldConfidence = 'low' | 'medium' | 'high' | '';
+export type FieldHealthStatus = 'good' | 'needs_a_look' | 'stressed' | 'resting' | 'unknown';
+export type FieldWatchStatus = 'none' | 'watch' | 'alert' | 'no_data';
+
+export interface FieldObservation {
+  date: string;
+  cloud: number;
+  clearPct: number;
+  ndvi: number;
+  waterPct: number;
+  barePct: number;
+  pixels: number;
+}
+
+export interface FieldAnalysis {
+  crop: { crop: FieldCrop; name: string; confidence: FieldConfidence; reasons: string[] };
+  health: { status: FieldHealthStatus; basis: string };
+  stage?: { current: string; timeline: { date: string; stage: string; ndvi: number }[] };
+  watch: { status: FieldWatchStatus; message: string; from?: string; to?: string };
+  harvest?: { from: string; to: string; note: string };
+  rotation: { previousCrop?: string; note: string };
+}
+
+export interface FieldReport {
+  areaHa: number;
+  from: string;
+  to: string;
+  pixelMeters: number;
+  scenesFound: number;
+  scenesRead: number;
+  scenesUsed: number;
+  scenesCloudy: number;
+  scenesFailed: number;
+  observations: FieldObservation[];
+  analysis: FieldAnalysis | null;
+  reviewed: boolean;
+  note: string;
+  disclaimer: string;
+}

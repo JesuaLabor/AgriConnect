@@ -115,6 +115,10 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
     return { parent: 'Marketplace', parentPath: '/supply', current: 'Agri Supplies' };
   }
 
+  if (pathname === '/field-report') {
+    return { parent: 'My Farm', parentPath: '/field-report', current: 'Field Report' };
+  }
+
   if (pathname === '/finances') {
     return { parent: 'Farm Manager', parentPath: '/finances', current: 'Financial Tracker' };
   }

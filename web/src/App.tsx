@@ -28,6 +28,7 @@ const ManageSupplyProductsPage = lazy(() => import('./pages/ManageSupplyProducts
 const SupplyOrdersPage = lazy(() => import('./pages/SupplyOrdersPage').then((m) => ({ default: m.SupplyOrdersPage })));
 const MarketPriceMonitoringPage = lazy(() => import('./pages/MarketPriceMonitoringPage').then((m) => ({ default: m.MarketPriceMonitoringPage })));
 const ManageMarketPricesPage = lazy(() => import('./pages/ManageMarketPricesPage').then((m) => ({ default: m.ManageMarketPricesPage })));
+const FieldReportPage = lazy(() => import('./pages/FieldReportPage').then((m) => ({ default: m.FieldReportPage })));
 const FarmFinancialTrackerPage = lazy(() => import('./pages/FarmFinancialTrackerPage').then((m) => ({ default: m.FarmFinancialTrackerPage })));
 const GovernmentProgramsPage = lazy(() => import('./pages/GovernmentProgramsPage').then((m) => ({ default: m.GovernmentProgramsPage })));
 const ManageGovernmentProgramsPage = lazy(() => import('./pages/ManageGovernmentProgramsPage').then((m) => ({ default: m.ManageGovernmentProgramsPage })));
@@ -232,6 +233,18 @@ export const App: React.FC = () => {
                     <RequirePermission anyOf={[PERM.pricesRecord]}>
                       <ManageMarketPricesPage />
                     </RequirePermission>
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Field Report (farmers; the page and the API both check the role) */}
+            <Route
+              path="/field-report"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <FieldReportPage />
                   </AppLayout>
                 </ProtectedRoute>
               }
