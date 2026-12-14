@@ -8,6 +8,10 @@
 // production build shows no map at all, so we never ship an unlicensed picture by accident.
 const token = (import.meta.env.VITE_MAPBOX_TOKEN as string | undefined)?.trim() ?? '';
 
+/** Place search (Mapbox geocoding, free tier, same public token); only with a token. Asked on submit, never while typing. */
+export const placeSearchUrl = (q: string): string | null =>
+  token ? `https://api.mapbox.com/search/geocode/v6/forward?q=${encodeURIComponent(q)}&country=ph&types=region,district,place,locality,neighborhood&limit=5&access_token=${token}` : null;
+
 export const FIELD_MAP = {
   ready: token !== '' || import.meta.env.DEV,
   tiles: token

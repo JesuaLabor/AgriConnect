@@ -7,6 +7,7 @@ import { fieldReportApi } from '../api/fieldReport';
 import { FieldReportView } from '../components/field/FieldReportView';
 import type { FieldMapHandle } from '../components/field/FieldMap';
 import { FIELD_MAP } from '../components/field/mapConfig';
+import { PlaceSearch } from '../components/field/PlaceSearch';
 import { checkOutline, roughAreaHa, type Corner } from '../utils/fieldGeometry';
 import { withRetryHint } from '../utils/retryAfter';
 import { handToPlanner } from '../utils/fieldReportPlanner';
@@ -120,6 +121,7 @@ export const FieldReportPage: React.FC = () => {
 
           {!FIELD_MAP.ready && <div className="cal-alert cal-alert--error fr-problem" role="alert"><span>The map is not available right now. Please try again later.</span></div>}
           {budgetUsed && <div className="cal-alert fr-problem" role="status"><span>The map pictures have stopped loading for this visit to keep the service free for everyone. Reload the page to continue.</span></div>}
+          {FIELD_MAP.ready && <PlaceSearch disabled={phase === 'reading'} onPick={(p) => mapRef.current?.goTo(p.lng, p.lat, p.bbox)} />}
           {FIELD_MAP.ready && <Suspense fallback={<div className="fr-map" role="status" aria-busy="true"><span className="cal-sr">Loading the map</span></div>}>
             <FieldMap ref={mapRef} corners={corners} invalid={problem !== ''} disabled={phase === 'reading'} onAdd={addCorner} onMove={moveCorner} onBudget={() => setBudgetUsed(true)} />
           </Suspense>}

@@ -50,3 +50,13 @@
   .fr-card { break-inside: avoid; border-color: #999; background: #FFFFFF; color: #000000; }
   .fr-big, .fr-h, .fr-help { color: #000000 !important; }
 }
+
+/* Place search above the map */
+.fr-search { margin-bottom: 10px; }
+.fr-search-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fr-search-label { font-weight: 600; }
+.fr-search-input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface, #fff); color: inherit; font: inherit; }
+.fr-search .btn { min-height: 44px; }
+.fr-search-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.fr-search-hit { width: 100%; min-height: 44px; text-align: left; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.fr-search-hit span { opacity: .8; }

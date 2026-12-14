@@ -86,7 +86,7 @@ try {
       JOBS_SECRET: 'e2e-jobs-secret', METRICS_TOKEN: 'e2e-metrics-token-e2e-metrics-token-12',
       AI_KEY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), AI_ALLOW_PRIVATE_URLS: 'true', // the fake provider is on localhost
       WEBPUSH_VAPID_PUBLIC_KEY: vapid.pub, WEBPUSH_VAPID_PRIVATE_KEY: vapid.priv, WEBPUSH_SUBJECT: 'mailto:e2e@example.test', WEBPUSH_ALLOW_PRIVATE_URLS: 'true', // the fake push service is on localhost
-      FIELD_REPORT_ENABLED: 'true', FIELD_REPORT_STAC_URL: `${imageryUrl}/v1`, FIELD_REPORT_ASSET_BASE: `${imageryUrl}/cogs/`, FIELD_REPORT_ALLOW_PRIVATE_URLS: 'true', // the fake image host is on localhost
+      FIELD_REPORT_ENABLED: 'true', FIELD_REPORT_PER_HOUR: '6', FIELD_REPORT_MAX_CONCURRENT: '2', FIELD_REPORT_STAC_URL: `${imageryUrl}/v1`, FIELD_REPORT_ASSET_BASE: `${imageryUrl}/cogs/`, FIELD_REPORT_ALLOW_PRIVATE_URLS: 'true', // the fake image host is on localhost
       ...extra,
     },
   });

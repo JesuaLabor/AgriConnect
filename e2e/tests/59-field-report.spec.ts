@@ -236,3 +236,32 @@ test('a buyer who opens the page is told it is for farmers', async ({ browser })
   await expect(page.getByText('The Field Report is for farmer accounts.')).toBeVisible();
   await ctx.close();
 });
+
+test('the place search asks Mapbox only when submitted, lists Philippine places and moves the map', async ({ browser }) => {
+  const { ctx, page } = await open(browser, await member('farmer', 'fldfind'));
+  const asked: string[] = [];
+  await page.route('**/api.mapbox.com/search/geocode/**', (r) => {
+    asked.push(r.request().url());
+    return r.fulfill({ json: { features: [{ properties: { name: 'Maramag', place_formatted: 'Bukidnon, Philippines', bbox: [124.9, 7.7, 125.1, 7.9], coordinates: { longitude: 125.0, latitude: 7.8 } } }] } });
+  });
+  const box = page.getByLabel('Find a place');
+  await box.fill('Maramag');
+  await page.waitForTimeout(600);
+  expect(asked, 'typing alone must not ask').toHaveLength(0);
+  await box.fill('ab');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByText('Type at least 3 letters')).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await box.fill('Maramag');
+  await page.getByRole('button', { name: 'Search' }).click();
+  const hit = page.getByRole('list', { name: 'Places found' }).getByRole('button', { name: /Maramag/ });
+  await expect(hit).toBeVisible();
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toContain('country=ph');
+  await hit.click();
+  await expect(page.getByRole('list', { name: 'Places found' })).toHaveCount(0);
+  // the map moved: the centre corner is now far from the start (8.15 N, 125.13 E), so the live area stays empty but a corner is placed
+  await page.getByRole('button', { name: 'Add a corner at the map centre' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 corner' })).toBeVisible();
+  await ctx.close();
+});
