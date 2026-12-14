@@ -51,6 +51,10 @@ type Series struct {
 	Failed       int // scenes whose files could not be read
 	Level        int // 0 = 10 m pixels, 1 = 20 m
 	Observations []Observation
+	// Grid and Frames are what each used photo saw in each pixel of the field (Frames[i] belongs to Observations[i]). They stay in memory,
+	// are never sent to the farmer and carry no coordinate out of the server.
+	Grid   *Grid
+	Frames []Frame
 }
 
 // overviewMinHa is the smallest field read from the 20 m overview.
@@ -121,9 +125,12 @@ func (s *Source) Series(ctx context.Context, f *Field) (*Series, error) {
 	chosen := pick(found, from, to, s.MaxDates)
 	out := &Series{From: from.Format("2006-01-02"), To: to.Format("2006-01-02"), ScenesFound: len(found), ScenesRead: len(chosen), Rejected: rejected, Level: level}
 
+	grid := f.Grid()
+	out.Grid = grid
 	type result struct {
-		obs  *Observation
-		fail bool
+		obs   *Observation
+		frame *Frame
+		fail  bool
 	}
 	results := make([]result, len(chosen))
 	sem := make(chan struct{}, max(1, s.Parallel))
@@ -141,12 +148,12 @@ func (s *Source) Series(ctx context.Context, f *Field) (*Series, error) {
 			}
 			sctx, cancel := context.WithTimeout(ctx, s.PerScene)
 			defer cancel()
-			obs, err := s.observe(sctx, f, sc, level)
+			obs, fr, err := s.observe(sctx, f, grid, sc, level)
 			if err != nil {
 				results[i].fail = true
 				return
 			}
-			results[i].obs = obs
+			results[i].obs, results[i].frame = obs, fr
 		}()
 	}
 	wg.Wait()
@@ -161,6 +168,7 @@ func (s *Source) Series(ctx context.Context, f *Field) (*Series, error) {
 			out.Skipped++
 		default:
 			out.Observations = append(out.Observations, *r.obs)
+			out.Frames = append(out.Frames, *r.frame)
 		}
 	}
 	if len(chosen) > 0 && out.Failed*2 > len(chosen) {
@@ -202,8 +210,10 @@ func (w *window) at(x, y float64) (uint16, bool) {
 	return w.px[cy*w.w+cx], true
 }
 
-// observe reads one scene: the cloud mask first (a cloudy photo costs only the mask), then red and near-infrared.
-func (s *Source) observe(ctx context.Context, f *Field, sc Scene, level int) (*Observation, error) {
+// observe reads one scene: the cloud mask first (a cloudy photo costs only the mask), then red and near-infrared. The photo is sampled at
+// the centre of every cell of the field's Grid, so it lines up with every other photo; it returns the photo's numbers for the whole field
+// and, cell by cell, what it saw (the Frame).
+func (s *Source) observe(ctx context.Context, f *Field, g *Grid, sc Scene, level int) (*Observation, *Frame, error) {
 	xy := f.Project(sc.Zone)
 	minX, minY, maxX, maxY := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
 	for _, p := range xy {
@@ -212,66 +222,49 @@ func (s *Source) observe(ctx context.Context, f *Field, sc Scene, level int) (*O
 	}
 	scl, err := readWindow(ctx, s.Client, sc.SCL, 0, minX, minY, maxX, maxY)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	// the field's pixels on the mask grid; a field smaller than a pixel uses the pixel under its middle
-	type cell struct{ x, y float64 }
-	var cells []cell
-	for cy := 0; cy < scl.h; cy++ {
-		for cx := 0; cx < scl.w; cx++ {
-			px, py := scl.org[0]+(float64(cx)+0.5)*scl.res, scl.org[1]-(float64(cy)+0.5)*scl.res
-			if containsXY(xy, px, py) {
-				cells = append(cells, cell{px, py})
-			}
-		}
+	// the cells' places in this photo's own UTM zone
+	px, py := make([]float64, len(g.Cells)), make([]float64, len(g.Cells))
+	for i, c := range g.Cells {
+		px[i], py[i] = c.In(f.Zone, sc.Zone)
 	}
-	edgeOnly := false
-	if len(cells) == 0 {
-		cells = append(cells, cell{(minX + maxX) / 2, (minY + maxY) / 2})
-		edgeOnly = true
-	} else {
-		// keep the pixels whose whole square lies inside: the centre is at least half a pixel from every edge
-		var core []cell
-		for _, c := range cells {
-			if distToRing(xy, c.x, c.y) >= scl.res/2 {
-				core = append(core, c)
-			}
-		}
-		if len(core) >= minCore {
-			cells = core
-		} else {
-			edgeOnly = true
-		}
+	fr := &Frame{Class: make([]uint8, len(g.Cells)), NDVI: make([]float64, len(g.Cells))}
+	for i := range fr.NDVI {
+		fr.NDVI[i] = math.NaN()
 	}
-	var clear []cell
+	var clear []int
 	var water, bare int
-	for _, c := range cells {
-		v, ok := scl.at(c.x, c.y)
+	for i := range g.Cells {
+		v, ok := scl.at(px[i], py[i])
 		if !ok {
 			continue
 		}
 		switch v {
 		case 4: // vegetation
-			clear = append(clear, c)
+			fr.Class[i] = ClassVeg
 		case 5: // not vegetated
-			clear = append(clear, c)
+			fr.Class[i] = ClassBare
 			bare++
 		case 6: // water
-			clear = append(clear, c)
+			fr.Class[i] = ClassWater
 			water++
+		default:
+			continue
 		}
+		clear = append(clear, i)
 	}
-	clearFrac := float64(len(clear)) / float64(len(cells))
+	clearFrac := float64(len(clear)) / float64(len(g.Cells))
 	if clearFrac < minClear || len(clear) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	red, err := readWindow(ctx, s.Client, sc.Red, level, minX, minY, maxX, maxY)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	nir, err := readWindow(ctx, s.Client, sc.NIR, level, minX, minY, maxX, maxY)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	refl := func(dn uint16, w *window) float64 {
 		if sc.OffsetApplied {
@@ -281,20 +274,22 @@ func (s *Source) observe(ctx context.Context, f *Field, sc Scene, level int) (*O
 	}
 	var sum, sumSq float64
 	n := 0
-	for _, c := range clear {
-		r, ok1 := red.at(c.x, c.y)
-		i, ok2 := nir.at(c.x, c.y)
-		if !ok1 || !ok2 || r == 0 || i == 0 {
-			continue // no data
+	for _, i := range clear {
+		r, ok1 := red.at(px[i], py[i])
+		nr, ok2 := nir.at(px[i], py[i])
+		if !ok1 || !ok2 || r == 0 || nr == 0 {
+			fr.Class[i] = ClassNone // no data
+			continue
 		}
-		rr, ii := math.Max(refl(r, red), 1e-4), math.Max(refl(i, nir), 1e-4)
+		rr, ii := math.Max(refl(r, red), 1e-4), math.Max(refl(nr, nir), 1e-4)
 		v := (ii - rr) / (ii + rr)
+		fr.NDVI[i] = v
 		sum += v
 		sumSq += v * v
 		n++
 	}
 	if n == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	mean := sum / float64(n)
 	spread := 0.0
@@ -302,9 +297,9 @@ func (s *Source) observe(ctx context.Context, f *Field, sc Scene, level int) (*O
 		spread = math.Sqrt(math.Max(0, sumSq/float64(n)-mean*mean))
 	}
 	return &Observation{
-		Date: sc.Day, Cloud: round2(sc.Cloud), ClearPct: round2(clearFrac * 100), NDVI: round2(mean), Spread: round2(spread), EdgeOnly: edgeOnly,
+		Date: sc.Day, Cloud: round2(sc.Cloud), ClearPct: round2(clearFrac * 100), NDVI: round2(mean), Spread: round2(spread), EdgeOnly: g.EdgeOnly,
 		WaterPct: round2(float64(water) / float64(len(clear)) * 100), BarePct: round2(float64(bare) / float64(len(clear)) * 100), Pixels: n,
-	}, nil
+	}, fr, nil
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
