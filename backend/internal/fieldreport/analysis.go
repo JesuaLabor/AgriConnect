@@ -50,6 +50,14 @@ type Rules struct {
 	MixedMinPhotos int     // and a verdict needs at least this many such photos
 	MixedSD        float64 // median spread (standard deviation of pixel NDVI) from here: the outline seems to cover more than one kind of land
 	MixedHardSD    float64 // from here the crop is not named at all
+
+	// Pixel by pixel (pixels.go).
+	PixelModeMinCells int     // a field with fewer cells than this is read as a whole, as before: a verdict from a handful of pixels is noise
+	PixelMinPhotos    int     // a cell needs at least this many clear photos to be read on its own
+	PixelMaxGapDays   int     // and no stretch longer than this without one
+	MinLabelledShare  float64 // at least this share of the cells must be readable, else the field is read as a whole
+	FieldMajority     float64 // one crop on at least this share of the readable cells: the field is that crop
+	PartlyShare       float64 // a crop on at least this share (and under the majority) is a part of the field
 }
 
 // DefaultRules are the pilot's numbers.
@@ -60,6 +68,7 @@ var DefaultRules = Rules{
 	MinScore: 0.6, MinMargin: 0.15, HealthGood: 0.9, HealthLook: 0.75,
 	MinSeasonDays: 75, WatchDays: 45, WatchDrop: 0.2, WatchAlertDrop: 0.3, WatchMinGapDays: 5, RecentPhotoDays: 40,
 	SmallPixels: 6, MixedMinPixels: 6, MixedMinPhotos: 6, MixedSD: 0.15, MixedHardSD: 0.22,
+	PixelModeMinCells: 30, PixelMinPhotos: 8, PixelMaxGapDays: 120, MinLabelledShare: 0.5, FieldMajority: 0.60, PartlyShare: 0.25,
 }
 
 // CropReading says what the field grows and how sure the reading is.

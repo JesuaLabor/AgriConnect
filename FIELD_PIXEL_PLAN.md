@@ -1,6 +1,8 @@
 # Field Report: classify pixel by pixel, then roll up to the field
 
-Status: Phase 1 DONE (grid and per-cell frames; see `fieldreport/grid.go`, `grid_test.go`; the lattice assumption was checked on 86 real photos, all tile origins are whole multiples of 20 m). Phases 2 to 6 not started. Branch `feat/field-report`, after commit `662ef16` (edge margin, outline spread flag, stability test).
+Status: Phase 1 DONE (grid and per-cell frames; see `fieldreport/grid.go`, `grid_test.go`; the lattice assumption was checked on 86 real photos, all tile origins are whole multiples of 20 m). Phase 2 DONE (`fieldreport/pixels.go`: per-cell reading with the existing rules, 3x3 vote, shares and verdict; `Rules.ReadPixels`, NOT yet wired into `Analyze`, that is Phase 3). Phases 3 to 6 not started.
+
+Phase 2 measurements. Live, 4 ha squares at 4 Bukidnon spots (not checked fields, coverage only): 9 to 20 clear dates per cell, every cell readable, classifying a field takes about 1 ms, reading the photos 6 to 13 s. So the sparse-series risk is smaller than feared at this field size; a spot with only 12 usable photos in the year (9 to 12 per cell) sits close to the 8-photo minimum. Three of the four spots read mostly as sugarcane: expected, because trees, pasture, banana and pineapple look the same (see the cane cap); this is why the pixel verdict must go through validation before it is trusted. Stability with corners 8 m off: the verdict held in 30 of 30, but the rice share moved by up to 0.15 (one 20 m pixel column of a 200 m field is 11 points), so the test bar is 0.15, not the 0.05 the plan first hoped for. Branch `feat/field-report`, after commit `662ef16` (edge margin, outline spread flag, stability test).
 
 ## Why
 
