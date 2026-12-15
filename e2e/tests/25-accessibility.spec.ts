@@ -36,6 +36,8 @@ const PAGES: { name: string; path: string; role: Role | null }[] = [
   { name: 'farm calendar', path: '/finances#calendar', role: 'farmerA' },
   { name: 'rotation planner', path: '/finances#rotation', role: 'farmerA' },
   { name: 'field report', path: '/field-report', role: 'farmerA' },
+  { name: 'my farms', path: '/farms', role: 'farmerA' },
+  { name: 'farm verification (staff)', path: '/lgu/farms', role: 'adminA' },
   { name: 'price trends', path: '/price-trends', role: 'farmerA' },
   { name: 'staff and approvals (platform)', path: '/admin/approvals', role: 'super' },
   { name: 'billing (platform)', path: '/platform/billing', role: 'super' },

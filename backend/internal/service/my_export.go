@@ -53,6 +53,7 @@ var mySources = []mySource{
 		map[string]string{"delivery_address": "buyer_id", "payment_note": "buyer_id", "payment_ref_no": "buyer_id"}},
 	{"farm-finances.csv", "financial_entries", ownBy("farmer_id"), []string{"date", "type", "category", "title", "amount", "related_crop", "notes"}, nil},
 	{"farm-calendar.csv", "farm_activities", ownBy("farmer_id"), []string{"date", "kind", "title", "crop", "notes", "done", "done_at"}, nil},
+	{"my-farms.csv", "farms", ownBy("farmer_id"), []string{"created_at", "name", "status", "area_ha", "barangay", "crops", "ring", "submitted_at", "decided_at", "decision_note", "consent_at"}, nil},
 	{"program-applications.csv", "program_applications", ownBy("farmer_id"), []string{"submitted_at", "program_id", "status", "remarks", "farmer_name", "farmer_phone", "farmer_municipality", "farm_size_hectares", "crops_grown", "rsbsa_number"}, nil},
 	{"price-follows.csv", "price_watches", ownBy("user_id"), []string{"created_at", "crop_id", "unit", "region", "threshold_pct", "direction"}, nil},
 	{"assistant-questions.csv", "ai_messages", ownBy("user_id"), []string{"created_at", "role", "text"}, nil},

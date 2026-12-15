@@ -10,6 +10,7 @@ export const PERM = {
   auditView: 'audit.view',
   staffManage: 'staff.manage',
   guidesManage: 'guides.manage',
+  farmsVerify: 'farms.verify',
   aiUse: 'ai.use',
   billingView: 'billing.view',
   dataExport: 'data.export',
@@ -48,6 +49,7 @@ export const STAFF_PERMISSIONS: { key: string; label: string; help: string }[] =
   { key: PERM.pricesRecord, label: 'Record market prices', help: 'Record daily crop prices' },
   { key: PERM.auditView, label: 'View audit trail', help: 'See who did what in this municipality' },
   { key: PERM.guidesManage, label: 'Publish field guides', help: 'Write and publish Learn & Field Guides for this municipality’s members' },
+  { key: PERM.farmsVerify, label: 'Verify farm locations', help: 'See the farms farmers marked on the map and verify or send them back' },
   { key: PERM.aiUse, label: 'Use the AI assistant', help: 'Ask the assistant about the platform and this municipality (it never sees members’ personal data)' },
 ];
 
@@ -59,6 +61,7 @@ export const STAFF_PRESETS: { key: string; label: string; help: string; permissi
   { key: 'program_officer', label: 'Program officer', help: 'Runs programs and reviews applications', permissions: [PERM.programsManage, PERM.applicationsReview] },
   { key: 'price_encoder', label: 'Price encoder', help: 'Records market prices', permissions: [PERM.pricesRecord] },
   { key: 'guide_editor', label: 'Guide editor', help: 'Writes and publishes field guides', permissions: [PERM.guidesManage] },
+  { key: 'farm_verifier', label: 'Farm verifier', help: 'Verifies the farms farmers mark on the map', permissions: [PERM.farmsVerify] },
   { key: 'viewer', label: 'Viewer', help: 'Can read the audit trail', permissions: [PERM.auditView] },
   { key: 'full', label: 'Full staff access', help: 'Everything except managing staff and the AI assistant', permissions: STAFF_PERMISSIONS.map((p) => p.key).filter((k) => k !== PERM.aiUse) },
 ];

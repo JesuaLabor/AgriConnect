@@ -119,6 +119,10 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
     return { parent: 'My Farm', parentPath: '/field-report', current: 'Field Report' };
   }
 
+  if (pathname === '/farms') {
+    return { parent: 'My Farm', parentPath: '/farms', current: 'My Farms' };
+  }
+
   if (pathname === '/finances') {
     return { parent: 'Farm Manager', parentPath: '/finances', current: 'Financial Tracker' };
   }
@@ -145,6 +149,10 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
 
   if (pathname === '/admin/approvals') {
     return { parent: 'Platform Governance', parentPath: '/admin/approvals', current: 'Staff & Approvals' };
+  }
+
+  if (pathname === '/lgu/farms') {
+    return { parent: 'LGU Governance', parentPath: '/lgu/farms', current: 'Farm Verification' };
   }
 
   if (pathname === '/lgu/approvals') {

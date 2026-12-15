@@ -1,0 +1,50 @@
+/* My Farms (farmer) and Farm Verification (municipality team). Colors come from the theme tokens; the status chips have a dark variant. */
+.farms-page { --farms-info: #1E40AF; --farms-info-bg: #DBEAFE; --farms-good: #166534; --farms-good-bg: #DCFCE7; --farms-warn: #92400E; --farms-warn-bg: #FEF3C7; }
+[data-theme='dark'] .farms-page { --farms-info: #93C5FD; --farms-info-bg: #14263F; --farms-good: #86EFAC; --farms-good-bg: #10301C; --farms-warn: #FCD34D; --farms-warn-bg: #3A2A08; }
+
+.farms-h { margin: 0 0 8px; font-size: 20px; font-weight: 800; color: var(--color-dark-green); }
+.farms-note { margin: 0 0 12px; color: var(--color-text-secondary); font-size: 14px; }
+.farms-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--color-text); }
+.farms-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+.farms-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.farms-actions .btn, .farms-card-actions .btn { min-height: 44px; }
+
+.farms-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.farms-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.farms-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.farms-card-name { margin: 0; font-size: 17px; font-weight: 800; color: var(--color-text); overflow-wrap: anywhere; }
+.farms-meta { margin: 0; font-size: 14px; color: var(--color-text-secondary); }
+.farms-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); }
+.farms-chip--info { background: var(--farms-info-bg); color: var(--farms-info); border-color: transparent; }
+.farms-chip--good { background: var(--farms-good-bg); color: var(--farms-good); border-color: transparent; }
+.farms-chip--warn { background: var(--farms-warn-bg); color: var(--farms-warn); border-color: transparent; }
+.farms-reason { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--farms-warn-bg); color: var(--color-text); font-size: 14px; border: 1px solid var(--farms-warn); }
+.farms-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.farms-empty { text-align: center; padding: 32px 16px; border: 1px dashed var(--color-border); border-radius: 16px; color: var(--color-text-secondary); }
+.farms-consent { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; font-size: 14px; }
+.farms-consent input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+
+/* Municipality team */
+.farms-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.farms-tab { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-weight: 700; cursor: pointer; }
+.farms-tab[aria-selected='true'] { background: var(--color-primary); color: #FFFFFF; border-color: var(--color-primary); }
+[data-theme='dark'] .farms-tab[aria-selected='true'] { color: #0C110D; }
+.farms-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
+.farms-checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.farms-check { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-bg); }
+.farms-check--flag { border-color: var(--farms-warn); background: var(--farms-warn-bg); }
+.farms-check strong { font-size: 14px; }
+.farms-check span { font-size: 14px; color: var(--color-text-secondary); grid-column: 1 / -1; }
+.farms-detail { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.farms-overview { height: 360px; }
+.farms-row { text-align: left; width: 100%; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: grid; gap: 4px; color: var(--color-text); min-height: 44px; }
+.farms-row[aria-current='true'] { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary) inset; }
+.farms-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+@media (max-width: 768px) {
+  .farms-split { grid-template-columns: minmax(0, 1fr); }
+  .farms-list { grid-template-columns: minmax(0, 1fr); }
+  .farms-actions .btn { flex: 1 1 140px; }
+}
+
+.farms-page .fin-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px 16px; }

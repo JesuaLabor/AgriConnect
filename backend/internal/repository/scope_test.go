@@ -234,3 +234,37 @@ func TestSearchTextIsLiteralAndShort(t *testing.T) {
 		t.Errorf("a %d-character search was not cut to %d: %d", 500, repository.MaxSearchRunes, len([]rune(got)))
 	}
 }
+
+func TestFarmsAreScoped(t *testing.T) {
+	ctx := context.Background()
+	r := repository.NewFarmRepository(testdb.New(t))
+	f := newFarm(bson.NewObjectID(), tenA, models.FarmSubmitted, [4]float64{125, 8, 125.1, 8.1})
+	if err := r.Create(ctx, f); err != nil {
+		t.Fatal(err)
+	}
+	// the Platform Admin's scope reaches it by design, but the service never uses that scope for farms; a member's scope reaches nothing
+	for name, u := range map[string]*models.User{"another municipality's staff": staffB, "a member": member} {
+		s := repository.ScopeOf(u)
+		if name == "a member" {
+			s = repository.ScopeOf(&models.User{Role: models.RoleFarmer, Status: models.StatusApproved})
+		}
+		if _, err := r.GetScoped(ctx, s, f.ID); !errors.Is(err, repository.ErrFarmNotFound) {
+			t.Errorf("%s: get %v", name, err)
+		}
+		if l, _ := r.ListScoped(ctx, s, repository.FarmFilter{}); len(l) != 0 {
+			t.Errorf("%s: list %v", name, l)
+		}
+		if _, err := r.Decide(ctx, s, f.ID, f.Version, models.FarmVerified, bson.NewObjectID(), "", time.Now(), nil); !errors.Is(err, repository.ErrFarmNotFound) {
+			t.Errorf("%s: decide %v", name, err)
+		}
+		if c, _ := r.OverlapCandidates(ctx, s, [4]float64{124, 7, 126, 9}, bson.NewObjectID()); len(c) != 0 {
+			t.Errorf("%s: overlap candidates %v", name, c)
+		}
+		if n, _ := r.CountScoped(ctx, s, models.FarmSubmitted); n != 0 {
+			t.Errorf("%s: count %d", name, n)
+		}
+	}
+	if n, _ := r.CountScoped(ctx, repository.ScopeOf(staffA), models.FarmSubmitted); n != 1 {
+		t.Errorf("own municipality: count %d", n)
+	}
+}

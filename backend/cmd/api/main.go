@@ -322,6 +322,12 @@ func main() {
 	fieldReportService := service.NewFieldReportService(fieldSource, service.FieldReportOptions{Enabled: cfg.FieldReportEnabled, MaxConcurrent: cfg.FieldReportMaxConcurrent})
 	fieldReportService.SetLimit(link.CounterStore(attemptRepo), cfg.FieldReportPerHour)
 	fieldReportHandler := handler.NewFieldReportHandler(fieldReportService)
+	farmService := service.NewFarmService(repository.NewFarmRepository(db), userRepo, auditService)
+	farmService.SetPrograms(programRepo)
+	farmService.SetTenantRepo(tenantRepo)
+	farmService.SetNotifier(notifRepo, emailService)
+	farmService.SetLimit(link.CounterStore(attemptRepo), cfg.FarmSubmitsPerDay)
+	farmHandler := handler.NewFarmHandler(farmService)
 	programHandler := handler.NewProgramHandler(programService)
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)
@@ -445,6 +451,7 @@ func main() {
 		handler.NewMetricsHandler(metrics.Default, cfg.MetricsToken),
 		eventsHandler,
 		fieldReportHandler,
+		farmHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

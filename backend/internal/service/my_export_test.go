@@ -37,6 +37,8 @@ func TestMyExportHasMyDataAndNoSecretsOrOtherPeoplesDetails(t *testing.T) {
 	_, _ = db.Collection("community_posts").InsertOne(e.ctx, bson.M{"author_id": other.ID, "body": "other persons post", "created_at": now})
 	_, _ = db.Collection("farm_activities").InsertOne(e.ctx, bson.M{"farmer_id": me.ID, "kind": "planting", "title": "Plant my tomatoes", "date": now, "created_at": now})
 	_, _ = db.Collection("farm_activities").InsertOne(e.ctx, bson.M{"farmer_id": other.ID, "kind": "harvest", "title": "Other farmer harvest plan", "date": now, "created_at": now})
+	_, _ = db.Collection("farms").InsertOne(e.ctx, bson.M{"farmer_id": me.ID, "tenant_id": e.tenantA.ID, "name": "My Lowland Farm", "status": "submitted", "area_ha": 1.5, "ring": bson.A{bson.A{125.11111, 8.11111}, bson.A{125.12, 8.11}, bson.A{125.12, 8.12}}, "decision_note": "", "created_at": now, "checks": bson.A{bson.M{"key": "overlap", "result": "flag", "message": "TEAMONLYCHECK"}}})
+	_, _ = db.Collection("farms").InsertOne(e.ctx, bson.M{"farmer_id": other.ID, "tenant_id": e.tenantA.ID, "name": "Other Ridge Farm", "status": "verified", "area_ha": 2.5, "ring": bson.A{bson.A{125.77777, 8.77777}, bson.A{125.78, 8.77}, bson.A{125.78, 8.78}}, "created_at": now})
 	_, _ = db.Collection("notifications").InsertOne(e.ctx, bson.M{"user_id": me.ID, "title": "Welcome", "message": "hi", "created_at": now})
 	_, _ = db.Collection("push_subscriptions").InsertOne(e.ctx, bson.M{"user_id": me.ID, "endpoint": "https://fcm.googleapis.com/fcm/send/SECRETPUSHPATH123", "endpoint_host": "fcm.googleapis.com", "p256dh": "P256SECRETKEY", "auth": "AUTHSECRETVALUE", "created_at": now})
 	_, _ = db.Collection("push_subscriptions").InsertOne(e.ctx, bson.M{"user_id": other.ID, "endpoint": "https://fcm.googleapis.com/fcm/send/OTHERPUSHPATH", "endpoint_host": "fcm.googleapis.com", "p256dh": "OTHERP256", "auth": "OTHERAUTH", "created_at": now})
@@ -63,14 +65,14 @@ func TestMyExportHasMyDataAndNoSecretsOrOtherPeoplesDetails(t *testing.T) {
 		all.Write(b)
 	}
 	everything := all.String()
-	for _, want := range []string{"+639175550111", "09170000111", "My Own Street 1", "hello me", "Plant my tomatoes", "Welcome", "Corn", "Rice", "fcm.googleapis.com"} {
+	for _, want := range []string{"+639175550111", "09170000111", "My Own Street 1", "hello me", "Plant my tomatoes", "Welcome", "Corn", "Rice", "fcm.googleapis.com", "My Lowland Farm", "125.11111"} {
 		if !strings.Contains(everything, want) {
 			t.Errorf("my export lacks %q", want)
 		}
 	}
 	for _, leak := range []string{
 		testPasswordHash(), "$2a$", "SEALED-TOTP", "RECOVERYHASH", "mfa", "token_version", "SECRETPUSHPATH123", "P256SECRETKEY", "AUTHSECRETVALUE", // secrets (a device address and its keys are never exported)
-		"+639175550222", "Other Person Lane 77", "Other Buyer Road 5", "other secret note", "a message to someone else", "other persons post", "Other farmer harvest plan", "OTHERPUSHPATH", "OTHERP256", // other people's data
+		"+639175550222", "Other Person Lane 77", "Other Buyer Road 5", "other secret note", "a message to someone else", "other persons post", "Other farmer harvest plan", "OTHERPUSHPATH", "OTHERP256", "Other Ridge Farm", "125.77777", "TEAMONLYCHECK", // other people's data (and the team-only checks)
 	} {
 		if strings.Contains(everything, leak) {
 			t.Errorf("my export contains %q", leak)

@@ -69,6 +69,13 @@ const (
 	AuditAIDisconnect         = "ai.disconnect"
 	AuditAITest               = "ai.test"
 	AuditAISwitch             = "ai.platform_switch"
+	AuditFarmSubmit           = "farm.submit"
+	AuditFarmVerify           = "farm.verify"
+	AuditFarmReject           = "farm.reject"
+	AuditFarmUpdate           = "farm.update"
+	AuditFarmDelete           = "farm.delete"
+	AuditFarmListView         = "farm.list_view"
+	AuditFarmExport           = "farm.export"
 	AuditGuidePublish         = "guide.publish"
 	AuditGuideUpdate          = "guide.update"
 	AuditGuideArchive         = "guide.archive"
@@ -150,6 +157,13 @@ var AuditActions = map[string]bool{
 	AuditAIDisconnect:         true,
 	AuditAITest:               true,
 	AuditAISwitch:             true,
+	AuditFarmSubmit:           true,
+	AuditFarmVerify:           true,
+	AuditFarmReject:           true,
+	AuditFarmUpdate:           true,
+	AuditFarmDelete:           true,
+	AuditFarmListView:         true,
+	AuditFarmExport:           true,
 	AuditGuidePublish:         true,
 	AuditGuideUpdate:          true,
 	AuditGuideArchive:         true,

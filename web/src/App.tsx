@@ -28,6 +28,8 @@ const ManageSupplyProductsPage = lazy(() => import('./pages/ManageSupplyProducts
 const SupplyOrdersPage = lazy(() => import('./pages/SupplyOrdersPage').then((m) => ({ default: m.SupplyOrdersPage })));
 const MarketPriceMonitoringPage = lazy(() => import('./pages/MarketPriceMonitoringPage').then((m) => ({ default: m.MarketPriceMonitoringPage })));
 const ManageMarketPricesPage = lazy(() => import('./pages/ManageMarketPricesPage').then((m) => ({ default: m.ManageMarketPricesPage })));
+const LGUFarmVerificationPage = lazy(() => import('./pages/LGUFarmVerificationPage').then((m) => ({ default: m.LGUFarmVerificationPage })));
+const MyFarmsPage = lazy(() => import('./pages/MyFarmsPage').then((m) => ({ default: m.MyFarmsPage })));
 const FieldReportPage = lazy(() => import('./pages/FieldReportPage').then((m) => ({ default: m.FieldReportPage })));
 const FarmFinancialTrackerPage = lazy(() => import('./pages/FarmFinancialTrackerPage').then((m) => ({ default: m.FarmFinancialTrackerPage })));
 const GovernmentProgramsPage = lazy(() => import('./pages/GovernmentProgramsPage').then((m) => ({ default: m.GovernmentProgramsPage })));
@@ -250,6 +252,18 @@ export const App: React.FC = () => {
               }
             />
 
+            {/* My Farms: a farmer marks a farm and sends it to the municipality (the page and the API both check the role) */}
+            <Route
+              path="/farms"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <MyFarmsPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
             {/* Farm Financial Tracker */}
             <Route
               path="/finances"
@@ -402,6 +416,20 @@ export const App: React.FC = () => {
                   <AppLayout>
                     <RequirePermission anyOf={[PERM.usersApprove]}>
                       <LGUAccountApprovalsPage />
+                    </RequirePermission>
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Farm Verification (a municipality's team with "Verify farm locations"; the Platform Admin has no access) */}
+            <Route
+              path="/lgu/farms"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <RequirePermission anyOf={[PERM.farmsVerify]}>
+                      <LGUFarmVerificationPage />
                     </RequirePermission>
                   </AppLayout>
                 </ProtectedRoute>

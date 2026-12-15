@@ -5,7 +5,7 @@ package privacy
 import _ "embed"
 
 // Version is the current notice version.
-const Version = 4
+const Version = 5
 
 //go:embed notice.txt
 var text string
