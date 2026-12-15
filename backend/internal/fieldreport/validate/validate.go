@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,9 +27,10 @@ type Field struct {
 	Truth   string
 	Harvest string // optional: the day the crop was (or will be) harvested, YYYY-MM-DD
 	Notes   string
+	Share   float64 // optional, mixed fields: the checked share (0-100) of the main crop, -1 when not recorded
 }
 
-// ParseCSV reads the fields file: a header row, then id, ring ("lon lat;lon lat;..."), truth, harvest (optional), notes (optional).
+// ParseCSV reads the fields file: a header row, then id, ring ("lon lat;lon lat;..."), truth, harvest (optional), notes (optional), share (optional, for a mixed field: the checked percent of the main crop).
 // A problem names the line and the id, never a coordinate.
 func ParseCSV(r io.Reader) ([]Field, error) {
 	cr := csv.NewReader(r)
@@ -93,7 +95,14 @@ func ParseCSV(r io.Reader) ([]Field, error) {
 		if _, err := fieldreport.NewField(ring); err != nil {
 			return nil, fmt.Errorf("line %d (%s): %w", line, id, err)
 		}
-		out = append(out, Field{ID: id, Ring: ring, Truth: truth, Harvest: harvest, Notes: col(row, "notes")})
+		share := -1.0
+		if v := col(row, "share"); v != "" {
+			share, err = strconv.ParseFloat(v, 64)
+			if err != nil || share < 0 || share > 100 {
+				return nil, fmt.Errorf("line %d (%s): share must be a number from 0 to 100", line, id)
+			}
+		}
+		out = append(out, Field{ID: id, Ring: ring, Truth: truth, Harvest: harvest, Notes: col(row, "notes"), Share: share})
 	}
 	return out, nil
 }
@@ -117,7 +126,9 @@ type Result struct {
 	Harvest     string // the checked harvest day, if one was recorded
 	WindowFrom  string // the report's harvest window, if it gave one
 	WindowTo    string
-	Failed      bool // the photos could not be read (not counted in the scores)
+	Pixels      *fieldreport.PixelSummary // the pixel reading, when the field was read pixel by pixel
+	Share       float64                   // the checked share of the main crop (0-100), -1 when not recorded
+	Failed      bool                      // the photos could not be read (not counted in the scores)
 	FailureNote string
 }
 
@@ -127,6 +138,43 @@ func (r Result) Correct() bool {
 		return r.Predicted == "unclear"
 	}
 	return r.Predicted == r.Truth
+}
+
+// PixelAgrees scores the pixel verdict: a single-crop field must be a "field" led by the right crop; a mixed field must NOT be a "field"
+// (partly, mixed or unclear all flag it); a crop we do not read must not be a "field" of a crop we do read (ok false when not read pixel by pixel).
+func (r Result) PixelAgrees() (agrees, ok bool) {
+	if r.Pixels == nil {
+		return false, false
+	}
+	led := leader(r.Pixels.Shares)
+	switch r.Truth {
+	case "rice", "corn", "sugarcane":
+		return r.Pixels.Verdict == fieldreport.VerdictField && led == r.Truth, true
+	default:
+		return r.Pixels.Verdict != fieldreport.VerdictField, true
+	}
+}
+
+func leader(sh map[fieldreport.Crop]float64) string {
+	best, name := 0.0, ""
+	for c, v := range sh {
+		if v > best {
+			best, name = v, string(c)
+		}
+	}
+	return name
+}
+
+// ShareError is how far the pixel share of the main crop is from the checked one, in points (ok false when either is missing).
+func (r Result) ShareError() (pts float64, ok bool) {
+	if r.Pixels == nil || r.Share < 0 {
+		return 0, false
+	}
+	got := 100 * r.Pixels.Shares[fieldreport.Crop(r.Truth)]
+	if r.Truth == "mixed" {
+		got = 100 * r.Pixels.Shares[fieldreport.Crop(leader(r.Pixels.Shares))]
+	}
+	return math.Abs(got - r.Share), true
 }
 
 // HarvestHit reports whether the checked harvest day falls inside the report's window (ok false when either is missing).
@@ -158,6 +206,10 @@ type Summary struct {
 	WrongConfident int              // answered with high or medium confidence and wrong: the number that matters most
 	Confident      int              // answered with high or medium confidence
 	Confusion      map[string]map[string]int
+	PixelPure      Tally // single-crop fields read pixel by pixel: Right = a "field" of the right crop
+	PixelMixed     Tally // mixed fields read pixel by pixel: Right = not called a single-crop field
+	ShareErrSum    float64
+	ShareErrN      int
 	Harvest        Tally // fields with a recorded harvest day and a window: Right = the day was inside
 }
 
@@ -196,6 +248,22 @@ func Summarise(rs []Result) Summary {
 				}
 			}
 		}
+		if agrees, ok := r.PixelAgrees(); ok {
+			t := &s.PixelPure
+			if r.Truth == "mixed" {
+				t = &s.PixelMixed
+			}
+			if r.Truth != "other" {
+				t.N++
+				if agrees {
+					t.Right++
+				}
+			}
+		}
+		if e, ok := r.ShareError(); ok {
+			s.ShareErrSum += e
+			s.ShareErrN++
+		}
 		if hit, ok := r.HarvestHit(); ok {
 			s.Harvest.N++
 			if hit {
@@ -214,10 +282,14 @@ type Criteria struct {
 	MaxWrongConfidentPct float64 // of the confident (high or medium) readings, at most this share may be wrong
 	MinAnsweredRightPct  float64 // of the readings that named a crop, at least this share right
 	MinCoveragePct       float64 // the report must name a crop for at least this share of fields (unclear is allowed, but not always)
+	MinMixed             int     // mixed outlines scored (read pixel by pixel)
+	MinPixelPurePct      float64 // single-crop fields that must read as a "field" of the right crop, of those read pixel by pixel
+	MinPixelMixedPct     float64 // mixed outlines that must NOT read as a single-crop field
+	MaxShareErrorPts     float64 // average error of the main crop's share on fields with a checked share
 }
 
 // ProposedCriteria is the starting proposal (see FIELD_VALIDATION.md).
-var ProposedCriteria = Criteria{MinFields: 60, MinPerCrop: 15, MaxWrongConfidentPct: 5, MinAnsweredRightPct: 85, MinCoveragePct: 60}
+var ProposedCriteria = Criteria{MinFields: 60, MinPerCrop: 15, MaxWrongConfidentPct: 5, MinAnsweredRightPct: 85, MinCoveragePct: 60, MinMixed: 10, MinPixelPurePct: 80, MinPixelMixedPct: 80, MaxShareErrorPts: 15}
 
 // Check is one line of the verdict.
 type Check struct {
@@ -239,6 +311,16 @@ func (s Summary) Verdict(c Criteria) []Check {
 		{"Wrong among confident (high or medium) readings", fmt.Sprintf("%s (%d of %d)", pct(wrong), s.WrongConfident, s.Confident), "at most " + pct(c.MaxWrongConfidentPct), s.Confident > 0 && wrong <= c.MaxWrongConfidentPct},
 		{"Right among readings that named a crop", fmt.Sprintf("%s (%d of %d)", pct(s.Answered.Pct()), s.Answered.Right, s.Answered.N), "at least " + pct(c.MinAnsweredRightPct), s.Answered.N > 0 && s.Answered.Pct() >= c.MinAnsweredRightPct},
 		{"Fields where a crop was named", fmt.Sprintf("%s (%d of %d)", pct(s.Coverage.Pct()), s.Coverage.Right, s.Coverage.N), "at least " + pct(c.MinCoveragePct), s.Coverage.N > 0 && s.Coverage.Pct() >= c.MinCoveragePct},
+	}
+	if s.PixelPure.N+s.PixelMixed.N > 0 {
+		checks = append(checks,
+			Check{"Mixed outlines read pixel by pixel", strconv.Itoa(s.PixelMixed.N), fmt.Sprintf("at least %d", c.MinMixed), s.PixelMixed.N >= c.MinMixed},
+			Check{"Single-crop fields read as a \"field\" of the right crop", fmt.Sprintf("%s (%d of %d)", pct(s.PixelPure.Pct()), s.PixelPure.Right, s.PixelPure.N), "at least " + pct(c.MinPixelPurePct), s.PixelPure.N > 0 && s.PixelPure.Pct() >= c.MinPixelPurePct},
+			Check{"Mixed outlines NOT read as a single-crop field", fmt.Sprintf("%s (%d of %d)", pct(s.PixelMixed.Pct()), s.PixelMixed.Right, s.PixelMixed.N), "at least " + pct(c.MinPixelMixedPct), s.PixelMixed.N > 0 && s.PixelMixed.Pct() >= c.MinPixelMixedPct})
+		if s.ShareErrN > 0 {
+			avg := s.ShareErrSum / float64(s.ShareErrN)
+			checks = append(checks, Check{"Average error of the main crop's share", fmt.Sprintf("%.1f points (%d fields)", avg, s.ShareErrN), fmt.Sprintf("at most %.0f points", c.MaxShareErrorPts), avg <= c.MaxShareErrorPts})
+		}
 	}
 	for _, crop := range []string{"rice", "corn", "sugarcane"} {
 		checks = append(checks, Check{"Fields of " + crop, strconv.Itoa(s.PerTruth[crop]), fmt.Sprintf("at least %d", c.MinPerCrop), s.PerTruth[crop] >= c.MinPerCrop})
@@ -307,10 +389,32 @@ func Markdown(rs []Result, c Criteria, asOf string) string {
 	if wrongs == 0 {
 		b.WriteString("| none | | | | |\n")
 	}
+	var pix []string
+	for _, r := range rs {
+		if ag, ok := r.PixelAgrees(); ok && !ag && !r.Failed && r.Truth != "other" {
+			pix = append(pix, fmt.Sprintf("| %s | %s | %s | %s |\n", r.ID, r.Truth, r.Pixels.Verdict, sharesLine(r.Pixels.Shares)))
+		}
+	}
+	if len(pix) > 0 {
+		b.WriteString("\n## Pixel readings that disagreed with the checked field\n\n| Field | Really | Pixel verdict | Shares |\n|---|---|---|---|\n")
+		for _, l := range pix {
+			b.WriteString(l)
+		}
+	}
 	for _, r := range rs {
 		if r.Failed {
 			fmt.Fprintf(&b, "\nLeft out: %s (%s)\n", r.ID, r.FailureNote)
 		}
 	}
 	return b.String()
+}
+
+func sharesLine(sh map[fieldreport.Crop]float64) string {
+	var parts []string
+	for _, c := range []fieldreport.Crop{fieldreport.Rice, fieldreport.Corn, fieldreport.Sugarcane} {
+		if sh[c] > 0 {
+			parts = append(parts, fmt.Sprintf("%s %.0f%%", c, 100*sh[c]))
+		}
+	}
+	return strings.Join(parts, ", ")
 }

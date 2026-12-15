@@ -1,8 +1,11 @@
 package validate
 
 import (
+	"math"
 	"strings"
 	"testing"
+
+	"github.com/agriconnect/backend/internal/fieldreport"
 )
 
 const goodRing = "125.0800 7.9000;125.0809 7.9000;125.0809 7.9009;125.0800 7.9009"
@@ -147,5 +150,136 @@ func TestABarMetExactlyIsMetAndNoConfidentReadingsCannotPass(t *testing.T) {
 	low := []Result{{Truth: "rice", Predicted: "rice", Confidence: "low"}}
 	if checks := Summarise(low).Verdict(Criteria{MinFields: 1}); checks[1].Passed {
 		t.Errorf("nothing confident to judge: %+v", checks[1])
+	}
+}
+
+func px(v fieldreport.PixelVerdict, rice, corn float64) *fieldreport.PixelSummary {
+	return &fieldreport.PixelSummary{Verdict: v, Shares: map[fieldreport.Crop]float64{fieldreport.Rice: rice, fieldreport.Corn: corn}}
+}
+
+func TestPixelVerdictIsScoredAgainstTheCheckedField(t *testing.T) {
+	cases := []struct {
+		name string
+		r    Result
+		want bool
+		ok   bool
+	}{
+		{"pure rice read as a rice field", Result{Truth: "rice", Pixels: px("field", 0.9, 0)}, true, true},
+		{"pure rice read as a corn field", Result{Truth: "rice", Pixels: px("field", 0, 0.9)}, false, true},
+		{"pure rice read only partly", Result{Truth: "rice", Pixels: px("partly", 0.5, 0)}, false, true},
+		{"mixed read as a single field", Result{Truth: "mixed", Pixels: px("field", 0.7, 0.3)}, false, true},
+		{"mixed read as mixed", Result{Truth: "mixed", Pixels: px("mixed", 0.5, 0.5)}, true, true},
+		{"mixed read as partly", Result{Truth: "mixed", Pixels: px("partly", 0.5, 0)}, true, true},
+		{"not read pixel by pixel", Result{Truth: "rice"}, false, false},
+	}
+	for _, c := range cases {
+		if got, ok := c.r.PixelAgrees(); got != c.want || ok != c.ok {
+			t.Errorf("%s: got %v,%v", c.name, got, ok)
+		}
+	}
+}
+
+func TestShareErrorAndTheVerdictLines(t *testing.T) {
+	r := Result{Truth: "mixed", Share: 60, Pixels: px("mixed", 0.5, 0.3)}
+	if e, ok := r.ShareError(); !ok || math.Abs(e-10) > 1e-9 {
+		t.Errorf("%v %v", e, ok)
+	}
+	if _, ok := (Result{Truth: "mixed", Share: -1, Pixels: px("mixed", 0.5, 0.5)}).ShareError(); ok {
+		t.Error("no checked share, no error")
+	}
+	rs := []Result{
+		{ID: "a", Truth: "rice", Predicted: "rice", Share: -1, Pixels: px("field", 0.9, 0)},
+		{ID: "b", Truth: "rice", Predicted: "corn", Share: -1, Pixels: px("field", 0, 0.9)},
+		{ID: "m", Truth: "mixed", Predicted: "unclear", Share: 50, Pixels: px("field", 0.7, 0.3)},
+		{ID: "o", Truth: "other", Predicted: "unclear", Share: -1, Pixels: px("field", 0.9, 0)}, // a crop we do not read is not scored here
+	}
+	s := Summarise(rs)
+	if s.PixelPure.N != 2 || s.PixelPure.Right != 1 || s.PixelMixed.N != 1 || s.PixelMixed.Right != 0 || s.ShareErrN != 1 || math.Abs(s.ShareErrSum-20) > 1e-9 {
+		t.Errorf("%+v", s)
+	}
+	md := Markdown(rs, ProposedCriteria, "2026-12-14")
+	for _, want := range []string{"Mixed outlines NOT read as a single-crop field", "Pixel readings that disagreed", "| b | rice | field | corn 90% |", "Average error of the main crop's share"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("report lacks %q", want)
+		}
+	}
+	if strings.Contains(Markdown(results(), ProposedCriteria, "x"), "Mixed outlines") {
+		t.Error("with no pixel readings the pixel checks are not shown")
+	}
+}
+
+func TestParseReadsTheCheckedShare(t *testing.T) {
+	fs, err := ParseCSV(strings.NewReader("id,ring,truth,share\nf1,\"" + goodRing + "\",mixed,60\nf2,\"" + goodRing + "\",rice,\n"))
+	if err != nil || fs[0].Share != 60 || fs[1].Share != -1 {
+		t.Fatalf("%v %+v", err, fs)
+	}
+	if _, err := ParseCSV(strings.NewReader("id,ring,truth,share\nf1,\"" + goodRing + "\",mixed,160\n")); err == nil || !strings.Contains(err.Error(), "share must be") {
+		t.Errorf("%v", err)
+	}
+}
+
+// The cache keeps the pixels' neighbour layout and the not-seen cells but no place on Earth.
+func TestCacheRoundTripKeepsPixelsAndNoCoordinate(t *testing.T) {
+	s := &fieldreport.Series{From: "2026-01-01", To: "2026-12-01", Observations: []fieldreport.Observation{{Date: "2026-03-01", NDVI: 0.5}},
+		Grid:   &fieldreport.Grid{EdgeOnly: true, Cells: []fieldreport.Cell{{X: 612350, Y: 874110}, {X: 612370, Y: 874110}, {X: 612350, Y: 874130}}},
+		Frames: []fieldreport.Frame{{Class: []uint8{1, 1, 0}, NDVI: []float64{0.4, math.NaN(), 0.7}}}}
+	b, err := EncodeSeries(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leak := range []string{"612350", "874110", "612370"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("the cache holds a coordinate: %s", leak)
+		}
+	}
+	got, err := DecodeSeries(b)
+	if err != nil || len(got.Grid.Cells) != 3 || len(got.Frames) != 1 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	g := got.Grid.Cells
+	if !got.Grid.EdgeOnly || g[0].X != 10 || g[0].Y != 10 || strings.Contains(string(b), "30617") {
+		t.Errorf("the grid must be kept relative to the field's own corner, with its edge-only flag: %+v", got.Grid)
+	}
+	if g[1].X-g[0].X != 20 || g[2].Y-g[0].Y != 20 || g[1].Y != g[0].Y {
+		t.Errorf("the lattice layout changed: %+v", g)
+	}
+	f := got.Frames[0]
+	if f.NDVI[0] != 0.4 || !math.IsNaN(f.NDVI[1]) || f.NDVI[2] != 0.7 || f.Class[2] != 0 {
+		t.Errorf("%+v", f)
+	}
+	if _, err := DecodeSeries([]byte(`{"From":"x"}`)); err == nil {
+		t.Error("an old-format cache file must be refused so it is fetched again")
+	}
+}
+
+func TestPixelBarsDecideTheVerdict(t *testing.T) {
+	find := func(cs []Check, name string) Check {
+		for _, c := range cs {
+			if strings.HasPrefix(c.Name, name) {
+				return c
+			}
+		}
+		t.Fatalf("no check %q", name)
+		return Check{}
+	}
+	var good []Result
+	for i := 0; i < 10; i++ {
+		good = append(good, Result{Truth: "mixed", Predicted: "unclear", Share: 50, Pixels: px("mixed", 0.5, 0.5)}, Result{Truth: "rice", Predicted: "rice", Share: -1, Pixels: px("field", 0.9, 0)})
+	}
+	c := Summarise(good).Verdict(ProposedCriteria)
+	for _, n := range []string{"Mixed outlines read", "Single-crop fields read", "Mixed outlines NOT", "Average error"} {
+		if !find(c, n).Passed {
+			t.Errorf("%s should pass: %+v", n, find(c, n))
+		}
+	}
+	bad := []Result{}
+	for i := 0; i < 10; i++ {
+		bad = append(bad, Result{Truth: "mixed", Predicted: "rice", Share: 10, Pixels: px("field", 0.9, 0)}, Result{Truth: "rice", Predicted: "corn", Share: -1, Pixels: px("field", 0, 0.9)})
+	}
+	c = Summarise(bad).Verdict(ProposedCriteria)
+	for _, n := range []string{"Single-crop fields read", "Mixed outlines NOT", "Average error"} {
+		if find(c, n).Passed {
+			t.Errorf("%s should fail: %+v", n, find(c, n))
+		}
 	}
 }

@@ -21,12 +21,13 @@ Health, the 30-day watch and the rice stage have no checkable truth without a re
 Fields file (`validation-data/fields.csv`, **never committed**: the folder is ignored, and it holds real people's field locations):
 
 ```csv
-id,ring,truth,harvest,notes
-bk-001,"125.0800 7.9000;125.0809 7.9000;125.0809 7.9009;125.0800 7.9009",rice,2026-11-05,wet season
-bk-002,"...",other,,pineapple
+id,ring,truth,harvest,notes,share
+bk-001,"125.0800 7.9000;125.0809 7.9000;125.0809 7.9009;125.0800 7.9009",rice,2026-11-05,wet season,
+bk-002,"...",other,,pineapple,
+bk-003,"...",mixed,,rice and corn side by side,60
 ```
 
-`truth` is one of `rice`, `corn`, `sugarcane`, `other`, `mixed`.
+`truth` is one of `rice`, `corn`, `sugarcane`, `other`, `mixed`. `share` (optional, mostly for `mixed`) is the checked percent of the field under its main crop, 0 to 100. **For the pixel reading, include at least 10 mixed outlines** (two crops, or a crop beside bare ground, trees or a building) and some outlines drawn loosely over a boundary.
 
 ## Running it
 
@@ -47,6 +48,10 @@ Written down first so they cannot drift to fit the results (`validate.ProposedCr
 | Wrong among confident (high or medium) readings | at most 5% |
 | Right among readings that named a crop | at least 85% |
 | Fields where a crop was named at all | at least 60% ("unclear" is allowed, but not as the usual answer) |
+| Mixed outlines read pixel by pixel | at least 10 |
+| Single-crop fields that read as a "field" of the right crop (pixel verdict) | at least 80% |
+| Mixed outlines NOT read as a single-crop field | at least 80% |
+| Average error of the main crop's share (fields with a checked `share`) | at most 15 points |
 
 The wrong-when-confident number is the one that matters: a farmer acts on a confident answer.
 

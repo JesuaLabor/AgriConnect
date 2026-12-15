@@ -9,7 +9,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -23,7 +22,7 @@ import (
 )
 
 func main() {
-	fieldsFile := flag.String("fields", "", "CSV of checked fields: id, ring, truth, harvest (optional), notes (optional)")
+	fieldsFile := flag.String("fields", "", "CSV of checked fields: id, ring, truth, harvest, notes, share (optional)")
 	cacheDir := flag.String("cache", "validation-data/cache", "where each field's photo numbers are kept")
 	asOfFlag := flag.String("asof", "", "read the fields as of this day, YYYY-MM-DD (default today): lets a past season be scored")
 	refresh := flag.Bool("refresh", false, "fetch the photos again even if they are cached")
@@ -60,7 +59,7 @@ func main() {
 	results := make([]validate.Result, 0, len(fields))
 	for i, vf := range fields {
 		fmt.Fprintf(os.Stderr, "[%d/%d] %s\n", i+1, len(fields), vf.ID)
-		res := validate.Result{ID: vf.ID, Truth: vf.Truth, Harvest: vf.Harvest}
+		res := validate.Result{ID: vf.ID, Truth: vf.Truth, Harvest: vf.Harvest, Share: vf.Share}
 		series, err := load(src, vf, *cacheDir, asOf, *refresh)
 		if err != nil {
 			res.Failed, res.FailureNote = true, err.Error()
@@ -69,6 +68,7 @@ func main() {
 		}
 		a := fieldreport.DefaultRules.Analyze(series, asOf)
 		res.Predicted, res.Confidence, res.ScenesUsed = string(a.Crop.Crop), a.Crop.Confidence, len(series.Observations)
+		res.Pixels = a.Pixels
 		if a.Harvest != nil {
 			res.WindowFrom, res.WindowTo = a.Harvest.From, a.Harvest.To
 		}
@@ -91,9 +91,8 @@ func load(src *fieldreport.Source, vf validate.Field, dir string, asOf time.Time
 	name := filepath.Join(dir, vf.ID+"."+asOf.Format("2006-01-02")+".json")
 	if !refresh {
 		if b, err := os.ReadFile(filepath.Clean(name)); err == nil {
-			var s fieldreport.Series
-			if json.Unmarshal(b, &s) == nil {
-				return &s, nil
+			if s, err := validate.DecodeSeries(b); err == nil {
+				return s, nil
 			}
 		}
 	}
@@ -107,7 +106,7 @@ func load(src *fieldreport.Source, vf validate.Field, dir string, asOf time.Time
 	if err != nil {
 		return nil, fmt.Errorf("photos not read: %w", err)
 	}
-	if b, err := json.Marshal(s); err == nil {
+	if b, err := validate.EncodeSeries(s); err == nil {
 		_ = os.WriteFile(name, b, 0o600)
 	}
 	return s, nil
