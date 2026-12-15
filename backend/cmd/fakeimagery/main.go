@@ -1,6 +1,8 @@
 // Command fakeimagery is a stand-in for the Sentinel-2 image host (STAC search + cloud-optimised GeoTIFFs), for the
 // end-to-end tests only. It serves a year of photos of a rice field around the Field Report map's default centre
 // (8.15 N, 125.13 E): a finished season long ago and one still ripening, a flooded stage before each, some cloudy dates.
+// East of cornCol (150 m east of that centre) the land grows corn instead (one dry hump, no flooded stage), so a big field drawn
+// across that line holds two crops and a field drawn east of it is corn.
 //
 //	fakeimagery <port>
 //	POST /__delay?ms=N   wait N ms before every image answer (0 = none), to hold an analysis open
@@ -26,11 +28,35 @@ import (
 
 const gridW = 400 // pixels of 10 m: a 4 km square
 
+// cornCol is the first 10 m column (of 400, the centre is 200) that grows corn.
+const cornCol = 215
+
 type scene struct {
 	id, day  string
 	cloud    float64
 	red, nir uint16
 	scl      uint16
+	// the same photo over the corn land
+	cRed, cNir uint16
+	cSCL       uint16
+}
+
+// cornNDVI follows a dry-season corn hump: no flooding, green-up, a short plateau, then the fall to harvest.
+func cornNDVI(rel int) float64 {
+	const rise, plateau, fall = 45, 15, 40
+	const soil, peak = 0.2, 0.8
+	switch {
+	case rel < 0:
+		return soil
+	case rel < rise:
+		x := float64(rel) / rise
+		return soil + (peak-soil)*x*x*(3-2*x)
+	case rel < rise+plateau:
+		return peak
+	case rel < rise+plateau+fall:
+		return peak - (peak-soil)*float64(rel-rise-plateau)/fall
+	}
+	return soil
 }
 
 // ndvi follows a rice season: flooded soil, a green-up, a plateau, then the fall to harvest.
@@ -67,6 +93,12 @@ func scenes(today time.Time) []scene {
 		}
 		nir := 3000.0
 		red := nir * (1 - v) / (1 + v)
+		cv := cornNDVI(-k + 120) // one corn crop that began to green up 120 days ago
+		cRed := nir * (1 - cv) / (1 + cv)
+		cSCL := uint16(4)
+		if cv < 0.3 {
+			cSCL = 5
+		}
 		scl := uint16(4)
 		switch {
 		case flooded:
@@ -76,9 +108,10 @@ func scenes(today time.Time) []scene {
 		}
 		cloud := 5.0
 		if (k/5)%7 == 3 {
-			cloud, scl = 90, 9 // a cloudy date: left out by the cloud filter
+			cloud, scl, cSCL = 90, 9, 9 // a cloudy date: left out by the cloud filter
 		}
-		out = append(out, scene{id: "S2_" + strconv.Itoa(k), day: day.Format("2006-01-02"), cloud: cloud, red: uint16(math.Round(red)), nir: uint16(nir), scl: scl})
+		out = append(out, scene{id: "S2_" + strconv.Itoa(k), day: day.Format("2006-01-02"), cloud: cloud, red: uint16(math.Round(red)), nir: uint16(nir), scl: scl,
+			cRed: uint16(math.Round(cRed)), cNir: uint16(nir), cSCL: cSCL})
 	}
 	return out
 }
@@ -95,10 +128,18 @@ func main() {
 
 	files := map[string][]byte{}
 	for _, s := range list {
-		val := func(v uint16) func(int, int, int) uint16 { return func(int, int, int) uint16 { return v } }
-		files[s.id+"/B04.tif"] = cogtest.Build(cogtest.Spec{Width: gridW, Height: gridW, Tile: 128, Bits: 16, Predictor: true, Levels: 2, Pixel: val(s.red)})
-		files[s.id+"/B08.tif"] = cogtest.Build(cogtest.Spec{Width: gridW, Height: gridW, Tile: 128, Bits: 16, Predictor: true, Levels: 2, Pixel: val(s.nir)})
-		files[s.id+"/SCL.tif"] = cogtest.Build(cogtest.Spec{Width: gridW / 2, Height: gridW / 2, Tile: 128, Bits: 8, Levels: 1, Pixel: val(s.scl)})
+		// col is the pixel's 10 m column in the full-size file: a level halves the file, an SCL file is already at 20 m.
+		val := func(rice, corn uint16, perPixel int) func(int, int, int) uint16 {
+			return func(level, x, _ int) uint16 {
+				if (x<<level)*perPixel >= cornCol {
+					return corn
+				}
+				return rice
+			}
+		}
+		files[s.id+"/B04.tif"] = cogtest.Build(cogtest.Spec{Width: gridW, Height: gridW, Tile: 128, Bits: 16, Predictor: true, Levels: 2, Pixel: val(s.red, s.cRed, 1)})
+		files[s.id+"/B08.tif"] = cogtest.Build(cogtest.Spec{Width: gridW, Height: gridW, Tile: 128, Bits: 16, Predictor: true, Levels: 2, Pixel: val(s.nir, s.cNir, 1)})
+		files[s.id+"/SCL.tif"] = cogtest.Build(cogtest.Spec{Width: gridW / 2, Height: gridW / 2, Tile: 128, Bits: 8, Levels: 1, Pixel: val(s.scl, s.cSCL, 2)})
 	}
 
 	var delayMS, failing, searches atomic.Int64

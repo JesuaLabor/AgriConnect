@@ -283,3 +283,72 @@ test('the place search asks Mapbox only when submitted, lists Philippine places 
   await expect(page.getByRole('status').filter({ hasText: '1 corner' })).toBeVisible();
   await ctx.close();
 });
+
+// A field of about 4 ha is read pixel by pixel. The fake host grows rice up to 150 m east of the map's centre and corn beyond it.
+const M = 1 / 110_200; // degrees of longitude per metre at 8.15 N (latitude is 1 / 110_600)
+const box = (eastM: number, halfM = 100): [number, number][] => {
+  const lon = 125.13 + eastM * M;
+  const dx = halfM * M;
+  const dy = halfM / 110_600;
+  return [[lon - dx, 8.15 - dy], [lon + dx, 8.15 - dy], [lon + dx, 8.15 + dy], [lon - dx, 8.15 + dy]];
+};
+
+test('a big field of one crop is read pixel by pixel: shares come back, no corner does', async () => {
+  const farmer = await member('farmer', 'fldpix');
+  const rice = await call('POST', '/field-report/analyze', { polygon: box(0) }, farmer);
+  expect(rice.status, JSON.stringify(rice.body)).toBe(200);
+  expect(rice.body.areaHa).toBeGreaterThan(3);
+  const a = rice.body.analysis;
+  expect(a.pixels.verdict).toBe('field');
+  expect(a.pixels.shares.rice).toBeGreaterThan(0.9);
+  expect(a.crop.crop).toBe('rice');
+  expect(a.crop.reasons.join(' ')).toMatch(/of your field reads as rice/);
+  expect(a.stage).toBeTruthy();
+  expect(JSON.stringify(rice.body)).not.toMatch(/125\.1[0-9]|8\.1[0-9]\d{2}/);
+
+  const corn = await call('POST', '/field-report/analyze', { polygon: box(500) }, farmer);
+  expect(corn.status, JSON.stringify(corn.body)).toBe(200);
+  expect(corn.body.analysis.pixels.verdict).toBe('field');
+  expect(corn.body.analysis.pixels.shares.corn).toBeGreaterThan(0.9);
+  expect(corn.body.analysis.crop.crop).not.toBe('rice');
+});
+
+test('a field across two crops names no crop, says what share each has and gives no stage or harvest', async () => {
+  const farmer = await member('farmer', 'fldmix');
+  const r = await call('POST', '/field-report/analyze', { polygon: box(150) }, farmer);
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  const a = r.body.analysis;
+  expect(a.pixels.verdict).toBe('mixed');
+  expect(a.pixels.shares.rice).toBeGreaterThan(0.3);
+  expect(a.pixels.shares.rice).toBeLessThan(0.7);
+  expect(a.pixels.shares.corn).toBeGreaterThan(0.3);
+  expect(a.crop.crop).toBe('unclear');
+  expect(a.outline.status).toBe('mixed');
+  expect(a.outline.message).toMatch(/more than one crop/);
+  expect(a.stage ?? null).toBeNull();
+  expect(a.harvest ?? null).toBeNull();
+  expect(a.health.status).toBe('unknown');
+});
+
+test('a mixed field drawn on the map shows the shares and the advice to draw each part separately', async ({ browser }) => {
+  const { ctx, page } = await open(browser, await member('farmer', 'fldmixui'));
+  const zoomIn = page.getByRole('button', { name: 'Zoom in' });
+  for (let i = 0; i < 7; i++) {
+    await zoomIn.click();
+    await page.waitForTimeout(450);
+  }
+  // One screen pixel is about 1.18 m at this zoom (the square comes out near 5 ha): 190 px wide, centred 127 px (150 m) east of the centre, on the line where rice turns to corn.
+  const box_ = (await page.locator('.fr-map').boundingBox())!;
+  const cx = box_.x + box_.width / 2 + 127;
+  const cy = box_.y + box_.height / 2;
+  for (const [dx, dy] of [[-95, -95], [95, -95], [95, 95], [-95, 95]]) {
+    await page.mouse.click(cx + dx, cy + dy);
+    await page.waitForTimeout(120);
+  }
+  await expect(page.getByText(/4 corners, about [2-5]\.\d\d ha/)).toBeVisible();
+  await page.getByRole('button', { name: 'Read my field' }).click();
+  await expect(page.getByRole('heading', { name: 'Your field report' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/By pixel: .*Rice \d+%/)).toBeVisible();
+  await expect(page.getByText(/more than one crop/).first()).toBeVisible();
+  await ctx.close();
+});
