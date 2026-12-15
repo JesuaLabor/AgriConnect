@@ -16,7 +16,16 @@ export interface FieldObservation {
   edgeOnly?: boolean;
 }
 
+/** Present when the field was read pixel by pixel (about 1.2 ha and up). Shares are 0 to 1 of the readable pixels. */
+export interface FieldPixels {
+  verdict: 'field' | 'partly' | 'mixed' | 'unclear';
+  cells: number;
+  readable: number;
+  shares: Partial<Record<'rice' | 'corn' | 'sugarcane', number>>;
+}
+
 export interface FieldAnalysis {
+  pixels?: FieldPixels;
   /** Whether the outline can be read as one field: ok, small (few pixels away from its edge) or mixed (it seems to cover more than one kind of land). */
   outline: { status: 'ok' | 'small' | 'mixed'; pixels: number; message?: string };
   crop: { crop: FieldCrop; name: string; confidence: FieldConfidence; reasons: string[] };

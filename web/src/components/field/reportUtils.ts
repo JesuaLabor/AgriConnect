@@ -26,6 +26,14 @@ const cell = (v: string | number): string => {
 };
 
 /** The take-away spreadsheet: a summary, then the photos behind it. No coordinates: the report never had any. */
+/** "Rice 70%, corn-like 30%" from the pixel shares (largest first), or '' when the field was read as a whole. */
+export const sharesText = (a: FieldAnalysis | null): string => {
+  const sh = a?.pixels?.shares;
+  if (!sh) return '';
+  const name: Record<string, string> = { rice: 'Rice', corn: 'Corn-like', sugarcane: 'Long-season (sugarcane-like)' };
+  return Object.entries(sh).filter(([, v]) => (v ?? 0) > 0).sort((x, y) => (y[1] ?? 0) - (x[1] ?? 0)).map(([k, v]) => `${name[k] ?? k} ${Math.round((v ?? 0) * 100)}%`).join(', ');
+};
+
 export const reportCsv = (r: FieldReport): string => {
   const a = r.analysis;
   const rows: (string | number)[][] = [
@@ -38,6 +46,7 @@ export const reportCsv = (r: FieldReport): string => {
     ['30-day watch', a ? watchLabel(a) : '', a?.watch.message ?? ''],
     ['Outline', a ? a.outline.status : '', a?.outline.message ?? ''],
     ['Pixels per photo', a?.outline.pixels ?? ''],
+    ['Share of the field by crop', sharesText(a)],
     ['Harvest window', a?.harvest ? `${a.harvest.from} to ${a.harvest.to}` : '', a?.harvest?.note ?? ''],
     ['Clear photos used', r.scenesUsed],
     [],
