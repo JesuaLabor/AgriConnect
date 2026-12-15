@@ -184,6 +184,46 @@ type PixelSummary struct {
 	Cells    int              `json:"cells"`
 	Readable int              `json:"readable"`
 	Shares   map[Crop]float64 `json:"shares"`
+	Map      *PixelMap        `json:"map,omitempty"`
+}
+
+// PixelMap is the field's pixels as rows of letters, north at the top, for the report's picture. It holds the SHAPE of the field and what
+// each pixel read as, never a position on Earth: no coordinate, no offset, nothing that places it. Letters: r rice, c corn, s sugarcane,
+// u read but no crop, . not read (too few clear photos), a space is outside the outline.
+type PixelMap struct {
+	Rows []string `json:"rows"`
+}
+
+var mapLetter = map[Crop]byte{Rice: 'r', Corn: 'c', Sugarcane: 's', Unclear: 'u'}
+
+// pixelMap lays the labels out in rows; a nil grid or no cells gives no map.
+func pixelMap(g *Grid, labels []Crop) *PixelMap {
+	if g == nil || len(g.Cells) == 0 || len(labels) != len(g.Cells) {
+		return nil
+	}
+	col := func(c Cell) int { return int(math.Floor(c.X / pixelM)) }
+	row := func(c Cell) int { return int(math.Floor(c.Y / pixelM)) }
+	minC, maxC, minR, maxR := col(g.Cells[0]), col(g.Cells[0]), row(g.Cells[0]), row(g.Cells[0])
+	for _, c := range g.Cells {
+		minC, maxC = min(minC, col(c)), max(maxC, col(c))
+		minR, maxR = min(minR, row(c)), max(maxR, row(c))
+	}
+	rows := make([][]byte, maxR-minR+1)
+	for i := range rows {
+		rows[i] = []byte(strings.Repeat(" ", maxC-minC+1))
+	}
+	for k, c := range g.Cells {
+		ch, ok := mapLetter[labels[k]]
+		if !ok {
+			ch = '.'
+		}
+		rows[maxR-row(c)][col(c)-minC] = ch
+	}
+	out := &PixelMap{}
+	for _, r := range rows {
+		out.Rows = append(out.Rows, string(r))
+	}
+	return out
 }
 
 var cropPhrase = map[Crop]string{
@@ -250,7 +290,7 @@ func shareSentences(sh map[Crop]float64, lead Crop) []string {
 // leading crop's own curve. A mixed field or one with no crop on enough pixels is "not clear", with the shares shown.
 func (r Rules) analyzePixels(s *Series, pr PixelReading, now time.Time) *Analysis {
 	a := &Analysis{
-		Pixels:  &PixelSummary{Verdict: pr.Verdict, Cells: pr.Cells, Readable: pr.Readable, Shares: pr.Shares},
+		Pixels:  &PixelSummary{Verdict: pr.Verdict, Cells: pr.Cells, Readable: pr.Readable, Shares: pr.Shares, Map: pixelMap(s.Grid, pr.labels)},
 		Outline: OutlineReading{Status: "ok", Pixels: pr.Readable},
 	}
 	unclear := func(why ...string) CropReading {

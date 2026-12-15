@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import { Icon } from '../Icon';
+import { PixelMap } from './PixelMap';
 import type { FieldReport } from '../../types/fieldReport';
 import { CONFIDENCE_LABEL, CROP_LABEL, HEALTH_LABEL, watchLabel, chartPoints, dayText, reportCsv, sharesText } from './reportUtils';
 
@@ -82,6 +83,7 @@ export const FieldReportView: React.FC<Props> = ({ report, onPlanNext, onDraw })
         {!unclear && a.crop.confidence && <p className={`fr-badge fr-badge--${a.crop.confidence}`}>{CONFIDENCE_LABEL[a.crop.confidence]}</p>}
         <ul className="fr-list">{a.crop.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         {sharesText(a) && <p className="fr-help">By pixel: {sharesText(a)}.{a.pixels?.verdict === 'partly' && ' The rest is not clearly any crop we read.'}</p>}
+        {a.pixels?.map && <PixelMap pixels={a.pixels} />}
         <p className="fr-help">Field size {report.areaHa.toFixed(2)} ha. Read from {report.scenesUsed} clear photos between {dayText(report.from)} and {dayText(report.to)}.{a.outline.pixels > 0 && ` Each photo rests on about ${a.outline.pixels} pixels inside your field, kept away from its edge.`}</p>
       </section>
 

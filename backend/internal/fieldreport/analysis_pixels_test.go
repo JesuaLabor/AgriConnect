@@ -211,3 +211,38 @@ func TestTheCurveComesFromThePixelsNotThePhotoMeans(t *testing.T) {
 		t.Errorf("%+v %+v", a.Crop, a.Stage)
 	}
 }
+
+func TestThePixelMapIsTheFieldsShapeNorthUpWithOneLetterPerPixel(t *testing.T) {
+	// 3 wide, 2 tall, the north-west pixel missing (outside the outline); a lattice far from the origin must not change the picture.
+	g := &Grid{Cells: []Cell{
+		{X: 612010, Y: 874030}, {X: 612030, Y: 874030}, // north row: west missing, then two
+		{X: 611990, Y: 874010}, {X: 612010, Y: 874010}, {X: 612030, Y: 874010}, // south row
+	}}
+	m := pixelMap(g, []Crop{Corn, Unclear, Rice, noLabel, Sugarcane})
+	want := []string{" cu", "r.s"}
+	if m == nil || len(m.Rows) != 2 || m.Rows[0] != want[0] || m.Rows[1] != want[1] {
+		t.Errorf("%+v, want %q", m, want)
+	}
+	if pixelMap(nil, nil) != nil || pixelMap(&Grid{}, nil) != nil || pixelMap(g, []Crop{Rice}) != nil {
+		t.Error("no grid, no cells or labels that do not match the cells give no map")
+	}
+}
+
+func TestAMixedFieldsMapShowsWhereEachCropIsAndCarriesNoCoordinate(t *testing.T) {
+	a := DefaultRules.Analyze(pixelSeries(gw, gh, 3, 0.1, split(gw, 0.5, riceCells(20, 200), cornCells(100))), today)
+	m := a.Pixels.Map
+	if m == nil || len(m.Rows) != gh {
+		t.Fatalf("%+v", m)
+	}
+	west, east := 0, 0
+	for _, row := range m.Rows {
+		if len(row) != gw || strings.Trim(row, "rcsu. ") != "" {
+			t.Fatalf("a row is not one letter per pixel: %q", row)
+		}
+		west += strings.Count(row[:gw/2], "r")
+		east += strings.Count(row[gw/2:], "c")
+	}
+	if west < gh*gw/2*8/10 || east < gh*gw/2*8/10 {
+		t.Errorf("rice should fill the west half and corn the east: %d and %d of %d", west, east, gh*gw/2)
+	}
+}

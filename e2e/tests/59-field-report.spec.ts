@@ -328,6 +328,13 @@ test('a field across two crops names no crop, says what share each has and gives
   expect(a.stage ?? null).toBeNull();
   expect(a.harvest ?? null).toBeNull();
   expect(a.health.status).toBe('unknown');
+  const rows: string[] = a.pixels.map.rows;
+  expect(rows.length).toBeGreaterThan(5);
+  expect(rows.every((r) => /^[rcsu. ]+$/.test(r) && r.length === rows[0].length)).toBe(true); // a shape in letters, no number that places it
+  expect(rows.join('')).toMatch(/r/);
+  expect(rows.join('')).toMatch(/c/);
+  const west = rows.map((r) => r.slice(0, 3)).join('');
+  expect(west.split('r').length).toBeGreaterThan(west.split('c').length); // rice on the west, corn on the east
 });
 
 test('a mixed field drawn on the map shows the shares and the advice to draw each part separately', async ({ browser }) => {
@@ -350,5 +357,10 @@ test('a mixed field drawn on the map shows the shares and the advice to draw eac
   await expect(page.getByRole('heading', { name: 'Your field report' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/By pixel: .*Rice \d+%/)).toBeVisible();
   await expect(page.getByText(/more than one crop/).first()).toBeVisible();
+  const map = page.getByRole('img', { name: /Map of your field's pixels, north at the top\. .*Rice \d+%/ });
+  await expect(map).toBeVisible();
+  await expect(page.locator('.fr-pixkey').getByText('Rice', { exact: true })).toBeVisible();
+  await expect(page.locator('.fr-pixkey').getByText('Corn-like', { exact: true })).toBeVisible();
+  expect(await map.locator('rect').count()).toBeGreaterThan(50);
   await ctx.close();
 });

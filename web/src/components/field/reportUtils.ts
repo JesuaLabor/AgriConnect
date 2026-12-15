@@ -1,4 +1,4 @@
-import type { FieldConfidence, FieldCrop, FieldHealthStatus, FieldAnalysis, FieldReport, FieldWatchStatus } from '../../types/fieldReport';
+import type { FieldConfidence, FieldCrop, FieldHealthStatus, FieldAnalysis, FieldPixels, FieldReport, FieldWatchStatus } from '../../types/fieldReport';
 
 export const CROP_LABEL: Record<FieldCrop, string> = { rice: 'Rice (palay)', corn: 'Corn', sugarcane: 'Sugarcane', unclear: 'Could not tell the crop' };
 export const CONFIDENCE_LABEL: Record<Exclude<FieldConfidence, ''>, string> = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' };
@@ -27,8 +27,10 @@ const cell = (v: string | number): string => {
 
 /** The take-away spreadsheet: a summary, then the photos behind it. No coordinates: the report never had any. */
 /** "Rice 70%, corn-like 30%" from the pixel shares (largest first), or '' when the field was read as a whole. */
-export const sharesText = (a: FieldAnalysis | null): string => {
-  const sh = a?.pixels?.shares;
+export const sharesText = (a: FieldAnalysis | null): string => pixelSharesText(a?.pixels);
+
+export const pixelSharesText = (p?: FieldPixels): string => {
+  const sh = p?.shares;
   if (!sh) return '';
   const name: Record<string, string> = { rice: 'Rice', corn: 'Corn-like', sugarcane: 'Long-season (sugarcane-like)' };
   return Object.entries(sh).filter(([, v]) => (v ?? 0) > 0).sort((x, y) => (y[1] ?? 0) - (x[1] ?? 0)).map(([k, v]) => `${name[k] ?? k} ${Math.round((v ?? 0) * 100)}%`).join(', ');

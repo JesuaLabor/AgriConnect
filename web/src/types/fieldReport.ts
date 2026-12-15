@@ -22,6 +22,8 @@ export interface FieldPixels {
   cells: number;
   readable: number;
   shares: Partial<Record<'rice' | 'corn' | 'sugarcane', number>>;
+  /** The field's pixels as rows of letters, north at the top: r rice, c corn, s sugarcane, u read but no crop, . not read, space outside. A shape, never a place. */
+  map?: { rows: string[] };
 }
 
 export interface FieldAnalysis {
