@@ -1,7 +1,9 @@
 package fieldreport
 
 import (
+	"fmt"
 	"math"
+	"strings"
 	"time"
 )
 
@@ -174,4 +176,116 @@ func vote(g *Grid, own []Crop) []Crop {
 		out[k] = best
 	}
 	return out
+}
+
+// PixelSummary is what the pixels said, as it goes to the farmer: shares of the readable cells by crop, no cell and no coordinate.
+type PixelSummary struct {
+	Verdict  PixelVerdict     `json:"verdict"`
+	Cells    int              `json:"cells"`
+	Readable int              `json:"readable"`
+	Shares   map[Crop]float64 `json:"shares"`
+}
+
+var cropPhrase = map[Crop]string{
+	Rice:      "rice",
+	Corn:      "corn-like crops (any dry-land crop)",
+	Sugarcane: "a long-season crop (sugarcane-like)",
+	Unclear:   "land that is not clearly any crop",
+}
+
+func pct(v float64) int { return int(math.Round(v * 100)) }
+
+// medianSeries is the field's year as the cells of one crop saw it: per photo, the median NDVI over those cells (the median, so a few odd
+// cells do not drag it), and the share of them that were flooded or bare. crop "" takes every readable cell. Health, stages, the watch and
+// the harvest window are read from this curve, so another crop in the outline cannot bend them.
+func medianSeries(s *Series, pr PixelReading, crop Crop) []Observation {
+	var cells []int
+	for k, l := range pr.labels {
+		if l != noLabel && (crop == noLabel || l == crop) {
+			cells = append(cells, k)
+		}
+	}
+	var out []Observation
+	for i, fr := range s.Frames {
+		var vals []float64
+		water, bare := 0, 0
+		for _, k := range cells {
+			if fr.Class[k] == ClassNone || math.IsNaN(fr.NDVI[k]) {
+				continue
+			}
+			vals = append(vals, fr.NDVI[k])
+			switch fr.Class[k] {
+			case ClassWater:
+				water++
+			case ClassBare:
+				bare++
+			}
+		}
+		if len(vals) < min(3, len(cells)) {
+			continue
+		}
+		out = append(out, Observation{
+			Date: s.Observations[i].Date, NDVI: round2(percentile(vals, 0.5)), ClearPct: round2(float64(len(vals)) / float64(len(cells)) * 100),
+			WaterPct: round2(float64(water) / float64(len(vals)) * 100), BarePct: round2(float64(bare) / float64(len(vals)) * 100), Pixels: len(vals),
+		})
+	}
+	return out
+}
+
+// shareSentences says what the pixels showed, biggest first: the leading crop, then anything that covers a tenth or more of the field.
+func shareSentences(sh map[Crop]float64, lead Crop) []string {
+	var out []string
+	if lead != noLabel {
+		out = append(out, fmt.Sprintf("About %d%% of your field reads as %s.", pct(sh[lead]), cropPhrase[lead]))
+	}
+	for _, c := range []Crop{Rice, Corn, Sugarcane, Unclear} {
+		if c != lead && sh[c] >= 0.10 {
+			out = append(out, fmt.Sprintf("About %d%% reads as %s.", pct(sh[c]), cropPhrase[c]))
+		}
+	}
+	return out
+}
+
+// analyzePixels reads a field from its pixels: the verdict names (or refuses to name) the crop, and everything that follows is read from the
+// leading crop's own curve. A mixed field or one with no crop on enough pixels is "not clear", with the shares shown.
+func (r Rules) analyzePixels(s *Series, pr PixelReading, now time.Time) *Analysis {
+	a := &Analysis{
+		Pixels:  &PixelSummary{Verdict: pr.Verdict, Cells: pr.Cells, Readable: pr.Readable, Shares: pr.Shares},
+		Outline: OutlineReading{Status: "ok", Pixels: pr.Readable},
+	}
+	unclear := func(why ...string) CropReading {
+		return CropReading{Crop: Unclear, Name: cropNames[Unclear], Reasons: why}
+	}
+	lead := pr.Crop
+	p := toPoints(medianSeries(s, pr, lead))
+	cs := r.cycles(p)
+	switch pr.Verdict {
+	case VerdictField, VerdictPartly:
+		rc := r.readCrop(p, cs)
+		if rc.Crop != lead {
+			a.Crop = unclear(append(shareSentences(pr.Shares, lead), "But the combined curve of those pixels does not clearly match "+cropPhrase[lead]+", so no crop is named.")...)
+			break
+		}
+		conf := rc.Confidence
+		if pr.Shares[lead] < 0.8 { // a partly-crop field is always under 0.6, so it is lowered here too
+			conf = lowerConf(conf)
+		}
+		a.Crop = CropReading{Crop: lead, Name: cropNames[lead], Confidence: conf, Reasons: append(shareSentences(pr.Shares, lead), rc.Reasons...)}
+		if pr.Verdict == VerdictPartly {
+			a.Crop.Reasons = append(a.Crop.Reasons, "Only a part of the field reads as a crop; the rest is not clearly any crop we read.")
+		}
+	case VerdictMixed:
+		var parts []string
+		for _, c := range []Crop{Rice, Corn, Sugarcane} {
+			if pr.Shares[c] >= r.PartlyShare {
+				parts = append(parts, fmt.Sprintf("about %d%% as %s", pct(pr.Shares[c]), cropPhrase[c]))
+			}
+		}
+		msg := "Your field seems to hold more than one crop: " + strings.Join(parts, " and ") + ". Draw each part as its own field for a clearer answer."
+		a.Crop = unclear(msg)
+		a.Outline = OutlineReading{Status: "mixed", Pixels: pr.Readable, Message: msg}
+	default:
+		a.Crop = unclear("No crop covers enough of your field's pixels to be named. A mixed field, a crop we do not read, or too many cloudy dates can cause this.")
+	}
+	return r.finish(a, p, cs, now)
 }

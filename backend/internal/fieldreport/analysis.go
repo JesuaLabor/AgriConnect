@@ -131,6 +131,7 @@ type OutlineReading struct {
 // Analysis is everything read from one field's photos.
 type Analysis struct {
 	Outline  OutlineReading `json:"outline"`
+	Pixels   *PixelSummary  `json:"pixels,omitempty"` // present when the field was read pixel by pixel
 	Crop     CropReading    `json:"crop"`
 	Health   HealthReading  `json:"health"`
 	Stage    *StageReading  `json:"stage,omitempty"`
@@ -491,11 +492,21 @@ func (r Rules) stageOf(p []point, cs []cycle, i int) string {
 func fmtDate(t time.Time) string { return t.Format("2006-01-02") }
 
 // Analyze reads a series: crop, health, rice stage, the 30-day watch and a harvest window. now is today (a parameter, so it is testable).
+// A field with enough pixels is read pixel by pixel (analyzePixels); a small one, or one the pixels cannot be read for, as a whole.
 func (r Rules) Analyze(s *Series, now time.Time) *Analysis {
+	if pr := r.ReadPixels(s); pr.Verdict != VerdictOff {
+		return r.analyzePixels(s, pr, now)
+	}
 	p := toPoints(s.Observations)
 	cs := r.cycles(p)
 	a := &Analysis{Crop: r.readCrop(p, cs), Outline: r.outline(s.Observations)}
 	r.applyOutline(&a.Crop, a.Outline)
+	return r.finish(a, p, cs, now)
+}
+
+// finish adds what follows from the crop: health, the 30-day watch, rice stages, the harvest window and the planner link. p and cs are the
+// curve those readings are made from (the whole field's, or the leading crop's pixels').
+func (r Rules) finish(a *Analysis, p []point, cs []cycle, now time.Time) *Analysis {
 	cur := r.current(p, cs)
 	a.Health = r.health(a.Crop.Crop, p, cs, cur, now)
 	a.Watch = r.watch(a.Crop.Crop, p, cs, cur, now)
@@ -715,7 +726,12 @@ func (r Rules) applyOutline(c *CropReading, o OutlineReading) {
 		*c = CropReading{Crop: Unclear, Name: cropNames[Unclear], Reasons: []string{o.Message}}
 		return
 	default:
-		c.Confidence = map[string]string{"high": "medium", "medium": "low", "low": "low"}[c.Confidence]
+		c.Confidence = lowerConf(c.Confidence)
 	}
 	c.Reasons = append(c.Reasons, o.Message)
+}
+
+// lowerConf is a confidence one level down (low stays low).
+func lowerConf(c string) string {
+	return map[string]string{"high": "medium", "medium": "low", "low": "low"}[c]
 }
