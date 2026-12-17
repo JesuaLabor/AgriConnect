@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { apiClient, getImageUrl } from '../api';
 import { programApi } from '../api/program';
+import { farmsApi } from '../api/farms';
+import type { Farm } from '../types/farm';
 import type { ProgramApplication, ApplicationStatus, ProgramType, ProgramList } from '../types/program';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -12,6 +14,7 @@ import { Icon } from '../components/Icon';
 import { CloseButton } from '../components/CloseButton';
 interface UnifiedProgram {
   id: string;
+  requireVerifiedFarm?: boolean;
   title: string;
   organization: string;
   description: string;
@@ -127,6 +130,8 @@ export const GovernmentProgramsPage: React.FC = () => {
   const [farmSizeHectares, setFarmSizeHectares] = useState('1.5');
   const [cropsGrown, setCropsGrown] = useState('Rice (Palay)');
   const [remarks, setRemarks] = useState('');
+  const [farmId, setFarmId] = useState('');
+  const [myFarms, setMyFarms] = useState<Farm[]>([]);
 
   // Image Upload State
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -157,6 +162,7 @@ export const GovernmentProgramsPage: React.FC = () => {
             const isPast = rawDeadline ? rawDeadline.getTime() < Date.now() : false;
             return {
               id: p.id,
+              requireVerifiedFarm: p.requireVerifiedFarm,
               title: p.title,
               organization: p.agency || 'Department of Agriculture',
               description: p.description,
@@ -190,6 +196,15 @@ export const GovernmentProgramsPage: React.FC = () => {
 
     fetchPrograms();
   }, []);
+
+  // The farmer's own farms that can be used to apply (sent for checking or verified)
+  useEffect(() => {
+    if (!isApplying) setFarmId('');
+    if (!isApplying || user?.role !== 'farmer') return;
+    let live = true;
+    farmsApi.list().then((all) => { if (live) setMyFarms(all.filter((f) => f.status === 'submitted' || f.status === 'verified')); }).catch(() => { if (live) setMyFarms([]); });
+    return () => { live = false; };
+  }, [isApplying, user?.role]);
 
   // Fetch current farmer's applications
   useEffect(() => {
@@ -471,6 +486,7 @@ export const GovernmentProgramsPage: React.FC = () => {
         farmSizeHectares: parseFloat(farmSizeHectares) || 1.0,
         cropsGrown: cropsGrown.split(',').map((c) => c.trim()).filter(Boolean),
         submittedDocs,
+        ...(farmId ? { farmId } : {}),
       };
 
       // Try submitting to backend API if it's a real backend ObjectID
@@ -1494,8 +1510,35 @@ export const GovernmentProgramsPage: React.FC = () => {
                 </div>
               </div>
 
+              {(myFarms.length > 0 || selectedProgram.requireVerifiedFarm) && (
+                <div style={{ marginBottom: '18px' }}>
+                  <label htmlFor="apply-farm" style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
+                    Apply with one of my farms{selectedProgram.requireVerifiedFarm ? ' *' : ''}
+                  </label>
+                  <select
+                    id="apply-farm"
+                    value={farmId}
+                    required={!!selectedProgram.requireVerifiedFarm}
+                    onChange={(e) => setFarmId(e.target.value)}
+                    style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '15px', boxSizing: 'border-box' }}
+                  >
+                    <option value="">{selectedProgram.requireVerifiedFarm ? 'Choose a verified farm' : 'No farm: I will type the details'}</option>
+                    {myFarms.filter((f) => !selectedProgram.requireVerifiedFarm || f.status === 'verified').map((f) => (
+                      <option key={f.id} value={f.id}>{f.name} ({f.areaHa.toFixed(2)} ha, {f.status === 'verified' ? 'verified' : 'sent for checking'})</option>
+                    ))}
+                  </select>
+                  <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
+                    {farmId
+                      ? 'The size and crops are taken from this farm. Reviewers see its name, size, crops and whether it is verified, never its outline.'
+                      : selectedProgram.requireVerifiedFarm
+                        ? 'This program needs a farm that your municipality has verified. Mark a farm and send it for checking under My Farms, then apply when it is verified.'
+                        : 'Pick a farm you marked under My Farms to fill in the size and crops for you.'}
+                  </div>
+                </div>
+              )}
+
               {/* Farm Size & Crops Grown (2 columns) */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
+              {!farmId && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
                     Farm Size (Hectares) *
@@ -1538,7 +1581,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                     }}
                   />
                 </div>
-              </div>
+              </div>}
 
               {/* RSBSA Card Photo Attachment (MANDATORY) */}
               <div style={{ marginBottom: '22px' }}>

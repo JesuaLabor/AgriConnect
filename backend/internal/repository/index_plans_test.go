@@ -30,6 +30,7 @@ func TestHotQueriesUseAnIndex(t *testing.T) {
 	repository.NewChatRepository(db)
 	repository.NewFinancialRepository(db)
 	repository.NewFarmActivityRepository(db)
+	repository.NewFarmRepository(db)
 	repository.NewUserRepository(db.Collection("users"))
 
 	uid, cid, now := bson.NewObjectID(), bson.NewObjectID(), time.Now()
@@ -37,7 +38,7 @@ func TestHotQueriesUseAnIndex(t *testing.T) {
 	older := bson.M{"$or": bson.A{bson.M{"created_at": bson.M{"$lt": now}}, bson.M{"created_at": now, "_id": bson.M{"$lt": uid}}}}
 
 	// A collection that does not exist explains as an empty plan, which would pass for the wrong reason: give each one a row.
-	for _, name := range []string{"notifications", "community_posts", "community_comments", "produce_listings", "produce_transactions", "supply_products", "supply_orders", "market_prices", "users", "financial_entries", "farm_activities"} {
+	for _, name := range []string{"notifications", "community_posts", "community_comments", "produce_listings", "produce_transactions", "supply_products", "supply_orders", "market_prices", "users", "financial_entries", "farm_activities", "farms"} {
 		if _, err := db.Collection(name).InsertOne(ctx, bson.M{"seed": true}); err != nil {
 			t.Fatal(err)
 		}
@@ -60,6 +61,10 @@ func TestHotQueriesUseAnIndex(t *testing.T) {
 		{"farm finances: a farmer's ledger", "financial_entries", bson.M{"farmer_id": uid}, bson.D{{Key: "date", Value: -1}, {Key: "created_at", Value: -1}, {Key: "_id", Value: -1}}},
 		{"farm finances: one period", "financial_entries", bson.M{"farmer_id": uid, "date": bson.M{"$gte": now.AddDate(0, -1, 0), "$lte": now}}, bson.D{{Key: "date", Value: -1}, {Key: "created_at", Value: -1}, {Key: "_id", Value: -1}}},
 		{"farm calendar: a farmer's activities in a month", "farm_activities", bson.M{"farmer_id": uid, "date": bson.M{"$gte": now.AddDate(0, -1, 0), "$lte": now}}, bson.D{{Key: "date", Value: 1}, {Key: "_id", Value: 1}}},
+		{"farms: a farmer's own", "farms", bson.M{"farmer_id": uid}, bson.D{{Key: "_id", Value: -1}}},
+		{"farms: the team's queue", "farms", bson.M{"tenant_id": uid, "status": bson.M{"$in": bson.A{"submitted", "verified", "rejected"}}, "_id": bson.M{"$lt": cid}}, bson.D{{Key: "_id", Value: -1}}},
+		{"farms: the team's queue, one status", "farms", bson.M{"tenant_id": uid, "status": "submitted"}, bson.D{{Key: "_id", Value: -1}}},
+		{"farms: the team's list, one barangay", "farms", bson.M{"tenant_id": uid, "status": bson.M{"$in": bson.A{"submitted", "verified", "rejected"}}, "place.barangay_code": "B1"}, bson.D{{Key: "_id", Value: -1}}},
 		{"produce listings", "produce_listings", bson.M{}, newest},
 		{"produce listings by status", "produce_listings", bson.M{"status": "available"}, newest},
 		{"produce listings of a farmer", "produce_listings", bson.M{"farmer_id": uid}, newest},

@@ -64,6 +64,7 @@ func New(
 	priceHandler *handler.PriceHandler,
 	financialHandler *handler.FinancialHandler,
 	farmCalendarHandler *handler.FarmCalendarHandler,
+	rotationHandler *handler.RotationHandler,
 	programHandler *handler.ProgramHandler,
 	communityHandler *handler.CommunityHandler,
 	analyticsHandler *handler.AnalyticsHandler,
@@ -86,6 +87,8 @@ func New(
 	pushHandler *handler.PushHandler,
 	metricsHandler *handler.MetricsHandler,
 	eventsHandler *handler.EventsHandler,
+	fieldReportHandler *handler.FieldReportHandler,
+	farmHandler *handler.FarmHandler,
 	jwtSecret string,
 	uploadDir string,
 	corsOrigins string,
@@ -462,6 +465,51 @@ func New(
 		r.Put("/activities/{id}", farmCalendarHandler.Update)
 		r.Post("/activities/{id}/done", farmCalendarHandler.SetDone)
 		r.Delete("/activities/{id}", farmCalendarHandler.Delete)
+	})
+
+	// Field report: a farmer's drawn field is checked and read in memory only (never stored). One analysis is slow and costly, so each farmer has a few an hour (FieldReportService.SetLimit, counted per person); this address limit only stops a flood.
+	r.Route("/api/field-report", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleFarmer))
+
+		r.With(middleware.RateLimit(120, time.Hour)).Post("/analyze", fieldReportHandler.Analyze)
+	})
+
+	// Farms: a farmer marks a farm on the map and sends it to their municipality. The outline is a land location: only the owner reads it here.
+	r.Route("/api/farms", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleFarmer))
+
+		r.Get("/", farmHandler.List)
+		r.With(middleware.RateLimit(60, time.Minute)).Post("/", farmHandler.Create)
+		r.Get("/{id}", farmHandler.Get)
+		r.With(middleware.RateLimit(60, time.Minute)).Put("/{id}", farmHandler.Update)
+		r.Delete("/{id}", farmHandler.Delete)
+		r.With(middleware.RateLimit(30, time.Hour)).Post("/{id}/submit", farmHandler.Submit)
+	})
+
+	// The municipality team's farm verification (permission farms.verify, checked by the service; the Platform Admin has no access).
+	r.Route("/api/lgu/farms", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleTenantAdmin, models.RoleLGUStaff))
+		r.With(middleware.RateLimit(120, time.Minute)).Get("/", farmHandler.TeamList)
+		r.With(middleware.RateLimit(120, time.Minute)).Get("/pending-count", farmHandler.PendingCount)
+		r.With(middleware.RateLimit(60, time.Minute)).Get("/stats", farmHandler.Stats)
+		r.With(middleware.RateLimit(10, time.Hour)).Get("/export", farmHandler.Export)
+		r.With(middleware.RateLimit(120, time.Minute)).Get("/{id}", farmHandler.TeamGet)
+		r.With(middleware.RateLimit(60, time.Minute)).Post("/{id}/verify", farmHandler.Verify)
+		r.With(middleware.RateLimit(60, time.Minute)).Post("/{id}/reject", farmHandler.Reject)
+		r.With(middleware.RateLimit(60, time.Minute)).Post("/{id}/revoke", farmHandler.Revoke)
+	})
+
+	// Rotation planner: a farmer's own planning aid. Suggesting stores nothing; keeping a plan adds activities to the farmer's calendar.
+	r.Route("/api/rotation-planner", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleFarmer))
+
+		r.Get("/crops", rotationHandler.Crops)
+		r.With(middleware.RateLimit(30, time.Minute)).Post("/suggest", rotationHandler.Suggest)
+		r.With(middleware.RateLimit(10, time.Minute)).Post("/apply", rotationHandler.Apply)
 	})
 
 	// Government Program Application & Tracking routes

@@ -218,7 +218,7 @@ func TestUnacceptedPrivacyNoticeLimitsWhatCanBeDone(t *testing.T) {
 		want         int
 	}{
 		{"GET", "/api/users/me", 200}, {"POST", "/api/privacy/accept", 200}, {"PUT", "/api/users/me/password", 200}, {"POST", "/api/auth/logout", 200}, {"GET", "/api/auth/sessions", 200},
-		{"PUT", "/api/users/me", 403}, {"GET", "/api/produce/listings", 403}, {"POST", "/api/chat/conversations", 403}, {"GET", "/api/privacy/accept", 403},
+		{"PUT", "/api/users/me", 403}, {"GET", "/api/produce/listings", 403}, {"POST", "/api/chat/conversations", 403}, {"GET", "/api/privacy/accept", 403}, {"GET", "/api/farms", 403}, {"POST", "/api/farms/x/submit", 403},
 	} {
 		got, body := call(c.method, c.path)
 		if got != c.want {

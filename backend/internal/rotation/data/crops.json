@@ -1,0 +1,483 @@
+{
+ "version": 1,
+ "reviewed": false,
+ "note": "DRAFT. Relative 1-3 levels are the project's own agronomic estimates (basis: estimate), not figures from a named survey. An agronomist (for example the municipal agriculture office) must review every row before any pilot sees it. Seasons are the national simplification wet = June to November, dry = December to May; local weather differs. Verify against PhilRice, DA-BPI, PSA and BSWM material.",
+ "crops": [
+  {
+   "key": "palay",
+   "name": "Palay (rice)",
+   "localNames": [
+    "Palay",
+    "Bigas"
+   ],
+   "family": "poaceae",
+   "kind": "cereal",
+   "cycleDays": 120,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 3,
+   "labor": 3,
+   "climateRisk": 2,
+   "income": 2,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "yellow-corn",
+   "name": "Yellow corn",
+   "localNames": [
+    "Mais"
+   ],
+   "family": "poaceae",
+   "kind": "cereal",
+   "cycleDays": 110,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 2,
+   "climateRisk": 2,
+   "income": 2,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "white-corn",
+   "name": "White corn",
+   "localNames": [
+    "Mais Puti"
+   ],
+   "family": "poaceae",
+   "kind": "cereal",
+   "cycleDays": 100,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 2,
+   "climateRisk": 2,
+   "income": 2,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "sorghum",
+   "name": "Sorghum",
+   "localNames": [
+    "Batad"
+   ],
+   "family": "poaceae",
+   "kind": "cereal",
+   "cycleDays": 110,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 1,
+   "labor": 2,
+   "climateRisk": 1,
+   "income": 1,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "mungbean",
+   "name": "Mungbean",
+   "localNames": [
+    "Monggo"
+   ],
+   "family": "fabaceae",
+   "kind": "legume",
+   "cycleDays": 70,
+   "seasons": [
+    "dry"
+   ],
+   "water": 1,
+   "labor": 2,
+   "climateRisk": 1,
+   "income": 2,
+   "nitrogen": -1,
+   "basis": "estimate"
+  },
+  {
+   "key": "peanut",
+   "name": "Peanut",
+   "localNames": [
+    "Mani"
+   ],
+   "family": "fabaceae",
+   "kind": "legume",
+   "cycleDays": 110,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 2,
+   "climateRisk": 2,
+   "income": 2,
+   "nitrogen": -1,
+   "basis": "estimate"
+  },
+  {
+   "key": "soybean",
+   "name": "Soybean",
+   "localNames": [
+    "Utaw"
+   ],
+   "family": "fabaceae",
+   "kind": "legume",
+   "cycleDays": 95,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 2,
+   "climateRisk": 2,
+   "income": 1,
+   "nitrogen": -1,
+   "basis": "estimate"
+  },
+  {
+   "key": "sitao",
+   "name": "Yardlong bean",
+   "localNames": [
+    "Sitaw",
+    "Sitao"
+   ],
+   "family": "fabaceae",
+   "kind": "legume",
+   "cycleDays": 75,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 3,
+   "climateRisk": 2,
+   "income": 2,
+   "nitrogen": -1,
+   "basis": "estimate"
+  },
+  {
+   "key": "sweet-potato",
+   "name": "Sweet potato",
+   "localNames": [
+    "Camote",
+    "Kamote"
+   ],
+   "family": "convolvulaceae",
+   "kind": "root",
+   "cycleDays": 120,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 1,
+   "labor": 2,
+   "climateRisk": 1,
+   "income": 1,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "tomato",
+   "name": "Tomato",
+   "localNames": [
+    "Kamatis"
+   ],
+   "family": "solanaceae",
+   "kind": "vegetable",
+   "cycleDays": 120,
+   "seasons": [
+    "dry"
+   ],
+   "water": 2,
+   "labor": 3,
+   "climateRisk": 3,
+   "income": 3,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "eggplant",
+   "name": "Eggplant",
+   "localNames": [
+    "Talong"
+   ],
+   "family": "solanaceae",
+   "kind": "vegetable",
+   "cycleDays": 150,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 3,
+   "climateRisk": 2,
+   "income": 3,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "chili",
+   "name": "Chili pepper",
+   "localNames": [
+    "Siling labuyo",
+    "Sili"
+   ],
+   "family": "solanaceae",
+   "kind": "vegetable",
+   "cycleDays": 150,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 3,
+   "climateRisk": 2,
+   "income": 3,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "cabbage",
+   "name": "Cabbage",
+   "localNames": [
+    "Repolyo"
+   ],
+   "family": "brassicaceae",
+   "kind": "vegetable",
+   "cycleDays": 85,
+   "seasons": [
+    "dry"
+   ],
+   "water": 2,
+   "labor": 3,
+   "climateRisk": 3,
+   "income": 3,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "pechay",
+   "name": "Pechay",
+   "localNames": [
+    "Petsay"
+   ],
+   "family": "brassicaceae",
+   "kind": "vegetable",
+   "cycleDays": 35,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 2,
+   "climateRisk": 2,
+   "income": 1,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "mustard",
+   "name": "Mustard greens",
+   "localNames": [
+    "Mustasa"
+   ],
+   "family": "brassicaceae",
+   "kind": "vegetable",
+   "cycleDays": 40,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 1,
+   "labor": 2,
+   "climateRisk": 1,
+   "income": 1,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "ampalaya",
+   "name": "Bitter gourd",
+   "localNames": [
+    "Ampalaya"
+   ],
+   "family": "cucurbitaceae",
+   "kind": "vegetable",
+   "cycleDays": 100,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 3,
+   "climateRisk": 2,
+   "income": 3,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "squash",
+   "name": "Squash",
+   "localNames": [
+    "Kalabasa"
+   ],
+   "family": "cucurbitaceae",
+   "kind": "vegetable",
+   "cycleDays": 105,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 1,
+   "labor": 2,
+   "climateRisk": 1,
+   "income": 2,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "cucumber",
+   "name": "Cucumber",
+   "localNames": [
+    "Pipino"
+   ],
+   "family": "cucurbitaceae",
+   "kind": "vegetable",
+   "cycleDays": 60,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 2,
+   "labor": 2,
+   "climateRisk": 2,
+   "income": 2,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "okra",
+   "name": "Okra",
+   "localNames": [
+    "Okra"
+   ],
+   "family": "malvaceae",
+   "kind": "vegetable",
+   "cycleDays": 90,
+   "seasons": [
+    "wet",
+    "dry"
+   ],
+   "water": 1,
+   "labor": 2,
+   "climateRisk": 1,
+   "income": 2,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "onion",
+   "name": "Red onion",
+   "localNames": [
+    "Sibuyas"
+   ],
+   "family": "amaryllidaceae",
+   "kind": "vegetable",
+   "cycleDays": 110,
+   "seasons": [
+    "dry"
+   ],
+   "water": 2,
+   "labor": 3,
+   "climateRisk": 3,
+   "income": 3,
+   "nitrogen": 1,
+   "basis": "estimate"
+  },
+  {
+   "key": "garlic",
+   "name": "Garlic",
+   "localNames": [
+    "Bawang"
+   ],
+   "family": "amaryllidaceae",
+   "kind": "vegetable",
+   "cycleDays": 120,
+   "seasons": [
+    "dry"
+   ],
+   "water": 1,
+   "labor": 3,
+   "climateRisk": 2,
+   "income": 3,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "carrot",
+   "name": "Carrot",
+   "localNames": [
+    "Karot"
+   ],
+   "family": "apiaceae",
+   "kind": "root",
+   "cycleDays": 100,
+   "seasons": [
+    "dry"
+   ],
+   "water": 2,
+   "labor": 2,
+   "climateRisk": 2,
+   "income": 2,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "lettuce",
+   "name": "Lettuce",
+   "localNames": [
+    "Letsugas"
+   ],
+   "family": "asteraceae",
+   "kind": "vegetable",
+   "cycleDays": 55,
+   "seasons": [
+    "dry"
+   ],
+   "water": 2,
+   "labor": 2,
+   "climateRisk": 2,
+   "income": 2,
+   "nitrogen": 0,
+   "basis": "estimate"
+  },
+  {
+   "key": "gabi",
+   "name": "Taro",
+   "localNames": [
+    "Gabi"
+   ],
+   "family": "araceae",
+   "kind": "root",
+   "cycleDays": 210,
+   "seasons": [
+    "wet"
+   ],
+   "water": 3,
+   "labor": 2,
+   "climateRisk": 1,
+   "income": 2,
+   "nitrogen": 0,
+   "basis": "estimate"
+  }
+ ]
+}

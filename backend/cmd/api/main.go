@@ -17,11 +17,13 @@ import (
 	"github.com/agriconnect/backend/internal/config"
 	"github.com/agriconnect/backend/internal/database"
 	"github.com/agriconnect/backend/internal/events"
+	"github.com/agriconnect/backend/internal/fieldreport"
 	"github.com/agriconnect/backend/internal/handler"
 	"github.com/agriconnect/backend/internal/logmask"
 	"github.com/agriconnect/backend/internal/metrics"
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/netguard"
 	"github.com/agriconnect/backend/internal/observability"
 	"github.com/agriconnect/backend/internal/privacy"
 	"github.com/agriconnect/backend/internal/privatefile"
@@ -163,6 +165,10 @@ func main() {
 	priceService := service.NewPriceService(priceRepo, userRepo, cropRepo, auditService)
 	financialService := service.NewFinancialService(financialRepo)
 	farmCalendarService := service.NewFarmCalendarService(farmActivityRepo)
+	rotationService, err := service.NewRotationService(farmCalendarService)
+	if err != nil {
+		log.Fatalf("rotation planner: %v", err)
+	}
 	programService := service.NewProgramService(programRepo, userRepo, notifRepo, auditService)
 	programService.SetListLimitMB(cfg.ProgramListMaxMB)
 	programService.SetTenantRepo(tenantRepo)
@@ -305,6 +311,26 @@ func main() {
 	priceHandler := handler.NewPriceHandler(priceService)
 	financialHandler := handler.NewFinancialHandler(financialService)
 	farmCalendarHandler := handler.NewFarmCalendarHandler(farmCalendarService)
+	rotationHandler := handler.NewRotationHandler(rotationService)
+	fieldSource := fieldreport.NewSource(netguard.NewClient(cfg.FieldReportAllowPrivate))
+	if cfg.FieldReportSTACURL != "" {
+		fieldSource.STACURL = cfg.FieldReportSTACURL
+	}
+	if cfg.FieldReportAssetBase != "" {
+		fieldSource.AssetBase = cfg.FieldReportAssetBase
+	}
+	fieldReportService := service.NewFieldReportService(fieldSource, service.FieldReportOptions{Enabled: cfg.FieldReportEnabled, MaxConcurrent: cfg.FieldReportMaxConcurrent})
+	fieldReportService.SetLimit(link.CounterStore(attemptRepo), cfg.FieldReportPerHour)
+	fieldReportHandler := handler.NewFieldReportHandler(fieldReportService)
+	farmRepo := repository.NewFarmRepository(db)
+	farmService := service.NewFarmService(farmRepo, userRepo, auditService)
+	programService.SetFarms(farmRepo)
+	farmService.SetPrograms(programRepo)
+	farmService.SetTenantRepo(tenantRepo)
+	farmService.SetFiles(privateFiles)
+	farmService.SetNotifier(notifRepo, emailService)
+	farmService.SetLimit(link.CounterStore(attemptRepo), cfg.FarmSubmitsPerDay)
+	farmHandler := handler.NewFarmHandler(farmService)
 	programHandler := handler.NewProgramHandler(programService)
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)
@@ -350,7 +376,9 @@ func main() {
 	}
 	uploadHandler := handler.NewUploadHandler(storageSvc)
 	uploadHandler.SetScanner(scanner)
-	uploadHandler.SetPrivate(handler.NewPrivateFileHandler(privateFiles)) // payment proofs and QR codes
+	privateFileHandler := handler.NewPrivateFileHandler(privateFiles) // payment proofs, QR codes and farm evidence
+	privateFileHandler.SetScanner(scanner)
+	uploadHandler.SetPrivate(privateFileHandler)
 	chatHandler := handler.NewChatHandler(chatService)
 	chatHandler.SetEvents(eventHub)
 	auditHandler := handler.NewAuditHandler(auditService)
@@ -404,6 +432,7 @@ func main() {
 		priceHandler,
 		financialHandler,
 		farmCalendarHandler,
+		rotationHandler,
 		programHandler,
 		communityHandler,
 		analyticsHandler,
@@ -426,6 +455,8 @@ func main() {
 		handler.NewPushHandler(pushService),
 		handler.NewMetricsHandler(metrics.Default, cfg.MetricsToken),
 		eventsHandler,
+		fieldReportHandler,
+		farmHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

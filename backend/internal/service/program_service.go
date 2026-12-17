@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ type ProgramService struct {
 	notifRepo *repository.NotificationRepository
 	audit     *AuditService
 	ring      *secret.Ring                 // seals beneficiary lists; nil = none can be stored
+	farms     *repository.FarmRepository   // optional; applying with a farm and the reviewer's farm summary
 	tenants   *repository.TenantRepository // optional; lets a suspended or cancelled municipality's governance close for its members
 	uploadURLs
 
@@ -37,6 +39,9 @@ func NewProgramService(progRepo *repository.ProgramRepository, userRepo *reposit
 }
 
 // SetTenantRepo enables the municipality-status check on members' governance actions.
+// SetFarms lets an application name one of the farmer's farms.
+func (s *ProgramService) SetFarms(f *repository.FarmRepository) { s.farms = f }
+
 func (s *ProgramService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
 
 // ErrMunicipalityInactive is shown to a member whose municipality's subscription is suspended or cancelled: the marketplace
@@ -148,6 +153,7 @@ func (s *ProgramService) createProgram(ctx context.Context, creatorID string, re
 		Deadline:            deadline,
 		Status:              status,
 		Type:                progType,
+		RequireVerifiedFarm: req.RequireVerifiedFarm && progType == models.ProgramTypeApplication,
 		TenantID:            tenantID,
 		CreatedBy:           cOID,
 	}
@@ -369,6 +375,17 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 		return nil, fmt.Errorf("this program is exclusively for farmers in %s (your registered municipality is %s)", progMun, strings.TrimSpace(user.Municipality))
 	}
 
+	farm, err := s.applicationFarm(ctx, prog, user, req.FarmID)
+	if err != nil {
+		return nil, err
+	}
+	size, crops := req.FarmSizeHectares, req.CropsGrown
+	if farm != nil { // the farm's own numbers replace what was typed
+		size, crops = farm.AreaHa, farm.Crops
+		if crops == nil {
+			crops = []string{}
+		}
+	}
 	app := &models.ProgramApplication{
 		ProgramID:              pOID,
 		TenantID:               user.TenantID,
@@ -380,13 +397,16 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 		FarmerMunicipality:     user.Municipality,
 		FarmerRegionCode:       user.RegionCode,
 		FarmerMunicipalityCode: user.MunicipalityCode,
-		FarmSizeHectares:       req.FarmSizeHectares,
-		CropsGrown:             req.CropsGrown,
+		FarmSizeHectares:       size,
+		CropsGrown:             crops,
 		RSBSANumber:            req.RSBSANumber,
 		SubmittedDocs:          req.SubmittedDocs,
 		Status:                 models.ApplicationStatusSubmitted,
 	}
 
+	if farm != nil {
+		app.FarmID, app.FarmVerifiedAtApply = &farm.ID, farm.Status == models.FarmVerified
+	}
 	if err := s.progRepo.CreateApplication(ctx, app); err != nil {
 		return nil, err
 	}
@@ -428,7 +448,70 @@ func (s *ProgramService) ListApplicationsByProgram(ctx context.Context, actorID,
 			out = append(out, all[i])
 		}
 	}
+	s.attachFarms(ctx, actor, out)
 	return out, nil
+}
+
+var (
+	// ErrApplicationFarm: the farm an application names is not one the farmer may use (not theirs, another municipality's, or not sent yet).
+	ErrApplicationFarm = errors.New("choose one of your own farms that you have sent to your municipality")
+	// ErrFarmNotVerified: the program asks for a farm the municipality has verified.
+	ErrFarmNotVerified = errors.New("this program needs a farm that your municipality has verified: mark your farm, send it for checking, and apply once it is verified")
+)
+
+// applicationFarm is the farm an application is made with: the farmer's own, of the program's municipality, and already sent (a draft is
+// private, and a sent-back farm is not usable). With none named it is nil, unless the program asks for a verified farm.
+func (s *ProgramService) applicationFarm(ctx context.Context, prog *models.Program, farmer *models.User, raw string) (*models.Farm, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		if prog.RequireVerifiedFarm {
+			return nil, ErrFarmNotVerified
+		}
+		return nil, nil
+	}
+	fid, err := bson.ObjectIDFromHex(raw)
+	if err != nil || s.farms == nil {
+		return nil, ErrApplicationFarm
+	}
+	farm, err := s.farms.GetByFarmer(ctx, farmer.ID, fid)
+	if err != nil || farm.TenantID != farmer.TenantID || (farm.Status != models.FarmSubmitted && farm.Status != models.FarmVerified) {
+		return nil, ErrApplicationFarm // the same answer for a stranger's farm, a missing one and one that cannot be used
+	}
+	if prog.RequireVerifiedFarm && farm.Status != models.FarmVerified {
+		return nil, ErrFarmNotVerified
+	}
+	return farm, nil
+}
+
+// attachFarms adds each application's linked farm as it is now. Only a municipality's own team gets it (the Platform Admin has no farm
+// access), and only the summary: no outline, no centre.
+func (s *ProgramService) attachFarms(ctx context.Context, actor *models.User, apps []models.ProgramApplication) {
+	if s.farms == nil || actor.TenantID.IsZero() || (actor.Role != models.RoleTenantAdmin && actor.Role != models.RoleLGUStaff) {
+		return
+	}
+	var ids []bson.ObjectID
+	for i := range apps {
+		if apps[i].FarmID != nil {
+			ids = append(ids, *apps[i].FarmID)
+		}
+	}
+	farms, err := s.farms.ListByIDsScoped(ctx, repository.TenantScope(actor.TenantID), ids)
+	if err != nil {
+		log.Printf("⚠️  could not read the farms linked to applications: %v", err)
+		return
+	}
+	byID := make(map[bson.ObjectID]*models.Farm, len(farms))
+	for i := range farms {
+		byID[farms[i].ID] = &farms[i]
+	}
+	for i := range apps {
+		if apps[i].FarmID == nil {
+			continue
+		}
+		if f := byID[*apps[i].FarmID]; f != nil {
+			apps[i].Farm = &models.ApplicationFarm{Name: f.Name, AreaHa: f.AreaHa, Barangay: f.Barangay, Crops: f.Crops, Verified: f.Status == models.FarmVerified}
+		}
+	}
 }
 
 // ListApplicationsByFarmer fetches list of submissions for farmer.

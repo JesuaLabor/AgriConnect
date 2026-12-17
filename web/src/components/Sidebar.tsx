@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import agriConnectLogo from '../assets/AgriConnect.png';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
+import { teamFarmsApi } from '../api/farms';
 import { catalogApi } from '../api/crop';
 import { reportsApi } from '../api/profile';
 
@@ -153,6 +154,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
       </svg>
     ),
+    fieldReport: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="3 7 9 4 15 7 21 4 21 17 15 20 9 17 3 20" /><line x1="9" y1="4" x2="9" y2="17" /><line x1="15" y1="7" x2="15" y2="20" />
+      </svg>
+    ),
+    myFarms: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z" /><circle cx="12" cy="10" r="3" />
+      </svg>
+    ),
     calendar: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
@@ -241,6 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Crop requests waiting for the Platform Admin; refreshed whenever the page changes.
   const [pendingCrops, setPendingCrops] = useState(0);
   const [openReports, setOpenReports] = useState(0);
+  const [pendingFarms, setPendingFarms] = useState(0);
   useEffect(() => {
     if (role !== 'super_admin') return;
     let live = true;
@@ -248,6 +260,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     reportsApi.list('open').then((r) => live && setOpenReports(r.length)).catch(() => undefined);
     return () => { live = false; };
   }, [role, location.pathname]);
+
+  // Farms waiting for the municipality's team; refreshed whenever the page changes.
+  const verifiesFarms = isLguRole(role) && hasPermission(user, PERM.farmsVerify);
+  useEffect(() => {
+    if (!verifiesFarms) return;
+    let live = true;
+    teamFarmsApi.pending().then((n) => live && setPendingFarms(n)).catch(() => undefined);
+    return () => { live = false; };
+  }, [verifiesFarms, location.pathname]);
 
   type NavItem = {
     label: string;
@@ -292,6 +313,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const can = (perm: string) => hasPermission(user, perm);
     const tools = ([
       can(PERM.usersApprove) && { label: 'Account Approvals', to: '/lgu/approvals', icon: icons.approvals },
+      can(PERM.farmsVerify) && { label: 'Farm Verification', to: '/lgu/farms', icon: icons.myFarms, badge: pendingFarms },
       can(PERM.auditView) && { label: 'Audit Trail', to: '/lgu/audit', icon: icons.audit },
       (can(PERM.programsManage) || can(PERM.applicationsReview)) && { label: 'Manage Programs', to: '/programs/manage', icon: icons.programs },
       can(PERM.pricesRecord) && { label: 'Record Market Prices', to: '/market-prices/manage', icon: icons.marketPrices },
@@ -384,6 +406,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         title: 'MY FARM',
         items: [
           { label: 'Farm Manager', to: '/finances', icon: icons.finances },
+          { label: 'Field Report', to: '/field-report', icon: icons.fieldReport },
+          { label: 'My Farms', to: '/farms', icon: icons.myFarms },
           { label: 'Market Prices', to: '/market-prices', icon: icons.marketPrices },
         ],
       },
