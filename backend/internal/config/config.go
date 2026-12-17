@@ -95,6 +95,15 @@ type Config struct {
 	NotificationRetentionDays int
 	AIAllowPrivateURLs        bool
 
+	// Field Report: reading a drawn field's satellite photos. Off unless FieldReportEnabled. The imagery addresses default to the
+	// public Earth Search ones; the three overrides exist for tests only and production refuses them.
+	FieldReportEnabled       bool
+	FieldReportMaxConcurrent int
+	FieldReportPerHour       int // readings per farmer an hour
+	FieldReportSTACURL       string
+	FieldReportAssetBase     string
+	FieldReportAllowPrivate  bool
+
 	// BcryptCost is the cost of new password hashes (10 to 15); older hashes are upgraded at sign-in.
 	BcryptCost int
 	// Failed sign-ins allowed per account and per client address in one window (minutes). TrustedProxies lists the proxies
@@ -175,6 +184,12 @@ func Load() *Config {
 		AIMaxDailyTokens:          getEnvInt("AI_MAX_DAILY_TOKENS", 1_000_000),
 		AIRetentionDays:           getEnvInt("AI_CONVERSATION_RETENTION_DAYS", 90),
 		AIAllowPrivateURLs:        getEnv("AI_ALLOW_PRIVATE_URLS", "") == "true",
+		FieldReportEnabled:        getEnv("FIELD_REPORT_ENABLED", "") == "true",
+		FieldReportMaxConcurrent:  min(max(getEnvInt("FIELD_REPORT_MAX_CONCURRENT", 2), 1), 8),
+		FieldReportPerHour:        min(max(getEnvInt("FIELD_REPORT_PER_HOUR", 6), 1), 60),
+		FieldReportSTACURL:        strings.TrimSpace(getEnv("FIELD_REPORT_STAC_URL", "")),
+		FieldReportAssetBase:      strings.TrimSpace(getEnv("FIELD_REPORT_ASSET_BASE", "")),
+		FieldReportAllowPrivate:   getEnv("FIELD_REPORT_ALLOW_PRIVATE_URLS", "") == "true",
 		ChatRetentionDays:         getEnvInt("CHAT_RETENTION_DAYS", 730),
 		NotificationRetentionDays: getEnvInt("NOTIFICATION_RETENTION_DAYS", 90),
 		BcryptCost:                getEnvInt("BCRYPT_COST", 12),

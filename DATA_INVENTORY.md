@@ -61,6 +61,8 @@ These copy the person's name or picture into the record, so a rename or deletion
 | `job_runs` | counts only | none | 90 days |
 | `counters` | invoice-number counter | none | |
 | online presence (memory of the API copy, and with Redis one key `agri:presence:<user id>`) | that a person's app is open right now (for the green dot other members see) | none | **never written to MongoDB**; the key expires after 70 s and is deleted when the last live stream of the person closes; no history, no "last seen"; nothing to export or anonymise |
+| Field Report place search (text typed in the map's "Find a place" box; the browser calls Mapbox geocoding directly, only on submit) | a place name the farmer chooses to type | none | **never reaches our server or database**; Mapbox sees the text and the device address; results are shown, not stored |
+| Field Report outline (the polygon a farmer draws; `POST /api/field-report/analyze`) | the field's corners (a location) | none | **processed, never stored**: read in memory to fetch satellite photos, never written to MongoDB, logs, audit entries, errors or metrics (tests pin the log and the refusals); the answer carries no coordinate; the imagery host receives only a bounding box from our server's address; nothing to export or anonymise. The base-map pictures are fetched by the farmer's browser from Mapbox (api.mapbox.com): Mapbox sees the device address and the viewed area, never the outline or the account (named in the privacy notice). Saving a field later is a new collection and a new row here |
 
 ## 5. What each right means here
 

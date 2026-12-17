@@ -7,6 +7,7 @@ import { useToast } from '../../contexts/ToastContext';
 import type { RotationApplyPayload, RotationCrop, RotationGoal, RotationOption, RotationSuggestPayload, RotationSuggestResponse } from '../../types/rotation';
 import { GOALS, MONTH_NAMES, levelRows, monthName, monthOf, monthsLabel, rankLabel, stripCells, toggleGoal, whenLabel, yearOfIndex } from './rotationUtils';
 import './rotation.css';
+import { takeFromReport } from '../../utils/fieldReportPlanner';
 
 const STEP_COLORS = ['rot-c0', 'rot-c1', 'rot-c2', 'rot-c3'];
 
@@ -62,6 +63,7 @@ export const RotationTab: React.FC<{ onOpenCalendar: () => void }> = ({ onOpenCa
   const [crops, setCrops] = useState<RotationCrop[]>([]);
   const [goals, setGoals] = useState<RotationGoal[]>([]);
   const [startMonth, setStartMonth] = useState(monthOf(new Date()));
+  const [handed] = useState(takeFromReport); // the crop the Field Report just found, read once
   const [previous, setPrevious] = useState('');
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [errorText, setErrorText] = useState('');
@@ -76,9 +78,9 @@ export const RotationTab: React.FC<{ onOpenCalendar: () => void }> = ({ onOpenCa
 
   useEffect(() => {
     let live = true;
-    rotationApi.crops().then((r) => { if (live) { setCrops(r.crops); setNotice({ reviewed: r.reviewed, note: r.note, disclaimer: r.disclaimer }); } }).catch(() => { /* the planner works without the list; only "what did you just plant?" is missing */ });
+    rotationApi.crops().then((r) => { if (live) { setCrops(r.crops); if (handed && r.crops.some((c) => c.key === handed)) setPrevious(handed); setNotice({ reviewed: r.reviewed, note: r.note, disclaimer: r.disclaimer }); } }).catch(() => { /* the planner works without the list; only "what did you just plant?" is missing */ });
     return () => { live = false; };
-  }, []);
+  }, [handed]);
 
   // a new answer takes focus (after it is on screen), so a screen-reader user hears how many ideas there are
   useEffect(() => { if (answer) resultsRef.current?.focus(); }, [answer]);
