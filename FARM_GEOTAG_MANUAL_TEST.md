@@ -83,6 +83,18 @@ The automated tests block the Mapbox picture requests, so they never show the re
 - [ ] Reviewer: the application shows the farm name, area, barangay, crops and "verified now"; it never shows the outline.
 - [ ] Verified farms box (Verified tab): totals by barangay and crop match what you verified.
 
+## 11. The Android app (`app/`): a real phone is the only test of this part
+Build: `EXPO_PUBLIC_API_URL=https://<your test API> EXPO_PUBLIC_MAPBOX_TOKEN=pk.<public token> npx expo prebuild --platform android --clean`, then `./gradlew assembleDebug`. Nothing in this section has been run on a device yet.
+- [ ] Sign in as a farmer; a wrong password shows the server's message; the 6-digit code step appears for an account with two-step sign-in.
+- [ ] Close the app completely and reopen it: you are still signed in. Open it in airplane mode: "Reconnecting…" (not the sign-in page); turn the network on and press "Try again".
+- [ ] A non-farmer account sees "Not available in the app yet" and can sign out. A privileged account that must set up two-step sign-in is told to use the website.
+- [ ] My Farms lists your farms with their status; a sent-back farm shows its reason; pull down to refresh.
+- [ ] Mark a farm: the satellite map loads, a tap places numbered corners, dragging a pin moves it (the page does not scroll), Undo and Clear work, the area and the "crosses itself" / "too small" messages match the website.
+- [ ] Save, then Save and send: the consent switch is required; the farm shows "Sent for checking" on the website for the verifier, and its outline matches.
+- [ ] Edit a verified farm: it stays verified after a small move (same as the website).
+- [ ] Sign out and check the app no longer opens the farms without signing in again; the Android "recent apps" thumbnail is not a concern for the outline (note it).
+- [ ] With the Mapbox usage page open: the free allowance is not exceeded. Evidence upload, the program link and the check results are NOT in the app yet.
+
 ## Account deletion (once, on a throwaway account)
 - [ ] Request deletion of a farmer who has farms, wait out (or shorten in a dev build) the 14-day period, run the daily job, and confirm in the database that the `farms` documents of that farmer are gone and nobody else's were touched.
 

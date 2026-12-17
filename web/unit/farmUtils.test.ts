@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHECK_LABEL, STATUS_LABEL, farmActions, flaggedCount, parseCrops, statusTone, textProblem, visitProblem } from '../src/components/farms/farmUtils.ts';
+import { CHECK_LABEL, STATUS_LABEL, farmActions, flaggedCount, parseCrops, statusTone, textProblem, visitProblem } from '../../packages/shared/src/utils/farmUtils.ts';
 
 test('crops are split on commas, trimmed, deduplicated in any case and capitalised', () => {
   assert.deepEqual(parseCrops(' rice, Corn ,RICE,, banana '), ['Rice', 'Corn', 'Banana']);
