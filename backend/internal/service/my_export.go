@@ -47,7 +47,7 @@ var mySources = []mySource{
 	{"crop-orders.csv", "produce_transactions", eitherSide("buyer_id", "farmer_id"),
 		[]string{"created_at", "crop_name", "buyer_name", "farmer_name", "quantity", "unit_price", "subtotal", "shipping_fee", "total_price", "delivery_method", "delivery_address", "contact_message", "payment_method", "payment_status", "payment_ref_no", "status"},
 		map[string]string{"delivery_address": "buyer_id", "contact_message": "buyer_id", "payment_ref_no": "buyer_id"}},
-	{"supply-products.csv", "supply_products", ownBy("supplier_id"), []string{"created_at", "name", "category", "description", "price", "stock_quantity", "unit", "location"}, nil},
+	{"supply-products.csv", "supply_products", ownBy("supplier_id"), []string{"created_at", "name", "category", "description", "price", "stock_quantity", "unit", "location", "paused"}, nil},
 	{"supply-orders.csv", "supply_orders", eitherSide("buyer_id", "supplier_id"),
 		[]string{"created_at", "buyer_name", "supplier_name", "items", "subtotal", "shipping_fee", "total_amount", "delivery_method", "delivery_address", "payment_method", "payment_status", "payment_note", "payment_ref_no", "status"},
 		map[string]string{"delivery_address": "buyer_id", "payment_note": "buyer_id", "payment_ref_no": "buyer_id"}},

@@ -3,7 +3,7 @@ import { Icon } from '../Icon';
 import { CloseButton } from '../CloseButton';
 
 /**
- * The seller's "manage" screens (a farmer's My Crop Listings, a supplier's Manage Products) are built from these pieces so that
+ * The seller's "manage" screens (a farmer's My Listings, a supplier's My Products) are built from these pieces so that
  * they look and behave the same on every screen size. Styles live in index.css under "Manage lists"; the phone layout is there too.
  * A page decides the words, the data and what the buttons do; it never styles these pieces itself.
  */

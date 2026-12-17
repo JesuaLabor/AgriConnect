@@ -210,7 +210,7 @@ func TestTheMemberAssistantIsSmallAndPublic(t *testing.T) {
 	a.fake.fn = nil
 	a.ask(farmer, "", "hi")
 	req := a.fake.reqs[len(a.fake.reqs)-1]
-	for _, want := range []string{"My Crop Listings", "know nothing about this person", "Never ask for or repeat personal details"} {
+	for _, want := range []string{"My Listings", "know nothing about this person", "Never ask for or repeat personal details"} {
 		if !strings.Contains(req.System, want) {
 			t.Errorf("member prompt lacks %q", want)
 		}

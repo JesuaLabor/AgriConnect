@@ -2119,7 +2119,7 @@ export const ProduceTransactionsPage: React.FC = () => {
               className="btn btn-primary btn-large"
               style={{ padding: '12px 24px', fontSize: '15px', fontWeight: 800 }}
             >
-              {isFarmer ? 'View My Crop Listings →' : 'Browse Produce Marketplace →'}
+              {isFarmer ? 'View My Listings →' : 'Browse Produce Marketplace →'}
             </button>
           )}
         </div>

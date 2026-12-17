@@ -74,7 +74,7 @@ var aiPages = []aiPage{
 	{"platform_audit", "Open the platform Audit Trail", isRole(models.RoleSuperAdmin)},
 	{"staff_approvals", "Open Staff & Approvals", isRole(models.RoleSuperAdmin)},
 	{"programs", "Open government programs", isRole(models.RoleFarmer)},
-	{"my_listings", "Open my crop listings", isRole(models.RoleFarmer)},
+	{"my_listings", "Open my listings", isRole(models.RoleFarmer)},
 	{"farm_manager", "Open the farm manager", isRole(models.RoleFarmer)},
 	{"orders", "Open my orders", func(u *models.User) bool { return u.Role == models.RoleFarmer || u.Role == models.RoleBuyer }},
 	{"manage_products", "Open my products", isRole(models.RoleSupplier)},

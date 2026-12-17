@@ -5,7 +5,7 @@ import { produceApi } from '../api/produce';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
-import { ManageHeader, ManageToolbar, ManageList, ManageCard, ManageDeleteButton, ManageEmpty } from '../components/manage/ManageList';
+import { ManageHeader, ManageToolbar, ManageSort, ManageList, ManageCard, ManageDeleteButton, ManageEmpty } from '../components/manage/ManageList';
 import { ManageItemSkeleton } from '../components/PageSkeletons';
 import { PRODUCE_CATEGORIES, type ProduceListing, type ListingStatus } from '../types/produce';
 import { Icon } from '../components/Icon';
@@ -23,6 +23,7 @@ export const ManageProduceListingsPage: React.FC = () => {
   // Search & Filter state for listings
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
+  const [sortBy, setSortBy] = useState('newest');
 
   // Add / Edit Modal state
   const [showFormModal, setShowFormModal] = useState(false);
@@ -369,12 +370,18 @@ export const ManageProduceListingsPage: React.FC = () => {
       (filterLower.includes('livestock') && catLower.includes('livestock'));
 
     return matchesSearch && matchesCategory;
+  }).sort((a, b) => {
+    if (sortBy === 'price_asc') return a.pricePerUnit - b.pricePerUnit;
+    if (sortBy === 'price_desc') return b.pricePerUnit - a.pricePerUnit;
+    if (sortBy === 'qty_desc') return b.quantity - a.quantity;
+    if (sortBy === 'qty_asc') return a.quantity - b.quantity;
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
   });
 
   return (
     <div className="app-container" style={{ paddingBottom: '40px' }}>
       <ManageHeader
-        title="My Farm Listings (Crops & Livestock)"
+        title="My Listings"
         subtitle="Manage and list real harvests, livestock, and farm goods you are selling on the AgriConnect Marketplace."
         primary={{ label: '+ Add Listing for Sale', compactLabel: '+ Add', onClick: () => openAddModal() }}
       />
@@ -385,6 +392,19 @@ export const ManageProduceListingsPage: React.FC = () => {
         placeholder="Search by name, location or notes"
         searchLabel="Search your listings"
         countText={`Showing ${filteredMyListings.length} of ${myListings.length} listing${myListings.length !== 1 ? 's' : ''}`}
+        extra={
+          <ManageSort
+            value={sortBy}
+            onChange={setSortBy}
+            options={[
+              { value: 'newest', label: 'Recently Added' },
+              { value: 'price_asc', label: 'Price: Low to High' },
+              { value: 'price_desc', label: 'Price: High to Low' },
+              { value: 'qty_desc', label: 'Most Quantity' },
+              { value: 'qty_asc', label: 'Least Quantity' },
+            ]}
+          />
+        }
         chipsLabel="Filter listings by category"
         active={filterCategory}
         onPick={setFilterCategory}

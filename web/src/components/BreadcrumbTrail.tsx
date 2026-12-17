@@ -48,7 +48,7 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
   }
 
   if (pathname === '/produce/manage') {
-    return { parent: 'Marketplace', parentPath: '/produce', current: 'My Crop Listings' };
+    return { parent: 'Marketplace', parentPath: '/produce', current: 'My Listings' };
   }
 
   if (pathname === '/produce/orders') {
@@ -100,7 +100,7 @@ export const getBreadcrumbs = (pathname: string, role?: string): BreadcrumbInfo 
   }
 
   if (pathname === '/supply/manage') {
-    return { parent: 'Marketplace', parentPath: '/supply', current: 'Manage Products' };
+    return { parent: 'Marketplace', parentPath: '/supply', current: 'My Products' };
   }
 
   if (pathname === '/supply/orders') {

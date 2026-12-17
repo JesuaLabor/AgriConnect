@@ -29,8 +29,8 @@ test('seed: a farmer with listings and a supplier with products', async () => {
 });
 
 const PAGES = [
-  { who: 'farmerA', path: '/produce/manage', h1: /My Farm Listings/ },
-  { who: 'supplierA', path: '/supply/manage', h1: /Manage My Products/ },
+  { who: 'farmerA', path: '/produce/manage', h1: /^My Listings$/ },
+  { who: 'supplierA', path: '/supply/manage', h1: /^My Products$/ },
 ] as const;
 
 async function open(browser: import('@playwright/test').Browser, who: string, path: string, width: number, height = 844) {
@@ -194,5 +194,59 @@ test('supplier: a unit like kg is not made plural, and the add form keeps its Sa
   await expect(save).toBeVisible();
   const b = (await save.boundingBox())!;
   expect(b.y + b.height, 'Save is on the screen without scrolling the form').toBeLessThanOrEqual(844);
+  await ctx.close();
+});
+
+test('the sidebar and the page title use the same names', async ({ browser }) => {
+  for (const [who, path, name] of [['farmerA', '/produce/manage', 'My Listings'], ['supplierA', '/supply/manage', 'My Products']] as const) {
+    const { ctx, page } = await open(browser, who, path, 1280, 900);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    await expect(page.locator('.app-sidebar').getByText(name, { exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: /breadcrumb/i }).getByText(name, { exact: true })).toBeVisible();
+    await ctx.close();
+  }
+});
+
+test('farmer: the sort menu orders the listings', async ({ browser }) => {
+  const { ctx, page } = await open(browser, 'farmerA', '/produce/manage', 390);
+  const prices = async () => (await page.locator('.manage-listing-price').allInnerTexts()).map((t) => Number(/₱([\d,.]+)/.exec(t)![1].replace(/,/g, '')));
+  await page.getByLabel('Sort').selectOption('price_asc');
+  const asc = await prices();
+  expect(asc.length).toBeGreaterThan(1);
+  expect(asc, 'lowest price first').toEqual([...asc].sort((x, y) => x - y));
+  await page.getByLabel('Sort').selectOption('price_desc');
+  const desc = await prices();
+  expect(desc, 'highest price first').toEqual([...desc].sort((x, y) => y - x));
+  await ctx.close();
+});
+
+test('supplier: Pause Sale hides the product from the store and blocks ordering, Resume brings it back', async ({ browser }) => {
+  const s = readState();
+  const name = `Plan Feed ${run}`;
+  const inStore = async () => ((await call('GET', '/supply/products?q=' + encodeURIComponent(name))).body as { name: string }[]).some((p) => p.name === name);
+  const { ctx, page } = await open(browser, 'supplierA', '/supply/manage', 390);
+  const card = page.locator('.manage-listing-card', { hasText: name });
+  expect(await inStore()).toBe(true);
+  try {
+
+    await card.getByRole('button', { name: 'Pause Sale' }).click();
+    await expect(card.locator('.manage-listing-status-badge')).toContainText('Temporarily Paused');
+    await expect(card.getByRole('button', { name: 'Resume Sale' })).toBeVisible(); // the supplier still sees it
+    expect(await inStore(), 'a paused product is not in the store').toBe(false);
+    const mine = (await call('GET', '/supply/my-products', undefined, s.tokens.supplierA)).body as { name: string; paused: boolean; id: string }[];
+    const p = mine.find((x) => x.name === name)!;
+    expect(p.paused).toBe(true);
+    const order = await call('POST', '/supply/orders', { items: [{ productId: p.id, quantity: 1 }], deliveryMethod: 'pickup', paymentMethod: 'cod' }, s.tokens.farmerA);
+    expect(order.status, 'a paused product cannot be ordered').toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(order.body)).toContain('temporarily unavailable');
+    expect((await call('GET', '/supply/my-products', undefined, s.tokens.farmerA)).status, 'only a supplier has this list').toBe(403);
+
+    await card.getByRole('button', { name: 'Resume Sale' }).click();
+    await expect(card.locator('.manage-listing-status-badge')).not.toContainText('Paused');
+    expect(await inStore(), 'a resumed product is back').toBe(true);
+  } finally {
+    const p = ((await call('GET', '/supply/my-products', undefined, s.tokens.supplierA)).body as { name: string; id: string }[]).find((x) => x.name === name);
+    if (p) await call('PUT', `/supply/products/${p.id}`, { paused: false }, s.tokens.supplierA); // never leave the shared product paused
+  }
   await ctx.close();
 });

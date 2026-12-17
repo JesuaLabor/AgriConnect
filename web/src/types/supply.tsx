@@ -148,6 +148,8 @@ export interface SupplyProduct {
   unit: string;
   location?: string;
   images?: string[];
+  /** the supplier paused it: not in the store, not orderable; only the supplier sees it */
+  paused?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -161,6 +163,7 @@ export interface CreateSupplyProductPayload {
   unit: string;
   location?: string;
   images?: string[];
+  paused?: boolean;
 }
 
 export interface SupplyOrderItem {

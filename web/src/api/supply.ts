@@ -16,6 +16,9 @@ export interface SupplyFilterOptions {
 }
 
 export const supplyApi = {
+  /** a supplier's own products, paused ones included (never cached: it must show a pause at once) */
+  listMyProducts: async (): Promise<SupplyProduct[]> => (await apiClient.get<SupplyProduct[]>('/api/supply/my-products')).data,
+
   listProducts: async (options?: SupplyFilterOptions): Promise<SupplyProduct[]> => {
     const params = new URLSearchParams();
     if (options?.category) params.append('category', options.category);

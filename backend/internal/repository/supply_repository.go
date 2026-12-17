@@ -22,7 +22,9 @@ type SupplyFilter struct {
 	Category   string
 	Query      string
 	SupplierID string
-	Page       // optional: limit and before (the id of the last product already shown)
+	// IncludePaused is set only for a supplier reading their own products; the store never shows a paused one.
+	IncludePaused bool
+	Page          // optional: limit and before (the id of the last product already shown)
 }
 
 type SupplyRepository struct {
@@ -105,6 +107,9 @@ func (r *SupplyRepository) ListProducts(ctx context.Context, filter SupplyFilter
 			query["supplier_id"] = oid
 		}
 	}
+	if !filter.IncludePaused {
+		query["paused"] = bson.M{"$ne": true}
+	}
 
 	if err := filter.Page.older(ctx, r.productsColl, query, "created_at"); err != nil {
 		return nil, err
@@ -168,6 +173,7 @@ func (r *SupplyRepository) DeductStock(ctx context.Context, id bson.ObjectID, qu
 	filter := bson.M{
 		"_id":            id,
 		"stock_quantity": bson.M{"$gte": quantity},
+		"paused":         bson.M{"$ne": true}, // a pause made after the order was checked still blocks it
 	}
 	update := bson.M{
 		"$inc": bson.M{"stock_quantity": -quantity},

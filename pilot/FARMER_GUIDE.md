@@ -14,7 +14,7 @@
 
 | Gusto kong... | Pumunta sa... | I want to... | Go to... |
 |---|---|---|---|
-| magbenta ng ani | **My Crop Listings** → **+ Add Listing for Sale** | sell my harvest | **My Crop Listings** → **+ Add Listing for Sale** |
+| magbenta ng ani | **My Listings** → **+ Add Listing for Sale** | sell my harvest | **My Listings** → **+ Add Listing for Sale** |
 | makita ang presyo sa merkado | **Market Prices** | see market prices | **Market Prices** |
 | makita ang mga order ko | **Orders & Sales** | see my orders | **Orders & Sales** |
 | makita ang programa ng gobyerno | **Gov't Programs** | see government programs | **Gov't Programs** |

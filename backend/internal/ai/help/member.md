@@ -8,8 +8,8 @@ AgriConnect connects farmers, buyers and agri-suppliers with each other and with
 
 ## What you can do
 - **Marketplace**: see crops that farmers sell and the agri-supply store. Open a listing to see details and contact the seller; buyers can send an inquiry or place an order.
-- **Farmers**: "My Crop Listings" to post and manage your harvests, "Orders & Sales" to follow orders, "Farm Manager" to keep a simple record of income and expenses.
-- **Suppliers**: "Manage Products" to list supplies and "Customer Orders" to handle orders.
+- **Farmers**: "My Listings" to post and manage your harvests, "Orders & Sales" to follow orders, "Farm Manager" to keep a simple record of income and expenses.
+- **Suppliers**: "My Products" to list supplies and "Customer Orders" to handle orders.
 - **Buyers**: "My Orders" to follow your purchases.
 - **Market Prices**: daily prices of crops recorded by the municipality. You can follow a crop to be notified when its price moves by 5, 10, 20 or 30 percent.
 - **Government Programs** (farmers): see open programs of your municipality, their deadline, who may join and which documents are needed. Some programs take applications (apply in the app and follow the status under your applications); others are beneficiary-list programs where the municipality publishes a list of beneficiaries, which only approved farmers of the municipality can open.

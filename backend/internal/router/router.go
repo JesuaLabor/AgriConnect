@@ -374,6 +374,7 @@ func New(
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(jwtSecret))
 
+			r.With(middleware.RequireRole(models.RoleSupplier)).Get("/my-products", supplyHandler.ListMyProducts)
 			r.With(middleware.RequireRole(models.RoleSupplier)).Post("/products", supplyHandler.CreateProduct)
 			r.With(middleware.RequireRole(models.RoleSupplier)).Put("/products/{id}", supplyHandler.UpdateProduct)
 			r.With(middleware.RequireRole(models.RoleSupplier)).Delete("/products/{id}", supplyHandler.DeleteProduct)

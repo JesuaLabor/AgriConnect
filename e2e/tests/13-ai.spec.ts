@@ -361,7 +361,7 @@ test('farmers, buyers and suppliers use a smaller assistant, only for roles the 
   expect(answer.text).toContain('openPrograms');
   const given = await last();
   expect(given.tools).toEqual(['open_programs', 'prices', 'price_history', 'open_page', 'start_guide']); // no governance tools, and no form drafts
-  expect(given.system).toContain('My Crop Listings');
+  expect(given.system).toContain('My Listings');
   expect(given.system).not.toMatch(/Account Approvals|audit trail|Billing & Plan/);
   // a forged question for a staff lookup gets nothing
   expect((await chat(s.tokens.farmerA, 'who is waiting for approval?')).text).toContain('I cannot look that up');

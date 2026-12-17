@@ -4,7 +4,7 @@ Use as a paper form, a Google Form or a Messenger interview. Answer scale: 1 = h
 
 ## A. Farmers, buyers and suppliers / Magsasaka, mamimili, supplier
 1. Gaano kadaling mag-sign up o tanggapin ang imbitasyon? / How easy was signing up or accepting the invitation? (1-5)
-2. Ano ang nagamit mo? / What did you use? (tick all) Marketplace · My Crop Listings · Orders · Market Prices · Gov't Programs · Farm Manager · Chat · Community Hub
+2. Ano ang nagamit mo? / What did you use? (tick all) Marketplace · My Listings · Orders · Market Prices · Gov't Programs · Farm Manager · Chat · Community Hub
 3. Gaano kadaling maghanap ng kailangan mo? / How easy was it to find what you needed? (1-5)
 4. Nakatulong ba ang presyo sa merkado sa pagbebenta o pagbili mo? / Did market prices help you sell or buy? (1-5)
 5. Nakahanap ka ba ng programa ng gobyerno na hindi mo alam dati? / Did you find a government program you did not know about? (oo/hindi · yes/no)

@@ -3476,7 +3476,7 @@ details[open] .help-faq-summary::after {
   color: #FFFFFF;
 }
 
-/* ─── Manage lists: a farmer's My Crop Listings and a supplier's Manage Products ───
+/* ─── Manage lists: a farmer's My Listings and a supplier's My Products ───
    Both pages are built from components/manage/ManageList.tsx and styled only here, so they stay identical.
    The phone layout is in the 768px block below ("Manage lists on a phone"). */
 .manage-header-wrap { margin-bottom: 24px; }
@@ -4739,7 +4739,7 @@ details[open] .help-faq-summary::after {
     font-size: 13.5px !important;
   }
 
-  /* ─── Manage lists on a phone (My Crop Listings, Manage Products) ─── */
+  /* ─── Manage lists on a phone (My Listings, My Products) ─── */
   .manage-header-wrap { margin-bottom: 12px !important; }
   .manage-header-inner { gap: 10px !important; flex-wrap: wrap !important; align-items: center !important; }
   .manage-header-text { flex: 1 1 0 !important; min-width: 0 !important; }

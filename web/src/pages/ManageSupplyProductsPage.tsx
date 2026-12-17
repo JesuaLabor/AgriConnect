@@ -56,7 +56,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
     if (!user) return;
     setLoading(true);
     try {
-      const data = await supplyApi.listProducts({ supplierId: user.id });
+      const data = await supplyApi.listMyProducts();
       setProducts(data);
     } catch (err) {
       console.error('Failed to load products:', err);
@@ -181,6 +181,17 @@ export const ManageSupplyProductsPage: React.FC = () => {
     }
   };
 
+  const togglePause = async (item: SupplyProduct) => {
+    const pausing = !item.paused;
+    try {
+      await supplyApi.updateProduct(item.id, { paused: pausing });
+      toastSuccess(pausing ? 'Product Paused' : 'Product Resumed', pausing ? `"${item.name}" is hidden from the store until you resume it.` : `"${item.name}" is back in the store.`);
+      fetchMyProducts();
+    } catch (err: any) {
+      toastError('Update Failed', err.response?.data?.error || 'Could not update the product.');
+    }
+  };
+
   const [productToDelete, setProductToDelete] = useState<SupplyProduct | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -200,11 +211,13 @@ export const ManageSupplyProductsPage: React.FC = () => {
   };
 
   // KPI Metrics
-  const totalProducts = products.length;
-  const totalInventoryValue = products.reduce((sum, p) => sum + p.price * p.stockQuantity, 0);
-  const activeCategoriesCount = new Set(products.map((p) => p.category)).size;
-  const lowStockCount = products.filter((p) => p.stockQuantity > 0 && p.stockQuantity <= 10).length;
-  const outOfStockCount = products.filter((p) => p.stockQuantity === 0).length;
+  const inStore = products.filter((p) => !p.paused);
+  const pausedCount = products.length - inStore.length;
+  const totalProducts = inStore.length;
+  const totalInventoryValue = inStore.reduce((sum, p) => sum + p.price * p.stockQuantity, 0);
+  const activeCategoriesCount = new Set(inStore.map((p) => p.category)).size;
+  const lowStockCount = inStore.filter((p) => p.stockQuantity > 0 && p.stockQuantity <= 10).length;
+  const outOfStockCount = inStore.filter((p) => p.stockQuantity === 0).length;
   const lowStockProducts = lowStockCount + outOfStockCount;
 
   // Filter & Sort
@@ -233,7 +246,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
     <div className="app-container" style={{ paddingBottom: '40px' }}>
       <ManageHeader
         eyebrow={<><Icon name="store" /> Agri-Supply Partner Hub</>}
-        title="Manage My Products"
+        title="My Products"
         subtitle="Add, update, and manage supplies, feeds, veterinary medicine, and tools listed for local farmers."
         secondary={{ icon: <Icon name="package" />, label: 'View Orders Received', compactLabel: 'Orders', onClick: () => navigate('/supply/orders') }}
         primary={{ label: '+ Add New Product', compactLabel: '+ Add', onClick: () => handleOpenForm() }}
@@ -242,7 +255,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
       <ManageStats
         label="Store summary"
         items={[
-          { label: 'Listed Products', icon: <Icon name="package" />, value: totalProducts, hint: 'Active in Store' },
+          { label: 'Listed Products', icon: <Icon name="package" />, value: totalProducts, hint: pausedCount > 0 ? `Active in Store (${pausedCount} paused)` : 'Active in Store' },
           { label: 'Total Stock Value', icon: <Icon name="money" />, value: `₱${totalInventoryValue.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, hint: 'Estimated retail value' },
           { label: 'Categories Offered', icon: <Icon name="tag" />, value: activeCategoriesCount, hint: `Across ${SUPPLY_CATEGORIES.length} available` },
           {
@@ -316,6 +329,7 @@ export const ManageSupplyProductsPage: React.FC = () => {
             const catConf = SUPPLY_CATEGORIES.find((c) => c.key === item.category);
             const isLowStock = item.stockQuantity > 0 && item.stockQuantity <= 10;
             const isOutOfStock = item.stockQuantity === 0;
+            const isPaused = !!item.paused;
 
             return (
               <ManageCard
@@ -334,11 +348,14 @@ export const ManageSupplyProductsPage: React.FC = () => {
                 }
                 description={item.description}
                 status={{
-                  tone: isOutOfStock ? 'danger' : isLowStock ? 'warning' : 'verified',
-                  label: isOutOfStock ? <><Icon name="package" /> Out of Stock</> : isLowStock ? <><Icon name="warning" /> Low Stock</> : '✓ In Stock',
+                  tone: isPaused ? 'warning' : isOutOfStock ? 'danger' : isLowStock ? 'warning' : 'verified',
+                  label: isPaused ? <><Icon name="pause" /> Temporarily Paused{isOutOfStock ? ' · Out of stock' : isLowStock ? ' · Low stock' : ''}</> : isOutOfStock ? <><Icon name="package" /> Out of Stock</> : isLowStock ? <><Icon name="warning" /> Low Stock</> : '✓ In Stock',
                 }}
                 actions={
                   <>
+                    <button type="button" onClick={() => togglePause(item)} className="btn btn-secondary manage-btn-action">
+                      {isPaused ? 'Resume Sale' : 'Pause Sale'}
+                    </button>
                     <button type="button" onClick={() => handleOpenForm(item)} className="btn btn-accent manage-btn-action">
                       Edit Details
                     </button>

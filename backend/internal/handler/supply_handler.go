@@ -64,6 +64,21 @@ func (h *SupplyHandler) ListProducts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, products)
 }
 
+// ListMyProducts handles GET /api/supply/my-products (Supplier only): their own products, paused ones included.
+func (h *SupplyHandler) ListMyProducts(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	products, err := h.supplyService.ListMyProducts(r.Context(), middleware.GetUserID(r.Context()), repository.PageFrom(q.Get("limit"), q.Get("before")))
+	if errors.Is(err, repository.ErrBadCursor) {
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to fetch supply products")
+		return
+	}
+	writeJSON(w, http.StatusOK, products)
+}
+
 // GetProductByID handles GET /api/supply/products/{id}.
 func (h *SupplyHandler) GetProductByID(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")

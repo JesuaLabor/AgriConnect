@@ -536,7 +536,7 @@ export const SupplyCartPage: React.FC = () => {
             </p>
             <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
               <button onClick={() => navigate('/supply/manage')} className="btn btn-primary" style={{ padding: '12px 20px', fontSize: '15px', fontWeight: 700 }}>
-                <Icon name="tag" /> Manage My Products
+                <Icon name="tag" /> My Products
               </button>
               <button onClick={() => navigate('/supply/orders')} className="btn btn-secondary" style={{ padding: '12px 20px', fontSize: '15px', fontWeight: 700 }}>
                 <Icon name="package" /> View Customer Orders

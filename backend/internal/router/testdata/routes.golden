@@ -95,6 +95,7 @@ GET    /api/programs/{id}                                   public
 GET    /api/programs/{id}/applications                      role
 GET    /api/programs/{id}/list                              authenticated
 GET    /api/push/config                                     authenticated
+GET    /api/supply/my-products                              role
 GET    /api/supply/orders                                   authenticated
 GET    /api/supply/orders/{id}                              authenticated
 GET    /api/supply/products                                 public

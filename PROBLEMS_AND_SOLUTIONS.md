@@ -33,7 +33,7 @@ Evidence column: **Partial** = some outside sources, not conclusive; **Hypothesi
 | Problem | Feature that solves it | Evidence |
 |---|---|---|
 | Cannot reach farmers who need their products | Store visible to farmers across municipalities | Hypothesis |
-| Does not know what is in stock | Manage Products: stock counts, total stock value, low-stock alert | Hypothesis |
+| Does not know what is in stock | My Products: stock counts, total stock value, low-stock alert | Hypothesis |
 | Messy orders and payments | Orders received with a clear status, delivery-fee quotes, and payment confirmation by the supplier | Hypothesis |
 | Does not know market demand | Market prices and the Community Hub | Hypothesis |
 

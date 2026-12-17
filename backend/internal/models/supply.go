@@ -95,6 +95,7 @@ type SupplyProduct struct {
 	Unit          string         `bson:"unit"                json:"unit"` // e.g. "bag", "liter", "pack", "piece"
 	Location      string         `bson:"location,omitempty"   json:"location,omitempty"`
 	Images        []string       `bson:"images,omitempty"    json:"images,omitempty"`
+	Paused        bool           `bson:"paused,omitempty"    json:"paused"` // hidden from the store and not orderable; the supplier still sees it
 	CreatedAt     time.Time      `bson:"created_at"          json:"createdAt"`
 	UpdatedAt     time.Time      `bson:"updated_at"          json:"updatedAt"`
 }
@@ -121,6 +122,7 @@ type UpdateSupplyProductRequest struct {
 	Unit          *string         `json:"unit,omitempty"`
 	Location      *string         `json:"location,omitempty"`
 	Images        []string        `json:"images,omitempty"`
+	Paused        *bool           `json:"paused,omitempty"`
 }
 
 // SupplyOrderItem represents an item line inside a supply order.

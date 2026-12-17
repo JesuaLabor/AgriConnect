@@ -321,7 +321,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {
         title: 'MY BUSINESS',
         items: [
-          { label: 'Manage Products', to: '/supply/manage', icon: icons.manageProducts },
+          { label: 'My Products', to: '/supply/manage', icon: icons.manageProducts },
           { label: 'Customer Orders', to: '/supply/orders', icon: icons.orders },
         ],
       },
@@ -376,7 +376,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         title: 'MARKETPLACE',
         items: [
           { label: 'Marketplace', to: '/produce', icon: icons.marketplace },
-          { label: 'My Crop Listings', to: '/produce/manage', icon: icons.listings },
+          { label: 'My Listings', to: '/produce/manage', icon: icons.listings },
           { label: 'Orders & Sales', to: '/produce/orders', icon: icons.orders },
         ],
       },

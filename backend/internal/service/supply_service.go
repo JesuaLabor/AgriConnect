@@ -93,7 +93,7 @@ func (s *SupplyService) CreateProduct(ctx context.Context, supplierID string, re
 
 // ListProducts retrieves products matching filters.
 func (s *SupplyService) ListProducts(ctx context.Context, filter repository.SupplyFilter) ([]models.SupplyProduct, error) {
-	cacheKey := fmt.Sprintf("sup_prod_%s_%s_%s_%d_%s", filter.Category, filter.Query, filter.SupplierID, filter.Limit, filter.Before)
+	cacheKey := fmt.Sprintf("sup_prod_%s_%s_%s_%d_%s_%t", filter.Category, filter.Query, filter.SupplierID, filter.Limit, filter.Before, filter.IncludePaused)
 	if s.cache != nil {
 		if val, found := s.cache.Get(cacheKey); found {
 			if cachedList, ok := val.([]models.SupplyProduct); ok {
@@ -107,6 +107,12 @@ func (s *SupplyService) ListProducts(ctx context.Context, filter repository.Supp
 		s.cache.Set(cacheKey, res, 30*time.Second)
 	}
 	return res, err
+}
+
+// ListMyProducts is a supplier reading their own products, paused ones included.
+func (s *SupplyService) ListMyProducts(ctx context.Context, supplierID string, page repository.Page) ([]models.SupplyProduct, error) {
+	// not cached: a pause or a stock change must show at once, on whichever API copy answers
+	return s.supplyRepo.ListProducts(ctx, repository.SupplyFilter{SupplierID: supplierID, IncludePaused: true, Page: page})
 }
 
 // GetProductByID finds a single product.
@@ -171,6 +177,9 @@ func (s *SupplyService) UpdateProduct(ctx context.Context, supplierID string, pr
 	}
 	if req.Images != nil {
 		update["images"] = req.Images
+	}
+	if req.Paused != nil {
+		update["paused"] = *req.Paused
 	}
 
 	if err := s.supplyRepo.UpdateProduct(ctx, pOID, update); err != nil {
@@ -267,6 +276,9 @@ func (s *SupplyService) CreateOrder(ctx context.Context, buyerID string, req mod
 			return nil, fmt.Errorf("fetch product: %w", err)
 		}
 
+		if product.Paused {
+			return nil, fmt.Errorf("%s is temporarily unavailable; the supplier has paused it", product.Name)
+		}
 		if product.StockQuantity < itemReq.Quantity {
 			return nil, fmt.Errorf("insufficient stock for %s (available: %d)", product.Name, product.StockQuantity)
 		}

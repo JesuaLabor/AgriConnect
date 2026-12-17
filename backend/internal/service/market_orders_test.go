@@ -378,3 +378,61 @@ func TestChatMessagesPageFromTheNewest(t *testing.T) {
 		t.Error("a non-participant read the messages")
 	}
 }
+
+// A supplier can pause a product: the store no longer lists it and nobody can order it, the supplier still sees it, and only
+// the supplier can pause it. Resuming brings it back.
+func TestPausedSupplyProductIsHiddenAndNotOrderable(t *testing.T) {
+	m := newMarketEnv(t)
+	yes, no := true, false
+	pid := m.product.ID.Hex()
+	if _, err := m.supply.UpdateProduct(m.ctx, m.other.ID.Hex(), pid, models.UpdateSupplyProductRequest{Paused: &yes}); err == nil {
+		t.Fatal("another person paused a supplier's product")
+	}
+	if _, err := m.supply.UpdateProduct(m.ctx, m.supplier.ID.Hex(), pid, models.UpdateSupplyProductRequest{Paused: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	ids := func(l []models.SupplyProduct) (s []string) {
+		for _, p := range l {
+			s = append(s, p.ID.Hex())
+		}
+		return
+	}
+	contains := func(l []models.SupplyProduct) bool { return strings.Contains(strings.Join(ids(l), ","), pid) }
+
+	store, _ := m.supply.ListProducts(m.ctx, repository.SupplyFilter{})
+	byOwner, _ := m.supply.ListProducts(m.ctx, repository.SupplyFilter{SupplierID: m.supplier.ID.Hex()})
+	mine, err := m.supply.ListMyProducts(m.ctx, m.supplier.ID.Hex(), repository.Page{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if contains(store) || contains(byOwner) {
+		t.Fatal("a paused product is still in the store")
+	}
+	if !contains(mine) || !mine[0].Paused {
+		t.Fatal("the supplier cannot see their own paused product")
+	}
+	_, err = m.supply.CreateOrder(m.ctx, m.buyer.ID.Hex(), models.CreateSupplyOrderRequest{Items: []models.CreateOrderItemRequest{{ProductID: pid, Quantity: 1}}, DeliveryMethod: models.DeliveryPickup, PaymentMethod: models.PaymentCOD})
+	if err == nil || !strings.Contains(err.Error(), "temporarily unavailable") {
+		t.Fatalf("a paused product was orderable: %v", err)
+	}
+	if m.stock() != 10 {
+		t.Fatal("a refused order changed the stock")
+	}
+
+	if _, err := m.supply.UpdateProduct(m.ctx, m.supplier.ID.Hex(), pid, models.UpdateSupplyProductRequest{Paused: &no}); err != nil {
+		t.Fatal(err)
+	}
+	store, _ = m.supply.ListProducts(m.ctx, repository.SupplyFilter{})
+	if !contains(store) {
+		t.Fatal("a resumed product is not back in the store")
+	}
+	m.order(models.DeliveryPickup) // orderable again
+
+	// a pause made after an order was checked still blocks the stock deduction (the order's own conditional update)
+	if _, err := m.supply.UpdateProduct(m.ctx, m.supplier.ID.Hex(), pid, models.UpdateSupplyProductRequest{Paused: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.NewSupplyRepository(m.db).DeductStock(m.ctx, m.product.ID, 1); err == nil {
+		t.Fatal("stock was deducted from a paused product")
+	}
+}
