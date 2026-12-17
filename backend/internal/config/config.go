@@ -61,7 +61,10 @@ type Config struct {
 	// MetricsToken protects GET /api/internal/metrics (request counts and latency per route); empty = the route answers 404.
 	MetricsToken string
 
-	VirusScanAddr       string
+	VirusScanAddr string
+	// AllowLocalUploads (ALLOW_LOCAL_UPLOADS=true) is the operator's explicit choice to keep pictures and videos on the server's own disk in
+	// production, which is only safe on a persistent volume. Without it production needs Cloudinary or R2 (see Problems).
+	AllowLocalUploads   bool
 	VirusScanTimeoutSec int
 
 	// AuditRetentionDays > 0 expires audit entries after that many days; 0 keeps them forever.
@@ -171,6 +174,7 @@ func Load() *Config {
 		WebPushAllowPrivate:       getEnv("WEBPUSH_ALLOW_PRIVATE_URLS", "") == "true",
 		MetricsToken:              strings.TrimSpace(getEnv("METRICS_TOKEN", "")),
 		VirusScanAddr:             strings.TrimSpace(getEnv("VIRUS_SCAN_ADDR", "")),
+		AllowLocalUploads:         getEnv("ALLOW_LOCAL_UPLOADS", "") == "true",
 		VirusScanTimeoutSec:       getEnvInt("VIRUS_SCAN_TIMEOUT_SEC", 30),
 		BillingPricesConfirmed:    getEnv("BILLING_PRICES_CONFIRMED", "") == "true",
 		BillingVATPercent:         getEnvFloat("BILLING_VAT_PERCENT", 0),

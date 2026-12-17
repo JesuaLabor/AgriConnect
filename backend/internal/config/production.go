@@ -98,6 +98,9 @@ func (c *Config) Problems() []string {
 	if c.VirusScanAddr == "" {
 		add("VIRUS_SCAN_ADDR is required: the host:port of a ClamAV daemon that checks videos and beneficiary lists, or \"off\" to run without scanning on purpose")
 	}
+	if !c.cloudStorage() && !c.AllowLocalUploads {
+		add("uploads (profile photos, listing and post pictures, videos) would be kept on the server's own disk, which a hosted service wipes at every deploy: set the CLOUDINARY_* or R2_* variables, or ALLOW_LOCAL_UPLOADS=true if UPLOAD_DIR is a persistent volume")
+	}
 	if c.AIAllowPrivateURLs {
 		add("AI_ALLOW_PRIVATE_URLS lets the assistant call addresses on the server's own network; it exists for tests only")
 	}
@@ -114,4 +117,11 @@ func (c *Config) Problems() []string {
 		add("SEED_ADMIN_PASSWORD is short or an example value (it is only the first password: the admin must change it at first sign-in)")
 	}
 	return out
+}
+
+// cloudStorage reports whether uploads go to Cloudinary or R2: the same two conditions storage.New uses, in the same order of meaning.
+func (c *Config) cloudStorage() bool {
+	cloudinary := c.CloudinaryCloudName != "" && c.CloudinaryAPIKey != "" && c.CloudinaryAPISecret != ""
+	r2 := c.R2BucketName != "" && c.R2AccessKeyID != "" && c.R2SecretAccessKey != "" && c.R2AccountID != ""
+	return cloudinary || r2
 }

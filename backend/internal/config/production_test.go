@@ -11,6 +11,7 @@ func good() *Config {
 		CORSOrigins: "https://app.agri.ph,https://m.agri.ph,https://localhost", TrustedProxies: "103.21.244.0/22",
 		MongoURI: "mongodb+srv://agri:Zk3pQ9@cluster0.abcde.mongodb.net/?retryWrites=true", AppBaseURL: "https://app.agri.ph", MemberAppURL: "https://m.agri.ph",
 		AccessTokenMinutes: 10, BcryptCost: 12, JobsSecret: strings.Repeat("9f", 20), VirusScanAddr: "clamav.internal:3310",
+		CloudinaryCloudName: "agri", CloudinaryAPIKey: "k", CloudinaryAPISecret: "s",
 	}
 }
 
@@ -46,6 +47,8 @@ func TestProductionRefusesEveryBadSetting(t *testing.T) {
 		"short metrics token":     func(c *Config) { c.MetricsToken = "short" },
 		"example metrics token":   func(c *Config) { c.MetricsToken = "replace-with-a-long-random-token-1234567" },
 		"no virus scanner choice": func(c *Config) { c.VirusScanAddr = "" },
+		"local-only uploads":      func(c *Config) { c.CloudinaryCloudName = "" },
+		"half-set Cloudinary":     func(c *Config) { c.CloudinaryAPISecret = "" },
 		"example admin password":  func(c *Config) { c.SeedAdminPassword = "Password-Example-123" },
 	} {
 		c := good()
@@ -73,5 +76,23 @@ func TestProductionAcceptsAnExplicitScannerOff(t *testing.T) {
 	c.VirusScanAddr = "off"
 	if p := c.Problems(); len(p) != 0 {
 		t.Fatalf("problems: %v", p)
+	}
+}
+
+// Cloudinary or R2 keeps uploads off the server's disk; ALLOW_LOCAL_UPLOADS is the only other way, and it is a choice made on purpose.
+func TestProductionNeedsCloudStorageOrAnExplicitLocalChoice(t *testing.T) {
+	c := good()
+	c.CloudinaryCloudName, c.CloudinaryAPIKey, c.CloudinaryAPISecret = "", "", ""
+	if len(c.Problems()) != 1 {
+		t.Fatalf("local-only uploads: %v", c.Problems())
+	}
+	c.AllowLocalUploads = true
+	if p := c.Problems(); len(p) != 0 {
+		t.Fatalf("explicit local choice refused: %v", p)
+	}
+	c.AllowLocalUploads = false
+	c.R2AccountID, c.R2AccessKeyID, c.R2SecretAccessKey, c.R2BucketName = "a", "b", "c", "d"
+	if p := c.Problems(); len(p) != 0 {
+		t.Fatalf("R2 refused: %v", p)
 	}
 }

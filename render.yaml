@@ -58,7 +58,7 @@ services:
       - key: SEED_ADMIN_PASSWORD
         sync: false
       - key: CLOUDINARY_CLOUD_NAME
-        sync: false
+        sync: false # REQUIRED in production (all three CLOUDINARY_* values, or the R2_* ones): uploads must not stay on the server's disk
       - key: CLOUDINARY_API_KEY
         sync: false
       - key: CLOUDINARY_API_SECRET

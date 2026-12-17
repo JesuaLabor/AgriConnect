@@ -6,7 +6,7 @@
 | # | Finding | Why it matters | Proposed fix |
 |---|---|---|---|
 | 1 | `render.yaml` has `plan: free` | A free Render web service sleeps after idle and has no persistent disk (also `SCALING_PLAN.md`, row 8). Sign-in, the live event stream and the daily jobs all suffer | Use a paid plan, always on (about 1 instance for 1,000 users per the plan) |
-| 2 | **Uploads fall back to local disk** when Cloudinary (or R2) is not configured, and `config.Problems` does not require either | On Render the disk is wiped at every deploy: profile photos, listing and post pictures and videos would vanish. (Farm evidence, payment pictures and beneficiary PDFs live in MongoDB and are safe.) | Set the three `CLOUDINARY_*` variables, and add a production check that refuses to start with local-only storage (small code change plus a test; I can do it) |
+| 2 | **Uploads fall back to local disk** when Cloudinary (or R2) is not configured, and `config.Problems` does not require either | On Render the disk is wiped at every deploy: profile photos, listing and post pictures and videos would vanish. (Farm evidence, payment pictures and beneficiary PDFs live in MongoDB and are safe.) | Set the three `CLOUDINARY_*` variables. **Done in code:** production now refuses to start with local-only storage unless `ALLOW_LOCAL_UPLOADS=true` is set on purpose (`config.Problems`, tested) |
 | 3 | No ClamAV service in `render.yaml` | `VIRUS_SCAN_ADDR` is required in production; videos, beneficiary PDFs and the new farm-evidence PDFs go through it, and fail closed (503) if it is down | Add a private service for `clamav/clamav` (about 1 GB memory) and point `VIRUS_SCAN_ADDR` at it; test with the EICAR file (`SECURITY_SETUP.md` 2a). It has only been tested against a fake daemon |
 | 4 | No staging definition at all | There is nowhere to run the load test or rehearse a deploy against production settings | Section 2 below |
 | 5 | Demo data cannot be loaded into a production-mode API (`cmd/seed` and `cmd/loadseed` both refuse `APP_ENV=production`) | Staging should run with `APP_ENV=production` so it refuses unsafe settings exactly like the real one | Staging gets its accounts through the real flow (a platform admin, then invites), and load data goes into a separate throwaway API run on your laptop or a second non-production service (section 2) |
@@ -50,7 +50,6 @@ For the load test (`loadtest/README.md`), use a **third**, throwaway API with `A
 - The k6 run passes the thresholds above.
 
 ## 5. What I can do from here, without touching any account
-- Add the production check for finding 2 (refuse local-only upload storage), with a test.
 - Add a `render.staging.yaml` and the ClamAV service block (you review them before anything is deployed).
 - Add the staging smoke test as an e2e script or a checklist, and a script that checks a deployed API against section 4.
 
