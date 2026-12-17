@@ -31,7 +31,8 @@
             ]
           }
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "scheme": "agriconnect",
     "platforms": [

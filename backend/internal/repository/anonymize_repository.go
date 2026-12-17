@@ -73,7 +73,7 @@ func (r *AnonymizeRepository) Anonymize(ctx context.Context, id bson.ObjectID, u
 	if err != nil {
 		return fmt.Errorf("find posts: %w", err)
 	}
-	var ids bson.A
+	ids := bson.A{} // never nil: a nil slice is stored as null and $in refuses it
 	if vals, e := postIDs.Values(); e == nil {
 		for _, v := range vals {
 			if oid, ok := v.ObjectIDOK(); ok {
@@ -99,6 +99,7 @@ func (r *AnonymizeRepository) Anonymize(ctx context.Context, id bson.ObjectID, u
 		func() error { return r.deletePrivateFiles(ctx, id) },
 		func() error { return del("financial_entries", bson.M{"farmer_id": id}) },
 		func() error { return del("farm_activities", bson.M{"farmer_id": id}) },
+		func() error { return del("farms", bson.M{"farmer_id": id}) },
 		func() error { return del("produce_listings", bson.M{"farmer_id": id}) },
 		func() error { return del("supply_products", bson.M{"supplier_id": id}) },
 		// Records the other side keeps: the name and anything only this person gave go, the figures stay.

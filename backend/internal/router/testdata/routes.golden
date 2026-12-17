@@ -5,6 +5,7 @@ DELETE /api/community/blocks/{id}                           authenticated
 DELETE /api/community/posts/{id}                            authenticated
 DELETE /api/community/profiles/{id}/follow                  authenticated
 DELETE /api/farm-calendar/activities/{id}                   role
+DELETE /api/farms/{id}                                      role
 DELETE /api/finances/entries/{id}                           role
 DELETE /api/market-prices/{id}                              role
 DELETE /api/platform/ai/settings                            role
@@ -47,6 +48,8 @@ GET    /api/crop-requests/pending-count                     role
 GET    /api/crops                                           public
 GET    /api/events                                          authenticated
 GET    /api/farm-calendar/activities                        role
+GET    /api/farms                                           role
+GET    /api/farms/{id}                                      role
 GET    /api/files/{id}                                      public
 GET    /api/finances/entries                                role
 GET    /api/finances/summary                                role
@@ -55,6 +58,11 @@ GET    /api/guides/{id}                                     authenticated
 GET    /api/health                                          public
 GET    /api/internal/metrics                                public
 GET    /api/lgu/dashboard                                   role
+GET    /api/lgu/farms                                       role
+GET    /api/lgu/farms/export                                role
+GET    /api/lgu/farms/pending-count                         role
+GET    /api/lgu/farms/stats                                 role
+GET    /api/lgu/farms/{id}                                  role
 GET    /api/locations                                       public
 GET    /api/locations/search                                public
 GET    /api/locations/version                               public
@@ -144,6 +152,8 @@ POST   /api/community/reports                               authenticated
 POST   /api/crop-requests                                   role
 POST   /api/farm-calendar/activities                        role
 POST   /api/farm-calendar/activities/{id}/done              role
+POST   /api/farms                                           role
+POST   /api/farms/{id}/submit                               role
 POST   /api/field-report/analyze                            role
 POST   /api/files                                           authenticated
 POST   /api/finances/entries                                role
@@ -151,6 +161,9 @@ POST   /api/guides                                          authenticated
 POST   /api/guides/{id}/archive                             authenticated
 POST   /api/guides/{id}/publish                             authenticated
 POST   /api/internal/jobs/run                               public
+POST   /api/lgu/farms/{id}/reject                           role
+POST   /api/lgu/farms/{id}/revoke                           role
+POST   /api/lgu/farms/{id}/verify                           role
 POST   /api/market-prices                                   role
 POST   /api/market-prices/bulk                              role
 POST   /api/me/delete-request                               authenticated
@@ -197,6 +210,7 @@ PUT    /api/community/profiles/me                           authenticated
 PUT    /api/crop-requests/{id}/approve                      role
 PUT    /api/crop-requests/{id}/reject                       role
 PUT    /api/farm-calendar/activities/{id}                   role
+PUT    /api/farms/{id}                                      role
 PUT    /api/guides/{id}                                     authenticated
 PUT    /api/market-prices/{id}                              role
 PUT    /api/notifications/read-all                          authenticated

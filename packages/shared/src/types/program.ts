@@ -32,6 +32,8 @@ export interface GovernmentProgram {
   status: ProgramStatus;
   type?: ProgramType;
   list?: ProgramList;
+  /** Applicants must apply with a farm their municipality has verified. */
+  requireVerifiedFarm?: boolean;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -57,6 +59,9 @@ export interface ProgramApplication {
   createdAt: string;
   updatedAt: string;
   programTitle?: string;
+  /** Set when the applicant applied with a farm: whether it was verified then, and (for reviewers) what it is now. Never an outline. */
+  farmVerifiedAtApply?: boolean;
+  farm?: { name: string; areaHa: number; barangay?: string; crops?: string[]; verified: boolean };
 }
 
 export interface CreateProgramPayload {
@@ -68,6 +73,7 @@ export interface CreateProgramPayload {
   requiredDocuments: string[];
   deadline?: string;
   type?: ProgramType;
+  requireVerifiedFarm?: boolean;
 }
 
 export interface SubmitApplicationPayload {
@@ -75,6 +81,8 @@ export interface SubmitApplicationPayload {
   farmSizeHectares: number;
   cropsGrown: string[];
   submittedDocs: string[];
+  /** Apply with one of my farms: its size and crops replace the two fields above. */
+  farmId?: string;
 }
 
 export interface ReviewApplicationPayload {

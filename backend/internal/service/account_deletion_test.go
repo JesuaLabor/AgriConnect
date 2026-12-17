@@ -57,6 +57,11 @@ func TestAccountDeletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	picID, _ := privatefile.ID(pic)
+	evid, err := privSvc.Save(e.ctx, me.ID, KindFarmEvidence, "application/pdf", []byte("%PDF-1.4 title deed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidID, _ := privatefile.ID(evid)
 
 	// refusals: wrong password, an open order, staff, and a second request
 	if err := e.auth.RequestDeletion(e.ctx, me.ID.Hex(), pw); !errors.Is(err, ErrDeletionBlocked) || !strings.Contains(err.Error(), "open order") {
@@ -141,6 +146,9 @@ func TestAccountDeletion(t *testing.T) {
 	}
 	if _, _, err := privSvc.Open(e.ctx, picID); err == nil {
 		t.Error("a payment picture of the deleted account is still stored")
+	}
+	if _, _, err := privSvc.Open(e.ctx, evidID); err == nil {
+		t.Error("a farm evidence file survived the deletion")
 	}
 	// what the other side keeps: figures and status, not my name, address or words
 	o := e.one("produce_transactions", bson.M{"buyer_id": me.ID})

@@ -322,6 +322,15 @@ func main() {
 	fieldReportService := service.NewFieldReportService(fieldSource, service.FieldReportOptions{Enabled: cfg.FieldReportEnabled, MaxConcurrent: cfg.FieldReportMaxConcurrent})
 	fieldReportService.SetLimit(link.CounterStore(attemptRepo), cfg.FieldReportPerHour)
 	fieldReportHandler := handler.NewFieldReportHandler(fieldReportService)
+	farmRepo := repository.NewFarmRepository(db)
+	farmService := service.NewFarmService(farmRepo, userRepo, auditService)
+	programService.SetFarms(farmRepo)
+	farmService.SetPrograms(programRepo)
+	farmService.SetTenantRepo(tenantRepo)
+	farmService.SetFiles(privateFiles)
+	farmService.SetNotifier(notifRepo, emailService)
+	farmService.SetLimit(link.CounterStore(attemptRepo), cfg.FarmSubmitsPerDay)
+	farmHandler := handler.NewFarmHandler(farmService)
 	programHandler := handler.NewProgramHandler(programService)
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)
@@ -367,7 +376,9 @@ func main() {
 	}
 	uploadHandler := handler.NewUploadHandler(storageSvc)
 	uploadHandler.SetScanner(scanner)
-	uploadHandler.SetPrivate(handler.NewPrivateFileHandler(privateFiles)) // payment proofs and QR codes
+	privateFileHandler := handler.NewPrivateFileHandler(privateFiles) // payment proofs, QR codes and farm evidence
+	privateFileHandler.SetScanner(scanner)
+	uploadHandler.SetPrivate(privateFileHandler)
 	chatHandler := handler.NewChatHandler(chatService)
 	chatHandler.SetEvents(eventHub)
 	auditHandler := handler.NewAuditHandler(auditService)
@@ -445,6 +456,7 @@ func main() {
 		handler.NewMetricsHandler(metrics.Default, cfg.MetricsToken),
 		eventsHandler,
 		fieldReportHandler,
+		farmHandler,
 		cfg.JWTSecret,
 		cfg.UploadDir,
 		cfg.CORSOrigins,

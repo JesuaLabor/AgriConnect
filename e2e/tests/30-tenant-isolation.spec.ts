@@ -25,7 +25,7 @@ test('a malformed id is "not found", not an error page', async () => {
   for (const [method, path] of [
     ['PUT', '/admin/users/nope/approve'], ['PUT', '/tenant/staff/nope'], ['DELETE', '/tenant/invites/nope'], ['POST', '/tenant/invites/nope/resend'],
     ['PUT', '/programs/nope/status'], ['GET', '/programs/nope/applications'], ['PUT', '/programs/applications/nope/status'], ['GET', '/programs/nope/list'],
-    ['PUT', '/market-prices/nope'], ['DELETE', '/market-prices/nope'], ['GET', '/guides/nope'], ['GET', '/billing/invoices/nope'],
+    ['PUT', '/market-prices/nope'], ['DELETE', '/market-prices/nope'], ['GET', '/lgu/farms/nope'], ['POST', '/lgu/farms/nope/verify'], ['POST', '/lgu/farms/nope/reject'], ['POST', '/lgu/farms/nope/revoke'], ['GET', '/guides/nope'], ['GET', '/billing/invoices/nope'],
   ] as const) {
     await refused(`adminA: ${method} ${path}`, call(method, path, method === 'GET' ? undefined : {} /* an empty body: the id is what is wrong */, s.tokens.adminA));
   }
@@ -81,6 +81,12 @@ test('Municipality B owns a pending farmer, an invite, a program with a benefici
   const guide = await call('POST', '/guides', { title: `B guide ${stamp}`, summary: 's', topic: 'crop', language: 'english', overview: 'o', materials: [], steps: [{ title: 'a', details: 'b' }], warning: '', coverUrl: '' }, adminB);
   expect(guide.status, JSON.stringify(guide.body)).toBe(201);
   B.guideId = guide.body.id;
+
+  // a farm of B's farmer, sent for checking (only B's verifiers may read its outline)
+  const farm = await call('POST', '/farms', { name: `B farm ${stamp}`, ring: [[125.2, 8.2], [125.2009, 8.2], [125.2009, 8.2009], [125.2, 8.2009]], crops: [] }, farmerBToken);
+  expect(farm.status, JSON.stringify(farm.body)).toBe(201);
+  B.farmId = farm.body.id;
+  expect((await call('POST', `/farms/${B.farmId}/submit`, { acceptShare: true }, farmerBToken)).status).toBe(200);
 });
 
 for (const actor of ['adminA', 'staffA'] as const) {
@@ -133,6 +139,22 @@ for (const actor of ['adminA', 'staffA'] as const) {
     await refused(`${actor}: PUT /guides/{B}`, call('PUT', `/guides/${B.guideId}`, { title: 'hijack', summary: 's', topic: 'crop', language: 'english', overview: 'o', materials: [], steps: [{ title: 'a', details: 'b' }], warning: '', coverUrl: '' }, t));
     await refused(`${actor}: POST /guides/{B}/publish`, call('POST', `/guides/${B.guideId}/publish`, undefined, t));
     await refused(`${actor}: POST /guides/{B}/archive`, call('POST', `/guides/${B.guideId}/archive`, undefined, t));
+  });
+}
+
+for (const actor of ['adminA', 'staffA', 'farmerA'] as const) {
+  test(`${actor} cannot reach B's farm outline`, async () => {
+    const s = readState();
+    const t = s.tokens[actor];
+    // the admin holds the permission in A and is refused as if the farm did not exist; staff and the farmer lack it (403)
+    await refused(`${actor}: GET /lgu/farms/{B farm}`, call('GET', `/lgu/farms/${B.farmId}`, undefined, t), 403);
+    await refused(`${actor}: POST /lgu/farms/{B farm}/verify`, call('POST', `/lgu/farms/${B.farmId}/verify`, { version: 1 }, t), 403);
+    await refused(`${actor}: POST /lgu/farms/{B farm}/reject`, call('POST', `/lgu/farms/${B.farmId}/reject`, { version: 1, reason: 'not yours' }, t), 403);
+    await refused(`${actor}: GET /farms/{B farm}`, call('GET', `/farms/${B.farmId}`, undefined, t), 403);
+    const list = await call('GET', '/lgu/farms', undefined, t);
+    if (list.status === 200) expect(JSON.stringify(list.body)).not.toContain(B.farmId);
+    const exp = await call('GET', '/lgu/farms/export?format=geojson&status=submitted', undefined, t);
+    if (exp.status === 200) expect(JSON.stringify(exp.body)).not.toContain('B farm');
   });
 }
 
@@ -195,6 +217,8 @@ test("a record is still B's, and unchanged, after all of it", async () => {
   expect(guide.status).toBe('draft');
   const list = await fetch(`${API}/api/programs/${B.listProgramId}/list`, { headers: { Authorization: `Bearer ${adminB}` } });
   expect(await list.text()).toContain('%PDF-1.4');
+  const farmView = await call('GET', `/lgu/farms/${B.farmId}`, undefined, adminB);
+  expect(farmView.body).toMatchObject({ status: 'submitted', version: 1 }); // not decided by A's attempts
   const price = ((await call('GET', `/market-prices?cropName=Isocrop`)).body as { id: string; price: number }[]).find((p) => p.id === B.priceId);
   expect(price?.price).toBe(40);
 });

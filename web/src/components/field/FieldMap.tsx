@@ -8,7 +8,7 @@ export interface FieldMapHandle {
   /** The middle of what the farmer sees, as [longitude, latitude]: lets a keyboard user place a corner without a pointer. */
   centre: () => Corner;
   /** Move the view to a place: [west, south, east, north] when known, else a point. */
-  goTo: (lng: number, lat: number, bbox?: [number, number, number, number]) => void;
+  goTo: (lng: number, lat: number, bbox?: [number, number, number, number], maxZoom?: number) => void;
 }
 
 interface Props {
@@ -38,10 +38,10 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ co
 
   useImperativeHandle(ref, () => ({
     centre: () => fromLatLng(map.current!.getCenter()),
-    goTo: (lng, lat, bbox) => {
+    goTo: (lng, lat, bbox, maxZoom = 15) => {
       const m = map.current;
       if (!m) return;
-      if (bbox) m.fitBounds([[bbox[1], bbox[0]], [bbox[3], bbox[2]]], { maxZoom: 15 });
+      if (bbox) m.fitBounds([[bbox[1], bbox[0]], [bbox[3], bbox[2]]], { maxZoom });
       else m.setView([lat, lng], 14);
     },
   }), []);

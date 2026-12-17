@@ -100,6 +100,7 @@ type Config struct {
 	FieldReportEnabled       bool
 	FieldReportMaxConcurrent int
 	FieldReportPerHour       int // readings per farmer an hour
+	FarmSubmitsPerDay        int // farms one farmer may send to their municipality in a day
 	FieldReportSTACURL       string
 	FieldReportAssetBase     string
 	FieldReportAllowPrivate  bool
@@ -187,6 +188,7 @@ func Load() *Config {
 		FieldReportEnabled:        getEnv("FIELD_REPORT_ENABLED", "") == "true",
 		FieldReportMaxConcurrent:  min(max(getEnvInt("FIELD_REPORT_MAX_CONCURRENT", 2), 1), 8),
 		FieldReportPerHour:        min(max(getEnvInt("FIELD_REPORT_PER_HOUR", 6), 1), 60),
+		FarmSubmitsPerDay:         min(max(getEnvInt("FARM_SUBMITS_PER_DAY", 10), 1), 100),
 		FieldReportSTACURL:        strings.TrimSpace(getEnv("FIELD_REPORT_STAC_URL", "")),
 		FieldReportAssetBase:      strings.TrimSpace(getEnv("FIELD_REPORT_ASSET_BASE", "")),
 		FieldReportAllowPrivate:   getEnv("FIELD_REPORT_ALLOW_PRIVATE_URLS", "") == "true",
