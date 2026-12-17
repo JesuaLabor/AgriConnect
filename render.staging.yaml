@@ -1,0 +1,81 @@
+# Staging for AgriConnect: the same settings as production (APP_ENV=production, so the API refuses anything unsafe), its own database,
+# its own secrets and made-up people only. Create it in Render as a second Blueprint and set its file path to render.staging.yaml.
+# Read pilot/HOSTING_STAGING_PLAN.md first. NOT validated against Render: Render has no offline check, so the first sync may point out
+# a field to adjust. Never copy production data into staging and never give it production secrets.
+services:
+  - type: web
+    name: agriconnect-api-staging
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter # always on (the free plan sleeps and would hide cold-start and event-stream behaviour); pick the size you will use in production to make the load test meaningful
+    region: singapore
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PORT
+        value: 8080
+      - key: DB_NAME
+        value: agriconnect_staging # never "agriconnect": staging must not share a database with production
+      - key: JWT_ACCESS_MINUTES
+        value: 10
+      - key: UPLOAD_DIR
+        value: ./uploads
+      - key: MONGO_URI
+        sync: false # a staging cluster, or a staging user with readWrite on agriconnect_staging only
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_KEY_ENCRYPTION_KEY
+        sync: false # a NEW key (openssl rand -base64 32), not production's
+      - key: CORS_ORIGINS
+        sync: false # https://staging-app.<domain>,https://staging-m.<domain>,https://localhost
+      - key: APP_BASE_URL
+        sync: false # https://staging-app.<domain>
+      - key: MEMBER_APP_URL
+        sync: false # https://staging-m.<domain>
+      - key: TRUSTED_PROXIES
+        sync: false # Cloudflare ranges (scripts/cloudflare-ips.sh) plus Render's proxy
+      - key: JOBS_SECRET
+        sync: false # a NEW value; the same value goes into the staging GitHub secret if the daily jobs are run against staging
+      - key: ALERT_EMAIL_TO
+        sync: false # send staging alerts to yourself while you rehearse
+      - key: METRICS_TOKEN
+        sync: false # openssl rand -hex 32; the load test reads /api/internal/metrics with it
+      - key: BREVO_API_KEY
+        sync: false # leave empty to rehearse the "inviter gets the link to share" path; use a test sender otherwise
+      - key: SEED_ADMIN_EMAIL
+        sync: false # only for the first start; delete both after the Platform Admin has changed the password and set up two-step sign-in
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false # a separate Cloudinary folder or account from production's (required: production mode refuses local-only uploads)
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: VIRUS_SCAN_ADDR
+        fromService:
+          type: pserv
+          name: clamav-staging
+          property: hostport # host:port of the scanner below, on Render's private network
+      - key: WEBPUSH_VAPID_PUBLIC_KEY
+        sync: false # optional; both keys or neither (go run ./cmd/admin vapid-keys), new pair for staging
+      - key: WEBPUSH_VAPID_PRIVATE_KEY
+        sync: false
+      - key: WEBPUSH_SUBJECT
+        sync: false # mailto:you@your-domain, needed when the keys are set
+      - key: BILLING_PRICES_CONFIRMED
+        sync: false # leave empty: no invoice should be issued from staging
+
+  # The malware scanner that videos, beneficiary-list PDFs and farm-evidence PDFs go through (SECURITY_SETUP.md 2a). Private: only the API reaches it.
+  - type: pserv
+    name: clamav-staging
+    runtime: image
+    image:
+      url: docker.io/clamav/clamav:stable # pin a version or a digest once you have tested one
+    plan: standard # ClamAV needs about 1 GB of memory to load its signatures (the smaller plans are too small)
+    region: singapore
+    envVars:
+      - key: CLAMD_CONF_StreamMaxLength
+        value: 64M # the image's default (25M) would refuse a long community video

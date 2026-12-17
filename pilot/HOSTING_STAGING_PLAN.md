@@ -31,7 +31,7 @@ For the load test (`loadtest/README.md`), use a **third**, throwaway API with `A
 ## 3. Order of work
 1. **Decide:** domain name, Render plan size, Atlas tier (an M10 or larger for continuous backup; the free M0 tier has no continuous backup), the Brevo sender address.
 2. **Atlas:** staging and production clusters, application users (`readWrite` on one database only), network access limited to Render's outbound addresses, TLS, backups (`SECURITY_SETUP.md` 3).
-3. **Render, staging first:** create the service from `render.yaml`, set every variable from `SECURITY_SETUP.md` section 2 with new values, add the ClamAV private service and Cloudinary variables. Confirm the API starts: `APP_ENV=production` lists every unsafe setting if one is wrong.
+3. **Render, staging first:** create a Blueprint from `render.staging.yaml` (it defines the API and its ClamAV scanner), set every variable from `SECURITY_SETUP.md` section 2 with new values (including the Cloudinary ones). Confirm the API starts: `APP_ENV=production` lists every unsafe setting if one is wrong.
 4. **First start:** set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` for the first start only, sign in as Platform Admin, change the password, set up two-step sign-in, then delete both variables.
 5. **Smoke test on staging** (about 30 minutes): create a municipality and a municipal admin, invite a farmer, sign in on a phone, mark a farm, attach a PDF (proves ClamAV), send it, verify it as staff, apply to a program with it, upload a profile photo and **redeploy to prove the photo survives** (proves finding 2).
 6. **Daily jobs:** add the GitHub secrets `API_URL` and `JOBS_SECRET`, run the workflow by hand once and confirm `job_runs` shows it.
@@ -50,7 +50,6 @@ For the load test (`loadtest/README.md`), use a **third**, throwaway API with `A
 - The k6 run passes the thresholds above.
 
 ## 5. What I can do from here, without touching any account
-- Add a `render.staging.yaml` and the ClamAV service block (you review them before anything is deployed).
 - Add the staging smoke test as an e2e script or a checklist, and a script that checks a deployed API against section 4.
 
 ## 6. What only you can do
