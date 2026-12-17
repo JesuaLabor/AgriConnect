@@ -403,3 +403,55 @@ func TestAuthorityAndExistenceComeBeforeValidation(t *testing.T) {
 		t.Errorf("malformed id, empty reason: %v", err)
 	}
 }
+
+func TestRevokeWithdrawsAVerificationWithAReason(t *testing.T) {
+	f := newFarmEnv(t)
+	farm := f.sent(f.farmer, "Revoked farm", 0, 0)
+	s := f.staffA.ID.Hex()
+	if _, err := f.svc.Revoke(f.ctx, s, farm.ID.Hex(), farm.Version, "not verified yet"); !errors.Is(err, ErrFarmChanged) {
+		t.Fatalf("revoking a farm that is only submitted: %v", err)
+	}
+	if _, err := f.svc.Verify(f.ctx, s, farm.ID.Hex(), farm.Version, ""); err != nil {
+		t.Fatal(err)
+	}
+	noPerm := f.staffWith("norevoke@x.com", []string{models.PermProgramsManage})
+	if _, err := f.svc.Revoke(f.ctx, noPerm.ID.Hex(), farm.ID.Hex(), farm.Version, "valid reason"); !errors.Is(err, ErrForbidden) {
+		t.Errorf("no permission: %v", err)
+	}
+	if _, err := f.svc.Revoke(f.ctx, f.staffB.ID.Hex(), farm.ID.Hex(), farm.Version, "valid reason"); !errors.Is(err, ErrFarmNotFound) {
+		t.Errorf("another municipality: %v", err)
+	}
+	if _, err := f.svc.Revoke(f.ctx, s, farm.ID.Hex(), farm.Version, "ab"); !isFarmInvalid(err, "reason") {
+		t.Errorf("short reason: %v", err)
+	}
+	if _, err := f.svc.Revoke(f.ctx, s, farm.ID.Hex(), farm.Version+1, "valid reason"); !errors.Is(err, ErrFarmChanged) {
+		t.Errorf("stale version: %v", err)
+	}
+	got, err := f.svc.Revoke(f.ctx, s, farm.ID.Hex(), farm.Version, "  The title was not shown  ")
+	if err != nil || got.Status != models.FarmRejected || got.DecisionNote != "The title was not shown" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if _, err := f.svc.Revoke(f.ctx, s, farm.ID.Hex(), farm.Version, "again please"); !errors.Is(err, ErrFarmChanged) {
+		t.Errorf("revoking twice: %v", err)
+	}
+	if f.count(models.AuditFarmRevoke, models.AuditOutcomeSuccess) != 1 {
+		t.Error("the revoke must be audited once")
+	}
+	cur, _ := f.db.Collection("audit_logs").Find(f.ctx, bson.M{"action": models.AuditFarmRevoke})
+	var entries []bson.M
+	_ = cur.All(f.ctx, &entries)
+	blob, _ := json.Marshal(entries)
+	if !strings.Contains(string(blob), "title was not shown") || strings.Contains(string(blob), "137421") {
+		t.Errorf("audit: %s", blob)
+	}
+	cur, _ = f.db.Collection("notifications").Find(f.ctx, bson.M{"user_id": f.farmer.ID, "link": "/farms", "title": "Your farm's verification was withdrawn"})
+	var ns []models.Notification
+	_ = cur.All(f.ctx, &ns)
+	if len(ns) != 1 || !strings.Contains(ns[0].Message, "Revoked farm") || strings.Contains(ns[0].Message, "137421") {
+		t.Errorf("notification: %+v", ns)
+	}
+	// the farmer can fix it and send it again
+	if _, err := f.svc.Submit(f.ctx, f.farmer.ID.Hex(), farm.ID.Hex(), models.FarmSubmitRequest{AcceptShare: true}); err != nil {
+		t.Errorf("resend after a revoke: %v", err)
+	}
+}

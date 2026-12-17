@@ -1,5 +1,5 @@
 import { apiClient } from './index';
-import type { Farm, FarmPayload, TeamFarm, FarmStatus } from '../types/farm';
+import type { Farm, FarmPayload, TeamFarm, FarmStatus, FarmStats } from '../types/farm';
 
 // A farm's outline is the farmer's land: it travels in request bodies and answers only, never in a URL.
 export const farmsApi = {
@@ -31,7 +31,9 @@ export const teamFarmsApi = {
   pending: async (): Promise<number> => (await apiClient.get<{ pending: number }>('/api/lgu/farms/pending-count')).data.pending,
   get: async (id: string): Promise<TeamFarm> => (await apiClient.get<TeamFarm>(`/api/lgu/farms/${id}`)).data,
   verify: async (id: string, version: number, visited?: string): Promise<TeamFarm> => (await apiClient.post<TeamFarm>(`/api/lgu/farms/${id}/verify`, { version, visited: visited ?? '' })).data,
+  revoke: async (id: string, version: number, reason: string): Promise<TeamFarm> => (await apiClient.post<TeamFarm>(`/api/lgu/farms/${id}/revoke`, { version, reason })).data,
   reject: async (id: string, version: number, reason: string): Promise<TeamFarm> => (await apiClient.post<TeamFarm>(`/api/lgu/farms/${id}/reject`, { version, reason })).data,
+  stats: async (): Promise<FarmStats> => (await apiClient.get<FarmStats>('/api/lgu/farms/stats')).data,
   export: async (format: 'csv' | 'geojson', status?: string): Promise<Blob> =>
     (await apiClient.get<Blob>(`/api/lgu/farms/export?format=${format}${status ? `&status=${status}` : ''}`, { responseType: 'blob' })).data,
 };

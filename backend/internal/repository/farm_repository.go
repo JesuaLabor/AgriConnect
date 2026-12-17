@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -175,15 +176,16 @@ func (r *FarmRepository) ListScoped(ctx context.Context, scope Scope, f FarmFilt
 	return r.list(ctx, scope.Filter(q), int64(limit))
 }
 
-// Decide moves a submitted farm to verified or rejected, only if it is still submitted AND still the version the team looked at (the farmer
+// Decide moves a farm from the status the team looked at (submitted, or verified when a verification is withdrawn) to verified or rejected,
+// only if it is still in that status AND still the version the team looked at (the farmer
 // may have edited it meanwhile). One conditional update: of two people deciding at once, one wins and the other gets ErrFarmChanged.
-func (r *FarmRepository) Decide(ctx context.Context, scope Scope, id bson.ObjectID, version int, to models.FarmStatus, by bson.ObjectID, note string, now time.Time, visited *time.Time) (*models.Farm, error) {
+func (r *FarmRepository) Decide(ctx context.Context, scope Scope, id bson.ObjectID, version int, from, to models.FarmStatus, by bson.ObjectID, note string, now time.Time, visited *time.Time) (*models.Farm, error) {
 	set := bson.M{"status": to, "decided_at": now, "decided_by": by, "decision_note": note, "updated_at": now}
 	if visited != nil {
 		set["visited"] = *visited
 	}
 	var f models.Farm
-	err := r.coll.FindOneAndUpdate(ctx, scope.Filter(bson.M{"_id": id, "status": models.FarmSubmitted, "version": version}), bson.M{"$set": set},
+	err := r.coll.FindOneAndUpdate(ctx, scope.Filter(bson.M{"_id": id, "status": from, "version": version}), bson.M{"$set": set},
 		options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&f)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, r.notFoundOrChanged(ctx, scope.Filter(bson.M{"_id": id}))
@@ -229,4 +231,99 @@ func one(f *models.Farm, err error) (*models.Farm, error) {
 		return nil, fmt.Errorf("find farm: %w", err)
 	}
 	return f, nil
+}
+
+// ListByIDsScoped returns the scope's farms among ids (a program's applicants' linked farms). Another municipality's farm is simply absent.
+func (r *FarmRepository) ListByIDsScoped(ctx context.Context, scope Scope, ids []bson.ObjectID) ([]models.Farm, error) {
+	if len(ids) == 0 {
+		return []models.Farm{}, nil
+	}
+	return r.list(ctx, scope.Filter(bson.M{"_id": bson.M{"$in": ids}, "status": bson.M{"$in": teamVisible}}), int64(len(ids)))
+}
+
+// VerifiedBarangay and VerifiedCrop are one line of the municipality's verified-farm statistics.
+type VerifiedBarangay struct {
+	Code   string  `json:"code,omitempty"`
+	Name   string  `json:"name"`
+	Farms  int     `json:"farms"`
+	AreaHa float64 `json:"areaHa"`
+}
+type VerifiedCrop struct {
+	Crop  string `json:"crop"`
+	Farms int    `json:"farms"`
+}
+
+// VerifiedStats counts the scope's verified farms in total, by barangay and by crop. Numbers only: no outline, owner or name leaves here.
+type VerifiedStats struct {
+	Farms      int                `json:"farms"`
+	AreaHa     float64            `json:"areaHa"`
+	ByBarangay []VerifiedBarangay `json:"byBarangay"`
+	ByCrop     []VerifiedCrop     `json:"byCrop"`
+}
+
+const statsLines = 50
+
+// VerifiedStats computes the statistics with two aggregations over the scope's verified farms.
+func (r *FarmRepository) VerifiedStats(ctx context.Context, scope Scope) (*VerifiedStats, error) {
+	match := bson.D{{Key: "$match", Value: scope.Filter(bson.M{"status": models.FarmVerified})}}
+	out := &VerifiedStats{ByBarangay: []VerifiedBarangay{}, ByCrop: []VerifiedCrop{}}
+	cur, err := r.coll.Aggregate(ctx, mongo.Pipeline{match,
+		{{Key: "$group", Value: bson.M{"_id": bson.M{"code": "$place.barangay_code", "name": "$barangay"}, "n": bson.M{"$sum": 1}, "area": bson.M{"$sum": "$area_ha"}}}},
+		{{Key: "$sort", Value: bson.D{{Key: "n", Value: -1}, {Key: "_id.name", Value: 1}}}},
+		{{Key: "$limit", Value: statsLines}}})
+	if err != nil {
+		return nil, fmt.Errorf("farm stats: %w", err)
+	}
+	var rows []struct {
+		ID struct {
+			Code string `bson:"code"`
+			Name string `bson:"name"`
+		} `bson:"_id"`
+		N    int     `bson:"n"`
+		Area float64 `bson:"area"`
+	}
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("farm stats: %w", err)
+	}
+	for _, x := range rows {
+		name := x.ID.Name
+		if name == "" {
+			name = "Barangay not given"
+		}
+		out.ByBarangay = append(out.ByBarangay, VerifiedBarangay{Code: x.ID.Code, Name: name, Farms: x.N, AreaHa: math.Round(x.Area*100) / 100})
+	}
+	cur, err = r.coll.Aggregate(ctx, mongo.Pipeline{match,
+		{{Key: "$unwind", Value: "$crops"}},
+		{{Key: "$group", Value: bson.M{"_id": "$crops", "n": bson.M{"$sum": 1}}}},
+		{{Key: "$sort", Value: bson.D{{Key: "n", Value: -1}, {Key: "_id", Value: 1}}}},
+		{{Key: "$limit", Value: statsLines}}})
+	if err != nil {
+		return nil, fmt.Errorf("farm stats: %w", err)
+	}
+	var crops []struct {
+		Crop string `bson:"_id"`
+		N    int    `bson:"n"`
+	}
+	if err := cur.All(ctx, &crops); err != nil {
+		return nil, fmt.Errorf("farm stats: %w", err)
+	}
+	for _, x := range crops {
+		out.ByCrop = append(out.ByCrop, VerifiedCrop{Crop: x.Crop, Farms: x.N})
+	}
+	// totals from the barangay lines would miss lines beyond the cap, so count them on their own
+	cur, err = r.coll.Aggregate(ctx, mongo.Pipeline{match, {{Key: "$group", Value: bson.M{"_id": nil, "n": bson.M{"$sum": 1}, "area": bson.M{"$sum": "$area_ha"}}}}})
+	if err != nil {
+		return nil, fmt.Errorf("farm stats: %w", err)
+	}
+	var tot []struct {
+		N    int     `bson:"n"`
+		Area float64 `bson:"area"`
+	}
+	if err := cur.All(ctx, &tot); err != nil {
+		return nil, fmt.Errorf("farm stats: %w", err)
+	}
+	if len(tot) == 1 {
+		out.Farms, out.AreaHa = tot[0].N, math.Round(tot[0].Area*100)/100
+	}
+	return out, nil
 }

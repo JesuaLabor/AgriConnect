@@ -1,5 +1,15 @@
 export type FarmStatus = 'draft' | 'submitted' | 'verified' | 'rejected';
 
+/** A photo or PDF attached to a farm. `url` is a signed link that works for thirty minutes (open it, never store it). */
+export interface FarmEvidence {
+  url: string;
+  name: string;
+  kind: 'photo' | 'document';
+  addedAt: string;
+}
+
+export const MAX_FARM_EVIDENCE = 5;
+
 /** A farmer's own view of a marked farm. */
 export interface Farm {
   id: string;
@@ -16,6 +26,7 @@ export interface Farm {
   decidedAt?: string;
   decisionNote?: string;
   visited?: string;
+  evidence?: FarmEvidence[];
   createdAt: string;
   updatedAt: string;
 }
@@ -24,6 +35,16 @@ export interface FarmPayload {
   name: string;
   ring: [number, number][];
   crops: string[];
+  /** The files to keep. Leave it out to change nothing; the list replaces the attached files. */
+  evidence?: { url: string; name: string }[];
+}
+
+/** The municipality's verified farms in numbers (never names or outlines). */
+export interface FarmStats {
+  farms: number;
+  areaHa: number;
+  byBarangay: { code?: string; name: string; farms: number; areaHa: number }[];
+  byCrop: { crop: string; farms: number }[];
 }
 
 export type CheckResult = 'ok' | 'flag' | 'unavailable';
@@ -52,4 +73,5 @@ export interface TeamFarm {
   decisionNote?: string;
   visited?: string;
   checks: FarmCheck[];
+  evidence?: FarmEvidence[];
 }

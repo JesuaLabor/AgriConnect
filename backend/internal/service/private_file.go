@@ -15,6 +15,7 @@ import (
 const (
 	KindPaymentProof = "payment_proof" // a buyer's proof that a payment was made, seen by the two sides of the order
 	KindPaymentQR    = "payment_qr"    // a seller's payment QR code, seen by the seller and by the other side of an order
+	KindFarmEvidence = "farm_evidence" // a farmer's photo or PDF about a farm, seen by the farmer and the municipality's farm verifiers
 )
 
 // ErrPrivateFile is returned for a private-picture address that is not one of the person's own uploads of the right kind.
@@ -40,7 +41,7 @@ func (s *PrivateFileService) Save(ctx context.Context, owner bson.ObjectID, kind
 	if s.ring == nil {
 		return "", errors.New("private pictures are not available (the encryption key is missing)")
 	}
-	if kind != KindPaymentProof && kind != KindPaymentQR {
+	if kind != KindPaymentProof && kind != KindPaymentQR && kind != KindFarmEvidence {
 		return "", ErrPrivateFile
 	}
 	id := bson.NewObjectID()
@@ -106,4 +107,35 @@ func privatePicture(ctx context.Context, p *PrivateFileService, legacy uploadURL
 		return raw, legacy.check(raw)
 	}
 	return p.Normalize(ctx, actorID, kind, raw, existing)
+}
+
+// Type is the content type of a private file the actor uploaded for this kind (ErrPrivateFile for anything else).
+func (s *PrivateFileService) Type(ctx context.Context, actorID, kind, address string) (string, error) {
+	id, ok := privatefile.ID(address)
+	if !ok {
+		return "", ErrPrivateFile
+	}
+	oid, err := bson.ObjectIDFromHex(id)
+	actor, aerr := bson.ObjectIDFromHex(actorID)
+	if err != nil || aerr != nil {
+		return "", ErrPrivateFile
+	}
+	m, err := s.repo.Meta(ctx, oid)
+	if err != nil || m.Owner != actor || m.Kind != kind {
+		return "", ErrPrivateFile
+	}
+	return m.ContentType, nil
+}
+
+// Delete removes a file its owner no longer needs (a detached evidence file). Someone else's file is left alone.
+func (s *PrivateFileService) Delete(ctx context.Context, owner bson.ObjectID, address string) error {
+	id, ok := privatefile.ID(address)
+	if !ok {
+		return nil
+	}
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return nil
+	}
+	return s.repo.DeleteOwned(ctx, oid, owner)
 }

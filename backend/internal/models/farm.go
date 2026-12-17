@@ -1,7 +1,10 @@
 package models
 
 import (
+	"encoding/json"
 	"time"
+
+	"github.com/agriconnect/backend/internal/privatefile"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -21,11 +24,12 @@ const (
 //
 //	draft     -> submitted           (farmer)
 //	submitted -> verified | rejected (team; a rejection needs a reason)
+//	verified  -> rejected            (team: withdrawing a verification; needs a reason)
 //	rejected  -> draft | submitted   (farmer, after editing)
 //	verified  -> draft | submitted   (farmer: changing a verified farm sends it for checking again)
 func FarmTransition(from, to FarmStatus, byTeam bool) bool {
 	if byTeam {
-		return from == FarmSubmitted && (to == FarmVerified || to == FarmRejected)
+		return (from == FarmSubmitted && (to == FarmVerified || to == FarmRejected)) || (from == FarmVerified && to == FarmRejected)
 	}
 	switch from {
 	case FarmDraft:
@@ -76,8 +80,56 @@ type Farm struct {
 	Checks       []FarmCheck   `bson:"checks,omitempty"        json:"-"`                      // the team sees these; the owner never does (a check may say another farm is nearby)
 	ConsentAt    *time.Time    `bson:"consent_at,omitempty"    json:"-"`                      // when the farmer agreed the municipality's team may see the outline
 
+	// Evidence is what the farmer attached to show the farm is theirs or real: photos and PDFs kept sealed in private storage. The address is
+	// plain here; it leaves in a signed link (MarshalJSON, TeamFarm), so only the owner and the municipality's verifiers can open it.
+	Evidence []EvidenceFile `bson:"evidence,omitempty" json:"evidence,omitempty"`
+
 	CreatedAt time.Time `bson:"created_at" json:"createdAt"`
 	UpdatedAt time.Time `bson:"updated_at" json:"updatedAt"`
+}
+
+// MaxFarmEvidence is the most files one farm holds.
+const MaxFarmEvidence = 5
+
+// Kinds of evidence file.
+const (
+	EvidencePhoto    = "photo"
+	EvidenceDocument = "document"
+)
+
+// EvidenceFile is one attached file. URL is the private address (/api/files/<id>); Name is the farmer's own file name, cleaned.
+type EvidenceFile struct {
+	URL     string    `bson:"url"      json:"url"`
+	Name    string    `bson:"name"     json:"name"`
+	Kind    string    `bson:"kind"     json:"kind"`
+	AddedAt time.Time `bson:"added_at" json:"addedAt"`
+}
+
+// EvidenceRef is a file a farmer names in a request: an address from their own upload and a display name.
+type EvidenceRef struct {
+	URL  string `json:"url"`
+	Name string `json:"name"`
+}
+
+// SignedEvidence returns a copy whose addresses carry a signed link (privatefile.Sign), for an answer to a person who may read the farm.
+func SignedEvidence(in []EvidenceFile) []EvidenceFile {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]EvidenceFile, len(in))
+	for i, e := range in {
+		e.URL = privatefile.Sign(e.URL)
+		out[i] = e
+	}
+	return out
+}
+
+// MarshalJSON signs the evidence links: the owner's own answers carry working links, nobody else gets a Farm in this shape.
+func (f Farm) MarshalJSON() ([]byte, error) {
+	type plain Farm
+	p := plain(f)
+	p.Evidence = SignedEvidence(p.Evidence)
+	return json.Marshal(p)
 }
 
 // FarmRequest is what a farmer sends to mark or change a farm. The owner, the municipality and the place come from the stored account.
@@ -85,6 +137,8 @@ type FarmRequest struct {
 	Name  string       `json:"name"`
 	Ring  [][2]float64 `json:"ring"` // [longitude, latitude] corners
 	Crops []string     `json:"crops,omitempty"`
+	// Evidence replaces the attached files when present; leaving it out keeps them as they are.
+	Evidence *[]EvidenceRef `json:"evidence,omitempty"`
 }
 
 // FarmSubmitRequest sends a farm to the municipality's team. The farmer must agree that the team will see the outline.

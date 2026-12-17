@@ -100,3 +100,18 @@ func (r *PrivateFileRepository) Read(ctx context.Context, id bson.ObjectID) (*Pr
 	}
 	return m, b, nil
 }
+
+// DeleteOwned removes a file only when it belongs to owner; a missing or foreign file is not an error and nothing is removed.
+func (r *PrivateFileRepository) DeleteOwned(ctx context.Context, id, owner bson.ObjectID) error {
+	m, err := r.Meta(ctx, id)
+	if errors.Is(err, ErrPrivateFileNotFound) || (err == nil && m.Owner != owner) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := r.bucket.Delete(ctx, id); err != nil && !errors.Is(err, mongo.ErrFileNotFound) {
+		return fmt.Errorf("delete private file: %w", err)
+	}
+	return nil
+}

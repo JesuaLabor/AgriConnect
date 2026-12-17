@@ -91,6 +91,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
 
   // Program type and beneficiary-list PDF state
   const [programType, setProgramType] = useState<ProgramType>('application');
+  const [requireVerifiedFarm, setRequireVerifiedFarm] = useState(false);
   const [listFile, setListFile] = useState<File | null>(null);
   const listFileInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
@@ -318,6 +319,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
               eligibilityCriteria: criteria.split(',').map((s) => s.trim()).filter(Boolean),
               requiredDocuments: reqDocs.split(',').map((s) => s.trim()).filter(Boolean),
               deadline,
+              requireVerifiedFarm,
             }),
       });
       if (isList && listFile) {
@@ -973,6 +975,15 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                   </div>
                 )}
               </div>
+
+              {programType !== 'beneficiary_list' && (
+                <div style={{ marginBottom: '18px' }}>
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13px', color: '#334155', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={requireVerifiedFarm} onChange={(e) => setRequireVerifiedFarm(e.target.checked)} style={{ marginTop: '3px' }} />
+                    <span><strong>Applicants need a verified farm.</strong> They apply with a farm your team verified under Farm Verification; the size and crops come from it.</span>
+                  </label>
+                </div>
+              )}
 
               {programType === 'beneficiary_list' ? (
                 <div style={{ marginBottom: '18px' }}>
@@ -1792,6 +1803,11 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                         <span style={{ color: '#16A34A' }}><Icon name="crop" /></span>
                         <span>{app.farmSizeHectares || 1.5} ha</span>
                       </div>
+                      {app.farm && (
+                        <div style={{ fontSize: '12px', color: app.farm.verified ? '#166534' : '#92400E', marginTop: '4px', fontWeight: 600 }}>
+                          {app.farm.verified ? 'Verified farm' : app.farmVerifiedAtApply ? 'Verification withdrawn' : 'Farm not verified'}: {app.farm.name}
+                        </div>
+                      )}
                     </td>
 
                     {/* CROPS: Leaf Icon + Crop List */}
@@ -2068,6 +2084,9 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
               <div><Icon name="id" /> RSBSA ID: <strong style={{ fontFamily: 'monospace', color: '#166534' }}>{reviewApp.rsbsaNumber || 'Not specified'}</strong></div>
               <div><Icon name="location" /> Location: <strong>{reviewApp.farmerMunicipality || user?.municipality || 'Malaybalay City'}{reviewApp.farmerProvince ? `, ${reviewApp.farmerProvince}` : ''}</strong></div>
               <div><Icon name="crop" /> Farm Specs: <strong>{reviewApp.farmSizeHectares} ha</strong> — {reviewApp.cropsGrown.join(', ')}</div>
+              {reviewApp.farm && (
+                <div><Icon name="shield" /> Linked farm: <strong>{reviewApp.farm.name}</strong>{reviewApp.farm.barangay ? `, ${reviewApp.farm.barangay}` : ''} · {reviewApp.farm.verified ? 'verified by your municipality' : reviewApp.farmVerifiedAtApply ? 'was verified when applied; the verification was withdrawn' : 'not verified'}</div>
+              )}
             </div>
 
             {/* Attached RSBSA Document Preview */}

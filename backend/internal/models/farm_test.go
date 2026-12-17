@@ -16,6 +16,7 @@ func TestFarmTransitionsAreTheOnlyAllowedMoves(t *testing.T) {
 		{FarmVerified, FarmSubmitted, false}: true,
 		{FarmSubmitted, FarmVerified, true}:  true,
 		{FarmSubmitted, FarmRejected, true}:  true,
+		{FarmVerified, FarmRejected, true}:   true,
 	}
 	for _, from := range all {
 		for _, to := range all {

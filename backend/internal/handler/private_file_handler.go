@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -12,13 +13,20 @@ import (
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/privatefile"
+	"github.com/agriconnect/backend/internal/scan"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/go-chi/chi/v5"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 // PrivateFileHandler uploads and opens payment proofs and payment QR codes. They are not in the public /uploads folder.
-type PrivateFileHandler struct{ svc *service.PrivateFileService }
+type PrivateFileHandler struct {
+	svc     *service.PrivateFileService
+	scanner scan.Scanner
+}
+
+// SetScanner makes PDFs go through the malware scanner (pictures are decoded and written again, which already removes anything hidden).
+func (h *PrivateFileHandler) SetScanner(s scan.Scanner) { h.scanner = s }
 
 // NewPrivateFileHandler creates a PrivateFileHandler.
 func NewPrivateFileHandler(svc *service.PrivateFileService) *PrivateFileHandler {
@@ -43,26 +51,57 @@ func (h *PrivateFileHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 	kind := r.FormValue("kind")
-	if kind != service.KindPaymentProof && kind != service.KindPaymentQR {
-		writeError(w, http.StatusBadRequest, "kind must be payment_proof or payment_qr")
+	if kind != service.KindPaymentProof && kind != service.KindPaymentQR && kind != service.KindFarmEvidence {
+		writeError(w, http.StatusBadRequest, "kind must be payment_proof, payment_qr or farm_evidence")
+		return
+	}
+	if kind == service.KindFarmEvidence && models.Role(middleware.GetRole(r.Context())) != models.RoleFarmer {
+		writeError(w, http.StatusForbidden, "only farmers attach files to a farm")
 		return
 	}
 	ext := strings.ToLower(filepath.Ext(header.Filename))
-	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" && ext != ".gif" {
+	pdf := ext == ".pdf" && kind == service.KindFarmEvidence // a document is only ever accepted as farm evidence
+	if !pdf && ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" && ext != ".gif" {
 		writeError(w, http.StatusBadRequest, "unsupported file type")
 		return
 	}
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(file, head)
-	if !matchesExt(ext, head[:n]) {
-		writeError(w, http.StatusBadRequest, "file content does not match its type")
-		return
-	}
-	// Decoded and written out again: no metadata (location), no hidden data, no decompression bombs.
-	clean, err := media.Clean(ext, io.LimitReader(io.MultiReader(bytes.NewReader(head[:n]), file), maxImageBytes+1))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "the file is not a valid picture, or it is too large")
-		return
+	var clean *media.Result
+	if pdf {
+		if http.DetectContentType(head[:n]) != "application/pdf" {
+			writeError(w, http.StatusBadRequest, "file content does not match its type")
+			return
+		}
+		data, rerr := io.ReadAll(io.LimitReader(io.MultiReader(bytes.NewReader(head[:n]), file), maxImageBytes+1))
+		if rerr != nil || len(data) > maxImageBytes {
+			writeError(w, http.StatusBadRequest, "the document is too large (max 10MB)")
+			return
+		}
+		// A PDF is kept as it came, so it is checked for malware first; if the scanner cannot answer, nothing is kept unchecked.
+		if h.scanner != nil {
+			if serr := h.scanner.Scan(r.Context(), data); serr != nil {
+				if errors.Is(serr, scan.ErrInfected) {
+					writeError(w, http.StatusUnprocessableEntity, scan.ErrInfected.Error())
+				} else {
+					writeError(w, http.StatusServiceUnavailable, scan.ErrUnavailable.Error())
+				}
+				return
+			}
+		}
+		clean = &media.Result{ContentType: "application/pdf", Data: data}
+	} else {
+		if !matchesExt(ext, head[:n]) {
+			writeError(w, http.StatusBadRequest, "file content does not match its type")
+			return
+		}
+		// Decoded and written out again: no metadata (location), no hidden data, no decompression bombs.
+		c, cerr := media.Clean(ext, io.LimitReader(io.MultiReader(bytes.NewReader(head[:n]), file), maxImageBytes+1))
+		if cerr != nil {
+			writeError(w, http.StatusBadRequest, "the file is not a valid picture, or it is too large")
+			return
+		}
+		clean = c
 	}
 	owner, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
@@ -87,12 +126,16 @@ func (h *PrivateFileHandler) Serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	contentType, data, err := h.svc.Open(r.Context(), id)
-	if err != nil || !pictureTypes[contentType] { // a missing or damaged file looks like any other 404; scriptable types (SVG) are never served
+	if err != nil || !(pictureTypes[contentType] || contentType == "application/pdf") { // a missing or damaged file looks like any other 404; scriptable types (SVG) are never served
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", "inline")
+	if contentType == "application/pdf" {
+		w.Header().Set("Content-Disposition", `attachment; filename="document.pdf"`) // a document is downloaded, never rendered in our origin
+	} else {
+		w.Header().Set("Content-Disposition", "inline")
+	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	// #nosec G705 -- the bytes are a picture this API decoded and wrote itself (media.Clean), served with a fixed picture type, nosniff and a CSP of default-src 'none'
 	_, _ = w.Write(data)

@@ -121,10 +121,10 @@ func TestDecideNeedsTheScopeTheStatusAndTheVersionAndOneWinnerTakesIt(t *testing
 	}
 	now := time.Now()
 	by := bson.NewObjectID()
-	if _, err := r.Decide(ctx, repository.ScopeOf(staffB), f.ID, 1, models.FarmVerified, by, "", now, nil); !errors.Is(err, repository.ErrFarmNotFound) {
+	if _, err := r.Decide(ctx, repository.ScopeOf(staffB), f.ID, 1, models.FarmSubmitted, models.FarmVerified, by, "", now, nil); !errors.Is(err, repository.ErrFarmNotFound) {
 		t.Errorf("another municipality decided: %v", err)
 	}
-	if _, err := r.Decide(ctx, repository.ScopeOf(staffA), f.ID, 2, models.FarmVerified, by, "", now, nil); !errors.Is(err, repository.ErrFarmChanged) {
+	if _, err := r.Decide(ctx, repository.ScopeOf(staffA), f.ID, 2, models.FarmSubmitted, models.FarmVerified, by, "", now, nil); !errors.Is(err, repository.ErrFarmChanged) {
 		t.Errorf("a stale version must not be verified: %v", err)
 	}
 	var wins, lost int
@@ -138,7 +138,7 @@ func TestDecideNeedsTheScopeTheStatusAndTheVersionAndOneWinnerTakesIt(t *testing
 			if i%2 == 1 {
 				to = models.FarmRejected
 			}
-			_, err := r.Decide(ctx, repository.ScopeOf(staffA), f.ID, 1, to, by, "because", now, nil)
+			_, err := r.Decide(ctx, repository.ScopeOf(staffA), f.ID, 1, models.FarmSubmitted, to, by, "because", now, nil)
 			mu.Lock()
 			defer mu.Unlock()
 			if err == nil {
@@ -156,7 +156,7 @@ func TestDecideNeedsTheScopeTheStatusAndTheVersionAndOneWinnerTakesIt(t *testing
 	if got.DecidedBy != by || got.DecidedAt == nil || (got.Status != models.FarmVerified && got.Status != models.FarmRejected) {
 		t.Errorf("%+v", got)
 	}
-	if _, err := r.Decide(ctx, repository.ScopeOf(staffA), f.ID, 1, models.FarmVerified, by, "", now, nil); !errors.Is(err, repository.ErrFarmChanged) {
+	if _, err := r.Decide(ctx, repository.ScopeOf(staffA), f.ID, 1, models.FarmSubmitted, models.FarmVerified, by, "", now, nil); !errors.Is(err, repository.ErrFarmChanged) {
 		t.Errorf("a decided farm cannot be decided again: %v", err)
 	}
 }

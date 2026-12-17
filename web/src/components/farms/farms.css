@@ -48,3 +48,12 @@
 }
 
 .farms-page .fin-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px 16px; }
+
+.farms-evidence { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.farms-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.farms-files li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.farms-files .btn { min-height: 44px; }
+.farms-file-name, .farms-files a { overflow-wrap: anywhere; min-width: 0; color: var(--color-text); }
+
+.farms-stats { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; padding: 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.farms-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }

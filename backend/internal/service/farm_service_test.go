@@ -68,7 +68,7 @@ func (f *farmEnv) submit(u *models.User, farm *models.Farm) *models.Farm {
 
 func (f *farmEnv) decide(farm *models.Farm, to models.FarmStatus, by *models.User) {
 	f.t.Helper()
-	if _, err := f.repo.Decide(f.ctx, repository.ScopeOf(by), farm.ID, farm.Version, to, by.ID, "because", time.Now(), nil); err != nil {
+	if _, err := f.repo.Decide(f.ctx, repository.ScopeOf(by), farm.ID, farm.Version, models.FarmSubmitted, to, by.ID, "because", time.Now(), nil); err != nil {
 		f.t.Fatal(err)
 	}
 }

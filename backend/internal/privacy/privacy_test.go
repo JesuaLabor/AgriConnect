@@ -5,11 +5,11 @@ import (
 	"testing"
 )
 
-func TestNoticeVersionFiveDescribesMarkedFarms(t *testing.T) {
-	if Version != 5 {
-		t.Errorf("version %d: marked farms were introduced in 5", Version)
+func TestNoticeDescribesMarkedFarmsAndTheirFiles(t *testing.T) {
+	if Version != 6 {
+		t.Errorf("version %d: farm files were introduced in 6", Version)
 	}
-	for _, want := range []string{"Marked farms:", "Platform Admin", "audit trail"} {
+	for _, want := range []string{"Marked farms:", "Platform Admin", "audit trail", "photos or PDF documents", "withdraws the verification", "apply to a program with one of your farms"} {
 		if !strings.Contains(Text(), want) {
 			t.Errorf("the notice lacks %q", want)
 		}

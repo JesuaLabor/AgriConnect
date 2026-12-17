@@ -6,7 +6,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { FormField, Modal } from '../components/tenant/TenantUi';
 import { teamFarmsApi } from '../api/farms';
-import type { TeamFarm } from '../types/farm';
+import { getImageUrl } from '../api';
+import type { TeamFarm, FarmStats } from '../types/farm';
 import { FarmMapView } from '../components/farms/FarmMapView';
 import { CHECK_LABEL, RESULT_LABEL, STATUS_LABEL, flaggedCount, statusTone, visitProblem } from '../components/farms/farmUtils';
 import { FIELD_MAP } from '../components/field/mapConfig';
@@ -35,7 +36,8 @@ export const LGUFarmVerificationPage: React.FC = () => {
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [deciding, setDeciding] = useState<'verify' | 'reject' | null>(null);
+  const [stats, setStats] = useState<FarmStats | null>(null);
+  const [deciding, setDeciding] = useState<'verify' | 'reject' | 'revoke' | null>(null);
   const [visited, setVisited] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -74,6 +76,13 @@ export const LGUFarmVerificationPage: React.FC = () => {
   const selected = useMemo(() => farms?.find((f) => f.id === selectedId) ?? null, [farms, selectedId]);
 
   // the Platform Admin has no farm access at all (the API refuses too)
+  useEffect(() => {
+    if (!isTeam || tab !== 'verified') return;
+    let live = true;
+    teamFarmsApi.stats().then((s) => { if (live) setStats(s); }).catch(() => { if (live) setStats(null); });
+    return () => { live = false; };
+  }, [tab, isTeam]);
+
   if (!isTeam) return <Navigate to="/dashboard" replace />;
 
   const close = () => {
@@ -94,8 +103,9 @@ export const LGUFarmVerificationPage: React.FC = () => {
     setProblem('');
     try {
       if (deciding === 'verify') await teamFarmsApi.verify(selected.id, selected.version, visited || undefined);
+      else if (deciding === 'revoke') await teamFarmsApi.revoke(selected.id, selected.version, reason.trim());
       else await teamFarmsApi.reject(selected.id, selected.version, reason.trim());
-      success(deciding === 'verify' ? 'Farm verified' : 'Farm sent back', selected.name);
+      success(deciding === 'verify' ? 'Farm verified' : deciding === 'revoke' ? 'Verification withdrawn' : 'Farm sent back', selected.name);
       close();
       void load(tab);
     } catch (err) {
@@ -151,6 +161,25 @@ export const LGUFarmVerificationPage: React.FC = () => {
 
       <div id="farm-panel" role="tabpanel" aria-labelledby={`farm-tab-${tab}`}>
         {failed && <div className="cal-alert cal-alert--error" role="alert"><span>We could not load the farms.</span><button type="button" className="btn btn-secondary" onClick={() => void load(tab)}>Try again</button></div>}
+        {tab === 'verified' && stats && stats.farms > 0 && (
+          <section className="farms-stats" aria-label="Verified farms in numbers">
+            <p className="farms-meta"><strong>{stats.farms}</strong> verified {stats.farms === 1 ? 'farm' : 'farms'} · <strong>{stats.areaHa.toFixed(2)}</strong> ha in total</p>
+            <div className="farms-stats-grid">
+              <div>
+                <h3 className="farms-label">By barangay</h3>
+                <ul className="farms-files">
+                  {stats.byBarangay.slice(0, 8).map((b) => <li key={`${b.code ?? ''}${b.name}`}><span>{b.name}</span><span className="farms-meta">{b.farms} · {b.areaHa.toFixed(2)} ha</span></li>)}
+                </ul>
+              </div>
+              <div>
+                <h3 className="farms-label">By crop</h3>
+                <ul className="farms-files">
+                  {stats.byCrop.slice(0, 8).map((c) => <li key={c.crop}><span>{c.crop}</span><span className="farms-meta">{c.farms}</span></li>)}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
         {!farms && !failed && <p className="farms-note" role="status" aria-busy="true">Loading farms...</p>}
         {farms && farms.length === 0 && (
           <div className="farms-empty"><p><strong>{tab === 'submitted' ? 'No farms are waiting.' : tab === 'verified' ? 'No farm is verified yet.' : 'No farm was sent back.'}</strong></p></div>
@@ -191,6 +220,19 @@ export const LGUFarmVerificationPage: React.FC = () => {
                     {selected.farmerName}{selected.barangay ? `, ${selected.barangay}` : ''} · {selected.areaHa.toFixed(2)} ha{selected.crops?.length ? ` · ${selected.crops.join(', ')}` : ''}
                     {selected.submittedAt ? ` · sent ${when(selected.submittedAt)}` : ''}
                   </p>
+                  {selected.evidence && selected.evidence.length > 0 && (
+                    <>
+                      <h3 className="farms-label">Files from the farmer</h3>
+                      <ul className="farms-files">
+                        {selected.evidence.map((f) => (
+                          <li key={f.url}>
+                            <a href={getImageUrl(f.url)} target="_blank" rel="noopener noreferrer">{f.name}</a>
+                            <span className="farms-meta">{f.kind === 'document' ? 'Document' : 'Photo'}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                   {farms.length <= 1 && <FarmMapView ring={selected.ring} id={selected.id} />}
                   <h3 className="farms-label">Automatic checks</h3>
                   <ul className="farms-checks">
@@ -209,6 +251,11 @@ export const LGUFarmVerificationPage: React.FC = () => {
                       <button type="button" className="btn btn-secondary" onClick={() => setDeciding('reject')}><Icon name="undo" /> Send back</button>
                     </div>
                   )}
+                  {selected.status === 'verified' && (
+                    <div className="farms-card-actions">
+                      <button type="button" className="btn btn-secondary" onClick={() => setDeciding('revoke')}><Icon name="undo" /> Withdraw verification</button>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -218,14 +265,14 @@ export const LGUFarmVerificationPage: React.FC = () => {
 
       {deciding && selected && (
         <Modal
-          title={deciding === 'verify' ? 'Verify this farm?' : 'Send this farm back?'}
+          title={deciding === 'verify' ? 'Verify this farm?' : deciding === 'revoke' ? 'Withdraw this verification?' : 'Send this farm back?'}
           subtitle={selected.name}
           onClose={close}
           width={520}
           footer={(requestClose) => (
             <>
               <button type="button" className="btn btn-secondary" onClick={requestClose} disabled={busy}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={() => void decide()} disabled={busy}>{busy ? 'Saving...' : deciding === 'verify' ? 'Verify farm' : 'Send back'}</button>
+              <button type="button" className="btn btn-primary" onClick={() => void decide()} disabled={busy}>{busy ? 'Saving...' : deciding === 'verify' ? 'Verify farm' : deciding === 'revoke' ? 'Withdraw verification' : 'Send back'}</button>
             </>
           )}
         >

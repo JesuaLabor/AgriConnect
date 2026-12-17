@@ -74,6 +74,15 @@ The automated tests block the Mapbox picture requests, so they never show the re
 ## 9. Mapbox usage (free tier)
 - [ ] After this pass, look at the Mapbox account's usage page: it stays well inside the free allowance, and the account still has no card on it.
 
+## 10. Withdrawing, evidence, boundary and programs (added after v1)
+- [ ] Withdraw verification: on a verified farm, press "Withdraw verification", give a reason of 3+ characters; the farmer sees "Sent back" with the reason and can fix and resend.
+- [ ] Evidence: attach a real photo and a real PDF (a scanned title or tax declaration) to a draft farm; the sixth file is refused; Remove detaches one; the reviewer opens each file from the Farm Verification detail. A link copied from the page stops working after about 30 minutes.
+- [ ] Evidence privacy: log in as another farmer or another municipality's staff and try the copied link: it must not open.
+- [ ] Boundary check (only after the owner has run `boundaryimport` with a licensed dataset): a farm inside the municipality shows "ok", one half over the border shows a percentage, one far outside is flagged. Until then the row says it is unavailable.
+- [ ] Apply with a farm: on a program, choose "Apply with one of my farms"; area and crops are taken from the farm. A program that requires a verified farm refuses a draft or sent-back farm with a clear message. (The apply form's screen is covered only through the API in the automated tests, so look at it by eye.)
+- [ ] Reviewer: the application shows the farm name, area, barangay, crops and "verified now"; it never shows the outline.
+- [ ] Verified farms box (Verified tab): totals by barangay and crop match what you verified.
+
 ## Account deletion (once, on a throwaway account)
 - [ ] Request deletion of a farmer who has farms, wait out (or shorten in a dev build) the 14-day period, run the daily job, and confirm in the database that the `farms` documents of that farmer are gone and nobody else's were touched.
 

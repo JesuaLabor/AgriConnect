@@ -44,6 +44,7 @@ const ACTION_LABELS: Record<string, string> = {
   'farm.submit': 'A farmer sent a farm for checking',
   'farm.verify': 'Verified a farm',
   'farm.reject': 'Sent a farm back',
+  'farm.revoke': 'Withdrew a farm verification',
   'farm.update': 'A farmer changed a farm',
   'farm.delete': 'A farmer removed a farm',
   'farm.list_view': 'Opened the farm list',

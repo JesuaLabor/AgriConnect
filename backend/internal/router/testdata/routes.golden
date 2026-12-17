@@ -61,6 +61,7 @@ GET    /api/lgu/dashboard                                   role
 GET    /api/lgu/farms                                       role
 GET    /api/lgu/farms/export                                role
 GET    /api/lgu/farms/pending-count                         role
+GET    /api/lgu/farms/stats                                 role
 GET    /api/lgu/farms/{id}                                  role
 GET    /api/locations                                       public
 GET    /api/locations/search                                public
@@ -161,6 +162,7 @@ POST   /api/guides/{id}/archive                             authenticated
 POST   /api/guides/{id}/publish                             authenticated
 POST   /api/internal/jobs/run                               public
 POST   /api/lgu/farms/{id}/reject                           role
+POST   /api/lgu/farms/{id}/revoke                           role
 POST   /api/lgu/farms/{id}/verify                           role
 POST   /api/market-prices                                   role
 POST   /api/market-prices/bulk                              role

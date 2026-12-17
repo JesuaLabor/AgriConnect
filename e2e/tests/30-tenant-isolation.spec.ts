@@ -25,7 +25,7 @@ test('a malformed id is "not found", not an error page', async () => {
   for (const [method, path] of [
     ['PUT', '/admin/users/nope/approve'], ['PUT', '/tenant/staff/nope'], ['DELETE', '/tenant/invites/nope'], ['POST', '/tenant/invites/nope/resend'],
     ['PUT', '/programs/nope/status'], ['GET', '/programs/nope/applications'], ['PUT', '/programs/applications/nope/status'], ['GET', '/programs/nope/list'],
-    ['PUT', '/market-prices/nope'], ['DELETE', '/market-prices/nope'], ['GET', '/lgu/farms/nope'], ['POST', '/lgu/farms/nope/verify'], ['POST', '/lgu/farms/nope/reject'], ['GET', '/guides/nope'], ['GET', '/billing/invoices/nope'],
+    ['PUT', '/market-prices/nope'], ['DELETE', '/market-prices/nope'], ['GET', '/lgu/farms/nope'], ['POST', '/lgu/farms/nope/verify'], ['POST', '/lgu/farms/nope/reject'], ['POST', '/lgu/farms/nope/revoke'], ['GET', '/guides/nope'], ['GET', '/billing/invoices/nope'],
   ] as const) {
     await refused(`adminA: ${method} ${path}`, call(method, path, method === 'GET' ? undefined : {} /* an empty body: the id is what is wrong */, s.tokens.adminA));
   }

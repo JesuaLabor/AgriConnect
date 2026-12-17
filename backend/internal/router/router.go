@@ -493,10 +493,12 @@ func New(
 		r.Use(middleware.RequireRole(models.RoleTenantAdmin, models.RoleLGUStaff))
 		r.With(middleware.RateLimit(120, time.Minute)).Get("/", farmHandler.TeamList)
 		r.With(middleware.RateLimit(120, time.Minute)).Get("/pending-count", farmHandler.PendingCount)
+		r.With(middleware.RateLimit(60, time.Minute)).Get("/stats", farmHandler.Stats)
 		r.With(middleware.RateLimit(10, time.Hour)).Get("/export", farmHandler.Export)
 		r.With(middleware.RateLimit(120, time.Minute)).Get("/{id}", farmHandler.TeamGet)
 		r.With(middleware.RateLimit(60, time.Minute)).Post("/{id}/verify", farmHandler.Verify)
 		r.With(middleware.RateLimit(60, time.Minute)).Post("/{id}/reject", farmHandler.Reject)
+		r.With(middleware.RateLimit(60, time.Minute)).Post("/{id}/revoke", farmHandler.Revoke)
 	})
 
 	// Rotation planner: a farmer's own planning aid. Suggesting stores nothing; keeping a plan adds activities to the farmer's calendar.

@@ -169,6 +169,31 @@ func (h *FarmHandler) Reject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, f)
 }
 
+func (h *FarmHandler) Revoke(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Version int    `json:"version"`
+		Reason  string `json:"reason"`
+	}
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	f, err := h.svc.Revoke(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id"), req.Version, req.Reason)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+func (h *FarmHandler) Stats(w http.ResponseWriter, r *http.Request) {
+	st, err := h.svc.TeamStats(r.Context(), middleware.GetUserID(r.Context()))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
 func (h *FarmHandler) Export(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	data, name, ctype, err := h.svc.ExportFarms(r.Context(), middleware.GetUserID(r.Context()), q.Get("format"), q.Get("status"))

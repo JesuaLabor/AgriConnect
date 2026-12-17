@@ -170,6 +170,139 @@ test('verifying records the visit, shows to the farmer, and the exports hold onl
   expect(ring[0][0]).toBeGreaterThan(125);
 });
 
+test('a verifier withdraws a verification with a reason; the farmer reads it, fixes the farm and sends it again', async () => {
+  const made = await call('POST', '/farms', { name: 'Withdrawn plot', ring: square(125.3, 8.3), crops: [] }, farmer1);
+  expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
+  const id = made.body.id as string;
+  expect((await call('POST', `/farms/${id}/submit`, { acceptShare: true }, farmer1)).status).toBe(200);
+  expect((await call('POST', `/lgu/farms/${id}/revoke`, { version: 1, reason: 'not verified yet' }, verifierB)).status).toBe(409); // only a verified farm
+  expect((await call('POST', `/lgu/farms/${id}/verify`, { version: 1 }, verifierB)).status).toBe(200);
+  expect((await call('POST', `/lgu/farms/${id}/revoke`, { version: 1, reason: 'x' }, verifierB)).status).toBe(400);
+  expect((await call('POST', `/lgu/farms/${id}/revoke`, { version: 1, reason: 'cross-tenant probe' }, verifierA)).status).toBe(404);
+  expect((await call('POST', `/lgu/farms/${id}/revoke`, { version: 1, reason: 'no permission' }, plainStaffB)).status).toBe(403);
+  expect((await call('POST', `/lgu/farms/${id}/revoke`, { version: 1, reason: 'the farmer cannot' }, farmer1)).status).toBe(403);
+  const out = await call('POST', `/lgu/farms/${id}/revoke`, { version: 1, reason: 'The title was not shown' }, verifierB);
+  expect(out.status, JSON.stringify(out.body)).toBe(200);
+  expect(await call('GET', `/farms/${id}`, undefined, farmer1).then((r) => r.body)).toMatchObject({ status: 'rejected', decisionNote: 'The title was not shown' });
+  const bell = (await call('GET', '/notifications', undefined, farmer1)).body;
+  const items = (Array.isArray(bell) ? bell : bell.items ?? bell.notifications ?? []) as { title: string; message: string }[];
+  expect(items.some((n) => /withdrawn/i.test(n.title) && !/125\./.test(n.message))).toBe(true);
+  expect((await call('POST', `/farms/${id}/submit`, { acceptShare: true }, farmer1)).status).toBe(200);
+  expect((await call('DELETE', `/farms/${id}`, undefined, farmer1)).status).toBe(409); // submitted again: the team has it
+});
+
+const API = process.env.E2E_API_URL ?? 'http://localhost:8091';
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+async function uploadEvidence(token: string, name: string, body: Buffer, type: string, kind = 'farm_evidence') {
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(body)], { type }), name);
+  form.append('kind', kind);
+  const res = await fetch(`${API}/api/files`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+  return { status: res.status, body: (await res.json().catch(() => ({}))) as { url?: string } };
+}
+
+test('a program can ask for a verified farm: the farmer applies with it, the reviewer sees it as it is now, and the numbers stay tenant-scoped', async () => {
+  const s = readState();
+  const deadline = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const prog = await call('POST', '/programs', { title: `Verified farm only ${STAMP}`, description: 'Needs a verified farm', agency: 'MAO', deadline, eligibilityCriteria: [], requiredDocuments: [], requireVerifiedFarm: true }, s.tokens.adminB);
+  expect(prog.status, JSON.stringify(prog.body)).toBeLessThan(300);
+  expect(prog.body.requireVerifiedFarm).toBe(true);
+  const pid = prog.body.id as string;
+  const apply = (token: string, body: Record<string, unknown>) => call('POST', `/programs/${pid}/applications`, { farmSizeHectares: 9, cropsGrown: ['typed'], submittedDocs: [], ...body }, token);
+
+  expect((await apply(farmer1, {})).status).toBe(400); // no farm
+  const fid = await sendFarm(farmer1, 'Apply plot', 125.6, 8.6);
+  const early = await apply(farmer1, { farmId: fid });
+  expect(early.status).toBe(400);
+  expect(String(early.body.error)).toMatch(/verified/);
+  expect((await apply(farmer2, { farmId: fid })).status).toBe(400); // somebody else's farm
+  expect((await call('POST', `/lgu/farms/${fid}/verify`, { version: 1 }, verifierB)).status).toBe(200);
+  const done = await apply(farmer1, { farmId: fid });
+  expect(done.status, JSON.stringify(done.body)).toBe(201);
+  const mine = (await call('GET', `/farms/${fid}`, undefined, farmer1)).body;
+  expect(done.body.farmSizeHectares).toBe(mine.areaHa); // the farm's size, not the typed 9
+  expect(done.body.farmVerifiedAtApply).toBe(true);
+
+  const seen = (await call('GET', `/programs/${pid}/applications`, undefined, s.tokens.adminB)).body as { farm?: { name: string; verified: boolean } }[];
+  expect(seen[0].farm).toMatchObject({ name: 'Apply plot', verified: true });
+  expect(JSON.stringify(seen)).not.toMatch(/"ring"|centroid|125\.6/);
+  expect((await call('GET', `/programs/${pid}/applications`, undefined, s.tokens.adminA)).status).toBeGreaterThanOrEqual(403); // not A's program
+  expect(JSON.stringify((await call('GET', `/programs/${pid}/applications`, undefined, s.tokens.super)).body)).not.toContain('Apply plot'); // the Platform Admin gets no farm summary
+
+  const stats = (await call('GET', '/lgu/farms/stats', undefined, verifierB)).body;
+  expect(stats.farms).toBeGreaterThanOrEqual(1);
+  expect(JSON.stringify(stats)).not.toMatch(/Apply plot|125\.6/);
+  expect((await call('GET', '/lgu/farms/stats', undefined, verifierA)).body.farms).toBe(0);
+  expect((await call('GET', '/lgu/farms/stats', undefined, plainStaffB)).status).toBe(403);
+  expect((await call('GET', '/lgu/farms/stats', undefined, s.tokens.super)).status).toBe(403);
+  expect((await call('GET', '/lgu/farms/stats', undefined, farmer1)).status).toBe(403);
+
+  expect((await call('POST', `/lgu/farms/${fid}/revoke`, { version: 1, reason: 'Checked again and not enough' }, verifierB)).status).toBe(200);
+  const later = (await call('GET', `/programs/${pid}/applications`, undefined, s.tokens.adminB)).body as { farm?: { verified: boolean }; farmVerifiedAtApply?: boolean }[];
+  expect(later[0].farm?.verified).toBe(false);
+  expect(later[0].farmVerifiedAtApply).toBe(true);
+});
+
+test('a farmer attaches a PDF to a farm; only the owner and the municipality verifiers can open it', async () => {
+  const up = await uploadEvidence(farmer1, 'title deed.pdf', PDF, 'application/pdf');
+  expect(up.status, JSON.stringify(up.body)).toBe(201);
+  const fileUrl = up.body.url as string;
+  expect((await uploadEvidence(verifierB, 'x.pdf', PDF, 'application/pdf')).status).toBe(403); // staff do not attach files
+  expect((await uploadEvidence(farmer1, 'x.pdf', PDF, 'application/pdf', 'payment_proof')).status).toBe(400); // a PDF is only farm evidence
+  const made = await call('POST', '/farms', { name: 'Documented plot', ring: square(125.4, 8.4), crops: [], evidence: [{ url: fileUrl, name: 'title deed.pdf' }] }, farmer1);
+  expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
+  expect(made.body.evidence).toHaveLength(1);
+  expect(made.body.evidence[0]).toMatchObject({ name: 'title deed.pdf', kind: 'document' });
+  const id = made.body.id as string;
+  // another farmer cannot attach the first farmer's file to their own farm
+  const stolen = await call('POST', '/farms', { name: 'Not mine', ring: square(125.45, 8.45), crops: [], evidence: [{ url: fileUrl, name: 'x.pdf' }] }, farmer2);
+  expect(stolen.status).toBe(400);
+  expect((await call('POST', `/farms/${id}/submit`, { acceptShare: true }, farmer1)).status).toBe(200);
+  const seen = (await call('GET', `/lgu/farms/${id}`, undefined, verifierB)).body;
+  expect(seen.evidence).toHaveLength(1);
+  const link = `${API}${seen.evidence[0].url}`;
+  const opened = await fetch(link);
+  expect(opened.status).toBe(200);
+  expect(opened.headers.get('content-type')).toBe('application/pdf');
+  expect(opened.headers.get('content-disposition')).toMatch(/^attachment/);
+  expect(Buffer.from(await opened.arrayBuffer()).equals(PDF)).toBe(true);
+  expect((await fetch(link.split('?')[0])).status).toBe(404); // no signed link, no file
+  expect((await fetch(link.replace(/sig=[^&]+/, 'sig=AAAA'))).status).toBe(404);
+  // municipality A's verifier never receives the file or the farm
+  expect((await call('GET', `/lgu/farms/${id}`, undefined, verifierA)).status).toBe(404);
+  // the verifier's decision log and the audit trail carry no file name
+  const trail = JSON.stringify((await call('GET', '/audit-logs?limit=100', undefined, verifierB)).body);
+  expect(trail).not.toMatch(/title deed/);
+  // detaching: sent back, the farmer removes the file and it stops opening
+  expect((await call('POST', `/lgu/farms/${id}/reject`, { version: 1, reason: 'Please send a clearer document' }, verifierB)).status).toBe(200);
+  const edited = await call('PUT', `/farms/${id}`, { name: 'Documented plot', ring: square(125.4, 8.4), crops: [], evidence: [] }, farmer1);
+  expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+  expect(edited.body.evidence ?? []).toHaveLength(0);
+  expect((await fetch(link)).status).toBe(404);
+});
+
+test('on screen the farmer attaches a file in the editor and the verifier opens it from the farm', async ({ browser }) => {
+  const made = await call('POST', '/farms', { name: 'Files on screen', ring: square(125.5, 8.5), crops: [] }, farmer1);
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  const { ctx, page } = await openFarms(browser, farmer1);
+  const card = page.getByRole('listitem').filter({ hasText: 'Files on screen' });
+  await card.getByRole('button', { name: /Change/ }).click();
+  await page.getByLabel('Add a photo or PDF').setInputFiles({ name: 'ui-deed.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await expect(page.getByText('ui-deed.pdf')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove ui-deed.pdf' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(card).toContainText('1 file attached');
+  await ctx.close();
+  expect((await call('POST', `/farms/${made.body.id}/submit`, { acceptShare: true }, farmer1)).status).toBe(200);
+
+  const team = await openTeam(browser, verifierB);
+  await team.page.getByRole('button', { name: /Files on screen/ }).click();
+  const link = team.page.getByRole('link', { name: 'ui-deed.pdf' });
+  await expect(link).toBeVisible();
+  expect(await link.getAttribute('href')).toMatch(/\/api\/files\/[0-9a-f]{24}\?exp=\d+&sig=/);
+  await team.ctx.close();
+});
+
 test('the audit trail records each step and no outline', async () => {
   const s = readState();
   const log = (await call('GET', '/audit-logs?limit=100', undefined, s.tokens.adminB)).body;

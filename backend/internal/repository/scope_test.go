@@ -254,7 +254,7 @@ func TestFarmsAreScoped(t *testing.T) {
 		if l, _ := r.ListScoped(ctx, s, repository.FarmFilter{}); len(l) != 0 {
 			t.Errorf("%s: list %v", name, l)
 		}
-		if _, err := r.Decide(ctx, s, f.ID, f.Version, models.FarmVerified, bson.NewObjectID(), "", time.Now(), nil); !errors.Is(err, repository.ErrFarmNotFound) {
+		if _, err := r.Decide(ctx, s, f.ID, f.Version, models.FarmSubmitted, models.FarmVerified, bson.NewObjectID(), "", time.Now(), nil); !errors.Is(err, repository.ErrFarmNotFound) {
 			t.Errorf("%s: decide %v", name, err)
 		}
 		if c, _ := r.OverlapCandidates(ctx, s, [4]float64{124, 7, 126, 9}, bson.NewObjectID()); len(c) != 0 {

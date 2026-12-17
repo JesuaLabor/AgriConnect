@@ -140,6 +140,7 @@ export const MyFarmsPage: React.FC = () => {
                   <span className={`farms-chip farms-chip--${statusTone(f.status)}`}>{STATUS_LABEL[f.status]}</span>
                 </div>
                 <p className="farms-meta">{f.areaHa.toFixed(2)} ha{f.barangay ? `, ${f.barangay}` : ''}{f.crops?.length ? `, ${f.crops.join(', ')}` : ''}</p>
+                {f.evidence && f.evidence.length > 0 && <p className="farms-meta">{f.evidence.length} {f.evidence.length === 1 ? 'file' : 'files'} attached</p>}
                 {f.status === 'rejected' && f.decisionNote && <p className="farms-reason"><strong>Why it was sent back:</strong> {f.decisionNote}</p>}
                 {f.status === 'submitted' && <p className="farms-meta">Your municipality is checking this farm. You can change it again after they decide.</p>}
                 {f.status === 'verified' && <p className="farms-meta">Verified by your municipality.</p>}

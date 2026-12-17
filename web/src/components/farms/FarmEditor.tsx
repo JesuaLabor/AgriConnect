@@ -6,7 +6,8 @@ import { PlaceSearch } from '../field/PlaceSearch';
 import type { FieldMapHandle } from '../field/FieldMap';
 import { checkOutline, roughAreaHa, type Corner } from '../../utils/fieldGeometry';
 import { farmsApi } from '../../api/farms';
-import type { Farm } from '../../types/farm';
+import { api } from '../../api';
+import { MAX_FARM_EVIDENCE, type Farm, type FarmEvidence } from '../../types/farm';
 import { MAX_FARM_CROPS, MAX_FARM_NAME, parseCrops, textProblem } from './farmUtils';
 import { FieldMapLazy, useFitOnce } from './farmMap';
 
@@ -25,6 +26,8 @@ export const FarmEditor: React.FC<Props> = ({ farm, onCancel, onSaved }) => {
   const [corners, setCorners] = useState<Corner[]>(farm ? farm.ring.map((c) => [c[0], c[1]] as Corner) : []);
   const [name, setName] = useState(farm?.name ?? '');
   const [cropsText, setCropsText] = useState((farm?.crops ?? []).join(', '));
+  const [files, setFiles] = useState<FarmEvidence[]>(farm?.evidence ?? []);
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState('');
   const [budgetUsed, setBudgetUsed] = useState(false);
@@ -38,12 +41,36 @@ export const FarmEditor: React.FC<Props> = ({ farm, onCancel, onSaved }) => {
   const addCorner = useCallback((c: Corner) => setCorners((cur) => [...cur, c]), []);
   const moveCorner = useCallback((i: number, c: Corner) => setCorners((cur) => cur.map((x, k) => (k === i ? c : x))), []);
 
+  const attach = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (picked.length === 0 || uploading) return;
+    if (files.length + picked.length > MAX_FARM_EVIDENCE) {
+      setFailure(`A farm holds at most ${MAX_FARM_EVIDENCE} files.`);
+      return;
+    }
+    setUploading(true);
+    setFailure('');
+    const added: FarmEvidence[] = [];
+    try {
+      for (const f of picked) {
+        const { url } = await api.uploadFarmEvidence(f);
+        added.push({ url, name: f.name, kind: /\.pdf$/i.test(f.name) ? 'document' : 'photo', addedAt: new Date().toISOString() });
+      }
+    } catch (err) {
+      const reason = axios.isAxiosError(err) && typeof err.response?.data?.error === 'string' ? err.response.data.error : '';
+      setFailure(reason || 'We could not upload that file. Use a photo (JPG, PNG, WebP) or a PDF of up to 10 MB.');
+    }
+    setFiles((cur) => [...cur, ...added]);
+    setUploading(false);
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ready || saving) return;
     setSaving(true);
     setFailure('');
-    const payload = { name: name.trim(), ring: corners, crops: parseCrops(cropsText) };
+    const payload = { name: name.trim(), ring: corners, crops: parseCrops(cropsText), evidence: files.map((f) => ({ url: f.url, name: f.name })) };
     try {
       onSaved(farm ? await farmsApi.update(farm.id, payload) : await farmsApi.create(payload));
     } catch (err) {
@@ -72,6 +99,23 @@ export const FarmEditor: React.FC<Props> = ({ farm, onCancel, onSaved }) => {
 
       {!FIELD_MAP.ready && <div className="cal-alert cal-alert--error fr-problem" role="alert"><span>The map is not available right now. Please try again later.</span></div>}
       {budgetUsed && <div className="cal-alert fr-problem" role="status"><span>The map pictures have stopped loading for this visit to keep the service free for everyone. Reload the page to continue.</span></div>}
+      <div className="farms-evidence">
+        <h3 className="farms-label">Photos and documents (optional)</h3>
+        <p className="farms-meta">Add up to {MAX_FARM_EVIDENCE} photos or PDFs, such as a title, a tax declaration or a photo of the land. Only you and your municipality's farm verifiers can open them.</p>
+        {files.length > 0 && (
+          <ul className="farms-files">
+            {files.map((f) => (
+              <li key={f.url}>
+                <span className="farms-file-name">{f.name}</span>
+                <button type="button" className="btn btn-secondary" disabled={saving || uploading} aria-label={`Remove ${f.name}`} onClick={() => setFiles((cur) => cur.filter((x) => x.url !== f.url))}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <label htmlFor="farm-files" className="farms-label">{uploading ? 'Uploading...' : 'Add a photo or PDF'}</label>
+        <input id="farm-files" className="form-input" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" disabled={uploading || saving || files.length >= MAX_FARM_EVIDENCE} onChange={(e) => void attach(e)} />
+      </div>
+
       {FIELD_MAP.ready && <PlaceSearch disabled={saving} onPick={(p) => mapRef.current?.goTo(p.lng, p.lat, p.bbox)} />}
       {FIELD_MAP.ready && (
         <React.Suspense fallback={<div className="fr-map" role="status" aria-busy="true"><span className="cal-sr">Loading the map</span></div>}>

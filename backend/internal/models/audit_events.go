@@ -72,6 +72,7 @@ const (
 	AuditFarmSubmit           = "farm.submit"
 	AuditFarmVerify           = "farm.verify"
 	AuditFarmReject           = "farm.reject"
+	AuditFarmRevoke           = "farm.revoke"
 	AuditFarmUpdate           = "farm.update"
 	AuditFarmDelete           = "farm.delete"
 	AuditFarmListView         = "farm.list_view"
@@ -160,6 +161,7 @@ var AuditActions = map[string]bool{
 	AuditFarmSubmit:           true,
 	AuditFarmVerify:           true,
 	AuditFarmReject:           true,
+	AuditFarmRevoke:           true,
 	AuditFarmUpdate:           true,
 	AuditFarmDelete:           true,
 	AuditFarmListView:         true,

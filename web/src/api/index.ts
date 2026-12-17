@@ -251,6 +251,13 @@ export const api = {
     const res = await apiClient.post<{ url: string }>('/api/files', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
     return res.data;
   },
+  /** A photo or PDF about a farm: stored privately, the answer's url is a signed link; saving the farm with it keeps the file. */
+  uploadFarmEvidence: async (file: File): Promise<{ url: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('kind', 'farm_evidence');
+    return (await apiClient.post<{ url: string }>('/api/files', formData, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
+  },
   changePassword: async (currentPassword: string, newPassword: string): Promise<{ message: string }> => {
     const res = await apiClient.put<{ message: string; session?: AuthResponse }>('/api/users/me/password', {
       currentPassword,

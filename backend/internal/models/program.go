@@ -64,9 +64,11 @@ type Program struct {
 	Status       ProgramStatus `bson:"status"                 json:"status"` // "open" or "closed"
 	Type         ProgramType   `bson:"type,omitempty"         json:"type,omitempty"`
 	ListFile     *ProgramList  `bson:"list_file,omitempty"    json:"list,omitempty"`
-	CreatedBy    bson.ObjectID `bson:"created_by"             json:"createdBy,omitempty"`
-	CreatedAt    time.Time     `bson:"created_at"             json:"createdAt"`
-	UpdatedAt    time.Time     `bson:"updated_at"             json:"updatedAt"`
+	// RequireVerifiedFarm: an applicant must apply with a farm their municipality has verified.
+	RequireVerifiedFarm bool          `bson:"require_verified_farm,omitempty" json:"requireVerifiedFarm,omitempty"`
+	CreatedBy           bson.ObjectID `bson:"created_by"             json:"createdBy,omitempty"`
+	CreatedAt           time.Time     `bson:"created_at"             json:"createdAt"`
+	UpdatedAt           time.Time     `bson:"updated_at"             json:"updatedAt"`
 }
 
 // ProgramApplication represents a farmer's submission for a government program.
@@ -82,21 +84,36 @@ type ProgramApplication struct {
 	FarmerProvince     string        `bson:"farmer_province,omitempty" json:"farmerProvince,omitempty"`
 	FarmerMunicipality string        `bson:"farmer_municipality,omitempty" json:"farmerMunicipality,omitempty"`
 	// The applicant's PSGC codes at submission time (the platform dashboard filters by them).
-	FarmerRegionCode       string            `bson:"farmer_region_code,omitempty"       json:"-"`
-	FarmerMunicipalityCode string            `bson:"farmer_municipality_code,omitempty" json:"-"`
-	FarmSizeHectares       float64           `bson:"farm_size_hectares"    json:"farmSizeHectares"`
-	CropsGrown             []string          `bson:"crops_grown"           json:"cropsGrown"`
-	RSBSANumber            string            `bson:"rsbsa_number,omitempty" json:"rsbsaNumber,omitempty"`
-	SubmittedDocs          []string          `bson:"submitted_docs"        json:"submittedDocs"` // File paths or document titles
-	Status                 ApplicationStatus `bson:"status"                json:"status"`        // "submitted", "under_review", "approved", "rejected"
-	Remarks                string            `bson:"remarks,omitempty"     json:"remarks,omitempty"`
-	ReviewedBy             *bson.ObjectID    `bson:"reviewed_by,omitempty" json:"reviewedBy,omitempty"`
-	SubmittedAt            time.Time         `bson:"submitted_at"          json:"submittedAt"`
-	CreatedAt              time.Time         `bson:"created_at"            json:"createdAt"`
-	UpdatedAt              time.Time         `bson:"updated_at"            json:"updatedAt"`
+	FarmerRegionCode       string `bson:"farmer_region_code,omitempty"       json:"-"`
+	FarmerMunicipalityCode string `bson:"farmer_municipality_code,omitempty" json:"-"`
+	// FarmID is the farm the applicant applied with (a farm of theirs in the same municipality); the size and crops below then came from it.
+	// Reviewers get a summary of it (Farm), never its outline. FarmVerifiedAtApply is what its status was when the application was sent.
+	FarmID              *bson.ObjectID    `bson:"farm_id,omitempty"     json:"-"`
+	FarmVerifiedAtApply bool              `bson:"farm_verified_at_apply,omitempty" json:"farmVerifiedAtApply,omitempty"`
+	FarmSizeHectares    float64           `bson:"farm_size_hectares"    json:"farmSizeHectares"`
+	CropsGrown          []string          `bson:"crops_grown"           json:"cropsGrown"`
+	RSBSANumber         string            `bson:"rsbsa_number,omitempty" json:"rsbsaNumber,omitempty"`
+	SubmittedDocs       []string          `bson:"submitted_docs"        json:"submittedDocs"` // File paths or document titles
+	Status              ApplicationStatus `bson:"status"                json:"status"`        // "submitted", "under_review", "approved", "rejected"
+	Remarks             string            `bson:"remarks,omitempty"     json:"remarks,omitempty"`
+	ReviewedBy          *bson.ObjectID    `bson:"reviewed_by,omitempty" json:"reviewedBy,omitempty"`
+	SubmittedAt         time.Time         `bson:"submitted_at"          json:"submittedAt"`
+	CreatedAt           time.Time         `bson:"created_at"            json:"createdAt"`
+	UpdatedAt           time.Time         `bson:"updated_at"            json:"updatedAt"`
 
 	// Populated program details when listing farmer applications
 	ProgramTitle string `bson:"-"                     json:"programTitle,omitempty"`
+	// Farm is the linked farm as it is now, resolved when a reviewer lists applications.
+	Farm *ApplicationFarm `bson:"-" json:"farm,omitempty"`
+}
+
+// ApplicationFarm is all a reviewer learns of an applicant's linked farm. It has no outline or centre: opening those needs the farm verification permission.
+type ApplicationFarm struct {
+	Name     string   `json:"name"`
+	AreaHa   float64  `json:"areaHa"`
+	Barangay string   `json:"barangay,omitempty"`
+	Crops    []string `json:"crops,omitempty"`
+	Verified bool     `json:"verified"` // verified right now
 }
 
 // CreateProgramRequest payload
@@ -113,6 +130,7 @@ type CreateProgramRequest struct {
 	ImageUrl            string   `json:"imageUrl,omitempty"`
 	Deadline            string   `json:"deadline"`       // YYYY-MM-DD
 	Type                string   `json:"type,omitempty"` // "application" (default) or "beneficiary_list"
+	RequireVerifiedFarm bool     `json:"requireVerifiedFarm,omitempty"`
 }
 
 // SubmitApplicationRequest payload
@@ -121,6 +139,8 @@ type SubmitApplicationRequest struct {
 	FarmSizeHectares float64  `json:"farmSizeHectares"`
 	CropsGrown       []string `json:"cropsGrown"`
 	SubmittedDocs    []string `json:"submittedDocs"`
+	// FarmID applies with one of the farmer's own farms: its size and crops replace the two fields above.
+	FarmID string `json:"farmId,omitempty"`
 }
 
 // UpdateApplicationStatusRequest payload

@@ -6,6 +6,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/fieldreport"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 )
 
@@ -82,6 +83,42 @@ func (s *FarmService) runChecks(ctx context.Context, farm *models.Farm, f *field
 	}
 	out = append(out, shape)
 
-	out = append(out, models.FarmCheck{Key: "boundary", Result: "unavailable", Message: "the municipal boundary is not on file: check that the farm is in the farmer's barangay"})
+	out = append(out, s.boundaryCheck(farm.Place.MunicipalityCode, farm.Ring))
 	return out
+}
+
+// farmBoundaryTolM is how far outside the boundary line a point may be and still count as inside: boundary data is only as exact as the map
+// it came from.
+const farmBoundaryTolM = 50.0
+
+// boundaryCheck says whether the outline lies inside the farmer's municipality, by testing every corner, the middle of every edge and the
+// centre against the municipality's boundary (the 5 per cent of a grid the plan mentioned is not needed for farms of a few hectares). With no
+// boundary on file for the municipality it says "not available": the check never blocks anything.
+func (s *FarmService) boundaryCheck(code string, ring [][2]float64) models.FarmCheck {
+	set := s.boundaries
+	if set == nil {
+		set, _ = psgc.Boundaries() // a damaged embedded file is the same as none
+	}
+	b, ok := set.Of(code)
+	if !ok {
+		return models.FarmCheck{Key: "boundary", Result: "unavailable", Message: "the municipal boundary is not on file: check that the farm is in the farmer's barangay"}
+	}
+	c := centroid(ring)
+	if !b.Near(c[0], c[1], farmBoundaryTolM) {
+		return models.FarmCheck{Key: "boundary", Result: "flag", Message: "the centre of the outline lies outside the farmer's municipality"}
+	}
+	pts, out := 0, 0
+	for i := range ring {
+		next := ring[(i+1)%len(ring)]
+		for _, p := range [][2]float64{ring[i], {(ring[i][0] + next[0]) / 2, (ring[i][1] + next[1]) / 2}} {
+			pts++
+			if !b.Near(p[0], p[1], farmBoundaryTolM) {
+				out++
+			}
+		}
+	}
+	if out > 0 {
+		return models.FarmCheck{Key: "boundary", Result: "flag", Message: fmt.Sprintf("about %d%% of the outline's edge lies outside the farmer's municipality", (out*100+pts/2)/pts)}
+	}
+	return models.FarmCheck{Key: "boundary", Result: "ok", Message: "the outline lies inside the municipality's boundary"}
 }

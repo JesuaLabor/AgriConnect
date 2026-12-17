@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/agriconnect/backend/internal/fieldreport"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/privatefile"
+	"github.com/agriconnect/backend/internal/psgc"
 	"github.com/agriconnect/backend/internal/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -41,16 +44,18 @@ const maxFarmCrops, maxFarmCrop = 5, 40
 // only into the farm record and back to its owner and the municipality's authorised team, never into a log, an error, an audit entry
 // or a message.
 type FarmService struct {
-	repo    *repository.FarmRepository
-	users   *repository.UserRepository
-	progs   *repository.ProgramRepository // optional: the declared farm size on past applications, for the size check
-	tenants *repository.TenantRepository  // optional
-	audit   *AuditService
-	notifs  *repository.NotificationRepository // optional
-	email   *EmailService                      // optional
-	counter Counter
-	perDay  int
-	now     func() time.Time
+	repo       *repository.FarmRepository
+	users      *repository.UserRepository
+	progs      *repository.ProgramRepository // optional: the declared farm size on past applications, for the size check
+	tenants    *repository.TenantRepository  // optional
+	audit      *AuditService
+	boundaries *psgc.BoundarySet                  // optional: the embedded boundaries when nil
+	files      *PrivateFileService                // optional: where evidence files are kept
+	notifs     *repository.NotificationRepository // optional
+	email      *EmailService                      // optional
+	counter    Counter
+	perDay     int
+	now        func() time.Time
 }
 
 func NewFarmService(repo *repository.FarmRepository, users *repository.UserRepository, audit *AuditService) *FarmService {
@@ -58,6 +63,8 @@ func NewFarmService(repo *repository.FarmRepository, users *repository.UserRepos
 }
 
 func (s *FarmService) SetPrograms(p *repository.ProgramRepository)  { s.progs = p }
+func (s *FarmService) SetBoundaries(b *psgc.BoundarySet)            { s.boundaries = b }
+func (s *FarmService) SetFiles(f *PrivateFileService)               { s.files = f }
 func (s *FarmService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
 func (s *FarmService) SetNotifier(n *repository.NotificationRepository, e *EmailService) {
 	s.notifs, s.email = n, e
@@ -165,8 +172,12 @@ func (s *FarmService) Create(ctx context.Context, farmerID string, req models.Fa
 	} else if n >= models.MaxFarmsPerFarmer {
 		return nil, ErrFarmTooMany
 	}
+	evidence, _, err := s.cleanEvidence(ctx, farmerID, nil, req.Evidence)
+	if err != nil {
+		return nil, err
+	}
 	farm := &models.Farm{FarmerID: oid, TenantID: u.TenantID, Name: name, Ring: farmRing(f), AreaHa: round(f.AreaHa, 2), BBox: f.BBox(),
-		Place: u.PlaceCodes, Barangay: u.Barangay, Crops: crops, Status: models.FarmDraft, Version: 1}
+		Place: u.PlaceCodes, Barangay: u.Barangay, Crops: crops, Evidence: evidence, Status: models.FarmDraft, Version: 1}
 	if err := s.repo.Create(ctx, farm); err != nil {
 		return nil, err
 	}
@@ -215,13 +226,21 @@ func (s *FarmService) Update(ctx context.Context, farmerID, id string, req model
 	if err != nil {
 		return nil, err
 	}
+	if cur.Status == models.FarmSubmitted {
+		return nil, ErrFarmChanged
+	}
+	evidence, removed, err := s.cleanEvidence(ctx, farmerID, cur.Evidence, req.Evidence)
+	if err != nil {
+		return nil, err
+	}
 	ring := farmRing(f)
 	moved := !sameRing(cur.Ring, ring)
 	from := []models.FarmStatus{cur.Status}
 	set := bson.M{"name": name, "crops": crops}
+	if req.Evidence != nil {
+		set["evidence"] = evidence
+	}
 	switch {
-	case cur.Status == models.FarmSubmitted:
-		return nil, ErrFarmChanged
 	case moved:
 		set["ring"], set["area_ha"], set["bbox"], set["version"] = ring, round(f.AreaHa, 2), f.BBox(), cur.Version+1
 		if cur.Status == models.FarmVerified {
@@ -232,9 +251,11 @@ func (s *FarmService) Update(ctx context.Context, farmerID, id string, req model
 	if err != nil {
 		return nil, err
 	}
-	if moved || updated.Name != cur.Name {
+	s.dropFiles(ctx, oid, removed)
+	if moved || updated.Name != cur.Name || len(updated.Evidence) != len(cur.Evidence) {
+		// counts only: a file's name or address never goes into the trail
 		s.audit.Log(ctx, u, models.AuditEntry{Action: models.AuditFarmUpdate, TenantID: cur.TenantID, TargetType: "farm", TargetID: cur.ID.Hex(), TargetLabel: updated.Name,
-			Changes: map[string][2]string{"status": {string(cur.Status), string(updated.Status)}}, Outcome: models.AuditOutcomeSuccess})
+			Changes: map[string][2]string{"status": {string(cur.Status), string(updated.Status)}, "files": {strconv.Itoa(len(cur.Evidence)), strconv.Itoa(len(updated.Evidence))}}, Outcome: models.AuditOutcomeSuccess})
 	}
 	return updated, nil
 }
@@ -269,6 +290,11 @@ func (s *FarmService) Delete(ctx context.Context, farmerID, id string) error {
 	if err := s.repo.DeleteByFarmer(ctx, oid, fid, []models.FarmStatus{models.FarmDraft, models.FarmRejected}); err != nil {
 		return err
 	}
+	addrs := make([]string, 0, len(cur.Evidence))
+	for _, e := range cur.Evidence {
+		addrs = append(addrs, e.URL)
+	}
+	s.dropFiles(ctx, oid, addrs)
 	s.audit.Log(ctx, u, models.AuditEntry{Action: models.AuditFarmDelete, TenantID: cur.TenantID, TargetType: "farm", TargetID: cur.ID.Hex(), TargetLabel: cur.Name, Outcome: models.AuditOutcomeSuccess})
 	return nil
 }
@@ -325,4 +351,86 @@ func (s *FarmService) Submit(ctx context.Context, farmerID, id string, req model
 		Region: u.Region, Province: u.Province, Municipality: u.Municipality,
 		Changes: map[string][2]string{"status": {string(cur.Status), string(models.FarmSubmitted)}}, Outcome: models.AuditOutcomeSuccess})
 	return updated, nil
+}
+
+const maxEvidenceName = 80
+
+// cleanEvidenceName keeps the farmer's file name as plain display text: no folders, control characters or angle brackets, at most 80 characters.
+func cleanEvidenceName(n string) string {
+	n = n[strings.LastIndexAny(n, `/\\`)+1:]
+	n = strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 || r == '<' || r == '>' {
+			return -1
+		}
+		return r
+	}, n)
+	n = strings.TrimSpace(n)
+	if utf8.RuneCountInString(n) > maxEvidenceName {
+		n = string([]rune(n)[:maxEvidenceName])
+	}
+	if n == "" {
+		return "file"
+	}
+	return n
+}
+
+// cleanEvidence turns the files a request names into what the farm stores: at most 5, each an upload of this farmer for this purpose (or a
+// file the farm already holds), each once. It returns the new list and the addresses that were taken off.
+func (s *FarmService) cleanEvidence(ctx context.Context, farmerID string, have []models.EvidenceFile, want *[]models.EvidenceRef) (list []models.EvidenceFile, removed []string, err error) {
+	if want == nil {
+		return have, nil, nil
+	}
+	if len(*want) > models.MaxFarmEvidence {
+		return nil, nil, FarmInvalid(fmt.Sprintf("a farm holds at most %d files", models.MaxFarmEvidence))
+	}
+	if s.files == nil && len(*want) > 0 {
+		return nil, nil, FarmInvalid("files cannot be attached right now")
+	}
+	kept := map[string]bool{}
+	list = []models.EvidenceFile{}
+	for _, ref := range *want {
+		id, ok := privatefile.ID(ref.URL)
+		if !ok || kept[id] {
+			return nil, nil, FarmInvalid("attach each file once, using the file you uploaded")
+		}
+		kept[id] = true
+		addr := privatefile.Prefix + id
+		var existing *models.EvidenceFile
+		for i := range have {
+			if have[i].URL == addr {
+				existing = &have[i]
+			}
+		}
+		if existing != nil {
+			list = append(list, *existing)
+			continue
+		}
+		ct, terr := s.files.Type(ctx, farmerID, KindFarmEvidence, addr)
+		if terr != nil {
+			return nil, nil, FarmInvalid("one of the files was not uploaded by you for a farm")
+		}
+		kind := models.EvidencePhoto
+		if ct == "application/pdf" {
+			kind = models.EvidenceDocument
+		}
+		list = append(list, models.EvidenceFile{URL: addr, Name: cleanEvidenceName(ref.Name), Kind: kind, AddedAt: s.now()})
+	}
+	for _, h := range have {
+		if id, ok := privatefile.ID(h.URL); ok && !kept[id] {
+			removed = append(removed, h.URL)
+		}
+	}
+	return list, removed, nil
+}
+
+// dropFiles deletes evidence files nobody holds any more. A failure is logged without names and never undoes the change.
+func (s *FarmService) dropFiles(ctx context.Context, owner bson.ObjectID, addrs []string) {
+	if s.files == nil {
+		return
+	}
+	for _, a := range addrs {
+		if err := s.files.Delete(context.WithoutCancel(ctx), owner, a); err != nil {
+			log.Printf("⚠️  could not delete a farm evidence file: %v", err)
+		}
+	}
 }
