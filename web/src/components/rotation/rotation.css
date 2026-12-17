@@ -1,0 +1,54 @@
+/* Rotation planner. Colors come from the theme tokens (see calendar.css for the shared fin-/cal- pieces). */
+.fin-page { --rot-c0: #247A4A; --rot-c1: #8F6100; --rot-c2: #2F6DB0; --rot-c3: #9B4A86; } /* white text on each is at least 4.5:1 */
+[data-theme='dark'] .fin-page { --rot-c0: #4CC38A; --rot-c1: #F0B63A; --rot-c2: #6AA9E8; --rot-c3: #D283BC; }
+
+.rot-notice { margin-bottom: 14px; }
+.rot-form, .rot-option, .rot-kept { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; padding: 16px; margin-bottom: 14px; min-width: 0; }
+.rot-fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+.rot-legend { font-size: 17px; font-weight: 800; color: var(--color-dark-green); padding: 0; margin-bottom: 4px; }
+.rot-help { margin: 0 0 10px; font-size: 14px; color: var(--color-text-secondary); }
+.rot-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.rot-goal { position: relative; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--color-border); background: var(--color-bg); color: var(--color-text); cursor: pointer; text-align: left; font-size: 20px; }
+.rot-goal-text { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+.rot-goal-label { font-weight: 800; }
+.rot-goal-hint { font-size: 12px; color: var(--color-text-secondary); }
+.rot-goal[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-light-green); box-shadow: 0 0 0 2px var(--color-primary) inset; }
+.rot-goal:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.rot-rank { margin-left: auto; padding: 2px 10px; border-radius: 999px; background: var(--color-primary); color: #FFFFFF; font-size: 12px; font-weight: 800; }
+[data-theme='dark'] .rot-rank { color: #0C110D; }
+
+.rot-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
+.rot-field { min-width: 0; }
+.rot-label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.rot-submit { white-space: nowrap; }
+
+.rot-kept { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-color: var(--color-primary); font-weight: 600; }
+.rot-results-title { margin: 6px 0 12px; font-size: 18px; font-weight: 800; color: var(--color-dark-green); }
+.rot-results-title:focus { outline: none; }
+.rot-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.rot-option-title { margin: 0 0 10px; font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
+
+.rot-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; margin-bottom: 12px; }
+.rot-cell { display: flex; align-items: center; justify-content: center; min-height: 28px; border-radius: 6px; font-size: 11px; font-weight: 800; color: #FFFFFF; }
+.rot-cell.rot-rest { background: var(--color-bg); border: 1px dashed var(--color-border); color: var(--color-text-secondary); }
+.rot-c0 { background: var(--rot-c0); } .rot-c1 { background: var(--rot-c1); } .rot-c2 { background: var(--rot-c2); } .rot-c3 { background: var(--rot-c3); }
+[data-theme='dark'] .rot-cell.rot-c0, [data-theme='dark'] .rot-cell.rot-c1, [data-theme='dark'] .rot-cell.rot-c2, [data-theme='dark'] .rot-cell.rot-c3 { color: #0C110D; }
+
+.rot-steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.rot-step { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.rot-dot { flex: 0 0 12px; height: 12px; border-radius: 50%; margin-top: 4px; }
+.rot-muted { color: var(--color-text-secondary); }
+
+.rot-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.rot-level { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-bg); }
+.rot-level dt { font-size: 12px; font-weight: 700; color: var(--color-text-secondary); }
+.rot-level dd { margin: 2px 0 0; font-size: 15px; font-weight: 800; }
+.rot-level.is-good { border-color: var(--color-primary); background: var(--color-light-green); }
+.rot-why { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.rot-confirm { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 6px; line-height: 1.4; }
+
+@media (max-width: 720px) {
+  .rot-row { grid-template-columns: minmax(0, 1fr); }
+  .rot-submit { width: 100%; justify-content: center; min-height: 48px; }
+  .rot-goals { grid-template-columns: minmax(0, 1fr); }
+}

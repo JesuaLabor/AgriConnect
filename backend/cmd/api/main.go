@@ -163,6 +163,10 @@ func main() {
 	priceService := service.NewPriceService(priceRepo, userRepo, cropRepo, auditService)
 	financialService := service.NewFinancialService(financialRepo)
 	farmCalendarService := service.NewFarmCalendarService(farmActivityRepo)
+	rotationService, err := service.NewRotationService(farmCalendarService)
+	if err != nil {
+		log.Fatalf("rotation planner: %v", err)
+	}
 	programService := service.NewProgramService(programRepo, userRepo, notifRepo, auditService)
 	programService.SetListLimitMB(cfg.ProgramListMaxMB)
 	programService.SetTenantRepo(tenantRepo)
@@ -305,6 +309,7 @@ func main() {
 	priceHandler := handler.NewPriceHandler(priceService)
 	financialHandler := handler.NewFinancialHandler(financialService)
 	farmCalendarHandler := handler.NewFarmCalendarHandler(farmCalendarService)
+	rotationHandler := handler.NewRotationHandler(rotationService)
 	programHandler := handler.NewProgramHandler(programService)
 	communityHandler := handler.NewCommunityHandler(communityService)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsService)
@@ -404,6 +409,7 @@ func main() {
 		priceHandler,
 		financialHandler,
 		farmCalendarHandler,
+		rotationHandler,
 		programHandler,
 		communityHandler,
 		analyticsHandler,

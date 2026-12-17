@@ -64,6 +64,7 @@ func New(
 	priceHandler *handler.PriceHandler,
 	financialHandler *handler.FinancialHandler,
 	farmCalendarHandler *handler.FarmCalendarHandler,
+	rotationHandler *handler.RotationHandler,
 	programHandler *handler.ProgramHandler,
 	communityHandler *handler.CommunityHandler,
 	analyticsHandler *handler.AnalyticsHandler,
@@ -461,6 +462,16 @@ func New(
 		r.Put("/activities/{id}", farmCalendarHandler.Update)
 		r.Post("/activities/{id}/done", farmCalendarHandler.SetDone)
 		r.Delete("/activities/{id}", farmCalendarHandler.Delete)
+	})
+
+	// Rotation planner: a farmer's own planning aid. Suggesting stores nothing; keeping a plan adds activities to the farmer's calendar.
+	r.Route("/api/rotation-planner", func(r chi.Router) {
+		r.Use(middleware.JWTAuth(jwtSecret))
+		r.Use(middleware.RequireRole(models.RoleFarmer))
+
+		r.Get("/crops", rotationHandler.Crops)
+		r.With(middleware.RateLimit(30, time.Minute)).Post("/suggest", rotationHandler.Suggest)
+		r.With(middleware.RateLimit(10, time.Minute)).Post("/apply", rotationHandler.Apply)
 	})
 
 	// Government Program Application & Tracking routes
