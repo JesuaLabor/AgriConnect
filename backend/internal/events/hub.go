@@ -67,10 +67,10 @@ type Hub struct {
 	bus      Bus
 	presence Presence
 	marks    chan presenceOp // marks and clears are applied one by one, in order, so a clear is never undone by a late mark
-	mu     sync.Mutex
-	subs   map[string]map[*Sub]struct{}
-	done   chan struct{}
-	closed bool
+	mu       sync.Mutex
+	subs     map[string]map[*Sub]struct{}
+	done     chan struct{}
+	closed   bool
 }
 
 // NewHub returns an empty hub.

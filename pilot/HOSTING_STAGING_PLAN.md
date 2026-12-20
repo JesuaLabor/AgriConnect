@@ -41,6 +41,8 @@ For the load test (`loadtest/README.md`), use a **third**, throwaway API with `A
 10. **Production:** repeat steps 3 to 8 with the production values. Do not start the pilot before the privacy review is done (`PRIVACY_REVIEW_BRIEF.md`).
 
 ## 4. How we will know staging is right
+Run `node scripts/check-staging.mjs https://staging-api.<domain>` (set `STAGING_ORIGIN`, `METRICS_TOKEN` and `STAGING_TOKEN` to unlock the CORS, metrics and malware-scanner checks; `STAGING_TOKEN` is a signed-in member's access token, which expires in minutes). It checks the first six points below from the outside. The rest are by hand.
+
 - The API starts with `APP_ENV=production` and a clean log, `GET /healthz` answers `ok`, `/readyz` answers 200.
 - The EICAR file is refused (422) and a normal PDF is accepted.
 - A redeploy keeps uploaded pictures and farm evidence.
@@ -50,7 +52,6 @@ For the load test (`loadtest/README.md`), use a **third**, throwaway API with `A
 - The k6 run passes the thresholds above.
 
 ## 5. What I can do from here, without touching any account
-- Add the staging smoke test as an e2e script or a checklist, and a script that checks a deployed API against section 4.
 
 ## 6. What only you can do
 Buy the domain, create the Cloudflare, Render, Atlas, Brevo and Cloudinary accounts, set the secrets, schedule the penetration test, and decide the plan sizes (these cost money every month).
