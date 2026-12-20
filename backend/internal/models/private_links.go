@@ -41,3 +41,14 @@ func (p PublicUserProfile) MarshalJSON() ([]byte, error) {
 	q.GCashQrURL, q.MayaQrURL, q.BankQrURL = privatefile.Sign(q.GCashQrURL), privatefile.Sign(q.MayaQrURL), privatefile.Sign(q.BankQrURL)
 	return json.Marshal(q)
 }
+
+// MarshalJSON signs the private pictures among the application's documents (the RSBSA card); titles are untouched.
+func (a ProgramApplication) MarshalJSON() ([]byte, error) {
+	type plain ProgramApplication
+	p := plain(a)
+	p.SubmittedDocs = make([]string, len(a.SubmittedDocs))
+	for i, d := range a.SubmittedDocs {
+		p.SubmittedDocs[i] = privatefile.Sign(d)
+	}
+	return json.Marshal(p)
+}

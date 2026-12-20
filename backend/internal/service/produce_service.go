@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +52,12 @@ func (s *ProduceService) CreateListing(ctx context.Context, farmerID string, req
 	}
 	if req.PricePerUnit <= 0 {
 		return nil, errors.New("price per unit must be greater than zero")
+	}
+
+	for _, ph := range req.Photos {
+		if err := s.check(ph); err != nil {
+			return nil, err
+		}
 	}
 
 	harvestTime, _ := time.Parse("2006-01-02", req.HarvestDate)
@@ -177,6 +184,14 @@ func (s *ProduceService) UpdateListing(ctx context.Context, farmerID string, lis
 		update["status"] = *req.Status
 	}
 	if req.Photos != nil {
+		for _, ph := range req.Photos {
+			if slices.Contains(existing.Photos, ph) { // a picture the listing already had stays as it is
+				continue
+			}
+			if err := s.check(ph); err != nil {
+				return nil, err
+			}
+		}
 		update["photos"] = req.Photos
 	}
 

@@ -12,7 +12,9 @@ export interface CachedFinancialEntry {
   type: 'income' | 'expense';
   category: string;
   amount: number;
-  description: string;
+  title: string;
+  notes?: string;
+  relatedCrop?: string;
   date: string;
   pendingSync?: boolean;
 }

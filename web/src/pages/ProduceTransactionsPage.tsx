@@ -8,6 +8,8 @@ import { supplyApi } from '../api/supply';
 import { api, getImageUrl } from '../api';
 import type { PublicUserProfile } from '../types/auth';
 import { Icon } from '../components/Icon';
+import { PAYMENT_WARNING } from '../utils/paymentWarning';
+import { LoadError } from '../components/LoadError';
 
 import { CloseButton } from '../components/CloseButton';
 import { pollWhileVisible } from '../utils/polling';
@@ -365,7 +367,7 @@ export const ProduceTransactionsPage: React.FC = () => {
         target.shippingFee,
         'paid'
       );
-      toastSuccess('Payment Verified!', 'Payment received and verified successfully.');
+      toastSuccess('Payment confirmed', 'You confirmed that the payment was received.');
       const finalStatus = updatedTx?.status
         ? ((updatedTx.status.charAt(0).toUpperCase() + updatedTx.status.slice(1).toLowerCase()) as any)
         : target.status;
@@ -393,6 +395,7 @@ export const ProduceTransactionsPage: React.FC = () => {
     }
   }, [orderToSetShipping]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -445,6 +448,7 @@ export const ProduceTransactionsPage: React.FC = () => {
   const loadTransactions = async (isSilent: boolean = false) => {
     if (!isSilent) setLoading(true);
     try {
+      setLoadFailed(false);
       const [res, listingsRes] = await Promise.all([
         produceApi.listTransactions(),
         produceApi.listListings().catch(() => [] as any),
@@ -519,7 +523,7 @@ export const ProduceTransactionsPage: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to load transactions', err);
-      if (!isSilent) setOrders([]);
+      if (!isSilent) setLoadFailed(true);
     } finally {
       if (!isSilent) setLoading(false);
     }
@@ -966,6 +970,8 @@ export const ProduceTransactionsPage: React.FC = () => {
           </span>
         )}
       </div>
+
+      {loadFailed && <LoadError message="We could not load your orders. They are not gone. Check your connection and try again." onRetry={() => loadTransactions()} />}
 
       {/* ─── Top KPI Metric Summary Cards ─── */}
       <div
@@ -2076,7 +2082,7 @@ export const ProduceTransactionsPage: React.FC = () => {
             );
           })}
         </div>
-      ) : (
+      ) : loadFailed && orders.length === 0 ? null : (
         /* Empty State */
         <div
           style={{
@@ -3436,6 +3442,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                   Send Total: ₱{orderToSubmitRef.total.toLocaleString()}
                 </span>
               </div>
+              <div role="note" style={{ fontSize: '12.5px', fontWeight: 700, color: '#92400E' }}>{PAYMENT_WARNING}</div>
 
               {loadingModalProfile ? (
                 <div style={{ fontSize: '12px', color: '#64748B', fontStyle: 'italic' }}>Loading farmer payment details…</div>
@@ -3465,7 +3472,7 @@ export const ProduceTransactionsPage: React.FC = () => {
                         <Icon name="warning" /> Farmer Has Not Configured Maya
                       </div>
                       <div style={{ fontSize: '11.5px', color: '#78350F', lineHeight: 1.4, marginBottom: '6px' }}>
-                        This farmer hasn't set up Maya yet. You can transfer using their alternate verified accounts below or scan their QRPh code:
+                        This farmer hasn't set up Maya yet. You can transfer using their their other accounts below or scan their QRPh code:
                       </div>
                       {(modalFarmerProfile?.gcashNumber || modalFarmerProfile?.phone) && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '5px 8px', borderRadius: '6px', border: '1px solid #FDE68A', marginBottom: '4px' }}>

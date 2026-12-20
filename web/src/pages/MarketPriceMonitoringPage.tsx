@@ -13,6 +13,7 @@ import type { MarketPrice } from '../types/price';
 
 import { usePlaceLists } from '../hooks/usePlaceLists';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 
 // Reference regional benchmark differences for comparison table
 const regionalComparisons = [
@@ -82,6 +83,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
   const [timeframe, setTimeframe] = useState<'7d' | '30d' | '3m' | '1y'>('30d');
   const [prices, setPrices] = useState<MarketPrice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // Calculator State
   const [myListingPrice, setMyListingPrice] = useState<number>(0);
@@ -94,6 +96,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
       return;
     }
     setLoading(true);
+    setLoadFailed(false);
     try {
       const data = await priceApi.listHistory({
         cropId: selectedCropId,
@@ -102,6 +105,7 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
       setPrices(data);
     } catch (err) {
       console.error('Failed to fetch price history:', err);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -882,6 +886,8 @@ export const MarketPriceMonitoringPage: React.FC<MarketPriceMonitoringPageProps>
               <div style={{ padding: '16px 0' }} role="status" aria-label="Loading market price trend chart...">
                 <Skeleton variant="rectangular" height={280} width="100%" borderRadius={16} />
               </div>
+            ) : loadFailed ? (
+              <LoadError message="We could not load the prices. Check your connection and try again." onRetry={fetchPriceHistory} />
             ) : (
               <div>
                 <PriceChart

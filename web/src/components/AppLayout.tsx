@@ -6,7 +6,6 @@ import { AgriBotLauncher } from './ai/AgriBotLauncher';
 import { GuideOverlay } from './ai/GuideOverlay';
 import { BreadcrumbTrail } from './BreadcrumbTrail';
 import { HelpSupportModal } from './HelpSupportModal';
-import { FarmerOnboardingModal } from './FarmerOnboardingModal';
 import { PWAInstallPrompt } from './PWAInstallPrompt';
 
 //UAT
@@ -21,7 +20,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   });
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
 
   useEffect(() => {
     localStorage.setItem('agriconnect_sidebar_collapsed', String(collapsed));
@@ -48,7 +46,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           onToggleSidebar={toggleSidebar}
           onOpenMobileSidebar={openMobileSidebar}
           onOpenHelp={() => setIsHelpOpen(true)}
-          onOpenOnboarding={() => setIsOnboardingOpen(true)}
         />
 
         <main id="main-content" className="app-main-content">
@@ -67,7 +64,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
       {/* Modals & Prompts */}
       <HelpSupportModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
-      <FarmerOnboardingModal isOpen={isOnboardingOpen} onClose={() => setIsOnboardingOpen(false)} />
       <PWAInstallPrompt />
     </div>
   );

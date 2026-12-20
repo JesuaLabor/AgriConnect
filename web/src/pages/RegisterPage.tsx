@@ -23,7 +23,7 @@ export const RegisterPage: React.FC = () => {
   usePageTitle('Create your account');
   const { register } = useAuth();
   const navigate = useNavigate();
-  const { success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
+  const { success: toastSuccess } = useToast();
 
   // Exclude dark mode on the register page (same as login page)
   useEffect(() => {
@@ -52,27 +52,34 @@ export const RegisterPage: React.FC = () => {
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isPendingApproval, setIsPendingApproval] = useState(false);
+  // Errors stay on the page, next to the form, until the next try.
+  const [formError, setFormError] = useState('');
+  const minPw = minPasswordLength(role);
+  const pwTooShort = password.length > 0 && password.length < minPw;
+  const pwMessage = `Password must be at least ${minPw} characters.`;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!firstName.trim() || !lastName.trim() || !email.trim() || !password) {
-      toastWarning('Incomplete Fields', 'Please fill in all required fields.');
+    setFormError('');
+    // Password length first: it is the rule people most often meet last.
+    if (password.length < minPw) {
+      setFormError(pwMessage);
+      return;
+    }
+
+    if (!firstName.trim() || !lastName.trim() || !email.trim()) {
+      setFormError('Please fill in all required fields.');
       return;
     }
 
     if (!locationCode || !region || !municipality || !barangay) {
-      toastWarning('Incomplete Location', 'Please select your region, municipality or city, and barangay.');
+      setFormError('Please select your region, municipality or city, and barangay.');
       return;
     }
 
     if (!accepted) {
-      toastWarning('Privacy Notice', 'Please read and accept the privacy notice to register.');
-      return;
-    }
-
-    if (password.length < minPasswordLength(role)) {
-      toastWarning('Password Too Short', `password must be at least ${minPasswordLength(role)} characters.`);
+      setFormError('Please read and accept the privacy notice to register.');
       return;
     }
 
@@ -101,7 +108,7 @@ export const RegisterPage: React.FC = () => {
       }
     } catch (err: any) {
       const msg = err.response?.data?.error || err.message || 'Registration failed. Please try again.';
-      toastError('Registration Failed', msg);
+      setFormError(msg);
     } finally {
       setLoading(false);
     }
@@ -392,14 +399,24 @@ export const RegisterPage: React.FC = () => {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               className="form-input"
-              aria-describedby="reg-password-hint"
+              aria-describedby={pwTooShort ? 'reg-password-hint reg-password-error' : 'reg-password-hint'}
+              aria-invalid={pwTooShort || undefined}
             />
+            {pwTooShort && (
+              <div id="reg-password-error" style={{ fontSize: '13px', color: '#B91C1C', fontWeight: 600, marginTop: '6px' }}>{pwMessage}</div>
+            )}
             <div id="reg-password-hint" style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '6px' }}>
               Use 8 or more characters. Do not use your name or email, or a password that appeared in a data leak.
             </div>
           </div>
 
           <PrivacyCheckbox id="register-privacy" checked={accepted} onChange={setAccepted} />
+
+          {formError && (
+            <div id="register-error" role="alert" style={{ color: '#B91C1C', fontSize: '14px', fontWeight: 600, margin: '0 0 12px' }}>
+              {formError}
+            </div>
+          )}
 
           <button
             type="submit"

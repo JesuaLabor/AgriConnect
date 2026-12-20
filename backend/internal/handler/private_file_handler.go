@@ -51,12 +51,16 @@ func (h *PrivateFileHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 	kind := r.FormValue("kind")
-	if kind != service.KindPaymentProof && kind != service.KindPaymentQR && kind != service.KindFarmEvidence {
-		writeError(w, http.StatusBadRequest, "kind must be payment_proof, payment_qr or farm_evidence")
+	if kind != service.KindPaymentProof && kind != service.KindPaymentQR && kind != service.KindFarmEvidence && kind != service.KindRSBSACard {
+		writeError(w, http.StatusBadRequest, "kind must be payment_proof, payment_qr, farm_evidence or rsbsa_card")
 		return
 	}
 	if kind == service.KindFarmEvidence && models.Role(middleware.GetRole(r.Context())) != models.RoleFarmer {
 		writeError(w, http.StatusForbidden, "only farmers attach files to a farm")
+		return
+	}
+	if kind == service.KindRSBSACard && models.Role(middleware.GetRole(r.Context())) != models.RoleFarmer {
+		writeError(w, http.StatusForbidden, "only farmers attach an RSBSA card to an application")
 		return
 	}
 	ext := strings.ToLower(filepath.Ext(header.Filename))

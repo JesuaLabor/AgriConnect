@@ -9,6 +9,7 @@ import { ManageHeader, ManageToolbar, ManageSort, ManageList, ManageCard, Manage
 import { ManageItemSkeleton } from '../components/PageSkeletons';
 import { PRODUCE_CATEGORIES, type ProduceListing, type ListingStatus } from '../types/produce';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 
 import { CloseButton } from '../components/CloseButton';
 export const ManageProduceListingsPage: React.FC = () => {
@@ -18,6 +19,8 @@ export const ManageProduceListingsPage: React.FC = () => {
 
   const [myListings, setMyListings] = useState<ProduceListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Search & Filter state for listings
@@ -127,6 +130,7 @@ export const ManageProduceListingsPage: React.FC = () => {
   // Load farmer's actual listings from backend
   const loadListings = async () => {
     setIsLoading(true);
+    setLoadFailed(false);
     try {
       if (user?.id) {
         const data = await produceApi.listListings({ farmerId: user.id });
@@ -138,6 +142,7 @@ export const ManageProduceListingsPage: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to load listings:', err);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -237,6 +242,7 @@ export const ManageProduceListingsPage: React.FC = () => {
     if (!cropName.trim()) return;
 
     setIsSubmitting(true);
+    setPhotoError('');
     let uploadedPhotoUrl = '';
 
     try {
@@ -245,7 +251,11 @@ export const ManageProduceListingsPage: React.FC = () => {
         uploadedPhotoUrl = uploadRes.url;
       }
     } catch (uploadErr) {
-      console.warn('Image upload failed, continuing with listing:', uploadErr);
+      // Never publish without the photo the farmer chose: stop, keep the form as it is.
+      console.warn('Image upload failed:', uploadErr);
+      setPhotoError('The photo did not upload, so nothing was published. Try again, or remove the photo to publish without one.');
+      setIsSubmitting(false);
+      return;
     }
 
     const finalPhotos = uploadedPhotoUrl
@@ -731,6 +741,7 @@ export const ManageProduceListingsPage: React.FC = () => {
                 )}
               </div>
 
+              {photoError && <p role="alert" style={{ color: '#B91C1C', fontWeight: 600, margin: '0 0 10px' }}>{photoError}</p>}
               <div className="manage-form-actions" style={{ display: 'flex', gap: '12px' }}>
                 <button
                   type="button"
@@ -818,6 +829,8 @@ export const ManageProduceListingsPage: React.FC = () => {
             );
           })}
         </ManageList>
+      ) : loadFailed ? (
+        <LoadError message="We could not load your listings. They are not gone. Check your connection and try again." onRetry={loadListings} />
       ) : myListings.length > 0 ? (
         <ManageEmpty
           icon={<Icon name="search" />}

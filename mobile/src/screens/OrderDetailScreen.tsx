@@ -6,6 +6,7 @@ import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
 import { MessageButton } from '../components/MessageButton';
 import { OrderPayment } from '../components/OrderPayment';
+import { ConfirmSheet } from '../components/ConfirmSheet';
 import { Sheet } from '../components/Sheet';
 import { StatusPill } from '../components/StatusPill';
 import { actionsFor, fromProduce, fromSupply, statusLabel, statusTone, type Action, type OrderView } from '../utils/orders';
@@ -22,6 +23,7 @@ export const OrderDetailScreen: React.FC = () => {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [fee, setFee] = useState('');
+  const [confirming, setConfirming] = useState<Action | null>(null);
 
   const load = async () => {
     try {
@@ -35,7 +37,7 @@ export const OrderDetailScreen: React.FC = () => {
     setBusy(true); setMsg(null);
     try { await fn(); await load(); setMsg({ ok: true, text: done }); setQuoting(false); }
     catch (e: any) { setMsg({ ok: false, text: e.response?.data?.error || 'That did not work. Try again.' }); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setConfirming(null); }
   };
 
   const act = (a: Action) => {
@@ -83,12 +85,22 @@ export const OrderDetailScreen: React.FC = () => {
             {user && <OrderPayment order={order} userId={user.id} online={isOnline} onChanged={load} />}
             <div role="status" aria-live="polite">{msg && <div className={msg.ok ? 'success-box' : 'error-box'}>{msg.text}</div>}</div>
             {actions.map((a) => (
-              <button key={a.id} type="button" className={a.kind !== 'quote' && a.danger ? 'btn btn-secondary' : 'btn btn-primary'} disabled={busy || !isOnline} onClick={() => act(a)}>{a.label}</button>
+              <button key={a.id} type="button" className={a.kind !== 'quote' && a.danger ? 'btn btn-secondary' : 'btn btn-primary'} disabled={busy || !isOnline} onClick={() => (a.kind !== 'quote' && a.danger ? setConfirming(a) : act(a))}>{a.label}</button>
             ))}
             {!isOnline && actions.length > 0 && <div className="empty-desc">Orders change only when you are online.</div>}
           </>
         )}
       </div>
+      {confirming && (
+        <ConfirmSheet
+          title={`${confirming.label}?`}
+          text={confirming.label === 'Decline' ? 'You will decline this offer and the order will be cancelled. This cannot be undone.' : 'This order will be cancelled. This cannot be undone.'}
+          confirmLabel={confirming.label === 'Decline' ? 'Yes, decline' : 'Yes, cancel it'}
+          busy={busy}
+          onConfirm={() => act(confirming)}
+          onClose={() => setConfirming(null)}
+        />
+      )}
       {quoting && (
         <Sheet title="Delivery fee" onClose={() => setQuoting(false)}>
           <form onSubmit={sendQuote} style={{ padding: '0 16px 16px' }}>

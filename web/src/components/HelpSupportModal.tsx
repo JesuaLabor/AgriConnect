@@ -5,7 +5,6 @@ import { useChat } from '../contexts/ChatContext';
 import { api } from '../api';
 import { chatApi } from '../api/chat';
 import type { Role } from '../types/auth';
-import type { Conversation } from '../types/chat';
 import { Icon } from './Icon';
 import { RoleIcon } from './RoleIcon';
 
@@ -36,7 +35,6 @@ const translations = {
     videoTitle: 'Read the Field Guides',
     videoDesc: 'Step-by-step guides on crops, pests and farm practice, written for farmers.',
     watchVideos: 'Open Guides',
-    reportSuccess: '✓ Thank you! Your report has been submitted directly to Platform Admin.',
   },
   tl: {
     title: 'Makipag-ugnayan sa AgriConnect Support',
@@ -56,7 +54,6 @@ const translations = {
     videoTitle: 'Basahin ang Mga Gabay',
     videoDesc: 'Mga gabay na hakbang-hakbang tungkol sa pananim, peste at pagsasaka.',
     watchVideos: 'Buksan',
-    reportSuccess: '✓ Salamat! Naisumite na ang iyong ulat sa Platform Admin.',
   },
   bis: {
     title: 'Pakig-ugnayan sa AgriConnect Support',
@@ -76,7 +73,6 @@ const translations = {
     videoTitle: 'Basaha ang mga Giya',
     videoDesc: 'Mga giya nga lakang-lakang bahin sa tanum, peste ug pagpanguma.',
     watchVideos: 'Tan-awa',
-    reportSuccess: '✓ Salamat! Na-submit na ang imong report sa Platform Admin.',
   },
 };
 
@@ -232,7 +228,7 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
   // Issue reporting form state
   const [reportSubject, setReportSubject] = useState('');
   const [reportMessage, setReportMessage] = useState('');
-  const [reportSubmitted, setReportSubmitted] = useState(false);
+  const [supportError, setSupportError] = useState('');
 
   if (!isOpen) return null;
 
@@ -241,24 +237,30 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
   const handleStartChatWithRole = async (
     targetRole: 'super_admin' | 'lgu_staff',
     initialMsg?: string
-  ) => {
+  ): Promise<boolean> => {
+    setSupportError('');
+    const fail = (reason?: string) => {
+      setSupportError(reason || 'Your message was not sent. Check your connection and try again.');
+      return false;
+    };
     // 1. Look for existing conversation with recipient of targetRole
     const existing = conversations.find((c) =>
       c.participants.some((p) => p.userId !== user?.id && p.role === targetRole)
     );
 
     if (existing) {
-      if (initialMsg && !existing.id.startsWith('support_')) {
+      if (initialMsg) {
         try {
           await chatApi.sendMessage(existing.id, { content: initialMsg });
-        } catch (err) {
+        } catch (err: any) {
           console.warn('Could not send initial report message:', err);
+          return fail(err?.response?.data?.error);
         }
       }
       onClose();
       openConversation(existing);
       navigate('/messages');
-      return;
+      return true;
     }
 
     // 2. Look for recipient ID in any existing participant lists
@@ -267,10 +269,12 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
       .find((p) => p.userId !== user?.id && p.role === targetRole);
 
     if (targetUser) {
+      let reason = '';
+      const conv = await openChatWith(targetUser.userId, { type: 'general', title: 'AgriConnect Support' }, initialMsg, (r) => { reason = r; });
+      if (!conv) return fail(reason);
       onClose();
-      await openChatWith(targetUser.userId, { type: 'general', title: 'AgriConnect Support' }, initialMsg);
       navigate('/messages');
-      return;
+      return true;
     }
 
     // 3. Query backend API for real registered support/LGU accounts in MongoDB
@@ -286,74 +290,28 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
           if (localMatch) selectedOfficer = localMatch;
         }
 
-        onClose();
         const chatTitle = targetRole === 'super_admin'
           ? 'Platform Admin Support'
           : `LGU Agri Office – ${selectedOfficer.municipality || user?.municipality || 'Municipal Desk'}`;
 
-        await openChatWith(selectedOfficer.id, { type: 'general', title: chatTitle }, initialMsg);
+        let reason = '';
+        const conv = await openChatWith(selectedOfficer.id, { type: 'general', title: chatTitle }, initialMsg, (r) => { reason = r; });
+        if (!conv) return fail(reason);
+        onClose();
         navigate('/messages');
-        return;
+        return true;
       }
     } catch (err) {
       console.warn('Could not fetch real support contacts:', err);
     }
 
-    // 4. Fallback if zero real support users exist in database:
-    const userLocation = [user?.municipality, user?.province].filter(Boolean).join(', ');
-    const isLgu = targetRole === 'lgu_staff';
-
-    const targetTitle = isLgu
-      ? userLocation ? `LGU Agri Office – ${userLocation}` : 'LGU Agriculture Office Desk'
-      : 'Platform Admin Platform & Tech Support';
-
-    const targetName = isLgu
-      ? user?.municipality ? `${user.municipality} LGU Agri Desk` : 'LGU Agriculture Office'
-      : 'Platform Admin Support';
-
-    const welcomeMsg = isLgu
-      ? user?.municipality
-        ? `Kumusta! How can the ${user.municipality} Agriculture Office assist you with local farming programs, RSBSA registration, or municipal aid today?`
-        : 'Kumusta! How can your local LGU Agriculture Office assist you with agricultural programs, subsidies, or RSBSA registration today?'
-      : 'Hello! How can the AgriConnect support team assist you with platform or technical issues today?';
-
-    const lastMsgContent = initialMsg
-      ? `📝 **TICKET REPORT:** ${initialMsg.replace(/^📝 \*\*SUBMITTED TICKET REPORT\*\*\n\n/, '')}` // emoji-ok: ticket text sent as a chat message
-      : welcomeMsg;
-
-    const supportConv: Conversation = {
-      id: `support_${targetRole}_${user?.id || 'guest'}`,
-      participantIds: [user?.id || 'guest', `support_${targetRole}_id`],
-      participants: [
-        {
-          userId: user?.id || 'guest',
-          name: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : 'User',
-          role: user?.role || 'farmer',
-          photoUrl: user?.photoUrl,
-        },
-        {
-          userId: `support_${targetRole}_id`,
-          name: targetName,
-          role: targetRole,
-        },
-      ],
-      context: {
-        type: 'general',
-        title: targetTitle,
-      },
-      lastMessage: {
-        senderId: initialMsg ? (user?.id || 'guest') : `support_${targetRole}_id`,
-        content: lastMsgContent,
-        createdAt: new Date().toISOString(),
-      },
-      unreadCounts: {},
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    onClose();
-    openConversation(supportConv);
-    navigate('/messages');
+    // 4. No support account exists: say so. Nothing is faked and nothing is reported as sent.
+    setSupportError(
+      targetRole === 'lgu_staff'
+        ? `Your municipal agriculture office is not set up on AgriConnect yet${user?.municipality ? ` (${user.municipality})` : ''}. Please contact the office directly.`
+        : 'Platform support is not available right now. Please try again later or contact your municipal office.'
+    );
+    return false;
   };
 
   const handleReportSubmit = async (e: React.FormEvent) => {
@@ -362,13 +320,11 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
 
     const formattedReport = `📝 **SUBMITTED TICKET REPORT**\n\n📌 **Subject:** ${reportSubject.trim()}\n\n💬 **Details:**\n${reportMessage.trim()}`; // emoji-ok: ticket text sent as a chat message
 
-    setReportSubmitted(true);
-    setTimeout(async () => {
-      setReportSubmitted(false);
+    // Clear the form only once the server accepted the message.
+    if (await handleStartChatWithRole('super_admin', formattedReport)) {
       setReportSubject('');
       setReportMessage('');
-      await handleStartChatWithRole('super_admin', formattedReport);
-    }, 1000);
+    }
   };
 
   // Search filtering
@@ -534,6 +490,9 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
         </div>
 
         {/* Scrollable Main Content Area */}
+        {supportError && (
+          <div role="alert" style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', borderRadius: 10, padding: '10px 14px', margin: '0 0 12px', fontSize: 13.5, fontWeight: 600 }}>{supportError}</div>
+        )}
         <div style={{ flex: 1, overflowY: 'auto', paddingRight: '4px' }}>
           {/* Tab 1: Contact Options */}
           {activeTab === 'options' && (
@@ -819,21 +778,6 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                 <div style={{ flex: 1, height: '1px', background: '#CBD5E1' }} />
               </div>
 
-              {reportSubmitted ? (
-                <div
-                  style={{
-                    padding: '24px',
-                    borderRadius: '14px',
-                    background: '#DCFCE7',
-                    border: '1px solid #86EFAC',
-                    textAlign: 'center',
-                    color: '#15803D',
-                  }}
-                >
-                  <div style={{ fontSize: '36px', marginBottom: '8px' }}><Icon name="celebrate" /></div>
-                  <div style={{ fontSize: '17px', fontWeight: 800 }}>{t.reportSuccess}</div>
-                </div>
-              ) : (
                 <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
@@ -896,7 +840,6 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, onCl
                     Submit Report
                   </button>
                 </form>
-              )}
             </div>
           )}
         </div>

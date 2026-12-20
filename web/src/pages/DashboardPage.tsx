@@ -8,6 +8,7 @@ import type { MarketPrice } from '../types/price';
 import { DashboardPriceListSkeleton } from '../components/PageSkeletons';
 import { hasPermission, isLguRole, PERM } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { PlatformOverview } from '../components/PlatformOverview';
 
 export const DashboardPage: React.FC = () => {
@@ -63,8 +64,12 @@ export const DashboardPage: React.FC = () => {
   // Real Market Prices State
   const [marketPrices, setMarketPrices] = useState<MarketPrice[]>([]);
   const [pricesLoaded, setPricesLoaded] = useState(false);
+  // A failed load leaves the cards on '...' and shows an error with Retry, never zeros.
+  const [statsFailed, setStatsFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    setStatsFailed(false);
     // 1. Fetch real LGU overview data
     if (isLguRole(role)) {
       const fetchLguData = async () => {
@@ -74,6 +79,10 @@ export const DashboardPage: React.FC = () => {
             produceApi.listListings(),
           ]);
 
+          if (usersRes.status === 'rejected' || listingsRes.status === 'rejected') {
+            setStatsFailed(true);
+            return;
+          }
           let farmers = 0;
           let pending = 0;
           if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value)) {
@@ -101,7 +110,7 @@ export const DashboardPage: React.FC = () => {
           });
         } catch (e) {
           console.error('Failed to load real LGU overview data:', e);
-          setLguStats({ farmersCount: 0, listingsCount: 0, pendingCount: 0, loaded: true });
+          setStatsFailed(true);
         }
       };
 
@@ -117,6 +126,10 @@ export const DashboardPage: React.FC = () => {
             produceApi.listListings(),
           ]);
 
+          if (usersRes.status === 'rejected' || listingsRes.status === 'rejected') {
+            setStatsFailed(true);
+            return;
+          }
           let total = 0;
           let pending = 0;
           if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value)) {
@@ -137,7 +150,7 @@ export const DashboardPage: React.FC = () => {
           });
         } catch (e) {
           console.error('Failed to load admin overview data:', e);
-          setAdminStats({ totalUsers: 0, pendingUsers: 0, totalListings: 0, loaded: true });
+          setStatsFailed(true);
         }
       };
 
@@ -153,6 +166,10 @@ export const DashboardPage: React.FC = () => {
             produceApi.listTransactions(),
           ]);
 
+          if (listingsRes.status === 'rejected' || ordersRes.status === 'rejected') {
+            setStatsFailed(true);
+            return;
+          }
           let activeCount = 0;
           if (listingsRes.status === 'fulfilled' && Array.isArray(listingsRes.value)) {
             activeCount = listingsRes.value.filter((l) => l.status === 'available').length;
@@ -172,7 +189,7 @@ export const DashboardPage: React.FC = () => {
           });
         } catch (e) {
           console.error('Failed to load farmer data:', e);
-          setFarmerStats({ activeListings: 0, pendingOrders: 0, loaded: true });
+          setStatsFailed(true);
         }
       };
 
@@ -204,7 +221,7 @@ export const DashboardPage: React.FC = () => {
     };
 
     fetchMarketPrices();
-  }, [role, user?.id, user?.municipality]);
+  }, [role, user?.id, user?.municipality, reloadKey]);
 
   const actionCards = (() => {
     switch (role) {
@@ -397,7 +414,7 @@ export const DashboardPage: React.FC = () => {
         return {
           title: 'Your Wholesale Purchasing Summary',
           cards: [
-            { label: 'Marketplace Produce', value: 'Available', sub: 'Fresh harvest from verified farms', color: '#2B72B3' },
+            { label: 'Marketplace Produce', value: 'Available', sub: 'Fresh harvest from farmers', color: '#2B72B3' },
             { label: 'Purchase Orders', value: 'Live Tracking', sub: 'Direct from farmers', color: '#176B3A' },
             { label: 'Commodity Prices', value: 'Monitored', sub: 'Official regional benchmarks', color: '#0E4A27' },
           ],
@@ -534,6 +551,7 @@ export const DashboardPage: React.FC = () => {
         <h2 className="dashboard-section-title" style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A', marginBottom: '12px' }}>
           {summary.title}
         </h2>
+        {statsFailed && <LoadError message="We could not load your numbers. Check your connection and try again." onRetry={() => setReloadKey((k) => k + 1)} />}
 
         <div
           className="dashboard-summary-grid"

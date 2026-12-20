@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { useOffline } from '../contexts/OfflineContext';
+import { ConfirmSheet } from '../components/ConfirmSheet';
 import { Spinner } from '../components/Spinner';
 import { CheckoutFields, checkoutProblem, orderMessage, type CheckoutValues } from '../components/CheckoutFields';
 import { isPurchaser } from '../utils/access';
@@ -16,6 +17,7 @@ export const ProduceCartScreen: React.FC = () => {
   const [cart, setCart] = useState<ProduceCartItem[]>(loadProduceCart);
   const [v, setV] = useState<CheckoutValues>({ deliveryMethod: 'delivery', address: user?.address || '', phone: user?.phone || '', payment: 'cod' });
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const update = (next: ProduceCartItem[]) => { setCart(next); saveProduceCart(next); };
@@ -24,6 +26,7 @@ export const ProduceCartScreen: React.FC = () => {
 
   const place = async () => {
     const problem = checkoutProblem(v);
+    setConfirming(false);
     if (problem) { setMsg({ ok: false, text: problem }); return; }
     setBusy(true); setMsg(null);
     const left: ProduceCartItem[] = []; const errors: string[] = [];
@@ -70,12 +73,15 @@ export const ProduceCartScreen: React.FC = () => {
             <CheckoutFields value={v} onChange={setV} />
             <div className="total-row"><span className="total-label">Crops total:</span><span className="total-value">₱{total.toLocaleString()}</span></div>
             <div role="status" aria-live="polite">{msg && <div className={msg.ok ? 'success-box' : 'error-box'}>{msg.text}</div>}</div>
-            <button className="btn btn-primary" type="button" disabled={busy || !isOnline} onClick={place}>
+            <button className="btn btn-primary" type="button" disabled={busy || !isOnline} onClick={() => { const p = checkoutProblem(v); if (p) setMsg({ ok: false, text: p }); else setConfirming(true); }}>
               {busy ? <Spinner size={20} /> : !isOnline ? 'Requires internet' : 'Place orders'}
             </button>
           </>
         )}
       </div>
+      {confirming && (
+        <ConfirmSheet title="Send your orders?" text={`${cart.length} order${cart.length > 1 ? 's' : ''}, crops total ₱${total.toLocaleString()}. Each farmer gets their own order. ${v.payment === 'cod' ? '' : 'Check the account name before you pay. AgriConnect does not hold your money.'}`} confirmLabel="Send orders" busy={busy} onConfirm={place} onClose={() => setConfirming(false)} />
+      )}
     </div>
   );
 };

@@ -179,6 +179,7 @@ export const api = {
     const res = await apiClient.post<AuthResponse>('/api/auth/login', payload);
     return adopt(res.data);
   },
+  forgotPassword: async (email: string): Promise<{ message: string }> => (await apiClient.post<{ message: string }>('/api/auth/forgot-password', { email })).data,
   verifyEmail: async (token: string): Promise<void> => {
     await apiClient.post('/api/auth/verify-email', { token });
   },
@@ -338,8 +339,9 @@ export const api = {
     return res.data;
   },
   /** The latest recorded price of each crop (newest first), optionally for one region. */
-  listPrices: async (region?: string) => {
-    const url = region && region !== 'All Regions' ? `/api/market-prices?region=${encodeURIComponent(region)}` : '/api/market-prices';
+  listPrices: async (region?: string, regionCode?: string) => {
+    const url = regionCode ? `/api/market-prices?regionCode=${encodeURIComponent(regionCode)}`
+      : region && region !== 'All Regions' ? `/api/market-prices?region=${encodeURIComponent(region)}` : '/api/market-prices';
     const res = await apiClient.get<MarketPriceRecord[]>(url);
     const newest = new Map<string, MarketPriceRecord>();
     for (const p of res.data) {
@@ -375,11 +377,11 @@ export const api = {
     return res.data;
   },
   listFinancialEntries: async () => {
-    const res = await apiClient.get('/api/financial/entries');
+    const res = await apiClient.get('/api/finances/entries');
     return res.data;
   },
-  createFinancialEntry: async (payload: { type: 'income' | 'expense'; category: string; amount: number; description: string; date: string }) => {
-    const res = await apiClient.post('/api/financial/entries', payload);
+  createFinancialEntry: async (payload: { type: 'income' | 'expense'; category: string; title: string; amount: number; date: string; notes?: string; relatedCrop?: string }) => {
+    const res = await apiClient.post('/api/finances/entries', payload);
     return res.data;
   },
   listNotifications: async () => {

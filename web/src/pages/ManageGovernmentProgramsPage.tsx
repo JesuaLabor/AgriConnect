@@ -2092,7 +2092,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
             {/* Attached RSBSA Document Preview */}
             {(() => {
               const imgDoc = reviewApp.submittedDocs?.find((d) =>
-                d.startsWith('/uploads') || d.startsWith('http') || d.startsWith('data:image') || /\.(png|jpe?g|webp)$/i.test(d)
+                d.startsWith('/uploads') || d.startsWith('/api/files/') || d.startsWith('http') || d.startsWith('data:image') || /\.(png|jpe?g|webp)$/i.test(d)
               );
               if (!imgDoc) return null;
               const fullUrl = getImageUrl(imgDoc);

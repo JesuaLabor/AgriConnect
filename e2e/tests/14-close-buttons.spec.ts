@@ -1,13 +1,21 @@
 import { expect, test } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { call, PASSWORD } from '../helpers/api';
+import { API, call, PASSWORD } from '../helpers/api';
 import { readState, storage } from '../helpers/state';
 
 // Every close (X) button and round photo-viewer button must be a perfect circle. The global 52px minimum height on buttons used to
 // stretch the small round ones into ovals (see components/CloseButton.tsx).
 test.describe.configure({ mode: 'serial' });
 
-const svg = (w: number, h: number, c: string) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${c}"/></svg>`);
+// The server accepts only pictures uploaded here (a data: address is refused), so the seed uploads a real one.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+async function uploadPng(token: string): Promise<string> {
+  const form = new FormData();
+  form.append('image', new Blob([PNG], { type: 'image/png' }), 'circle.png');
+  const res = await fetch(`${API}/api/upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { url: string }).url;
+}
 
 /** Asserts that every visible close/round button on the page is as wide as it is tall and has a 50% radius; returns how many it found. */
 async function assertCircles(page: Page, minimum = 1): Promise<number> {
@@ -32,12 +40,12 @@ let supplierToken = '';
 
 test('seed a crop listing and a supply product with photos', async () => {
   const s = readState();
-  const photos = [svg(900, 1200, '#F59E0B'), svg(1200, 600, '#16A34A')];
+  const photos = [await uploadPng(s.tokens.farmerA), await uploadPng(s.tokens.farmerA)];
   expect((await call('POST', '/produce/listings', { cropName: 'Circle Corn', category: 'Grains', quantity: 50, unit: 'kg', pricePerUnit: 30, harvestDate: '2026-10-01', location: 'Poblacion', photos }, s.tokens.farmerA)).status).toBeLessThan(300);
   const inv = await call('POST', '/tenant/invites', { email: `circle.${Date.now()}@e2e.test`, firstName: 'Sup', lastName: 'Circle', role: 'supplier' }, s.tokens.adminA);
   const acc = await call('POST', '/auth/accept-invite', { token: new URL(inv.body.inviteLink).searchParams.get('token'), password: PASSWORD });
   supplierToken = acc.body.token as string;
-  expect((await call('POST', '/supply/products', { name: 'Circle Plow', category: 'tools', description: 'A plow.', price: 900, stockQuantity: 5, unit: 'piece', location: 'Valencia', images: photos }, supplierToken)).status).toBeLessThan(300);
+  expect((await call('POST', '/supply/products', { name: 'Circle Plow', category: 'tools', description: 'A plow.', price: 900, stockQuantity: 5, unit: 'piece', location: 'Valencia', images: [await uploadPng(supplierToken), await uploadPng(supplierToken)] }, supplierToken)).status).toBeLessThan(300);
 });
 
 test.describe('Municipal Admin', () => {

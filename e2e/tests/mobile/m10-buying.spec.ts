@@ -25,6 +25,7 @@ test('a buyer orders a crop from the cart with pickup and GCash', async ({ page,
 
   await page.getByLabel('Your mobile number').fill('0917 555 0123');
   await page.getByRole('button', { name: 'Place orders' }).click();
+  await page.getByRole('button', { name: 'Send orders' }).click();
   await expect(page).toHaveURL(/\/produce\/orders$/);
 
   const mine = (await call('GET', '/produce/transactions', undefined, token)).body as any[];

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/privatefile"
 	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/scan"
 	"github.com/agriconnect/backend/internal/secret"
@@ -24,6 +25,7 @@ type ProgramService struct {
 	farms     *repository.FarmRepository   // optional; applying with a farm and the reviewer's farm summary
 	tenants   *repository.TenantRepository // optional; lets a suspended or cancelled municipality's governance close for its members
 	uploadURLs
+	private *PrivateFileService // RSBSA card pictures; nil only in tests that do not use them
 
 	maxListBytes int64 // beneficiary-list PDF limit; 0 means the default (see SetListLimitMB)
 	scanner      scan.Scanner
@@ -41,6 +43,8 @@ func NewProgramService(progRepo *repository.ProgramRepository, userRepo *reposit
 // SetTenantRepo enables the municipality-status check on members' governance actions.
 // SetFarms lets an application name one of the farmer's farms.
 func (s *ProgramService) SetFarms(f *repository.FarmRepository) { s.farms = f }
+
+func (s *ProgramService) SetPrivateFiles(p *PrivateFileService) { s.private = p }
 
 func (s *ProgramService) SetTenantRepo(t *repository.TenantRepository) { s.tenants = t }
 
@@ -379,6 +383,10 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 	if err != nil {
 		return nil, err
 	}
+	docs, err := s.cleanDocs(ctx, farmerID, req.SubmittedDocs)
+	if err != nil {
+		return nil, err
+	}
 	size, crops := req.FarmSizeHectares, req.CropsGrown
 	if farm != nil { // the farm's own numbers replace what was typed
 		size, crops = farm.AreaHa, farm.Crops
@@ -400,7 +408,7 @@ func (s *ProgramService) SubmitApplication(ctx context.Context, farmerID string,
 		FarmSizeHectares:       size,
 		CropsGrown:             crops,
 		RSBSANumber:            req.RSBSANumber,
-		SubmittedDocs:          req.SubmittedDocs,
+		SubmittedDocs:          docs,
 		Status:                 models.ApplicationStatusSubmitted,
 	}
 
@@ -449,7 +457,26 @@ func (s *ProgramService) ListApplicationsByProgram(ctx context.Context, actorID,
 		}
 	}
 	s.attachFarms(ctx, actor, out)
+	hideCardsFromOutsiders(actor, out)
 	return out, nil
+}
+
+// hideCardsFromOutsiders swaps private RSBSA card pictures for a plain note when the reader is not on the municipality's team
+// (the Platform Admin never sees a card; same test as attachFarms). No private address is left, so no signed link is made.
+func hideCardsFromOutsiders(actor *models.User, apps []models.ProgramApplication) {
+	if !actor.TenantID.IsZero() && (actor.Role == models.RoleTenantAdmin || actor.Role == models.RoleLGUStaff) {
+		return
+	}
+	for i := range apps {
+		docs := make([]string, len(apps[i].SubmittedDocs))
+		for j, d := range apps[i].SubmittedDocs {
+			if strings.HasPrefix(d, "/api/files/") {
+				d = "RSBSA card attached"
+			}
+			docs[j] = d
+		}
+		apps[i].SubmittedDocs = docs
+	}
 }
 
 var (
@@ -629,4 +656,50 @@ func (s *ProgramService) ReviewApplication(ctx context.Context, reviewerID strin
 	}
 
 	return nil
+}
+
+const (
+	maxSubmittedDocs   = 10
+	maxSubmittedDocLen = 1000
+)
+
+// What cleanDocs refuses; the handler shows each message as a 400.
+var (
+	ErrTooManyDocs  = errors.New("an application can name at most 10 documents")
+	ErrDocTooLong   = errors.New("a document note can have at most 1000 characters")
+	ErrOneRSBSACard = errors.New("attach one RSBSA card photo")
+)
+
+// cleanDocs checks the documents an application names. They are titles and notes, except for one kind of picture: the RSBSA card, which
+// must be the applicant's own private upload of that kind (stored as its plain private address). A public address, an outside URL or an
+// embedded base64 picture is refused, so an ID document never sits in the application itself or at a public address.
+func (s *ProgramService) cleanDocs(ctx context.Context, farmerID string, in []string) ([]string, error) {
+	if len(in) > maxSubmittedDocs {
+		return nil, ErrTooManyDocs
+	}
+	out := make([]string, 0, len(in))
+	cards := 0
+	for _, d := range in {
+		d = strings.TrimSpace(d)
+		if len(d) > maxSubmittedDocLen {
+			return nil, ErrDocTooLong
+		}
+		if _, ok := privatefile.ID(d); ok {
+			if s.private == nil {
+				return nil, ErrPrivateFile
+			}
+			if cards++; cards > 1 {
+				return nil, ErrOneRSBSACard
+			}
+			plain, err := s.private.Normalize(ctx, farmerID, KindRSBSACard, d, "")
+			if err != nil {
+				return nil, err
+			}
+			d = plain
+		} else if l := strings.ToLower(d); strings.HasPrefix(l, "/") || strings.HasPrefix(l, "http") || strings.HasPrefix(l, "data:") {
+			return nil, ErrBadUploadURL
+		}
+		out = append(out, d)
+	}
+	return out, nil
 }

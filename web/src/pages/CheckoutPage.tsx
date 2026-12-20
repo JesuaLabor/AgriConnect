@@ -11,6 +11,7 @@ import type { PublicUserProfile } from '../types/auth';
 import gcashLogo from '../assets/gcash.png';
 import mayaLogo from '../assets/maya.webp';
 import { Icon } from '../components/Icon';
+import { PAYMENT_WARNING } from '../utils/paymentWarning';
 
 interface CartItem {
   product: SupplyProduct;
@@ -100,10 +101,10 @@ export const CheckoutPage: React.FC = () => {
         try {
           setActiveSupplyItems(JSON.parse(raw));
         } catch {
-          navigate('/cart');
+          navigate('/supply/cart');
         }
       } else {
-        navigate('/cart');
+        navigate('/supply/cart');
       }
     } else if (orderType === 'produce' && activeProduceItems.length === 0) {
       const raw = sessionStorage.getItem('agriconnect_checkout_produce');
@@ -111,10 +112,10 @@ export const CheckoutPage: React.FC = () => {
         try {
           setActiveProduceItems(JSON.parse(raw));
         } catch {
-          navigate('/cart');
+          navigate('/supply/cart');
         }
       } else {
-        navigate('/cart');
+        navigate('/supply/cart');
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reviewed: intentionally limited to the listed inputs (adding the missing one would re-run it needlessly or in a loop)
@@ -396,7 +397,7 @@ export const CheckoutPage: React.FC = () => {
         <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <button
-              onClick={() => navigate('/cart')}
+              onClick={() => navigate('/supply/cart')}
               style={{
                 background: '#f1f5f9',
                 border: 'none',
@@ -851,7 +852,8 @@ export const CheckoutPage: React.FC = () => {
                 <div style={{ background: '#f0fdf4', borderRadius: '12px', padding: '14px 16px', border: '1px solid #bbf7d0', display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <span style={{ fontSize: '22px' }}><Icon name="tip" /></span>
                   <div style={{ fontSize: '13px', color: '#166534', lineHeight: 1.45 }}>
-                    <strong>Direct E-Wallet / Bank Payment:</strong> After placing your order, you can view the seller's verified QR code & payment account details under <strong>"My Orders"</strong> to transfer payment and upload your transaction reference number.
+                    <strong>Direct E-Wallet / Bank Payment:</strong> After placing your order, you can view the seller's QR code & payment account details under <strong>"My Orders"</strong> to transfer payment and upload your transaction reference number.
+                    <div style={{ marginTop: 6, fontWeight: 700 }}>{PAYMENT_WARNING}</div>
                   </div>
                 </div>
               )}

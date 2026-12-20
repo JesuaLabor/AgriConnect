@@ -143,7 +143,7 @@ export const MyFarmsPage: React.FC = () => {
                 {f.evidence && f.evidence.length > 0 && <p className="farms-meta">{f.evidence.length} {f.evidence.length === 1 ? 'file' : 'files'} attached</p>}
                 {f.status === 'rejected' && f.decisionNote && <p className="farms-reason"><strong>Why it was sent back:</strong> {f.decisionNote}</p>}
                 {f.status === 'submitted' && <p className="farms-meta">Your municipality is checking this farm. You can change it again after they decide.</p>}
-                {f.status === 'verified' && <p className="farms-meta">Verified by your municipality.</p>}
+                {f.status === 'verified' && <p className="farms-meta">Location checked by your municipality. Not proof of ownership.</p>}
                 <div className="farms-card-actions">
                   {a.send && <button type="button" className="btn btn-primary" onClick={() => setSending(f)}><Icon name="send" /> Send to my municipality</button>}
                   {a.edit && <button type="button" className="btn btn-secondary" onClick={() => setEditing(f)}><Icon name="edit" /> Change</button>}

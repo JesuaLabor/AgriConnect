@@ -214,6 +214,7 @@ func main() {
 	produceService.SetPrivateFiles(privateFiles)
 	supplyService.SetPrivateFiles(privateFiles)
 	userService.SetPrivateFiles(privateFiles)
+	programService.SetPrivateFiles(privateFiles)
 	programService.SetRing(keyRing) // beneficiary lists are stored encrypted
 	aiRepo := repository.NewAIRepository(db)
 	aiSettingsService := service.NewAISettingsService(aiRepo, tenantRepo, planRepo, userRepo, auditService, tenantService,

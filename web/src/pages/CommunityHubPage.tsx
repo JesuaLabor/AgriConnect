@@ -11,6 +11,7 @@ import { PostModals } from '../components/community/PostModals';
 import { usePostThread } from '../components/community/usePostThread';
 import { CommunityPostSkeleton } from '../components/PageSkeletons';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 
 import { GuidesPanel } from '../components/community/guides/GuidesPanel';
 interface CommunityHubPageProps {
@@ -54,6 +55,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
   // Community Forum State
   const [posts, setPosts] = useState<Post[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
+  const [feedFailed, setFeedFailed] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const feedRun = useRef(0); // a newer filter or reload makes an older answer stale, so it is dropped
@@ -70,6 +72,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
   const loadPosts = useCallback(async () => {
     const run = ++feedRun.current;
     setLoadingPosts(true);
+    setFeedFailed(false);
     setHasMore(false);
     try {
       const data = (await communityApi.listPosts(forumCategory === 'all' ? undefined : forumCategory, followingOnly, { limit: FEED_PAGE })) || [];
@@ -78,6 +81,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
       setHasMore(data.length >= FEED_PAGE);
     } catch (err) {
       console.error('Failed to fetch community posts:', err);
+      if (run === feedRun.current) setFeedFailed(true);
     } finally {
       if (run === feedRun.current) setLoadingPosts(false);
     }
@@ -194,6 +198,8 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({ initialTab }
               <CommunityPostSkeleton />
               <CommunityPostSkeleton />
             </div>
+          ) : feedFailed ? (
+            <LoadError message="We could not load the community feed. Check your connection and try again." onRetry={loadPosts} />
           ) : posts.length === 0 ? (
             <div className="card" style={{ padding: '48px', textAlign: 'center', color: '#64748b' }}>
               <div style={{ fontSize: '40px', marginBottom: '12px' }}><Icon name="seedling" /></div>

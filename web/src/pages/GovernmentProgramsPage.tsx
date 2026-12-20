@@ -10,6 +10,7 @@ import { ProgramCardSkeleton } from '../components/PageSkeletons';
 import { ProgramListViewer } from '../components/ProgramListViewer';
 import { ContactLguModal } from '../components/ContactLguModal';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 
 import { CloseButton } from '../components/CloseButton';
 interface UnifiedProgram {
@@ -35,50 +36,6 @@ interface UnifiedProgram {
   list?: ProgramList;
 }
 
-const samplePrograms: UnifiedProgram[] = [
-  {
-    id: 'prog-1',
-    title: 'Rice Farmer Cash Assistance (RFFA)',
-    organization: 'Department of Agriculture (DA)',
-    description: 'Direct cash subsidy of ₱5,000 for smallholder rice farmers owning 2 hectares or less.',
-    municipality: 'Malaybalay City',
-    deadline: 'October 15, 2026',
-    deadlineDate: new Date('2026-10-15T00:00:00Z'),
-    isExpired: false,
-    eligible: true,
-    category: 'For You',
-    criteria: ['Registered in RSBSA (Registry System for Basic Sectors in Agriculture)', 'Smallholder rice farmer (2 hectares or less)', 'Farming in covered provincial municipality'],
-    requiredDocs: ['RSBSA Card / Certificate / Stub', 'Valid Government-issued ID'],
-  },
-  {
-    id: 'prog-2',
-    title: 'Corn Seed & Fertilizer Discount Voucher',
-    organization: 'DA Region X - Northern Mindanao',
-    description: 'Discount vouchers worth up to ₱3,000 for hybrid yellow corn seeds and inorganic fertilizer.',
-    municipality: 'Malaybalay City',
-    deadline: 'September 30, 2026',
-    deadlineDate: new Date('2026-09-30T00:00:00Z'),
-    isExpired: false,
-    eligible: true,
-    category: 'For You',
-    criteria: ['Registered in RSBSA', 'Yellow or White Corn producer', 'Active farmer association member'],
-    requiredDocs: ['RSBSA Enrollment stub', 'Barangay Certification of Farming'],
-  },
-  {
-    id: 'prog-3',
-    title: 'Solar-Powered Irrigation System (SPIS) Grant',
-    organization: 'Bukidnon Provincial Agriculture Office',
-    description: 'Free community solar irrigation installation for accredited farmer associations in Bukidnon.',
-    municipality: 'Valencia City',
-    deadline: 'November 1, 2026',
-    deadlineDate: new Date('2026-11-01T00:00:00Z'),
-    isExpired: false,
-    eligible: false,
-    category: 'Available',
-    criteria: ['Accredited Farmer Cooperative or Irrigators Association', 'RSBSA registered members'],
-    requiredDocs: ['Association RSBSA Masterlist', 'Sec / CDA Registration'],
-  },
-];
 
 const getProgramImage = (title: string, index: number): string => {
   const t = (title || '').toLowerCase();
@@ -111,8 +68,9 @@ export const GovernmentProgramsPage: React.FC = () => {
   const [municipalityScope, setMunicipalityScope] = useState<'my_municipality' | 'all'>(
     user?.municipality ? 'my_municipality' : 'all'
   );
-  const [programs, setPrograms] = useState<UnifiedProgram[]>(samplePrograms);
+  const [programs, setPrograms] = useState<UnifiedProgram[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // Farmer Applications State & Lookup Map
   const [myApplications, setMyApplications] = useState<ProgramApplication[]>([]);
@@ -149,9 +107,9 @@ export const GovernmentProgramsPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load programs from backend if available
-  useEffect(() => {
-    const fetchPrograms = async () => {
+  const fetchPrograms = React.useCallback(async () => {
       setLoading(true);
+      setLoadFailed(false);
       try {
         const backendPrograms = await programApi.listPrograms();
         if (backendPrograms && backendPrograms.length > 0) {
@@ -185,17 +143,20 @@ export const GovernmentProgramsPage: React.FC = () => {
 
           setPrograms(mapped);
         } else {
-          setPrograms(samplePrograms);
+          setPrograms([]);
         }
       } catch (err) {
-        console.warn('Using local government programs:', err);
+        console.warn('Could not load government programs:', err);
+        setPrograms([]);
+        setLoadFailed(true);
       } finally {
         setLoading(false);
       }
-    };
-
-    fetchPrograms();
   }, []);
+
+  useEffect(() => {
+    void fetchPrograms();
+  }, [fetchPrograms]);
 
   // The farmer's own farms that can be used to apply (sent for checking or verified)
   useEffect(() => {
@@ -452,25 +413,23 @@ export const GovernmentProgramsPage: React.FC = () => {
     try {
       let uploadedUrl = '';
 
-      // Upload image to backend if a file was selected
+      // The card is an ID document: it goes to the private store (never a public address, never embedded in the application).
       if (imageFile) {
         setUploadingImage(true);
         const formData = new FormData();
         formData.append('file', imageFile);
-
+        formData.append('kind', 'rsbsa_card');
         try {
-          const uploadRes = await apiClient.post<{ url: string }>('/api/upload', formData, {
+          const uploadRes = await apiClient.post<{ url: string }>('/api/files', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
           });
           uploadedUrl = uploadRes.data.url;
-        } catch (uploadErr: any) {
-          console.warn('Backend upload encountered error, fallback to data URL:', uploadErr);
-          uploadedUrl = imagePreview; // Fallback to base64 preview if offline
+        } catch {
+          setErrorMsg('The photo did not upload. Check your connection and try again.');
+          return;
         } finally {
           setUploadingImage(false);
         }
-      } else {
-        uploadedUrl = imagePreview;
       }
 
       const submittedDocs = ['RSBSA Card / Stub Photo'];
@@ -742,6 +701,13 @@ export const GovernmentProgramsPage: React.FC = () => {
           <ProgramCardSkeleton />
           <ProgramCardSkeleton />
           <ProgramCardSkeleton />
+        </div>
+      ) : loadFailed ? (
+        <LoadError message="We could not load the programs. Check your connection and try again." onRetry={() => void fetchPrograms()} />
+      ) : programs.length === 0 ? (
+        <div role="status" style={{ textAlign: 'center', padding: '48px 24px', margin: '20px 0' }}>
+          <h3 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '8px' }}>No programs yet</h3>
+          <p style={{ margin: 0 }}>No programs are open in your municipality right now. Check again later.</p>
         </div>
       ) : selectedCat.startsWith('My Applications') && filteredPrograms.length === 0 ? (
         <div
@@ -1702,6 +1668,7 @@ export const GovernmentProgramsPage: React.FC = () => {
                   rows={2}
                   placeholder="e.g. Member of Barangay Patpat Farmers Cooperative..."
                   value={remarks}
+                  maxLength={980}
                   onChange={(e) => setRemarks(e.target.value)}
                   style={{
                     width: '100%',
@@ -2038,9 +2005,9 @@ export const GovernmentProgramsPage: React.FC = () => {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                       <img
-                        src={docUrl}
+                        src={getImageUrl(docUrl)}
                         alt="Attached RSBSA Card"
-                        onClick={() => setPreviewDocUrl(docUrl)}
+                        onClick={() => setPreviewDocUrl(getImageUrl(docUrl))}
                         style={{
                           width: '120px',
                           height: '80px',

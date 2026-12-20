@@ -16,13 +16,15 @@ export const LoginPage: React.FC = () => {
   const { login, startSession, endedReason } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { success, error, warning } = useToast();
+  const { success, warning } = useToast();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
+  // Sign-in problems stay on the page next to the fields until the next try (a toast is gone in a few seconds).
+  const [formError, setFormError] = useState('');
   const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
   const [isContactLguOpen, setIsContactLguOpen] = useState(false);
   const [step, setStep] = useState<TwoStep | null>(null); // the second sign-in step, when the account needs one
@@ -52,13 +54,14 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) {
-      warning('Required Fields Missing', 'Please enter your email address and password.');
+      setFormError('Please enter your email address and password.');
       setHasError(true);
       return;
     }
 
     setLoading(true);
     setHasError(false);
+    setFormError('');
 
     try {
       const res = await login({ email: email.trim(), password });
@@ -75,13 +78,7 @@ export const LoginPage: React.FC = () => {
         err.response?.data?.error ||
         'Login failed. Please verify your credentials and try again.';
 
-      if (errMsg.toLowerCase().includes('pending approval')) {
-        warning('Account Pending Verification', errMsg);
-      } else if (errMsg.toLowerCase().includes('rejected')) {
-        error('Registration Denied', errMsg);
-      } else {
-        error('Sign-in Failed', errMsg);
-      }
+      setFormError(errMsg);
     } finally {
       setLoading(false);
     }
@@ -441,8 +438,10 @@ export const LoginPage: React.FC = () => {
                   required
                   autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setFormError(''); }}
                   placeholder="juan@gmail.com"
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={formError ? 'login-error' : undefined}
                   className="form-input login-input-box"
                   style={{
                     height: '42px',
@@ -500,8 +499,10 @@ export const LoginPage: React.FC = () => {
                   required
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => { setPassword(e.target.value); setFormError(''); }}
                   placeholder="Your password"
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={formError ? 'login-error' : undefined}
                   className="form-input login-input-box"
                   style={{
                     height: '42px',
@@ -553,6 +554,12 @@ export const LoginPage: React.FC = () => {
                 </button>
               </div>
             </div>
+
+            {formError && (
+              <div id="login-error" role="alert" style={{ color: '#B91C1C', fontSize: '13.5px', fontWeight: 600, margin: '0 0 10px' }}>
+                {formError}
+              </div>
+            )}
 
             {/* Forgot Password Right-Aligned Link matching reference */}
             <div className="login-forgot-wrap" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>

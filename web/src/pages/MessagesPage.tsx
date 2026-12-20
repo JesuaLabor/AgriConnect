@@ -158,8 +158,6 @@ export const MessagesPage: React.FC = () => {
     setIsSending(true);
     setInputText('');
 
-    const otherP = activeConversation.participants.find((p) => p.userId !== user.id);
-
     try {
       const created = await chatApi.sendMessage(activeConversation.id, {
         content: text,
@@ -168,28 +166,10 @@ export const MessagesPage: React.FC = () => {
       setMessages((prev) => [...prev, created]);
       refreshConversations();
     } catch (err: any) {
-      // A real conversation: a message that did not go through (refused by the server, or no connection) is never shown as sent. The server's
-      // reason is shown as it is, and the text goes back into the box. Only the local "support" demo conversations keep the old fallback.
-      if (!activeConversation.id.startsWith('support_')) {
-        toastError('Message not sent', withRetryHint(err?.response?.data?.error || '', err?.response?.status, err?.response?.headers?.['retry-after']) || 'Please check your connection and try again.');
-        if (textToSend === undefined) setInputText(text);
-        return;
-      }
-      console.warn('Message send fallback:', err);
-      const localMsg: ChatMessage = {
-        id: `msg_${Date.now()}`,
-        conversationId: activeConversation.id,
-        senderId: user.id,
-        senderName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
-        senderRole: user.role,
-        recipientId: otherP?.userId || 'support-agent',
-        content: text,
-        productCard: attachedCard,
-        isRead: true,
-        createdAt: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, localMsg]);
-      toastSuccess('Message Dispatched', 'Your message has been sent to support.');
+      // A message that did not go through (refused by the server, or no connection) is never shown as sent. The server's
+      // reason is shown as it is, and the text goes back into the box.
+      toastError('Message not sent', withRetryHint(err?.response?.data?.error || '', err?.response?.status, err?.response?.headers?.['retry-after']) || 'Please check your connection and try again.');
+      if (textToSend === undefined) setInputText(text);
     } finally {
       setIsSending(false);
     }
@@ -231,7 +211,6 @@ export const MessagesPage: React.FC = () => {
   const isSupportChat =
     isLguRole(otherParticipant?.role) ||
     otherParticipant?.role === 'super_admin' ||
-    Boolean(activeConversation?.id.startsWith('support_')) ||
     activeConversation?.context?.type === 'general';
 
   const getParticipantDisplayName = (participant?: { name: string; role: string }) => {

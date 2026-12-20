@@ -116,7 +116,7 @@ func (r *AnonymizeRepository) Anonymize(ctx context.Context, id bson.ObjectID, u
 			return upd("supply_orders", bson.M{"supplier_id": id}, bson.M{"supplier_name": DeletedName})
 		},
 		func() error {
-			return upd("program_applications", bson.M{"farmer_id": id}, bson.M{"farmer_name": DeletedName, "farmer_phone": ""}, "rsbsa_number")
+			return upd("program_applications", bson.M{"farmer_id": id}, bson.M{"farmer_name": DeletedName, "farmer_phone": "", "submitted_docs": bson.A{}}, "rsbsa_number")
 		},
 		// Messages: the other side keeps the conversation, without this person's words, name or picture.
 		func() error {

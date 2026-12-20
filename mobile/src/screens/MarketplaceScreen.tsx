@@ -9,6 +9,7 @@ import { isPurchaser } from '../utils/access';
 import { api, getImageUrl } from '../api';
 import { db, slimListing, type CachedProduceListing } from '../db/db';
 import { useAuth } from '../contexts/AuthContext';
+import { isNoAnswer } from '../utils/offlineQueue';
 import { useOffline } from '../contexts/OfflineContext';
 import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
@@ -186,12 +187,18 @@ export const MarketplaceScreen: React.FC = () => {
     }
 
     let uploadedPhotoUrl = '';
+    let forceQueue = false; // the photo could not be sent for lack of an answer: queue the listing, the sync uploads the photo
     if (sellImageFile && isOnline) {
       try {
         const uploadRes = await api.uploadImage(sellImageFile);
         uploadedPhotoUrl = uploadRes.url;
       } catch (uploadErr) {
-        console.warn('Produce image upload failed, continuing with listing:', uploadErr);
+        if (!isNoAnswer(uploadErr) && (uploadErr as any)?.response?.status < 500) {
+          setSellErr((uploadErr as any).response?.data?.error || 'The photo was not accepted. Choose another one.');
+          setSubmittingSell(false);
+          return;
+        }
+        forceQueue = true;
       }
     }
 
@@ -207,8 +214,8 @@ export const MarketplaceScreen: React.FC = () => {
     };
 
     try {
-      if (isOnline) {
-        await api.createProduceListing(payload);
+      if (isOnline && !forceQueue) {
+        await api.createProduceListing({ ...payload, photos: payload.photos.filter((ph) => !/^(data|blob):/i.test(ph)) }); // a local preview is never sent
         fetchListings();
       } else {
         const tempId = `offline-${Date.now()}`;
@@ -229,6 +236,7 @@ export const MarketplaceScreen: React.FC = () => {
       setSellImageFile(null); setSellImagePreview('');
       if (sellFileInputRef.current) sellFileInputRef.current.value = '';
     } catch (err: any) {
+      if (!isNoAnswer(err)) { setSellErr(err.response?.data?.error || 'The server did not accept this listing. Check it and try again.'); return; } // a refusal is never queued: the form stays open
       console.warn('Listing creation failed, queuing offline:', err);
       const tempId = `offline-${Date.now()}`;
       const localRecord: CachedProduceListing = {

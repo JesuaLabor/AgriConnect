@@ -14,7 +14,6 @@ interface HeaderBarProps {
   onToggleSidebar: () => void;
   onOpenMobileSidebar: () => void;
   onOpenHelp?: () => void;
-  onOpenOnboarding?: () => void;
 }
 
 const sampleAutocompleteSuggestions = [
@@ -41,7 +40,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onToggleSidebar,
   onOpenMobileSidebar,
   onOpenHelp,
-  onOpenOnboarding: _onOpenOnboarding,
 }) => {
   const { user, logout } = useAuth();
   const { unreadCount } = useChat();

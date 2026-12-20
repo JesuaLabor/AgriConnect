@@ -45,6 +45,7 @@ test('buyer reports a GCash payment with proof and the seller confirms it', asyn
   await expect(proof).toBeVisible();
   await expect.poll(() => proof.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0); // the signed link really serves the picture
   await page.getByRole('button', { name: 'Payment received' }).click();
+  await page.getByRole('button', { name: 'Yes, money received' }).click();
   await expect(page.getByText('Marked as paid')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Payment received' })).toHaveCount(0);
 });
@@ -74,5 +75,6 @@ test('a payment the seller did not receive can be sent again', async ({ page, co
   await page.goto(`/orders/produce/${id}`);
   await expect(page.getByText('RIGHT-2')).toBeVisible();
   await page.getByRole('button', { name: 'Payment received' }).click();
+  await page.getByRole('button', { name: 'Yes, money received' }).click();
   await expect(page.getByText('Marked as paid')).toBeVisible();
 });

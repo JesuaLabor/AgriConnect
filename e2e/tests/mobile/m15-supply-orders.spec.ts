@@ -92,6 +92,7 @@ test('GCash order: the buyer reports a payment with proof, the supplier confirms
   await page.goto(`/orders/supply/${id}`);
   await expect(page.getByText('SG-1')).toBeVisible();
   await page.getByRole('button', { name: 'Payment received' }).click();
+  await page.getByRole('button', { name: 'Yes, money received' }).click();
   await expect(page.getByText('Marked as paid')).toBeVisible();
   // a paid order can no longer be cancelled by the buyer
   expect((await call('PUT', `/supply/orders/${id}/status`, { status: 'cancelled' }, buyer)).status).toBeGreaterThanOrEqual(400);
@@ -102,11 +103,13 @@ test('GCash order: the buyer reports a payment with proof, the supplier confirms
   await signIn(context, buyer);
   await page.goto(`/orders/supply/${q}`);
   await page.getByRole('button', { name: 'Decline' }).click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
   await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
 
   // cancel while pending
   const c = await order(buyer, product.id, { deliveryMethod: 'pickup', paymentMethod: 'cod' });
   await page.goto(`/orders/supply/${c}`);
   await page.getByRole('button', { name: 'Cancel order' }).click();
+  await page.getByRole('button', { name: 'Yes, cancel it' }).click();
   await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
 });

@@ -105,3 +105,25 @@ None for staging. For production/real members, the "conditions" below are blocki
 - **Blocking items:** none in code. Gating, non-code: conditions 2 to 8 above (owner: owner/devops, with legal for 6).
 - **Open defects:** gofmt whitespace (Trivial, backend dev); GO-2026-5932 (Minor, backend dev, via Dependabot); app/ npm advisories (Minor, mobile dev).
 - **Next role:** `code-reviewer` for the review, with the gofmt fix first. Then devops/owner for staging.
+
+## Re-run after UX fixes (2026-12-20)
+
+- Backend (in-memory mongod, no SKIP): `go build`, `go vet`, `gofmt -l` clean, `go test ./...` all packages ok.
+- Web: lint clean, `tsc -b` clean, unit 53/53, build ok. Mobile: `tsc` clean, build ok.
+- Guards: check-emoji, check-close-buttons, check-no-danger, check-bundles all pass.
+- Full e2e (web + mobile): 459 passed, 3 skipped, 4 failed. a11y specs 25, 26, mobile m4 and m9 all passed.
+- Failures:
+  1. `61-honest-states` failed photo upload: TEST bug (guessed label for the crop name; the form never submitted). Fixed with `getByPlaceholder(/Red Tomato/)`; passes alone (2/2).
+  2. `m23` "refused queued item is dropped...", 3. `m23` "queued listing with a local photo syncs", 4. `m6-sessions` "offline work waits for its owner": PRODUCT bug (below), not fixed.
+- PRODUCT bug (high, data loss): `mobile/src/utils/offlineQueue.ts` `isRefusal` treats every 4xx except 408/425/429 as a refusal, including 401. On reload the sync in `mobile/src/contexts/OfflineContext.tsx` (triggerSync catch block) runs before the session token is restored; the server answers 401 "authorization header required" (no `invalid_token` marker, so the client does not retry), and every queued item is deleted with the toast "N saved items were refused and removed: authorization header required". Evidence: m23 screenshot shows that toast, queue ends at 0 with nothing saved; m6 finds the queue empty after her session ended. Fix: exclude 401 (and probably 403) from `isRefusal`, or wait for the session before syncing. Owner: frontend (mobile). The 3 specs should pass once fixed.
+
+## Final run after review fixes (2026-12-20)
+
+- Backend: `go build`, `go vet`, `gofmt -l` clean (no `ErrOneRSBSACard` cycle; it builds). `go test -count=1 ./...` with `TEST_MONGO_URI` set: all packages ok, 721 test runs, 0 SKIP lines.
+- Web: lint clean, `tsc -b` clean, unit 53/53 passed, build ok. Mobile: `tsc` clean, build ok.
+- Guards: check-emoji, check-close-buttons, check-no-danger, check-bundles (115 files) all clean.
+- Full e2e (web + mobile): 459 passed, 3 skipped (the `39-two-copies` specs, one copy), 1 failed + 3 not run: `14-close-buttons` seed.
+  - Cause: OUTDATED TEST. `ProduceService.CreateListing` now refuses a picture that is not an upload of this app (the seed posted `data:image/svg+xml` addresses, 400). Fixed in the test file `e2e/tests/14-close-buttons.spec.ts` (the seed uploads a real PNG through `/api/upload` for the listing and the product). Rerun with specs 01 to 14: 54/54 passed (14 alone fails on AgriBot not being set up: it depends on 13-ai, as before).
+- Two copies (`E2E_COPIES=2`, specs 30, 39, 60): 41 passed, 0 skipped, 0 failed.
+- The earlier m23/m6 offline-queue failures listed above did not occur in this run.
+- Test-file edits: only `e2e/tests/14-close-buttons.spec.ts`.

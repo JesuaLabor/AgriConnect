@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -80,6 +82,8 @@ func TestFarmEvidenceAcceptsPDFsOnlyForFarmersAfterAScan(t *testing.T) {
 	for name, rec := range map[string]*httptest.ResponseRecorder{
 		"a buyer attaching evidence":      upload("buyer", "farm_evidence", "a.pdf", pdf),
 		"a supplier attaching evidence":   upload("supplier", "farm_evidence", "a.pdf", pdf),
+		"a buyer sending an RSBSA card":   upload("buyer", "rsbsa_card", "a.png", tinyPNG()),
+		"a PDF as an RSBSA card":          upload("farmer", "rsbsa_card", "a.pdf", pdf),
 		"staff attaching evidence":        upload("lgu_staff", "farm_evidence", "a.pdf", pdf),
 		"a PDF as a payment proof":        upload("farmer", "payment_proof", "a.pdf", pdf),
 		"a PDF as a payment QR":           upload("farmer", "payment_qr", "a.pdf", pdf),
@@ -103,4 +107,10 @@ func TestFarmEvidenceAcceptsPDFsOnlyForFarmersAfterAScan(t *testing.T) {
 	if rec := upload("farmer", "farm_evidence", "a.pdf", pdf); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("scanner down: %d (nothing may be kept unchecked)", rec.Code)
 	}
+}
+
+func tinyPNG() []byte {
+	var b bytes.Buffer
+	_ = png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 2)))
+	return b.Bytes()
 }

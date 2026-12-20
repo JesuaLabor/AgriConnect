@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -62,5 +63,33 @@ func TestListingsCarryNoPhoneNumber(t *testing.T) {
 	left, _ = e.db.Collection("produce_listings").CountDocuments(e.ctx, bson.M{"farmer_phone": bson.M{"$exists": true}})
 	if left != 0 {
 		t.Errorf("%d listings still hold a phone", left)
+	}
+}
+
+// A listing picture must be one of this app's own uploads: no outside address, no embedded picture.
+func TestListingPhotosMustBeOwnUploads(t *testing.T) {
+	e := newAuditEnv(t)
+	svc := NewProduceService(repository.NewProduceRepository(e.db), e.users, repository.NewNotificationRepository(e.db))
+	svc.SetImagePrefixes("/uploads/")
+	farmer := e.approve(e.farmerA)
+	id := farmer.ID.Hex()
+	mk := func(photos ...string) models.CreateProduceListingRequest {
+		return models.CreateProduceListingRequest{CropName: "Corn", Category: "grains", Quantity: 10, Unit: "kg", PricePerUnit: 20, HarvestDate: "2026-10-01", Location: "Poblacion", Photos: photos}
+	}
+	for _, bad := range []string{"https://evil.example/x.png", "data:image/png;base64,iVBORw0KGgo=", "//evil.example/x.png"} {
+		if _, err := svc.CreateListing(e.ctx, id, mk(bad)); !errors.Is(err, ErrBadUploadURL) {
+			t.Errorf("create %q: %v", bad, err)
+		}
+	}
+	l, err := svc.CreateListing(e.ctx, id, mk("/uploads/a.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := []string{"https://evil.example/x.png"}
+	if _, err := svc.UpdateListing(e.ctx, id, l.ID.Hex(), models.UpdateProduceListingRequest{Photos: bad}); !errors.Is(err, ErrBadUploadURL) {
+		t.Errorf("update: %v", err)
+	}
+	if _, err := svc.UpdateListing(e.ctx, id, l.ID.Hex(), models.UpdateProduceListingRequest{Photos: []string{"/uploads/a.png", "/uploads/b.png"}}); err != nil {
+		t.Errorf("own uploads refused: %v", err)
 	}
 }

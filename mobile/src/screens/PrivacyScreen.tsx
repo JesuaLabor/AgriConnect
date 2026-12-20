@@ -12,7 +12,7 @@ export const PrivacyScreen: React.FC = () => {
     <main style={{ padding: '24px 16px' }}>
       <h1 style={{ fontSize: 24, fontWeight: 800 }}>Privacy notice</h1>
       {failed ? <p role="alert">The notice could not be loaded. Please try again.</p> : <PrivacyNoticeText text={text} />}
-      <p style={{ marginTop: 20 }}><Link to="/login">Back to sign in</Link></p>
+      <p style={{ marginTop: 20 }}><Link to="/login" style={{ display: 'inline-block', padding: '12px 0', minHeight: 44, boxSizing: 'border-box' }}>Back to sign in</Link></p>
     </main>
   );
 };

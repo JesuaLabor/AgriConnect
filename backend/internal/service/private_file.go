@@ -15,6 +15,7 @@ import (
 const (
 	KindPaymentProof = "payment_proof" // a buyer's proof that a payment was made, seen by the two sides of the order
 	KindPaymentQR    = "payment_qr"    // a seller's payment QR code, seen by the seller and by the other side of an order
+	KindRSBSACard    = "rsbsa_card"    // a farmer's RSBSA card photo for a program application, seen by the farmer and that municipality's reviewers only (the Platform Admin never sees it: ListApplicationsByProgram swaps it for a note)
 	KindFarmEvidence = "farm_evidence" // a farmer's photo or PDF about a farm, seen by the farmer and the municipality's farm verifiers
 )
 
@@ -41,7 +42,7 @@ func (s *PrivateFileService) Save(ctx context.Context, owner bson.ObjectID, kind
 	if s.ring == nil {
 		return "", errors.New("private pictures are not available (the encryption key is missing)")
 	}
-	if kind != KindPaymentProof && kind != KindPaymentQR && kind != KindFarmEvidence {
+	if kind != KindPaymentProof && kind != KindPaymentQR && kind != KindFarmEvidence && kind != KindRSBSACard {
 		return "", ErrPrivateFile
 	}
 	id := bson.NewObjectID()

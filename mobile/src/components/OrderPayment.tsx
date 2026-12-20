@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, getImageUrl } from '../api';
+import { ConfirmSheet } from './ConfirmSheet';
 import { Spinner } from './Spinner';
 import { StatusPill } from './StatusPill';
 import type { OrderView } from '../utils/orders';
@@ -18,6 +19,7 @@ export const OrderPayment: React.FC<{ order: OrderView; userId: string; online: 
   const [ref, setRef] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmPaid, setConfirmPaid] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const needsAccounts = buyer && method !== 'cod' && !paid && open;
@@ -31,7 +33,7 @@ export const OrderPayment: React.FC<{ order: OrderView; userId: string; online: 
     setBusy(true); setMsg(null);
     try { await fn(); await onChanged(); setMsg({ ok: true, text: done }); }
     catch (e: any) { setMsg({ ok: false, text: e.response?.data?.error || 'That did not work. Your details are still here: try again.' }); } // the form keeps what was typed
-    finally { setBusy(false); }
+    finally { setBusy(false); setConfirmPaid(false); }
   };
 
   const report = (e: React.FormEvent) => {
@@ -57,6 +59,7 @@ export const OrderPayment: React.FC<{ order: OrderView; userId: string; online: 
   return (
     <section aria-label="Payment" style={{ marginTop: 12 }}>
       <div className="section-title">Payment: {NAMES[method] || method} {paid && <StatusPill text="Paid" tone="good" />}</div>
+      {method !== 'cod' && !paid && open && <div className="pay-note">Check the account name before you pay. AgriConnect does not hold your money.</div>}
       {method === 'cod' && !paid && open && <div className="empty-desc">{buyer ? 'Pay the seller in cash when you receive or pick up the order.' : 'The buyer pays in cash.'}</div>}
 
       {needsAccounts && (
@@ -100,9 +103,12 @@ export const OrderPayment: React.FC<{ order: OrderView; userId: string; online: 
       )}
       {seller && !paid && open && (method === 'cod' || order.paymentRefNo) && (
         <>
-          <button className="btn btn-primary" type="button" disabled={busy || !online} onClick={() => decide('paid')}>Payment received</button>
+          <button className="btn btn-primary" type="button" disabled={busy || !online} onClick={() => setConfirmPaid(true)}>Payment received</button>
           {method !== 'cod' && <button className="btn btn-secondary" type="button" disabled={busy || !online} onClick={() => decide('failed')}>Payment not received</button>}
         </>
+      )}
+      {confirmPaid && (
+        <ConfirmSheet title="Payment received?" text="Only continue if the money is already in your account. This cannot be undone." confirmLabel="Yes, money received" busy={busy} onConfirm={() => decide('paid')} onClose={() => setConfirmPaid(false)} />
       )}
       <div role="status" aria-live="polite">{msg && <div className={msg.ok ? 'success-box' : 'error-box'}>{msg.text}</div>}</div>
     </section>

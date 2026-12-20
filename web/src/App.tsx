@@ -165,16 +165,7 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/cart"
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <SupplyCartPage />
-                  </AppLayout>
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/cart" element={<Navigate to="/supply/cart" replace />} />
             <Route
               path="/checkout"
               element={

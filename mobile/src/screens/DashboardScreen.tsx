@@ -15,13 +15,15 @@ export const DashboardScreen: React.FC = () => {
   const [prices, setPrices] = useState<{ id?: string; commodity: string; price: number; unit: string; region: string }[]>([]);
   const [posts, setPosts] = useState<{ id: string; category: string; title: string; authorName: string; upvotes: number }[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+  const [pricesFailed, setPricesFailed] = useState(false);
   const [hasAssistant, setHasAssistant] = useState(false); // only where the municipality switched AgriBot on for this role
 
   useEffect(() => {
     const load = async () => {
       try {
+        setPricesFailed(false);
         const [pData, cData] = await Promise.all([
-          api.listPrices().catch(() => []),
+          api.listPrices(user?.region, user?.regionCode).catch(() => { setPricesFailed(true); return []; }),
           communityApi.listPosts('all').catch(() => []),
         ]);
         setPrices((pData as typeof prices).slice(0, 3));
@@ -31,7 +33,7 @@ export const DashboardScreen: React.FC = () => {
       }
     };
     load();
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (user && ['farmer', 'buyer', 'supplier'].includes(user.role)) aiApi.status().then((s) => setHasAssistant(Boolean(s.available && s.member))).catch(() => setHasAssistant(false));
@@ -75,10 +77,6 @@ export const DashboardScreen: React.FC = () => {
         <div className="greeting-sub">
           {user.region ? `Regional Hub: ${user.region}` : 'Philippine Agricultural Ecosystem'}
         </div>
-        <div className="tip-pill">
-          <span><Icon name="sun" /></span>
-          <span>Good harvest weather reported in Central Luzon</span>
-        </div>
       </div>
 
       {/* ── Quick Actions ───────────────────────────────────── */}
@@ -112,18 +110,20 @@ export const DashboardScreen: React.FC = () => {
             <div className="quick-title">Prices</div>
             <div className="quick-sub">Rates & Alerts</div>
           </button>
-          <button className="quick-card" onClick={() => navigate('/financial')}>
-            <div className="quick-icon-wrap" style={{ background: '#dbeafe' }}><Icon name="ledger" /></div>
-            <div className="quick-title">Finances</div>
-            <div className="quick-sub">Income & Expense</div>
-          </button>
+          {user.role === 'farmer' && (
+            <button className="quick-card" onClick={() => navigate('/financial')}>
+              <div className="quick-icon-wrap" style={{ background: '#dbeafe' }}><Icon name="ledger" /></div>
+              <div className="quick-title">Finances</div>
+              <div className="quick-sub">Income & Expense</div>
+            </button>
+          )}
         </div>
       </div>
 
       {/* ── Market Prices ───────────────────────────────────── */}
       <div className="section">
         <div className="section-header">
-          <div className="section-title">Regional Market Rates</div>
+          <div className="section-title">Latest prices</div>
           <button className="see-all" onClick={() => navigate('/prices')}>View All ›</button>
         </div>
 
@@ -131,8 +131,8 @@ export const DashboardScreen: React.FC = () => {
           <Spinner />
         ) : prices.length === 0 ? (
           <div className="preview-card">
-            <div className="preview-title">Palay (Dry) · ₱22.50 / kg</div>
-            <div className="preview-sub">Central Luzon benchmark rate</div>
+            <div className="preview-title">{pricesFailed ? 'Could not load prices.' : 'No prices recorded for your region yet.'}</div>
+            <div className="preview-sub">{pricesFailed ? 'Check your connection and open this page again.' : 'Open Prices to see other regions.'}</div>
           </div>
         ) : (
           prices.map((p, i) => (

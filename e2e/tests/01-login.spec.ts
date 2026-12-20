@@ -11,7 +11,8 @@ test.describe('sign in', () => {
     await page.locator('#login-email').fill(emails.staffA);
     await page.locator('#login-password').fill('not-the-password');
     await page.locator('#login-submit').click();
-    await expect(page.getByText('Sign-in Failed')).toBeVisible();
+    await expect(page.locator('#login-error')).toBeVisible(); // inline and kept on the page, not a toast
+    await expect(page.locator('#login-password')).toHaveAttribute('aria-invalid', 'true');
     await expect(page).toHaveURL(/\/login/);
 
     await page.locator('#login-password').fill(PASSWORD);
