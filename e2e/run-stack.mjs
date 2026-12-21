@@ -117,7 +117,7 @@ try {
   children.push(preview);
   await waitFor(webUrl, 'the web app');
 
-  run('npx', ['vite', 'build', '--outDir', join(work, 'mobile'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'mobile'), env: { ...process.env, VITE_API_URL: apiUrl } });
+  run('npx', ['vite', 'build', '--outDir', join(work, 'mobile'), '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(root, 'mobile'), env: { ...process.env, VITE_API_URL: apiUrl, VITE_MAPBOX_TOKEN: 'pk.e2e-not-a-real-token', VITE_TILE_BUDGET: '30' } });
   children.push(spawn('npx', ['vite', 'preview', '--outDir', join(work, 'mobile'), '--port', MOBILE_PORT, '--strictPort'], { cwd: join(root, 'mobile'), stdio: 'ignore' }));
   await waitFor(mobileUrl, 'the mobile app');
 

@@ -30,12 +30,17 @@ import { CancelDeletionScreen } from './screens/CancelDeletionScreen';
 import { ConsentScreen } from './screens/ConsentScreen';
 import { PricesScreen } from './screens/PricesScreen';
 import { GuidesScreen } from './screens/GuidesScreen';
+import { ProgramsScreen } from './screens/programs/ProgramsScreen';
+import { ApplyScreen } from './screens/programs/ApplyScreen';
+import { MyApplicationsScreen } from './screens/programs/MyApplicationsScreen';
+import { MyFarmsScreen } from './screens/farms/MyFarmsScreen';
+import { FarmEditorScreen } from './screens/farms/FarmEditorScreen';
 import { Icon } from './components/Icon';
 
 const TITLES: [RegExp, string][] = [
   [/^\/dashboard/, 'Home'], [/^\/(marketplace|market\/)/, 'Market'], [/^\/produce\/cart/, 'Crop cart'], [/^\/(supply\/)?orders|^\/produce\/(orders|transactions)|^\/supply\/orders/, 'Orders'],  [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
   [/^\/people\//, 'Profile'], [/^\/(supply$|store\/)/, 'Supplies'], [/^\/seller\//, 'Seller'], [/^\/messages/, 'Messages'], [/^\/assistant/, 'AgriBot'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
-  [/^\/guides/, 'Field guides'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'],
+  [/^\/guides/, 'Field guides'], [/^\/programs\/applications/, 'My applications'], [/^\/programs\/[^/]+\/apply/, 'Apply to a program'], [/^\/programs/, 'Programs'], [/^\/farms\/new/, 'Mark a farm'], [/^\/farms\/[^/]+\/edit/, 'Change a farm'], [/^\/farms/, 'My Farms'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'],
 ];
 
 /** Each screen has its own title, so a screen reader (and the task switcher) says where you are. */
@@ -109,6 +114,13 @@ const AppRoutes: React.FC = () => {
           <Route path="/financial" element={<FinancialTrackerScreen />} />
           <Route path="/prices" element={<PricesScreen />} />
           <Route path="/guides" element={<GuidesScreen />} />
+          <Route path="/programs" element={<ProgramsScreen />} />
+          <Route path="/programs/applications" element={<MyApplicationsScreen />} />
+          <Route path="/programs/:id" element={<ProgramsScreen />} />
+          <Route path="/programs/:id/apply" element={<ApplyScreen />} />
+          <Route path="/farms" element={<MyFarmsScreen />} />
+          <Route path="/farms/new" element={<FarmEditorScreen />} />
+          <Route path="/farms/:id/edit" element={<FarmEditorScreen />} />
           <Route path="/accept-invite" element={<AcceptInviteScreen />} />
           <Route path="/verify-email" element={<VerifyEmailScreen />} />
           <Route path="/cancel-deletion" element={<CancelDeletionScreen />} />

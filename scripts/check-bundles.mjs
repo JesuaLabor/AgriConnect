@@ -10,6 +10,7 @@ const forbidden = [
   [/\bsk-[A-Za-z0-9_-]{20,}/, 'an API key that starts with sk-'],
   [/mongodb(\+srv)?:\/\/[^\s"'/]+:[^\s"'@]+@/, 'a database address with a password'],
   [/\b(JWT_SECRET|AI_KEY_ENCRYPTION_KEY|JOBS_SECRET|CLOUDINARY_API_SECRET|R2_SECRET_ACCESS_KEY|BREVO_API_KEY|SEED_ADMIN_PASSWORD|BACKUP_PASSPHRASE)\b/, 'the name of a server-only setting'],
+  [/\bsk\.eyJ[A-Za-z0-9_.-]{20,}/, 'a Mapbox secret token (sk.)'],
   [/xox[bap]-[A-Za-z0-9-]{10,}/, 'a Slack token'],
   [/gh[pousr]_[A-Za-z0-9]{30,}/, 'a GitHub token'],
 ];

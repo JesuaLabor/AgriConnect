@@ -8,6 +8,7 @@ import type { Role } from '../types/auth';
 import { Spinner } from '../components/Spinner';
 import { NotificationBell } from '../components/NotificationBell';
 import { Icon } from '../components/Icon';
+import { db } from '../db/db';
 
 export const DashboardScreen: React.FC = () => {
   const { user, logout } = useAuth();
@@ -16,6 +17,7 @@ export const DashboardScreen: React.FC = () => {
   const [posts, setPosts] = useState<{ id: string; category: string; title: string; authorName: string; upvotes: number }[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [pricesFailed, setPricesFailed] = useState(false);
+  const [sentBack, setSentBack] = useState(0); // from the copy the My Farms screen saved: no extra call
   const [hasAssistant, setHasAssistant] = useState(false); // only where the municipality switched AgriBot on for this role
 
   useEffect(() => {
@@ -38,6 +40,11 @@ export const DashboardScreen: React.FC = () => {
   useEffect(() => {
     if (user && ['farmer', 'buyer', 'supplier'].includes(user.role)) aiApi.status().then((s) => setHasAssistant(Boolean(s.available && s.member))).catch(() => setHasAssistant(false));
   }, [user?.id]);
+
+  useEffect(() => {
+    if (user?.role !== 'farmer') return;
+    db.apiCache.get('farms:list').then((row) => { try { setSentBack(row ? (JSON.parse(row.json) as { status: string }[]).filter((f) => f.status === 'rejected').length : 0); } catch { setSentBack(0); } }).catch(() => setSentBack(0));
+  }, [user?.id, user?.role]);
 
   if (!user) return null;
 
@@ -110,6 +117,20 @@ export const DashboardScreen: React.FC = () => {
             <div className="quick-title">Prices</div>
             <div className="quick-sub">Rates & Alerts</div>
           </button>
+          {user.role === 'farmer' && (
+            <button className="quick-card" onClick={() => navigate('/programs')}>
+              <div className="quick-icon-wrap" style={{ background: '#e0e7ff' }}><Icon name="government" /></div>
+              <div className="quick-title">Programs</div>
+              <div className="quick-sub">Apply for help</div>
+            </button>
+          )}
+          {user.role === 'farmer' && (
+            <button className="quick-card" onClick={() => navigate('/farms')}>
+              <div className="quick-icon-wrap" style={{ background: '#dcfce7' }}><Icon name="map" /></div>
+              <div className="quick-title">My Farms{sentBack > 0 && <span className="badge" style={{ marginLeft: 6 }}>{sentBack} sent back</span>}</div>
+              <div className="quick-sub">Mark and verify</div>
+            </button>
+          )}
           {user.role === 'farmer' && (
             <button className="quick-card" onClick={() => navigate('/financial')}>
               <div className="quick-icon-wrap" style={{ background: '#dbeafe' }}><Icon name="ledger" /></div>

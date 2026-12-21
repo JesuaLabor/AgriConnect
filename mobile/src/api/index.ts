@@ -280,7 +280,7 @@ export const api = {
   getProduceTransaction: async (id: string) => (await apiClient.get(`/api/produce/transactions/${encodeURIComponent(id)}`)).data,
   quoteProduce: async (id: string, action: string) => (await apiClient.post(`/api/produce/transactions/${encodeURIComponent(id)}/quote-decision`, { action })).data,
   /** A payment proof is a private picture: the answer's url is a signed link; the plain address it contains is what the order stores. */
-  uploadPrivateImage: async (file: File, kind: 'payment_proof' | 'payment_qr'): Promise<{ url: string }> => {
+  uploadPrivateImage: async (file: File, kind: 'payment_proof' | 'payment_qr' | 'rsbsa_card' | 'farm_evidence'): Promise<{ url: string }> => {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('kind', kind);
