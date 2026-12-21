@@ -5,19 +5,16 @@ import { chatApi } from '../api/chat';
 import { getToken } from '../api';
 import { usePolling } from '../utils/usePolling';
 import { useServerEvents } from '../utils/useServerEvents';
+import { useAuth } from '../contexts/AuthContext';
+import { activeTab, tabsFor } from '../utils/tabs';
+import type { IconName } from './Icon';
 
-const tabs = [
-  { key: '/dashboard', label: 'Home', icon: <Icon name="home" /> },
-  { key: '/marketplace', label: 'Market', icon: <Icon name="store" /> },
-  { key: '/community', label: 'Community', icon: <Icon name="message" /> },
-  { key: '/messages', label: 'Chat', icon: <Icon name="comment" /> },
-  { key: '/supply', label: 'Supplies', icon: <Icon name="tractor" /> },
-  { key: '/profile', label: 'Profile', icon: <Icon name="user" /> },
-] as const;
 
 export const BottomTabBar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const current = activeTab(location.pathname, user?.role);
   const [unread, setUnread] = React.useState(0);
   const check = () => { if (getToken()) chatApi.unread().then(setUnread).catch(() => undefined); };
   React.useEffect(check, [location.pathname]);
@@ -26,11 +23,9 @@ export const BottomTabBar: React.FC = () => {
 
   return (
     <nav className="bottom-tab-bar" aria-label="Main">
-      {tabs.map((t) => {
-        // Financial tracker and prices are sub-routes off dashboard; keep 'Home' active
-        const isActive =
-          location.pathname === t.key ||
-          (t.key === '/dashboard' && (location.pathname === '/financial' || location.pathname === '/prices'));
+      {tabsFor(user?.role).map(({ path: key, label, icon }) => {
+        const t = { key, label, icon: <Icon name={icon as IconName} /> };
+        const isActive = current === key;
 
         return (
           <button

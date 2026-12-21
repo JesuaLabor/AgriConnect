@@ -8,7 +8,8 @@ test.use({ storageState: storage('farmerA') });
 test('screens have their own titles, the current tab is announced, and the back arrow is not read out', async ({ page }) => {
   await page.goto('/community');
   await expect(page).toHaveTitle('Community · AgriConnect');
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Community' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' })).toHaveAttribute('aria-current', 'page'); // Community lives under More for a farmer
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toContainText(['Home', 'Market', 'Orders', 'Chat', 'More']);
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible(); // "Back", not "left arrow Back"
   await page.goto('/guides');

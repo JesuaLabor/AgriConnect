@@ -35,12 +35,13 @@ import { ApplyScreen } from './screens/programs/ApplyScreen';
 import { MyApplicationsScreen } from './screens/programs/MyApplicationsScreen';
 import { MyFarmsScreen } from './screens/farms/MyFarmsScreen';
 import { FarmEditorScreen } from './screens/farms/FarmEditorScreen';
+import { MoreScreen } from './screens/MoreScreen';
 import { Icon } from './components/Icon';
 
 const TITLES: [RegExp, string][] = [
   [/^\/dashboard/, 'Home'], [/^\/(marketplace|market\/)/, 'Market'], [/^\/produce\/cart/, 'Crop cart'], [/^\/(supply\/)?orders|^\/produce\/(orders|transactions)|^\/supply\/orders/, 'Orders'],  [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
   [/^\/people\//, 'Profile'], [/^\/(supply$|store\/)/, 'Supplies'], [/^\/seller\//, 'Seller'], [/^\/messages/, 'Messages'], [/^\/assistant/, 'AgriBot'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
-  [/^\/guides/, 'Field guides'], [/^\/programs\/applications/, 'My applications'], [/^\/programs\/[^/]+\/apply/, 'Apply to a program'], [/^\/programs/, 'Programs'], [/^\/farms\/new/, 'Mark a farm'], [/^\/farms\/[^/]+\/edit/, 'Change a farm'], [/^\/farms/, 'My Farms'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'],
+  [/^\/guides/, 'Field guides'], [/^\/programs\/applications/, 'My applications'], [/^\/programs\/[^/]+\/apply/, 'Apply to a program'], [/^\/programs/, 'Programs'], [/^\/farms\/new/, 'Mark a farm'], [/^\/farms\/[^/]+\/edit/, 'Change a farm'], [/^\/farms/, 'My Farms'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'], [/^\/more/, 'More'],
 ];
 
 /** Each screen has its own title, so a screen reader (and the task switcher) says where you are. */
@@ -111,6 +112,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/store/:id" element={<SupplyStoreScreen />} />
           <Route path="/seller/:id" element={<SellerScreen />} />
           <Route path="/profile" element={<ProfileScreen />} />
+          <Route path="/more" element={<MoreScreen />} />
           <Route path="/financial" element={<FinancialTrackerScreen />} />
           <Route path="/prices" element={<PricesScreen />} />
           <Route path="/guides" element={<GuidesScreen />} />
