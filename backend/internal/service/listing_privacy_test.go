@@ -93,3 +93,27 @@ func TestListingPhotosMustBeOwnUploads(t *testing.T) {
 		t.Errorf("own uploads refused: %v", err)
 	}
 }
+
+func TestSupplyProductPhotosMustBeOwnUploads(t *testing.T) {
+	m := newMarketEnv(t)
+	m.supply.SetImagePrefixes("/uploads/")
+	id := m.supplier.ID.Hex()
+	mk := func(images ...string) models.CreateSupplyProductRequest {
+		return models.CreateSupplyProductRequest{Name: "Urea", Category: models.SupplyFertilizer, Price: 900, StockQuantity: 5, Unit: "bag", Images: images}
+	}
+	for _, bad := range []string{"https://evil.example/x.png", "data:image/png;base64,iVBORw0KGgo=", "//evil.example/x.png"} {
+		if _, err := m.supply.CreateProduct(m.ctx, id, mk(bad)); !errors.Is(err, ErrBadUploadURL) {
+			t.Errorf("create %q: %v", bad, err)
+		}
+	}
+	p, err := m.supply.CreateProduct(m.ctx, id, mk("/uploads/a.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.supply.UpdateProduct(m.ctx, id, p.ID.Hex(), models.UpdateSupplyProductRequest{Images: []string{"https://evil.example/x.png"}}); !errors.Is(err, ErrBadUploadURL) {
+		t.Errorf("update: %v", err)
+	}
+	if _, err := m.supply.UpdateProduct(m.ctx, id, p.ID.Hex(), models.UpdateSupplyProductRequest{Images: []string{"/uploads/a.png", "/uploads/b.png"}}); err != nil {
+		t.Errorf("own uploads refused: %v", err)
+	}
+}

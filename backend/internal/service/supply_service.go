@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +52,11 @@ func (s *SupplyService) CreateProduct(ctx context.Context, supplierID string, re
 	}
 	if req.StockQuantity < 0 {
 		return nil, errors.New("stock quantity cannot be negative")
+	}
+	for _, im := range req.Images {
+		if err := s.check(im); err != nil {
+			return nil, err
+		}
 	}
 
 	loc := req.Location
@@ -176,6 +182,14 @@ func (s *SupplyService) UpdateProduct(ctx context.Context, supplierID string, pr
 		update["location"] = *req.Location
 	}
 	if req.Images != nil {
+		for _, im := range req.Images {
+			if slices.Contains(existing.Images, im) { // a picture the product already had stays as it is
+				continue
+			}
+			if err := s.check(im); err != nil {
+				return nil, err
+			}
+		}
 		update["images"] = req.Images
 	}
 	if req.Paused != nil {

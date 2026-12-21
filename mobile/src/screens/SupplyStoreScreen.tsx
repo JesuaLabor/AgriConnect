@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { isPurchaser } from '../utils/access';
 import { loadCached } from '../db/apiCache';
 import { CacheNote } from '../components/CacheNote';
@@ -10,7 +10,7 @@ import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
 
 // ── Category config ──────────────────────────────────────────────────────────
-const CATEGORIES = [
+export const CATEGORIES = [
   { key: 'All', label: 'All', icon: <Icon name="store" /> },
   { key: 'fertilizer', label: 'Fertilizers', icon: <Icon name="seedling" /> },
   { key: 'pesticide_herbicide_fungicide', label: 'Crop Protection', icon: <Icon name="flask" /> },
@@ -109,19 +109,6 @@ export const SupplyStoreScreen: React.FC = () => {
   const [placingOrder, setPlacingOrder] = useState(false);
   const [orderMsg, setOrderMsg] = useState<{ ok: boolean; text: React.ReactNode } | null>(null);
 
-  // Supplier: add product modal
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [prodName, setProdName] = useState('');
-  const [prodCat, setProdCat] = useState('fertilizer');
-  const [prodPrice, setProdPrice] = useState('');
-  const [prodUnit, setProdUnit] = useState('bag');
-  const [prodStock, setProdStock] = useState('');
-  const [prodDesc, setProdDesc] = useState('');
-  const [prodImageFile, setProdImageFile] = useState<File | null>(null);
-  const [prodImagePreview, setProdImagePreview] = useState<string>('');
-  const prodFileInputRef = useRef<HTMLInputElement>(null);
-  const [addingProduct, setAddingProduct] = useState(false);
-  const [addErr, setAddErr] = useState('');
 
   const fetchProducts = async () => {
     setLoading(true);
@@ -217,47 +204,6 @@ export const SupplyStoreScreen: React.FC = () => {
     }
   };
 
-  // ── Supplier: Create Product ───────────────────────────────────────────────
-  const handleCreateProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!prodName || !prodPrice || !prodStock) {
-      setAddErr('Fill in product name, price, and stock quantity.');
-      return;
-    }
-    setAddingProduct(true);
-    setAddErr('');
-    let uploadedImageUrl = '';
-    if (prodImageFile) {
-      try {
-        const uploadRes = await api.uploadImage(prodImageFile);
-        uploadedImageUrl = uploadRes.url;
-      } catch (uploadErr) {
-        console.warn('Product image upload failed, saving product anyway:', uploadErr);
-      }
-    }
-
-    try {
-      await api.createSupplyProduct({
-        name: prodName,
-        category: prodCat,
-        price: Number(prodPrice),
-        unit: prodUnit,
-        stockQuantity: Number(prodStock),
-        description: prodDesc,
-        images: uploadedImageUrl ? [uploadedImageUrl] : (prodImagePreview ? [prodImagePreview] : []),
-      });
-      setShowAddModal(false);
-      setProdName(''); setProdPrice(''); setProdStock(''); setProdDesc('');
-      setProdImageFile(null); setProdImagePreview('');
-      if (prodFileInputRef.current) prodFileInputRef.current.value = '';
-      fetchProducts();
-    } catch (err: any) {
-      setAddErr(err.response?.data?.error || 'Failed to add supply product.');
-    } finally {
-      setAddingProduct(false);
-    }
-  };
-
   const visiblePaymentOptions = getPaymentOptions(deliveryMethod === 'pickup');
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -273,7 +219,7 @@ export const SupplyStoreScreen: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button className="btn-action" onClick={() => navigate('/supply/orders')}><Icon name="package" /> Orders</button>
           {user?.role === 'supplier' && (
-            <button className="btn-action" onClick={() => setShowAddModal(true)}>+ Product</button>
+            <button className="btn-action" onClick={() => navigate('/supply/manage')}>My Products</button>
           )}
           {isPurchaser(user?.role) && (
             <button
@@ -629,111 +575,6 @@ export const SupplyStoreScreen: React.FC = () => {
                 }
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Supplier: Add Product Modal ───────────────────────── */}
-      {showAddModal && (
-        <div className="modal-backdrop" onClick={() => setShowAddModal(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div className="modal-title">Add Supply Product</div>
-              <button className="modal-close" aria-label="Close" onClick={() => setShowAddModal(false)}><Icon name="close" /></button>
-            </div>
-
-            <form onSubmit={handleCreateProduct} style={{ padding: '0 16px 16px' }}>
-              {addErr && <div className="error-box">{addErr}</div>}
-
-              <div className="field">
-                <label className="label">Product Name *</label>
-                <input className="input" placeholder="e.g. Urea Fertilizer, Hybrid Corn Seeds" value={prodName} onChange={(e) => setProdName(e.target.value)} required />
-              </div>
-
-              <div className="field">
-                <label className="label">Category</label>
-                <select className="input" value={prodCat} onChange={(e) => setProdCat(e.target.value)}>
-                  {CATEGORIES.filter((c) => c.key !== 'All').map((c) => (
-                    <option key={c.key} value={c.key}>{c.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="field-row">
-                <div className="field">
-                  <label className="label">Price (₱) *</label>
-                  <input className="input" type="number" step="0.01" placeholder="1450" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} required />
-                </div>
-                <div className="field">
-                  <label className="label">Unit</label>
-                  <input className="input" placeholder="50kg bag" value={prodUnit} onChange={(e) => setProdUnit(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="field">
-                <label className="label">Stock Quantity *</label>
-                <input className="input" type="number" placeholder="500" value={prodStock} onChange={(e) => setProdStock(e.target.value)} required />
-              </div>
-
-              <div className="field">
-                <label className="label">Product Image (optional)</label>
-                <input
-                  ref={prodFileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setProdImageFile(file);
-                      setProdImagePreview(URL.createObjectURL(file));
-                    }
-                  }}
-                  style={{ display: 'none' }}
-                />
-
-                {!prodImagePreview ? (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    style={{ width: '100%', padding: '12px', borderStyle: 'dashed', borderColor: 'var(--color-primary, #15803d)', color: 'var(--color-primary, #15803d)' }}
-                    onClick={() => prodFileInputRef.current?.click()}
-                  >
-                    <Icon name="package" /><Icon name="camera" /> Attach Product Photo
-                  </button>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 8, borderRadius: 8, backgroundColor: '#fefce8', border: '1px solid #fef08a' }}>
-                    <img
-                      src={prodImagePreview}
-                      alt="Product preview"
-                      style={{ width: 48, height: 48, borderRadius: 6, objectFit: 'cover' }}
-                    />
-                    <span style={{ fontSize: 13, flex: 1, fontWeight: 600, color: '#854d0e' }}>
-                      {prodImageFile?.name || 'Photo selected'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProdImageFile(null);
-                        setProdImagePreview('');
-                        if (prodFileInputRef.current) prodFileInputRef.current.value = '';
-                      }}
-                      style={{ border: 'none', background: 'none', color: '#ef4444', fontWeight: 700, padding: '4px 8px', cursor: 'pointer' }}
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="field">
-                <label className="label">Description</label>
-                <textarea className="input input-textarea" placeholder="Product specs, certification, usage details..." value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} rows={2} />
-              </div>
-
-              <button className="btn btn-primary" type="submit" disabled={addingProduct} style={{ width: '100%', padding: 12 }}>
-                {addingProduct ? <Spinner size={20} /> : 'Add Product to Store Catalog'}
-              </button>
-            </form>
           </div>
         </div>
       )}

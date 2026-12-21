@@ -36,12 +36,13 @@ import { MyApplicationsScreen } from './screens/programs/MyApplicationsScreen';
 import { MyFarmsScreen } from './screens/farms/MyFarmsScreen';
 import { FarmEditorScreen } from './screens/farms/FarmEditorScreen';
 import { MoreScreen } from './screens/MoreScreen';
+import { MyProductsScreen } from './screens/MyProductsScreen';
 import { Icon } from './components/Icon';
 
 const TITLES: [RegExp, string][] = [
   [/^\/dashboard/, 'Home'], [/^\/(marketplace|market\/)/, 'Market'], [/^\/produce\/cart/, 'Crop cart'], [/^\/(supply\/)?orders|^\/produce\/(orders|transactions)|^\/supply\/orders/, 'Orders'],  [/^\/produce/, 'Orders'], [/^\/community/, 'Community'], [/^\/people\/?$/, 'Find people'],
   [/^\/people\//, 'Profile'], [/^\/(supply$|store\/)/, 'Supplies'], [/^\/seller\//, 'Seller'], [/^\/messages/, 'Messages'], [/^\/assistant/, 'AgriBot'], [/^\/profile/, 'My account'], [/^\/financial/, 'Farm finances'], [/^\/prices/, 'Market prices'],
-  [/^\/guides/, 'Field guides'], [/^\/programs\/applications/, 'My applications'], [/^\/programs\/[^/]+\/apply/, 'Apply to a program'], [/^\/programs/, 'Programs'], [/^\/farms\/new/, 'Mark a farm'], [/^\/farms\/[^/]+\/edit/, 'Change a farm'], [/^\/farms/, 'My Farms'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'], [/^\/more/, 'More'],
+  [/^\/guides/, 'Field guides'], [/^\/programs\/applications/, 'My applications'], [/^\/programs\/[^/]+\/apply/, 'Apply to a program'], [/^\/programs/, 'Programs'], [/^\/farms\/new/, 'Mark a farm'], [/^\/farms\/[^/]+\/edit/, 'Change a farm'], [/^\/farms/, 'My Farms'], [/^\/verify-email/, 'Confirm your e-mail'], [/^\/privacy/, 'Privacy notice'], [/^\/cancel-deletion/, 'Keep your account'], [/^\/more/, 'More'], [/^\/supply\/manage/, 'My Products'],
 ];
 
 /** Each screen has its own title, so a screen reader (and the task switcher) says where you are. */
@@ -101,6 +102,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/messages" element={<ConversationsScreen />} />
           <Route path="/messages/:id" element={<ChatScreen />} />
           <Route path="/supply/orders" element={<OrdersScreen />} />
+          <Route path="/supply/manage" element={<MyProductsScreen />} />
           <Route path="/orders/:kind/:id" element={<OrderDetailScreen />} />
           <Route path="/produce/cart" element={<ProduceCartScreen />} />
           <Route path="/produce/orders" element={<OrdersScreen />} />

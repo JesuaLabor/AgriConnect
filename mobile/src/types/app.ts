@@ -121,6 +121,7 @@ export interface SupplyProduct {
   description?: string;
   images?: string[];
   imageUrl?: string;
+  paused?: boolean;
   createdAt: string;
 }
 

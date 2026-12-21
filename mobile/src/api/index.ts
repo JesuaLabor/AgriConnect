@@ -4,7 +4,7 @@ import axios from 'axios';
 import type { AxiosError } from 'axios';
 import { Capacitor } from '@capacitor/core';
 import type { AuthResponse, MfaSetup, LoginPayload, RegisterPayload, UpdateProfilePayload, User } from '../types/auth';
-import type { CatalogCrop, CreateSupplyOrderPayload, MarketPriceRecord, PriceWatch, SupplyOrder, UpdatePaymentStatusPayload, WatchDirection } from '../types/app';
+import type { CatalogCrop, CreateSupplyOrderPayload, MarketPriceRecord, PriceWatch, SupplyOrder, SupplyProduct, UpdatePaymentStatusPayload, WatchDirection } from '../types/app';
 
 // API_URL is set via VITE_API_URL env variable (written to .env by launch script).
 // Falls back to the LAN IP if not configured.
@@ -316,6 +316,11 @@ export const api = {
     const res = await apiClient.post('/api/supply/products', payload);
     return res.data;
   },
+  /** The supplier's own products, paused ones included. */
+  listMySupply: async (): Promise<SupplyProduct[]> => (await apiClient.get('/api/supply/my-products')).data || [],
+  updateSupplyProduct: async (id: string, patch: Partial<Pick<SupplyProduct, 'name' | 'category' | 'price' | 'unit' | 'stockQuantity' | 'description' | 'images' | 'paused'>>): Promise<SupplyProduct> =>
+    (await apiClient.put(`/api/supply/products/${encodeURIComponent(id)}`, patch)).data,
+  deleteSupplyProduct: async (id: string): Promise<void> => { await apiClient.delete(`/api/supply/products/${encodeURIComponent(id)}`); },
   /** Place a supply order from the mobile PWA checkout flow. */
   createSupplyOrder: async (payload: CreateSupplyOrderPayload): Promise<SupplyOrder> => {
     const res = await apiClient.post<SupplyOrder>('/api/supply/orders', payload);

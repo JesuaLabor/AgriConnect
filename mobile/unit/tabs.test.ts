@@ -23,7 +23,9 @@ test('the current tab follows sub-screens', () => {
   assert.equal(activeTab('/orders/supply/1', 'farmer'), '/more');
   assert.equal(activeTab('/supply/orders', 'farmer'), '/more');
   assert.equal(activeTab('/supply/orders', 'supplier'), '/supply/orders');
-  assert.equal(activeTab('/store/9', 'supplier'), '/supply');
+  assert.equal(activeTab('/store/9', 'supplier'), '/more');
+  assert.equal(activeTab('/supply/manage', 'supplier'), '/supply/manage');
+  assert.equal(activeTab('/supply', 'supplier'), '/more');
   assert.equal(activeTab('/market/5', 'buyer'), '/marketplace');
   assert.equal(activeTab('/community', 'lgu_staff'), '/community');
   assert.equal(activeTab('/farms/new', 'farmer'), '/more');

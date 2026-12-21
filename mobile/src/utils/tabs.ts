@@ -12,7 +12,7 @@ const CROP_ORDERS: NavItem = { path: '/produce/orders', label: 'Orders', icon: '
 export const tabsFor = (role: Role): NavItem[] => {
   if (role === 'farmer' || role === 'buyer') return [HOME, MARKET, CROP_ORDERS, CHAT, MORE];
   if (role === 'supplier') return [HOME,
-    { path: '/supply', label: 'Store', icon: 'tractor', also: ['/store/'] },
+    { path: '/supply/manage', label: 'My Products', icon: 'package' },
     { path: '/supply/orders', label: 'Orders', icon: 'receipt', also: ['/orders/supply/'] }, CHAT, MORE];
   // Staff and administrators do their work on the website; the phone keeps talking to members.
   return [HOME, { path: '/community', label: 'Community', icon: 'message', also: ['/people'] }, CHAT, { path: '/profile', label: 'Profile', icon: 'user' }];
@@ -27,6 +27,7 @@ export const moreFor = (role: Role): NavItem[] => {
     farmer && { path: '/farms', label: 'My Farms', icon: 'map', desc: 'Mark your farms for checking' },
     farmer && { path: '/financial', label: 'Finances', icon: 'money', desc: 'Income and expenses' },
     { path: '/prices', label: 'Market prices', icon: 'trend', desc: 'Prices and alerts' },
+    role === 'supplier' && { path: '/supply', label: 'Store', icon: 'store', desc: 'The store as buyers see it', also: ['/store/'] },
     buys && { path: '/supply', label: 'Supplies', icon: 'tractor', desc: 'Seeds, fertilizer and tools', also: ['/store/'] },
     buys && { path: '/supply/orders', label: 'Supply orders', icon: 'package', desc: 'What you bought from suppliers', also: ['/orders/supply/'] },
     { path: '/community', label: 'Community', icon: 'message', desc: 'Posts from farmers and your municipality', also: ['/people'] },
