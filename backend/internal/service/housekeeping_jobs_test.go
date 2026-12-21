@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -193,5 +194,25 @@ func TestACardTooOldToSurviveTheCleanUpCannotBeAttached(t *testing.T) {
 	}
 	if err := apply(card(time.Minute)); err != nil {
 		t.Errorf("a fresh card: %v", err)
+	}
+}
+
+// A storage failure while reading a card's age is the server's fault (500), never blamed on the picture; a missing file stays a picture problem.
+func TestCardAgeLookupFailureIsAStorageError(t *testing.T) {
+	f := newFarmEnv(t)
+	privatefile.SetKey("a-test-secret-a-test-secret-a-test-secret")
+	priv := NewPrivateFileService(repository.NewPrivateFileRepository(f.db), testRing(t))
+	png := append([]byte("\x89PNG\r\n\x1a\n"), []byte("x")...)
+	addr, err := priv.Save(f.ctx, f.farmer.ID, KindRSBSACard, "image/png", png)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, cancel := context.WithCancel(f.ctx)
+	cancel()
+	if _, err := priv.Uploaded(gone, addr); !errors.Is(err, ErrStorage) || errors.Is(err, ErrPrivateFile) {
+		t.Errorf("storage failure: %v", err)
+	}
+	if _, err := priv.Uploaded(f.ctx, "/api/files/"+bson.NewObjectID().Hex()); !errors.Is(err, ErrPrivateFile) {
+		t.Errorf("missing file: %v", err)
 	}
 }

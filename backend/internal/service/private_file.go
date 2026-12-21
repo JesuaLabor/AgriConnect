@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -145,6 +146,9 @@ func (s *PrivateFileService) Delete(ctx context.Context, owner bson.ObjectID, ad
 // ErrCardTooOld is returned for an RSBSA card photo the clean-up job may soon delete.
 var ErrCardTooOld = errors.New("This card photo is too old. Take or upload the photo again.")
 
+// ErrStorage is a storage failure while checking a file (a 500, never blamed on the person's picture).
+var ErrStorage = errors.New("storage unavailable")
+
 // cardMaxAge is how old a card upload may be to be attached: a day less than orphanCardAge, so the clean-up job can never delete a card that was still attachable.
 const cardMaxAge = orphanCardAge - 24*time.Hour
 
@@ -156,8 +160,11 @@ func (s *PrivateFileService) Uploaded(ctx context.Context, address string) (time
 		return time.Time{}, ErrPrivateFile
 	}
 	m, err := s.repo.Meta(ctx, oid)
-	if err != nil {
+	if errors.Is(err, repository.ErrPrivateFileNotFound) {
 		return time.Time{}, ErrPrivateFile
+	}
+	if err != nil { // the server's fault, not the picture's: answered 500
+		return time.Time{}, fmt.Errorf("%w: %v", ErrStorage, err)
 	}
 	return m.Uploaded, nil
 }

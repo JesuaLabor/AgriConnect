@@ -700,10 +700,11 @@ func (s *ProgramService) cleanDocs(ctx context.Context, farmerID string, in []st
 			if err != nil {
 				return nil, err
 			}
-			if at, err := s.private.Uploaded(ctx, plain); err != nil || time.Since(at) > cardMaxAge {
-				if err != nil {
-					return nil, err
-				}
+			at, err := s.private.Uploaded(ctx, plain)
+			if err != nil {
+				return nil, err
+			}
+			if time.Since(at) > cardMaxAge {
 				return nil, ErrCardTooOld
 			}
 			d = plain

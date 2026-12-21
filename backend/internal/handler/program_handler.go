@@ -120,6 +120,10 @@ func (h *ProgramHandler) SubmitApplication(w http.ResponseWriter, r *http.Reques
 	}
 
 	app, err := h.progService.SubmitApplication(r.Context(), farmerID, programID, req)
+	if errors.Is(err, service.ErrStorage) {
+		writeError(w, http.StatusInternalServerError, err.Error()) // writeError hides a 500's text
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
