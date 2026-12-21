@@ -105,10 +105,10 @@ func TestProgramsAreScoped(t *testing.T) {
 	if err := repo.CreateApplication(ctx, app); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := repo.ListApplicationsByProgram(ctx, repository.ScopeOf(staffB), pa.ID); len(list) != 0 {
+	if list, _ := repo.ListApplicationsByProgram(ctx, repository.ScopeOf(staffB), pa.ID, repository.Page{}); len(list) != 0 {
 		t.Error("tenant B's staff listed tenant A's applications")
 	}
-	if list, _ := repo.ListApplicationsByProgram(ctx, repository.ScopeOf(staffA), pa.ID); len(list) != 1 {
+	if list, _ := repo.ListApplicationsByProgram(ctx, repository.ScopeOf(staffA), pa.ID, repository.Page{}); len(list) != 1 {
 		t.Error("the owner cannot list its applications")
 	}
 	if _, err := repo.GetApplicationByID(ctx, repository.ScopeOf(staffB), app.ID); !errors.Is(err, repository.ErrApplicationNotFound) {

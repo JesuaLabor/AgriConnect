@@ -1,3 +1,4 @@
+import type { FarmFunnel } from './farm';
 export interface DayCount {
   date: string; // YYYY-MM-DD, Philippine calendar day
   count: number;
@@ -11,6 +12,7 @@ export interface TenantAdoption {
   seatLimit: number;
   activeStaff30d: number;
   prices7d: number;
+  farms?: FarmFunnel;
   lastActivityAt?: string;
   quiet: boolean;
 }

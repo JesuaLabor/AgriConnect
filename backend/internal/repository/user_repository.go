@@ -181,7 +181,7 @@ func (r *UserRepository) FindUsers(ctx context.Context, filter bson.M) ([]models
 // collection). before is the id of the last account the client already has.
 func (r *UserRepository) FindUsersPage(ctx context.Context, filter bson.M, page Page) ([]models.User, error) {
 	page = page.orDefault(MaxUnpaged)
-	if err := page.older(ctx, r.coll, filter, "created_at"); err != nil {
+	if err := page.older(ctx, r.coll, filter, "created_at", "tenant_id"); err != nil {
 		return nil, err
 	}
 	cursor, err := r.coll.Find(ctx, filter, page.find("created_at"))

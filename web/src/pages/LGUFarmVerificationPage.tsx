@@ -7,6 +7,7 @@ import { useToast } from '../contexts/ToastContext';
 import { FormField, Modal } from '../components/tenant/TenantUi';
 import { teamFarmsApi } from '../api/farms';
 import { getImageUrl } from '../api';
+import { medianText } from '../utils/farmFunnel';
 import type { TeamFarm, FarmStats } from '../types/farm';
 import { FarmMapView } from '../components/farms/FarmMapView';
 import { CHECK_LABEL, RESULT_LABEL, STATUS_LABEL, flaggedCount, statusTone, visitProblem } from '../components/farms/farmUtils';
@@ -77,7 +78,7 @@ export const LGUFarmVerificationPage: React.FC = () => {
 
   // the Platform Admin has no farm access at all (the API refuses too)
   useEffect(() => {
-    if (!isTeam || tab !== 'verified') return;
+    if (!isTeam || (tab !== 'verified' && tab !== 'submitted')) return;
     let live = true;
     teamFarmsApi.stats().then((s) => { if (live) setStats(s); }).catch(() => { if (live) setStats(null); });
     return () => { live = false; };
@@ -161,6 +162,17 @@ export const LGUFarmVerificationPage: React.FC = () => {
 
       <div id="farm-panel" role="tabpanel" aria-labelledby={`farm-tab-${tab}`}>
         {failed && <div className="cal-alert cal-alert--error" role="alert"><span>We could not load the farms.</span><button type="button" className="btn btn-secondary" onClick={() => void load(tab)}>Try again</button></div>}
+        {tab === 'submitted' && stats?.funnel && (
+          <section className="farms-stats" aria-label="Farms and applications in numbers">
+            <ul className="farms-files">
+              <li><span>Waiting for you</span><span className="farms-meta">{stats.funnel.submitted}</span></li>
+              <li><span>Verified</span><span className="farms-meta">{stats.funnel.verified}</span></li>
+              <li><span>Sent back</span><span className="farms-meta">{stats.funnel.sentBack}</span></li>
+              <li><span>Program applications</span><span className="farms-meta">{stats.funnel.applications} ({stats.funnel.applicationsWithFarm} with a farm)</span></li>
+              <li><span>Median time to decide a farm (last 30 days)</span><span className="farms-meta">{medianText(stats.funnel)}</span></li>
+            </ul>
+          </section>
+        )}
         {tab === 'verified' && stats && stats.farms > 0 && (
           <section className="farms-stats" aria-label="Verified farms in numbers">
             <p className="farms-meta"><strong>{stats.farms}</strong> verified {stats.farms === 1 ? 'farm' : 'farms'} · <strong>{stats.areaHa.toFixed(2)}</strong> ha in total</p>

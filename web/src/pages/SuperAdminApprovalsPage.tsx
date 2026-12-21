@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { adminApi } from '../api/admin';
 import { useToast } from '../contexts/ToastContext';
 import { AccountDetailsModal } from '../components/AccountDetailsModal';
@@ -7,6 +7,7 @@ import type { User } from '../types/auth';
 import { usePlaceLists } from '../hooks/usePlaceLists';
 import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
+import { LoadMoreButton } from '../components/LoadMoreButton';
 import { RoleIcon } from '../components/RoleIcon';
 import { RejectReasonDialog } from '../components/RejectReasonDialog';
 
@@ -16,9 +17,14 @@ const REGION_DEFAULT = 'All Regions';
 const PROVINCE_DEFAULT = 'All Provinces';
 const MUNICIPALITY_DEFAULT = 'All Municipalities';
 
+const USERS_PAGE = 100;
+
 export const SuperAdminApprovalsPage: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const listGen = useRef(0); // bumped by every fresh load, so an older answer arriving late is dropped
+  const [loadingMore, setLoadingMore] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [selectedUserForDetails, setSelectedUserForDetails] = useState<User | null>(null);
 
@@ -40,6 +46,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
   const municipalityCode = municipalityFilter !== MUNICIPALITY_DEFAULT ? lists.municipalityCodeOf(municipalityFilter) : undefined;
 
   const fetchUsers = useCallback(async () => {
+    const gen = ++listGen.current;
     setLoading(true);
     try {
       const data = await adminApi.listUsers({
@@ -48,17 +55,45 @@ export const SuperAdminApprovalsPage: React.FC = () => {
         regionCode,
         provinceCode,
         municipalityCode,
+        limit: USERS_PAGE,
       });
+      if (gen !== listGen.current) return;
       setUsers(data);
+      setHasMore(data.length === USERS_PAGE);
     } catch (e: any) {
       console.error('Failed to list users:', e);
       toastError('Fetch Failed', e.response?.data?.error || 'Failed to fetch users');
     } finally {
-      setLoading(false);
+      if (gen === listGen.current) setLoading(false);
     }
   }, [roleFilter, statusFilter, regionCode, provinceCode, municipalityCode, toastError]);
 
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
+
+  // Older accounts, one page at a time (the filters above are applied by the server).
+  const loadMore = async () => {
+    if (loadingMore) return;
+    const gen = listGen.current;
+    setLoadingMore(true);
+    try {
+      const more = await adminApi.listUsers({
+        role: roleFilter !== ROLE_FILTER_DEFAULT ? roleFilter : undefined,
+        status: statusFilter !== STATUS_FILTER_DEFAULT ? statusFilter : undefined,
+        regionCode,
+        provinceCode,
+        municipalityCode,
+        limit: USERS_PAGE,
+        before: users[users.length - 1]?.id,
+      });
+      if (gen !== listGen.current) return; // the filters changed meanwhile
+      setUsers((prev) => [...prev, ...more]);
+      setHasMore(more.length === USERS_PAGE);
+    } catch (e: any) {
+      toastError('Fetch Failed', e.response?.data?.error || 'Failed to fetch users');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleApprove = async (userId: string) => {
     setActionLoading(userId);
@@ -210,7 +245,7 @@ export const SuperAdminApprovalsPage: React.FC = () => {
                   verticalAlign: 'middle',
                 }}
               >
-                <Icon name="pending" /> {pendingCount} pending
+                <Icon name="pending" /> {pendingCount}{hasMore ? '+' : ''} pending
               </span>
             )}
           </h1>
@@ -605,6 +640,8 @@ export const SuperAdminApprovalsPage: React.FC = () => {
             })}
           </div>
         )}
+
+      {hasMore && !loading && <LoadMoreButton onClick={loadMore} loading={loadingMore} />}
 
       {/* ─── Account Details & Verification Modal ─── */}
       <AccountDetailsModal

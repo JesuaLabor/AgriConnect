@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -23,10 +24,11 @@ var (
 // so no call can reach another farmer's or another municipality's outline by its id.
 type FarmRepository struct {
 	coll *mongo.Collection
+	apps *mongo.Collection // program applications, read only for the funnel counts
 }
 
 func NewFarmRepository(db *mongo.Database) *FarmRepository {
-	r := &FarmRepository{coll: db.Collection("farms")}
+	r := &FarmRepository{coll: db.Collection("farms"), apps: db.Collection("program_applications")}
 	ctx, cancel := context.WithTimeout(context.Background(), indexBuildTimeout)
 	defer cancel()
 	_, _ = r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
@@ -34,6 +36,7 @@ func NewFarmRepository(db *mongo.Database) *FarmRepository {
 		ix("tenant_id", 1, "status", 1, "_id", -1), // the team's queue and lists
 		ix("tenant_id", 1, "place.barangay_code", 1, "_id", -1),
 	})
+	_, _ = r.apps.Indexes().CreateOne(ctx, ix("tenant_id", 1, "farm_id", 1)) // covers the funnel's per-tenant application counts
 	return r
 }
 
@@ -259,6 +262,7 @@ type VerifiedStats struct {
 	AreaHa     float64            `json:"areaHa"`
 	ByBarangay []VerifiedBarangay `json:"byBarangay"`
 	ByCrop     []VerifiedCrop     `json:"byCrop"`
+	Funnel     *models.FarmFunnel `json:"funnel,omitempty"` // the pilot funnel: farms by stage, applications, time to decision
 }
 
 const statsLines = 50
@@ -326,4 +330,104 @@ func (r *FarmRepository) VerifiedStats(ctx context.Context, scope Scope) (*Verif
 		out.Farms, out.AreaHa = tot[0].N, math.Round(tot[0].Area*100)/100
 	}
 	return out, nil
+}
+
+// maxDecisionSample bounds the decided farms read for one median.
+const maxDecisionSample = 20000
+
+// Funnel counts the scope's farms by stage, its program applications (and those sent with a farm) and the median hours from sending to
+// decision for farms decided since the cutoff, per tenant. Numbers only. A tenant scope returns at most its own entry.
+func (r *FarmRepository) Funnel(ctx context.Context, scope Scope, decidedSince time.Time) (map[bson.ObjectID]*models.FarmFunnel, error) {
+	out := map[bson.ObjectID]*models.FarmFunnel{}
+	get := func(id bson.ObjectID) *models.FarmFunnel {
+		if out[id] == nil {
+			out[id] = &models.FarmFunnel{}
+		}
+		return out[id]
+	}
+	var byStatus []struct {
+		ID struct {
+			T bson.ObjectID     `bson:"t"`
+			S models.FarmStatus `bson:"s"`
+		} `bson:"_id"`
+		N int64 `bson:"n"`
+	}
+	cur, err := r.coll.Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$match", Value: scope.Filter(bson.M{"tenant_id": bson.M{"$exists": true}})}},
+		{{Key: "$group", Value: bson.M{"_id": bson.M{"t": "$tenant_id", "s": "$status"}, "n": bson.M{"$sum": 1}}}}})
+	if err == nil {
+		err = cur.All(ctx, &byStatus)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("farm funnel: %w", err)
+	}
+	for _, x := range byStatus {
+		f := get(x.ID.T)
+		switch x.ID.S {
+		case models.FarmSubmitted:
+			f.Submitted = x.N
+		case models.FarmVerified:
+			f.Verified = x.N
+		case models.FarmRejected:
+			f.SentBack = x.N
+		}
+	}
+
+	var apps []struct {
+		T        bson.ObjectID `bson:"_id"`
+		N        int64         `bson:"n"`
+		WithFarm int64         `bson:"withFarm"`
+	}
+	cur, err = r.apps.Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$match", Value: scope.Filter(bson.M{"tenant_id": bson.M{"$exists": true}})}},
+		{{Key: "$group", Value: bson.M{"_id": "$tenant_id", "n": bson.M{"$sum": 1},
+			"withFarm": bson.M{"$sum": bson.M{"$cond": bson.A{bson.M{"$ifNull": bson.A{"$farm_id", false}}, 1, 0}}}}}}})
+	if err == nil {
+		err = cur.All(ctx, &apps)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("application funnel: %w", err)
+	}
+	for _, x := range apps {
+		f := get(x.T)
+		f.Applications, f.ApplicationsWithFarm = x.N, x.WithFarm
+	}
+
+	var hours []struct {
+		T bson.ObjectID `bson:"_id"`
+		H []float64     `bson:"h"`
+	}
+	cur, err = r.coll.Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$match", Value: scope.Filter(bson.M{"tenant_id": bson.M{"$exists": true}, "status": bson.M{"$in": bson.A{models.FarmVerified, models.FarmRejected}},
+			"decided_at": bson.M{"$gte": decidedSince}, "submitted_at": bson.M{"$exists": true}})}},
+		{{Key: "$sort", Value: bson.D{{Key: "decided_at", Value: -1}}}},
+		{{Key: "$limit", Value: maxDecisionSample}},
+		{{Key: "$group", Value: bson.M{"_id": "$tenant_id", "h": bson.M{"$push": bson.M{"$divide": bson.A{bson.M{"$subtract": bson.A{"$decided_at", "$submitted_at"}}, 3600000}}}}}}})
+	if err == nil {
+		err = cur.All(ctx, &hours)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("decision times: %w", err)
+	}
+	for _, x := range hours {
+		f := get(x.T)
+		f.Decided30d = int64(len(x.H))
+		sort.Float64s(x.H)
+		m := x.H[len(x.H)/2]
+		if len(x.H)%2 == 0 {
+			m = (x.H[len(x.H)/2-1] + m) / 2
+		}
+		m = math.Round(m*10) / 10
+		f.MedianDecisionHours = &m
+	}
+	return out, nil
+}
+
+// CountSubmittedBefore counts a municipality's farms that were sent to the team before cutoff and are still waiting.
+func (r *FarmRepository) CountSubmittedBefore(ctx context.Context, tenant bson.ObjectID, cutoff time.Time) (int64, error) {
+	n, err := r.coll.CountDocuments(ctx, bson.M{"tenant_id": tenant, "status": models.FarmSubmitted, "submitted_at": bson.M{"$lt": cutoff}})
+	if err != nil {
+		return 0, fmt.Errorf("count waiting farms: %w", err)
+	}
+	return n, nil
 }

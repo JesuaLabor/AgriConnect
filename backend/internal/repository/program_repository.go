@@ -52,6 +52,8 @@ func (r *ProgramRepository) ensureIndexes() {
 		{Keys: bson.D{{Key: "program_id", Value: 1}}},
 		{Keys: bson.D{{Key: "farmer_id", Value: 1}}},
 		{Keys: bson.D{{Key: "status", Value: 1}}},
+		{Keys: bson.D{{Key: "submitted_docs", Value: 1}}}, // the orphan-card job looks a card up by its address
+		ix("program_id", 1, "submitted_at", -1, "_id", -1),
 	})
 }
 
@@ -211,11 +213,14 @@ func (r *ProgramRepository) CreateApplication(ctx context.Context, app *models.P
 	return nil
 }
 
-// ListApplicationsByProgram lists all applications for a given program (LGU view).
-func (r *ProgramRepository) ListApplicationsByProgram(ctx context.Context, scope Scope, programID bson.ObjectID) ([]models.ProgramApplication, error) {
-	// unbounded: staff review all applications of one program; needs paging in the staff screen (SCALING_STATUS.md)
-	opts := options.Find().SetSort(bson.D{{Key: "submitted_at", Value: -1}})
-	cursor, err := r.appColl.Find(ctx, scope.Filter(bson.M{"program_id": programID}), opts)
+// ListApplicationsByProgram lists one page of the applications of a program (LGU view), newest first; no limit = the newest MaxUnpaged.
+func (r *ProgramRepository) ListApplicationsByProgram(ctx context.Context, scope Scope, programID bson.ObjectID, page Page) ([]models.ProgramApplication, error) {
+	page = page.orDefault(MaxUnpaged)
+	filter := scope.Filter(bson.M{"program_id": programID})
+	if err := page.older(ctx, r.appColl, filter, "submitted_at", "tenant_id", "program_id"); err != nil {
+		return nil, err
+	}
+	cursor, err := r.appColl.Find(ctx, filter, page.find("submitted_at"))
 	if err != nil {
 		return nil, fmt.Errorf("find applications by program: %w", err)
 	}
@@ -437,4 +442,13 @@ func (r *ProgramRepository) BackfillApplicationTenant(ctx context.Context, farme
 		return 0, fmt.Errorf("backfill application tenant: %w", err)
 	}
 	return res.ModifiedCount, nil
+}
+
+// DocReferenced reports whether any application holds this document address in its submitted documents.
+func (r *ProgramRepository) DocReferenced(ctx context.Context, address string) (bool, error) {
+	n, err := r.appColl.CountDocuments(ctx, bson.M{"submitted_docs": address}, options.Count().SetLimit(1))
+	if err != nil {
+		return false, fmt.Errorf("count applications by document: %w", err)
+	}
+	return n > 0, nil
 }

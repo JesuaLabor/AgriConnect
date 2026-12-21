@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/agriconnect/backend/internal/privatefile"
 	"github.com/agriconnect/backend/internal/repository"
@@ -139,4 +140,24 @@ func (s *PrivateFileService) Delete(ctx context.Context, owner bson.ObjectID, ad
 		return nil
 	}
 	return s.repo.DeleteOwned(ctx, oid, owner)
+}
+
+// ErrCardTooOld is returned for an RSBSA card photo the clean-up job may soon delete.
+var ErrCardTooOld = errors.New("This card photo is too old. Take or upload the photo again.")
+
+// cardMaxAge is how old a card upload may be to be attached: a day less than orphanCardAge, so the clean-up job can never delete a card that was still attachable.
+const cardMaxAge = orphanCardAge - 24*time.Hour
+
+// Uploaded is when the private file was uploaded.
+func (s *PrivateFileService) Uploaded(ctx context.Context, address string) (time.Time, error) {
+	id, ok := privatefile.ID(address)
+	oid, err := bson.ObjectIDFromHex(id)
+	if !ok || err != nil {
+		return time.Time{}, ErrPrivateFile
+	}
+	m, err := s.repo.Meta(ctx, oid)
+	if err != nil {
+		return time.Time{}, ErrPrivateFile
+	}
+	return m.Uploaded, nil
 }

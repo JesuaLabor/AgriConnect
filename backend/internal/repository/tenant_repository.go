@@ -163,3 +163,15 @@ func (r *TenantRepository) SetSeatsUsed(ctx context.Context, id bson.ObjectID, n
 	_, err := r.coll.UpdateByID(ctx, id, bson.M{"$set": bson.M{"seats_used": n}})
 	return err
 }
+
+// MarkReminderEvery is MarkReminder for a reminder that repeats: it succeeds when none was recorded under key or the last one is older
+// than gap, in one conditional update, so two runs at once send once.
+func (r *TenantRepository) MarkReminderEvery(ctx context.Context, id bson.ObjectID, key string, now time.Time, gap time.Duration) (bool, error) {
+	f := "reminders_sent." + key
+	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "$or": bson.A{bson.M{f: bson.M{"$exists": false}}, bson.M{f: bson.M{"$lte": now.Add(-gap)}}}},
+		bson.M{"$set": bson.M{f: now}})
+	if err != nil {
+		return false, fmt.Errorf("mark repeating reminder: %w", err)
+	}
+	return res.ModifiedCount > 0, nil
+}

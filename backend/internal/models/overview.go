@@ -59,15 +59,16 @@ type PriceOverview struct {
 
 // TenantAdoption is one row of the adoption table: which municipalities are using the platform.
 type TenantAdoption struct {
-	TenantID       string     `json:"tenantId"`
-	Name           string     `json:"name"`
-	Status         string     `json:"status"`
-	Staff          int64      `json:"staff"`
-	SeatLimit      int        `json:"seatLimit"`
-	ActiveStaff    int64      `json:"activeStaff30d"`
-	Prices7d       int64      `json:"prices7d"`
-	LastActivityAt *time.Time `json:"lastActivityAt,omitempty"`
-	Quiet          bool       `json:"quiet"` // no activity for 14 days (or never, for a tenant older than 14 days)
+	TenantID       string      `json:"tenantId"`
+	Name           string      `json:"name"`
+	Status         string      `json:"status"`
+	Staff          int64       `json:"staff"`
+	SeatLimit      int         `json:"seatLimit"`
+	ActiveStaff    int64       `json:"activeStaff30d"`
+	Prices7d       int64       `json:"prices7d"`
+	LastActivityAt *time.Time  `json:"lastActivityAt,omitempty"`
+	Farms          *FarmFunnel `json:"farms,omitempty"` // counts only
+	Quiet          bool        `json:"quiet"`           // no activity for 14 days (or never, for a tenant older than 14 days)
 }
 
 // QueueOverview is work waiting for the Platform Admin.

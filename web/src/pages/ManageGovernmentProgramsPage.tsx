@@ -14,12 +14,17 @@ import { isLguRole } from '../utils/roles';
 import { Icon } from '../components/Icon';
 
 import { CloseButton } from '../components/CloseButton';
+import { LoadMoreButton } from '../components/LoadMoreButton';
 import { ProgramDrafts } from '../components/programs/ProgramDrafts';
 interface ProgramStats {
   total: number;
   pending: number;
   approved: number;
+  /** The first page was full, so the program has more applications than these counts. */
+  more?: boolean;
 }
+
+const APPS_PAGE = 50;
 
 const REGION_DEFAULT = 'All Regions';
 const PROVINCE_DEFAULT = 'All Provinces';
@@ -36,6 +41,8 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
   const [programs, setPrograms] = useState<GovernmentProgram[]>([]);
   const [selectedProgId, setSelectedProgId] = useState<string>('');
   const [applications, setApplications] = useState<ProgramApplication[]>([]);
+  const [appsHasMore, setAppsHasMore] = useState(false);
+  const [loadingMoreApps, setLoadingMoreApps] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingApps, setLoadingApps] = useState(false);
   const [programStats, setProgramStats] = useState<Record<string, ProgramStats>>({});
@@ -180,11 +187,11 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
               return;
             }
             try {
-              const apps = await programApi.listProgramApplications(p.id);
+              const apps = await programApi.listProgramApplications(p.id, { limit: 100 });
               const total = apps.length;
               const pending = apps.filter((a) => a.status === 'submitted' || a.status === 'under_review').length;
               const approved = apps.filter((a) => a.status === 'approved').length;
-              statsMap[p.id] = { total, pending, approved };
+              statsMap[p.id] = { total, pending, approved, more: apps.length === 100 };
             } catch {
               statsMap[p.id] = { total: 0, pending: 0, approved: 0 };
             }
@@ -250,21 +257,35 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
     if (!progId) return;
     setLoadingApps(true);
     try {
-      const apps = await programApi.listProgramApplications(progId);
+      const apps = await programApi.listProgramApplications(progId, { limit: APPS_PAGE });
       setApplications(apps);
+      setAppsHasMore(apps.length === APPS_PAGE);
 
-      // Refresh stats map for this program
+      // Refresh stats map for this program (counts of the newest 50: "50+" when there are more)
       const total = apps.length;
       const pending = apps.filter((a) => a.status === 'submitted' || a.status === 'under_review').length;
       const approved = apps.filter((a) => a.status === 'approved').length;
       setProgramStats((prev) => ({
         ...prev,
-        [progId]: { total, pending, approved },
+        [progId]: { total, pending, approved, more: apps.length === APPS_PAGE },
       }));
     } catch (e) {
       console.error('Failed to fetch applications:', e);
     } finally {
       setLoadingApps(false);
+    }
+  };
+
+  const loadMoreApps = async () => {
+    setLoadingMoreApps(true);
+    try {
+      const more = await programApi.listProgramApplications(selectedProgId, { limit: APPS_PAGE, before: applications[applications.length - 1]?.id });
+      setApplications((prev) => [...prev, ...more]);
+      setAppsHasMore(more.length === APPS_PAGE);
+    } catch (e) {
+      console.error('Failed to fetch more applications:', e);
+    } finally {
+      setLoadingMoreApps(false);
     }
   };
 
@@ -360,7 +381,15 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
       });
       success('Application Updated!', `Marked application for ${reviewApp.farmerName} as ${reviewStatus}.`);
       setReviewApp(null);
-      fetchApplications(selectedProgId);
+      // Change the row in place (rows loaded with "Load older applications" stay) and keep the program card's counts in step.
+      const before = applications.find((a) => a.id === reviewApp.id)?.status;
+      setApplications((prev) => prev.map((a) => (a.id === reviewApp.id ? { ...a, status: reviewStatus, remarks } : a)));
+      const open = (st?: string) => st === 'submitted' || st === 'under_review';
+      setProgramStats((prev) => {
+        const cur = prev[selectedProgId];
+        if (!cur) return prev;
+        return { ...prev, [selectedProgId]: { ...cur, pending: cur.pending - (open(before) ? 1 : 0) + (open(reviewStatus) ? 1 : 0), approved: cur.approved - (before === 'approved' ? 1 : 0) + (reviewStatus === 'approved' ? 1 : 0) } };
+      });
     } catch (err: any) {
       toastError('Update Failed', err.response?.data?.error || 'Failed to update review status.');
     } finally {
@@ -1393,7 +1422,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                       <div style={{ textAlign: 'center' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', color: '#166534' }}>
                           <span style={{ fontSize: '11px' }}><Icon name="file" /></span>
-                          <strong style={{ fontSize: '13px', color: '#0F172A' }}>{stats.total}</strong>
+                          <strong style={{ fontSize: '13px', color: '#0F172A' }}>{stats.total}{stats.more ? '+' : ''}</strong>
                         </div>
                         <div style={{ fontSize: '10px', color: '#64748B', marginTop: '1px' }}>Applications</div>
                       </div>
@@ -1401,7 +1430,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                       <div style={{ textAlign: 'center', borderLeft: '1px solid #E2E8F0', borderRight: '1px solid #E2E8F0' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', color: '#D97706' }}>
                           <span style={{ fontSize: '11px' }}><Icon name="clock" /></span>
-                          <strong style={{ fontSize: '13px', color: '#B45309' }}>{stats.pending}</strong>
+                          <strong style={{ fontSize: '13px', color: '#B45309' }}>{stats.pending}{stats.more ? '+' : ''}</strong>
                         </div>
                         <div style={{ fontSize: '10px', color: '#64748B', marginTop: '1px' }}>Pending</div>
                       </div>
@@ -1409,7 +1438,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
                       <div style={{ textAlign: 'center' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', color: '#16A34A' }}>
                           <span style={{ fontSize: '11px' }}>✓</span>
-                          <strong style={{ fontSize: '13px', color: '#15803D' }}>{stats.approved}</strong>
+                          <strong style={{ fontSize: '13px', color: '#15803D' }}>{stats.approved}{stats.more ? '+' : ''}</strong>
                         </div>
                         <div style={{ fontSize: '10px', color: '#64748B', marginTop: '1px' }}>Approved</div>
                       </div>
@@ -1911,6 +1940,7 @@ export const ManageGovernmentProgramsPage: React.FC = () => {
             </table>
           </div>
         )}
+        {appsHasMore && !loadingApps && <LoadMoreButton onClick={loadMoreApps} loading={loadingMoreApps} label="Load older applications" />}
       </div>
 
       {/* Hidden picker shared by every "Upload / Replace list" button */}

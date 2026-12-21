@@ -5,6 +5,7 @@ import type { DayCount, PlatformOverview as Overview } from '../types/overview';
 import { formatDate } from '../utils/formatDate';
 import { peso } from '../utils/money';
 import { Icon } from './Icon';
+import { medianText } from '../utils/farmFunnel';
 import { StatusChip } from './tenant/TenantUi';
 
 const STATUS_ORDER = ['active', 'trial', 'suspended', 'cancelled'] as const;
@@ -146,6 +147,28 @@ export const PlatformOverview: React.FC = () => {
           </table>
         )}
       </div>
+      {data.adoption.some((a) => a.farms) && (
+        <div className="card" tabIndex={0} role="region" aria-label="Farms and applications by municipality" style={{ padding: '16px 18px', borderRadius: 16, border: '1.5px solid var(--color-border, #E2E8F0)', overflowX: 'auto', marginTop: 16 }}>
+          <div style={{ fontWeight: 800, marginBottom: 8 }}>Farms and applications by municipality</div>
+          <table aria-label="Farms and applications by municipality" style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', fontSize: 13 }}>
+            <caption style={{ textAlign: 'left', fontSize: 12, color: 'var(--color-text-secondary, #64748B)', paddingBottom: 6 }}>Counts only. Time to decision covers farms decided in the last 30 days.</caption>
+            <thead>
+              <tr style={{ textAlign: 'left', color: 'var(--color-text-secondary, #64748B)', fontSize: 11, textTransform: 'uppercase' }}>
+                <th style={{ padding: '6px 8px' }}>Municipality</th><th>Waiting</th><th>Verified</th><th>Sent back</th><th>Applications</th><th>With a farm</th><th>Median time to decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.adoption.filter((a) => a.farms).map((a) => (
+                <tr key={a.tenantId} style={{ borderTop: '1px solid var(--color-border, #F1F5F9)' }}>
+                  <td style={{ padding: '8px', fontWeight: 700 }}>{a.name}</td>
+                  <td>{a.farms!.submitted}</td><td>{a.farms!.verified}</td><td>{a.farms!.sentBack}</td>
+                  <td>{a.farms!.applications}</td><td>{a.farms!.applicationsWithFarm}</td><td>{medianText(a.farms!)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 };

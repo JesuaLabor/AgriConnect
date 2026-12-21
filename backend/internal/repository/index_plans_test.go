@@ -31,6 +31,7 @@ func TestHotQueriesUseAnIndex(t *testing.T) {
 	repository.NewFinancialRepository(db)
 	repository.NewFarmActivityRepository(db)
 	repository.NewFarmRepository(db)
+	repository.NewProgramRepository(db)
 	repository.NewUserRepository(db.Collection("users"))
 
 	uid, cid, now := bson.NewObjectID(), bson.NewObjectID(), time.Now()
@@ -38,7 +39,7 @@ func TestHotQueriesUseAnIndex(t *testing.T) {
 	older := bson.M{"$or": bson.A{bson.M{"created_at": bson.M{"$lt": now}}, bson.M{"created_at": now, "_id": bson.M{"$lt": uid}}}}
 
 	// A collection that does not exist explains as an empty plan, which would pass for the wrong reason: give each one a row.
-	for _, name := range []string{"notifications", "community_posts", "community_comments", "produce_listings", "produce_transactions", "supply_products", "supply_orders", "market_prices", "users", "financial_entries", "farm_activities", "farms"} {
+	for _, name := range []string{"notifications", "community_posts", "community_comments", "produce_listings", "produce_transactions", "supply_products", "supply_orders", "market_prices", "users", "financial_entries", "farm_activities", "farms", "program_applications"} {
 		if _, err := db.Collection(name).InsertOne(ctx, bson.M{"seed": true}); err != nil {
 			t.Fatal(err)
 		}
@@ -65,6 +66,9 @@ func TestHotQueriesUseAnIndex(t *testing.T) {
 		{"farms: the team's queue", "farms", bson.M{"tenant_id": uid, "status": bson.M{"$in": bson.A{"submitted", "verified", "rejected"}}, "_id": bson.M{"$lt": cid}}, bson.D{{Key: "_id", Value: -1}}},
 		{"farms: the team's queue, one status", "farms", bson.M{"tenant_id": uid, "status": "submitted"}, bson.D{{Key: "_id", Value: -1}}},
 		{"farms: the team's list, one barangay", "farms", bson.M{"tenant_id": uid, "status": bson.M{"$in": bson.A{"submitted", "verified", "rejected"}}, "place.barangay_code": "B1"}, bson.D{{Key: "_id", Value: -1}}},
+		{"program applications, review queue", "program_applications", bson.M{"program_id": uid, "tenant_id": uid}, bson.D{{Key: "submitted_at", Value: -1}, {Key: "_id", Value: -1}}},
+		{"program applications, card by address", "program_applications", bson.M{"submitted_docs": "/api/files/x"}, nil},
+		{"program applications, older page", "program_applications", bson.M{"program_id": uid, "tenant_id": uid, "$and": bson.A{bson.M{"$or": bson.A{bson.M{"submitted_at": bson.M{"$lt": now}}, bson.M{"submitted_at": now, "_id": bson.M{"$lt": uid}}}}}}, bson.D{{Key: "submitted_at", Value: -1}, {Key: "_id", Value: -1}}},
 		{"produce listings", "produce_listings", bson.M{}, newest},
 		{"produce listings by status", "produce_listings", bson.M{"status": "available"}, newest},
 		{"produce listings of a farmer", "produce_listings", bson.M{"farmer_id": uid}, newest},

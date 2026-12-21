@@ -145,3 +145,17 @@ type FarmRequest struct {
 type FarmSubmitRequest struct {
 	AcceptShare bool `json:"acceptShare"`
 }
+
+// FarmFunnel is the pilot funnel of one municipality in numbers: farms by stage (never drafts: a draft is private to its farmer) and program applications. No name, person, outline or
+// place of anything counted ever appears here (a test marshals it).
+type FarmFunnel struct {
+	Submitted            int64 `json:"submitted"`            // waiting for the team
+	Verified             int64 `json:"verified"`             //
+	SentBack             int64 `json:"sentBack"`             // rejected with a reason
+	Applications         int64 `json:"applications"`         // program applications, all
+	ApplicationsWithFarm int64 `json:"applicationsWithFarm"` // of those, sent with one of the applicant's farms
+	Decided30d           int64 `json:"decided30d"`           // farms decided in the last 30 days (the sample of the median)
+	// MedianDecisionHours is the median time from sending to the team's decision, over farms decided in the last 30 days; nil when none.
+	// A farm whose verification was later withdrawn counts with the withdrawal time.
+	MedianDecisionHours *float64 `json:"medianDecisionHours"`
+}

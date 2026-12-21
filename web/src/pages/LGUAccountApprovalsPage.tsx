@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { adminApi } from '../api/admin';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -7,14 +7,20 @@ import { UserAvatar } from '../components/UserAvatar';
 import { Skeleton } from '../components/Skeleton';
 import type { User } from '../types/auth';
 import { Icon } from '../components/Icon';
+import { LoadMoreButton } from '../components/LoadMoreButton';
 import { RoleIcon } from '../components/RoleIcon';
 import { RejectReasonDialog } from '../components/RejectReasonDialog';
+
+const USERS_PAGE = 100;
 
 export const LGUAccountApprovalsPage: React.FC = () => {
   const { user } = useAuth();
   const { success, error: toastError, warning } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const listGen = useRef(0); // bumped by every fresh load, so an older answer arriving late is dropped
+  const [loadingMore, setLoadingMore] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [selectedUserForDetails, setSelectedUserForDetails] = useState<User | null>(null);
 
@@ -23,12 +29,17 @@ export const LGUAccountApprovalsPage: React.FC = () => {
   const [search, setSearch] = useState('');
 
   const fetchUsers = useCallback(async () => {
+    const gen = ++listGen.current;
     setLoading(true);
     try {
       const data = await adminApi.listUsers({
         role: roleFilter !== 'all' ? roleFilter : undefined,
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+        limit: USERS_PAGE,
       });
+      if (gen !== listGen.current) return;
       setUsers(data || []);
+      setHasMore((data || []).length === USERS_PAGE);
     } catch (e: any) {
       console.error('Failed to list regional users:', e);
       const errMsg = e.response?.data?.error || 'Failed to fetch user accounts.';
@@ -37,9 +48,31 @@ export const LGUAccountApprovalsPage: React.FC = () => {
         toastError('Failed to Load Accounts', errMsg);
       }
     } finally {
-      setLoading(false);
+      if (gen === listGen.current) setLoading(false);
     }
-  }, [roleFilter, toastError]);
+  }, [roleFilter, statusFilter, toastError]);
+
+  // Older accounts, one page at a time. Role and status go to the server; the search box and the counts work on the accounts loaded so far.
+  const loadMore = async () => {
+    if (loadingMore) return;
+    const gen = listGen.current;
+    setLoadingMore(true);
+    try {
+      const more = await adminApi.listUsers({
+        role: roleFilter !== 'all' ? roleFilter : undefined,
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+        limit: USERS_PAGE,
+        before: users[users.length - 1]?.id,
+      });
+      if (gen !== listGen.current) return; // the filters changed meanwhile
+      setUsers((prev) => [...prev, ...more]);
+      setHasMore(more.length === USERS_PAGE);
+    } catch (e: any) {
+      toastError('Failed to Load Accounts', e.response?.data?.error || 'Failed to fetch more accounts.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     fetchUsers();
@@ -118,10 +151,12 @@ export const LGUAccountApprovalsPage: React.FC = () => {
   });
 
   // Calculate glanceable statistics
-  const pendingCount = users.filter((u) => u.status === 'pending').length;
-  const approvedCount = users.filter((u) => u.status === 'approved').length;
-  const suspendedCount = users.filter((u) => u.status === 'suspended').length;
-  const rejectedCount = users.filter((u) => u.status === 'rejected').length;
+  // Only numbers we know: a status other than the chosen filter is not loaded, so it shows a dash; a full page shows "N+".
+  const known = (status: string) => (statusFilter === 'all' || statusFilter === status ? `${users.filter((u) => u.status === status).length}${hasMore ? '+' : ''}` : '-');
+  const pendingCount = known('pending');
+  const approvedCount = known('approved');
+  const suspendedCount = known('suspended');
+  const rejectedCount = known('rejected');
 
   const getRoleIcon = (role: string) => {
     switch (role) {
@@ -190,7 +225,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
             Total Applications
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#0E4A27', marginTop: '2px' }}>
-            {users.length}
+            {statusFilter === 'all' ? `${users.length}${hasMore ? '+' : ''}` : '-'}
           </div>
         </div>
 
@@ -320,10 +355,10 @@ export const LGUAccountApprovalsPage: React.FC = () => {
                 backgroundColor: '#FFFFFF',
               }}
             >
-              <option value="pending">Pending Approval ({pendingCount})</option>
-              <option value="approved">Approved ({approvedCount})</option>
-              <option value="suspended">Suspended ({suspendedCount})</option>
-              <option value="rejected">Rejected ({rejectedCount})</option>
+              <option value="pending">Pending Approval</option>
+              <option value="approved">Approved</option>
+              <option value="suspended">Suspended</option>
+              <option value="rejected">Rejected</option>
               <option value="all">All Statuses</option>
             </select>
           </div>
@@ -597,6 +632,8 @@ export const LGUAccountApprovalsPage: React.FC = () => {
           })}
         </div>
       )}
+
+      {hasMore && !loading && <LoadMoreButton onClick={loadMore} loading={loadingMore} />}
 
       {/* ─── Account Details & Verification Modal ─── */}
       <AccountDetailsModal

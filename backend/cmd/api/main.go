@@ -222,7 +222,7 @@ func main() {
 	aiService := service.NewAIService(aiRepo, aiSettingsService, tenantService, adminService, programService, priceService, auditService, billingService)
 
 	jobRunRepo := repository.NewJobRunRepository(db)
-	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService), service.SecretsResealJob(keyRing, userRepo, programService), service.DeletionJob(authService), service.RetentionJob(repository.NewChatRepository(db), notifRepo, cfg.ChatRetentionDays, cfg.NotificationRetentionDays))
+	jobsService := service.NewJobsService(jobRunRepo, service.BillingRemindersJob(billingService), service.AIKeyRotationJob(aiSettingsService), service.SeatsJob(tenantService), service.InviteJobsJob(tenantService), service.InviteExpiryJob(tenantService), service.SecretsResealJob(keyRing, userRepo, programService), service.DeletionJob(authService), service.OrphanCardJob(repository.NewPrivateFileRepository(db), programRepo), service.ApproverReminderJob(tenantRepo, userRepo, repository.NewFarmRepository(db), notifRepo, emailService), service.RetentionJob(repository.NewChatRepository(db), notifRepo, cfg.ChatRetentionDays, cfg.NotificationRetentionDays))
 	overviewService.SetBilling(planRepo, invoiceRepo, jobsService)
 	overviewService.SetAI(aiSettingsService)
 	aiService.SetOverview(overviewService)
@@ -326,6 +326,7 @@ func main() {
 	farmRepo := repository.NewFarmRepository(db)
 	farmService := service.NewFarmService(farmRepo, userRepo, auditService)
 	programService.SetFarms(farmRepo)
+	overviewService.SetFarms(farmRepo)
 	farmService.SetPrograms(programRepo)
 	farmService.SetTenantRepo(tenantRepo)
 	farmService.SetFiles(privateFiles)

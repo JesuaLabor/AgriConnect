@@ -94,8 +94,8 @@ export const programApi = {
     return res.data;
   },
 
-  listProgramApplications: async (programId: string): Promise<ProgramApplication[]> => {
-    const res = await apiClient.get<ProgramApplication[]>(`/api/programs/${programId}/applications`);
+  listProgramApplications: async (programId: string, page?: { limit?: number; before?: string }): Promise<ProgramApplication[]> => {
+    const res = await apiClient.get<ProgramApplication[]>(`/api/programs/${programId}/applications`, { params: page });
     return res.data;
   },
 

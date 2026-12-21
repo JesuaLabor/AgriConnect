@@ -435,6 +435,11 @@ func applicationOwner(prog *models.Program, app *models.ProgramApplication) bson
 // ListApplicationsByProgram fetches the review queue the requester may see: a tenant's team sees applications
 // of its own tenant's programs, or of its own farmers on platform-level programs.
 func (s *ProgramService) ListApplicationsByProgram(ctx context.Context, actorID, programIDStr string) ([]models.ProgramApplication, error) {
+	return s.ListApplicationsPage(ctx, actorID, programIDStr, repository.Page{})
+}
+
+// ListApplicationsPage is ListApplicationsByProgram one page at a time (newest first; before = the id of the last application seen).
+func (s *ProgramService) ListApplicationsPage(ctx context.Context, actorID, programIDStr string, page repository.Page) ([]models.ProgramApplication, error) {
 	actor, prog, err := s.loadActorAndProgram(ctx, actorID, programIDStr)
 	if err != nil {
 		return nil, err
@@ -446,7 +451,7 @@ func (s *ProgramService) ListApplicationsByProgram(ctx context.Context, actorID,
 	} else if !models.HasPermission(actor, models.PermApplicationsReview) || !canGovern(actor, actor.TenantID) {
 		return nil, ErrForbidden
 	}
-	all, err := s.progRepo.ListApplicationsByProgram(ctx, repository.ScopeOf(actor), prog.ID)
+	all, err := s.progRepo.ListApplicationsByProgram(ctx, repository.ScopeOf(actor), prog.ID, page)
 	if err != nil {
 		return nil, err
 	}
@@ -694,6 +699,12 @@ func (s *ProgramService) cleanDocs(ctx context.Context, farmerID string, in []st
 			plain, err := s.private.Normalize(ctx, farmerID, KindRSBSACard, d, "")
 			if err != nil {
 				return nil, err
+			}
+			if at, err := s.private.Uploaded(ctx, plain); err != nil || time.Since(at) > cardMaxAge {
+				if err != nil {
+					return nil, err
+				}
+				return nil, ErrCardTooOld
 			}
 			d = plain
 		} else if l := strings.ToLower(d); strings.HasPrefix(l, "/") || strings.HasPrefix(l, "http") || strings.HasPrefix(l, "data:") {

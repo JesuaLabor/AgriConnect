@@ -290,7 +290,20 @@ func (s *FarmService) TeamStats(ctx context.Context, actorID string) (*repositor
 	if err != nil {
 		return nil, err
 	}
-	return s.repo.VerifiedStats(ctx, repository.TenantScope(u.TenantID))
+	scope := repository.TenantScope(u.TenantID)
+	st, err := s.repo.VerifiedStats(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.repo.Funnel(ctx, scope, time.Now().AddDate(0, 0, -30))
+	if err != nil {
+		return nil, err
+	}
+	st.Funnel = &models.FarmFunnel{}
+	if own := f[u.TenantID]; own != nil {
+		st.Funnel = own
+	}
+	return st, nil
 }
 
 // ExportFarms is the municipality's farms in one status (default verified) as CSV or GeoJSON, and is audited with the count and format only.

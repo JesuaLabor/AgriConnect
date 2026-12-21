@@ -132,8 +132,12 @@ func (h *ProgramHandler) SubmitApplication(w http.ResponseWriter, r *http.Reques
 func (h *ProgramHandler) ListApplicationsByProgram(w http.ResponseWriter, r *http.Request) {
 	programID := chi.URLParam(r, "id")
 
-	apps, err := h.progService.ListApplicationsByProgram(r.Context(), middleware.GetUserID(r.Context()), programID)
+	apps, err := h.progService.ListApplicationsPage(r.Context(), middleware.GetUserID(r.Context()), programID, repository.PageFrom(r.URL.Query().Get("limit"), r.URL.Query().Get("before")))
 	if err != nil {
+		if errors.Is(err, repository.ErrBadCursor) {
+			writeError(w, http.StatusBadRequest, "invalid cursor")
+			return
+		}
 		if errors.Is(err, service.ErrForbidden) {
 			writeError(w, http.StatusForbidden, "unauthorized to view these applications")
 			return

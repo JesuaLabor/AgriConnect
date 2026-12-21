@@ -76,11 +76,12 @@ Remaining query plans that sort in memory (small, bounded by one person or one c
 
 | Where | Why it is left | Needed |
 |---|---|---|
-| `UserRepository.FindUsers` (the staff list in `user_service`, farmer analytics; about 15 other callers match a handful) | The staff screens show a whole municipality | Paging in those screens. (The admin user list, `GET /api/admin/users`, is now a page: `limit`, `before`, newest first, a ceiling of 1,000 without a limit; the web approvals screens do not send a limit yet, so they show the newest 1,000.) |
+| `UserRepository.FindUsers` (the staff list in `user_service`, farmer analytics; about 15 other callers match a handful) | The staff screens show a whole municipality | Paging in those screens. (The admin user list, `GET /api/admin/users`, is now a page: `limit`, `before`, newest first, a ceiling of 1,000 without a limit; both web approvals screens now send `limit=100` and a "Load more" button passes `before`; the home dashboard counts still read without a limit.) |
 | `ProgramRepository.ListPrograms` | Public list of every municipality's programs; AgriBot tools filter by tenant after the read | Paging plus a tenant filter |
-| `ListApplicationsByProgram` | Staff review every application | Paging in the staff screen |
+| `ListApplicationsByProgram` | Resolved: a page (`limit` max 100, `before`, newest first, index `program_id, submitted_at, _id`; no limit = newest 1,000). The review screen loads 50 and has "Load older applications"; program cards count the newest 100 ("100+"). | None |
 | `FinancialRepository.ListEntries` | The summary sums the whole ledger; a cap gives wrong totals | An aggregation |
 | `ListPostsByAuthor` ("my posts") | One person's posts | Paging |
+| `FarmRepository.Funnel` (platform overview, every refresh, cached 60 s) | Groups all farms and all `program_applications` per tenant; applications use the covered index `tenant_id, farm_id`, farms the `tenant_id, status` one | Per-tenant counters if either grows into the millions |
 
 Not touched: the web screens still call `listListings()`/`listProducts()` without a limit (see ceiling above).
 

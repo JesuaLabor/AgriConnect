@@ -50,7 +50,9 @@ func (p Page) orDefault(n int64) Page {
 }
 
 // older adds "older than Before" to query: by field (created_at, updated_at), with the id as the tiebreak so equal times never repeat or skip.
-func (p Page) older(ctx context.Context, coll *mongo.Collection, query bson.M, field string) error {
+// The cursor document must also match the query's values for the keys in `bound` (a tenant or program), so an id from another tenant is a
+// bad cursor and reveals nothing; other filters (a status that has since changed) are not required of it.
+func (p Page) older(ctx context.Context, coll *mongo.Collection, query bson.M, field string, bound ...string) error {
 	if p.Before == "" {
 		return nil
 	}
@@ -58,8 +60,14 @@ func (p Page) older(ctx context.Context, coll *mongo.Collection, query bson.M, f
 	if err != nil {
 		return ErrBadCursor
 	}
+	where := bson.M{"_id": oid}
+	for _, k := range bound {
+		if v, ok := query[k]; ok {
+			where[k] = v
+		}
+	}
 	var ref bson.M
-	if err := coll.FindOne(ctx, bson.M{"_id": oid}, options.FindOne().SetProjection(bson.M{field: 1})).Decode(&ref); err != nil {
+	if err := coll.FindOne(ctx, where, options.FindOne().SetProjection(bson.M{field: 1})).Decode(&ref); err != nil {
 		return ErrBadCursor
 	}
 	cond := bson.M{"$or": bson.A{bson.M{field: bson.M{"$lt": ref[field]}}, bson.M{field: ref[field], "_id": bson.M{"$lt": oid}}}}

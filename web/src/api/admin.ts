@@ -9,6 +9,9 @@ export interface ListUsersParams {
   provinceCode?: string;
   municipalityCode?: string;
   barangayCode?: string;
+  /** Paging: newest first, `before` is the id of the last account already shown. */
+  limit?: number;
+  before?: string;
 }
 
 export const adminApi = {

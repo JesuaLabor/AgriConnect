@@ -127,3 +127,21 @@ None for staging. For production/real members, the "conditions" below are blocki
 - Two copies (`E2E_COPIES=2`, specs 30, 39, 60): 41 passed, 0 skipped, 0 failed.
 - The earlier m23/m6 offline-queue failures listed above did not occur in this run.
 - Test-file edits: only `e2e/tests/14-close-buttons.spec.ts`.
+
+## Run after the pilot-readiness phase B changes (2026-12-21)
+
+Scope: PILOT_READINESS_PLAN.md B2 (orphan RSBSA card sweep), B3 (approver reminders), B4 (paged application review and approvals), B5 (farm funnel numbers), plus the review fixes (card older than 6 days refused, cursor bound to tenant, drafts never counted for the platform, new indexes).
+
+| Check | Result |
+|---|---|
+| Backend `go build`, `go vet`, `gofmt -l`, `go test ./...` with `TEST_MONGO_URI` (in-memory mongod) | pass, no failures |
+| Web lint, tsc, unit (53), build | pass |
+| Mobile tsc, unit (26), build | pass after re-syncing `mobile/src/types/farm.ts` with the shared type (the copy test caught the drift) |
+| Guards: emoji, close buttons, no-danger, bundles, tokens `--check` | pass |
+| Full e2e (`npm test`) | 492 passed, 3 skipped (two-copy only), 1 failed: spec 10 expected a municipality name once; it now also appears in the new farm table. Spec updated (and it now asserts no `drafts`/`ring`/`farmerId` in the overview); 10 + 25 (accessibility) rerun: 132 passed |
+| Two copies (`E2E_COPIES=2`, specs 30, 39, 60) | 41 passed |
+| Reviews | code review round 2: APPROVE (2 optional nits); security: no Critical/High, the 4 Low findings fixed |
+
+Mutation checks (reported by the developers, each restored afterwards): orphan age, referenced check, kind filter, tenant usable, window claim, permission, tenant and age filters in the reminder counts, card-too-old check, `submitted_docs` index, cursor bound keys, application paging cursor, funnel tenant scope. One planned mutant (flipping `cardMaxAge`) did not apply and is not covered.
+
+Not run: govulncheck and npm audit (no dependency changed), staging, real devices.

@@ -33,11 +33,15 @@ type OverviewService struct {
 	invoices *repository.InvoiceRepository
 	jobs     *JobsService
 	ai       *AISettingsService
+	farms    *repository.FarmRepository               // optional: the farm funnel per tenant (SetFarms)
 	reports  func(ctx context.Context) (int64, error) // optional: open member reports
 }
 
 // SetReports lets the overview count member reports waiting for the Platform Admin.
 func (s *OverviewService) SetReports(f func(ctx context.Context) (int64, error)) { s.reports = f }
+
+// SetFarms lets the overview count each municipality's farm funnel.
+func (s *OverviewService) SetFarms(f *repository.FarmRepository) { s.farms = f }
 
 // SetAI lets the overview show how many tenants use the assistant.
 func (s *OverviewService) SetAI(a *AISettingsService) { s.ai = a }
@@ -136,6 +140,13 @@ func (s *OverviewService) build(ctx context.Context) (*models.PlatformOverview, 
 		return nil, err
 	}
 
+	var funnel map[bson.ObjectID]*models.FarmFunnel
+	if s.farms != nil {
+		if funnel, err = s.farms.Funnel(ctx, repository.SystemScope("platform overview"), activeSince); err != nil {
+			return nil, err
+		}
+	}
+
 	openReports := int64(0)
 	if s.reports != nil {
 		if openReports, err = s.reports(ctx); err != nil {
@@ -185,7 +196,7 @@ func (s *OverviewService) build(ctx context.Context) (*models.PlatformOverview, 
 		}
 		o.Adoption = append(o.Adoption, models.TenantAdoption{
 			TenantID: t.ID.Hex(), Name: t.Name, Status: status, Staff: sc.Staff, SeatLimit: t.SeatLimit, ActiveStaff: sc.Active,
-			Prices7d: prices7[t.ID], LastActivityAt: last, Quiet: quiet,
+			Prices7d: prices7[t.ID], LastActivityAt: last, Quiet: quiet, Farms: funnelOf(funnel, t.ID),
 		})
 	}
 	// Tenants that need attention first: quiet ones, then the least recently active.
@@ -277,4 +288,15 @@ func (s *OverviewService) billing(ctx context.Context, o *models.PlatformOvervie
 		}
 	}
 	return nil
+}
+
+// funnelOf is a tenant's funnel, or zeros when it has no farms or applications; nil when the funnel is not wired.
+func funnelOf(m map[bson.ObjectID]*models.FarmFunnel, id bson.ObjectID) *models.FarmFunnel {
+	if m == nil {
+		return nil
+	}
+	if f := m[id]; f != nil {
+		return f
+	}
+	return &models.FarmFunnel{}
 }

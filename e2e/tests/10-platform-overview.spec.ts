@@ -10,14 +10,18 @@ test.describe('Platform Admin', () => {
     await page.goto('/dashboard');
     const overview = page.getByRole('region', { name: 'Platform overview' });
     await expect(overview.getByRole('heading', { name: 'Platform overview' })).toBeVisible();
-    await expect(overview.getByText(s.tenants.A.name)).toBeVisible();
-    await expect(overview.getByText(s.tenants.B.name)).toBeVisible();
+    await expect(overview.getByText(s.tenants.A.name).first()).toBeVisible();
+    await expect(overview.getByText(s.tenants.B.name).first()).toBeVisible();
+    // The farm funnel per municipality: counts only, never unsent drafts (private to the farmer).
+    const farms = overview.getByRole('table', { name: /Farms and applications by municipality/ });
+    await expect(farms.getByText(s.tenants.A.name)).toBeVisible();
     await expect(overview.getByRole('img', { name: /Prices recorded per day/ })).toBeVisible();
 
     const api = (await call('GET', '/platform/overview', undefined, s.tokens.super)).body;
     expect(api.tenants.total).toBeGreaterThanOrEqual(2);
     expect(api.prices.perDay).toHaveLength(30);
     expect(api.people.activeStaff30d).toBeGreaterThan(0); // the staff signed in during setup
+    expect(JSON.stringify(api)).not.toMatch(/"drafts"|"ring"|"farmerId"/);
   });
 });
 
