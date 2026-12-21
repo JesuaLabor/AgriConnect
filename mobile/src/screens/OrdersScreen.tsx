@@ -30,6 +30,7 @@ export const OrdersScreen: React.FC = () => {
     setLoading(true); setFailed(false);
     loadCached(`orders:${kind}`, () => (kind === 'produce' ? api.listProduceTransactions().then((d: any[]) => (d || []).map(fromProduce)) : api.listSupplyOrders().then((d) => (d || []).map(fromSupply))))
       .then((r) => { setOrders(r.data); setSavedAt(r.savedAt); }).catch(() => setFailed(true)).finally(() => setLoading(false));
+    api.markAllNotifsAsRead(`/${kind}/orders`).catch(() => undefined); // seen: clears the Orders tab badge (the server publishes "read")
   }, [kind]);
 
   const mine = orders.filter((o) => o.buyerId === user?.id || o.sellerId === user?.id);

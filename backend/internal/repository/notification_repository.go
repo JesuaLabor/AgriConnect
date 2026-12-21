@@ -82,8 +82,13 @@ func (r *NotificationRepository) ListUserNotifications(ctx context.Context, user
 }
 
 // GetUnreadCount returns the count of unread notifications for a user.
-func (r *NotificationRepository) GetUnreadCount(ctx context.Context, userID bson.ObjectID) (int, error) {
-	count, err := r.coll.CountDocuments(ctx, bson.M{"user_id": userID, "is_read": false})
+// A non-empty link counts only the notifications that open that page (e.g. "/produce/orders").
+func (r *NotificationRepository) GetUnreadCount(ctx context.Context, userID bson.ObjectID, link string) (int, error) {
+	filter := bson.M{"user_id": userID, "is_read": false}
+	if link != "" {
+		filter["link"] = link
+	}
+	count, err := r.coll.CountDocuments(ctx, filter)
 	if err != nil {
 		return 0, fmt.Errorf("count unread notifications: %w", err)
 	}
@@ -102,8 +107,12 @@ func (r *NotificationRepository) MarkAsRead(ctx context.Context, userID bson.Obj
 }
 
 // MarkAllAsRead marks all notifications for a user as read.
-func (r *NotificationRepository) MarkAllAsRead(ctx context.Context, userID bson.ObjectID) error {
+// A non-empty link marks only the notifications that open that page.
+func (r *NotificationRepository) MarkAllAsRead(ctx context.Context, userID bson.ObjectID, link string) error {
 	filter := bson.M{"user_id": userID, "is_read": false}
+	if link != "" {
+		filter["link"] = link
+	}
 	update := bson.M{"$set": bson.M{"is_read": true}}
 	_, err := r.coll.UpdateMany(ctx, filter, update)
 	if err != nil {

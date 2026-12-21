@@ -393,16 +393,17 @@ export const api = {
     const res = await apiClient.get('/api/notifications');
     return res.data;
   },
-  getUnreadNotifCount: async () => {
-    const res = await apiClient.get<{ unreadCount: number }>('/api/notifications/unread-count');
+  /** link counts only the notifications that open that page ('/produce/orders' or '/supply/orders'). */
+  getUnreadNotifCount: async (link?: string) => {
+    const res = await apiClient.get<{ unreadCount: number }>('/api/notifications/unread-count', { params: link ? { link } : undefined });
     return res.data.unreadCount;
   },
   markNotifAsRead: async (id: string) => {
     const res = await apiClient.put(`/api/notifications/${id}/read`);
     return res.data;
   },
-  markAllNotifsAsRead: async () => {
-    const res = await apiClient.put('/api/notifications/read-all');
+  markAllNotifsAsRead: async (link?: string) => {
+    const res = await apiClient.put('/api/notifications/read-all', undefined, { params: link ? { link } : undefined });
     return res.data;
   },
 };

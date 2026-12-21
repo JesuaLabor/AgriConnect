@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"github.com/agriconnect/backend/internal/events"
 	"net/http"
 
@@ -54,7 +55,11 @@ func (h *NotificationHandler) GetUnreadCount(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	count, err := h.notifService.GetUnreadCount(r.Context(), userID)
+	count, err := h.notifService.GetUnreadCount(r.Context(), userID, r.URL.Query().Get("link"))
+	if errors.Is(err, service.ErrBadNotificationLink) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -90,7 +95,12 @@ func (h *NotificationHandler) MarkAllAsRead(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if err := h.notifService.MarkAllAsRead(r.Context(), userID); err != nil {
+	err := h.notifService.MarkAllAsRead(r.Context(), userID, r.URL.Query().Get("link"))
+	if errors.Is(err, service.ErrBadNotificationLink) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

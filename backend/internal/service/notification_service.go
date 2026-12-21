@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/agriconnect/backend/internal/models"
 	"github.com/agriconnect/backend/internal/repository"
@@ -39,13 +41,23 @@ func (s *NotificationService) ListUserNotifications(ctx context.Context, userIDS
 	return s.repo.ListUserNotifications(ctx, uOID, 30)
 }
 
+// NotificationLinks are the pages a client may count or clear separately (the phone's Orders tab badge).
+var NotificationLinks = []string{"/produce/orders", "/supply/orders"}
+
+// ErrBadNotificationLink is a link filter that is not in NotificationLinks.
+var ErrBadNotificationLink = errors.New("unknown notification link")
+
 // GetUnreadCount returns the count of unread notifications for a user.
-func (s *NotificationService) GetUnreadCount(ctx context.Context, userIDStr string) (int, error) {
+// link "" counts everything; otherwise it must be one of NotificationLinks.
+func (s *NotificationService) GetUnreadCount(ctx context.Context, userIDStr, link string) (int, error) {
 	uOID, err := bson.ObjectIDFromHex(userIDStr)
 	if err != nil {
 		return 0, fmt.Errorf("invalid user ID: %w", err)
 	}
-	return s.repo.GetUnreadCount(ctx, uOID)
+	if link != "" && !slices.Contains(NotificationLinks, link) {
+		return 0, ErrBadNotificationLink
+	}
+	return s.repo.GetUnreadCount(ctx, uOID, link)
 }
 
 // MarkAsRead marks a specific notification as read.
@@ -62,10 +74,13 @@ func (s *NotificationService) MarkAsRead(ctx context.Context, userIDStr string, 
 }
 
 // MarkAllAsRead marks all notifications as read for a user.
-func (s *NotificationService) MarkAllAsRead(ctx context.Context, userIDStr string) error {
+func (s *NotificationService) MarkAllAsRead(ctx context.Context, userIDStr, link string) error {
 	uOID, err := bson.ObjectIDFromHex(userIDStr)
 	if err != nil {
 		return fmt.Errorf("invalid user ID: %w", err)
 	}
-	return s.repo.MarkAllAsRead(ctx, uOID)
+	if link != "" && !slices.Contains(NotificationLinks, link) {
+		return ErrBadNotificationLink
+	}
+	return s.repo.MarkAllAsRead(ctx, uOID, link)
 }
