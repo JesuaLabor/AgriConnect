@@ -222,7 +222,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
             Total Applications
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#0E4A27', marginTop: '2px' }}>
-            {statusFilter === 'all' ? `${users.length}${hasMore ? '+' : ''}` : '-'}
+            {!q && statusFilter === 'all' ? `${users.length}${hasMore ? '+' : ''}` : '-'}
           </div>
         </div>
 
