@@ -74,6 +74,8 @@ export const F = {
   draftChoice: 'The saved farm was changed after you saved this copy on your phone. Which one do you want to keep?',
   draftKeepPhone: 'Keep the phone copy',
   draftUseSaved: 'Use the saved farm',
+  walkingLabel: 'Walking',
+  pausedLabel: 'Paused',
   walkPause: 'Pause',
   walkResume: 'Resume',
   walkFinish: 'Finish',

@@ -80,7 +80,7 @@ test('G2 walking the edge makes a farm with the right size; a weak signal is ign
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByText(/Check the corners on the map/)).toBeVisible();
   await expect(page.locator('.pf-track')).toHaveCount(0); // the walk line is gone, the outline replaces it
-  await expect(page.getByRole('status').filter({ hasText: /corners, about 0\.[23] ha/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 corners, about 0\.[23] ha/ })).toBeVisible();
   await page.getByLabel('Farm name').fill('Walked plot');
   await page.getByRole('button', { name: 'Save as a draft' }).click();
   await expect(page).toHaveURL(/\/farms$/);

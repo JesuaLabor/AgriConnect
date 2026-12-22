@@ -35,3 +35,14 @@ test('a crossing walk is refused by the normal checks', () => {
   assert.equal(r.ok, false);
 });
 test('path length adds the steps', () => assert.ok(Math.abs(pathLengthM([at(0, 0), at(0, 10), at(10, 10)]) - 20) < 0.5));
+
+// 50 m square walked with a fix every ~5 m; `from` is where the walk starts along the perimeter (metres)
+const squareFrom = (from: number): Corner[] => {
+  const at4 = (d: number): Corner => { const t = ((d % 200) + 200) % 200, side = Math.floor(t / 50), u = t % 50; return [at(u, 0), at(50, u), at(50 - u, 50), at(0, 50 - u)][side]; };
+  const out: Corner[] = [];
+  for (let d = from; d <= from + 200; d += 5) out.push(at4(d));
+  return out;
+};
+test('a square walked from a corner and back to it is exactly 4 corners', () => assert.equal(walkToCorners(squareFrom(0)).length, 4));
+test('a square walked from the middle of an edge is 4 corners', () => assert.equal(walkToCorners(squareFrom(25)).length, 4));
+test('a walk that stops 5 m short of the start still gives 4 corners', () => assert.equal(walkToCorners(squareFrom(0).slice(0, -1)).length, 4));

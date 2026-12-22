@@ -80,7 +80,7 @@ export const WalkPanel: React.FC<{ replacing: boolean; onFinish: (c: Corner[]) =
   return (
     <>
       <div className="pf-card">
-        <h2 className="pf-title">{phase === 'walking' ? F.walkStarted : F.walkPaused}</h2>
+        <h2 className="pf-title">{phase === 'walking' ? F.walkingLabel : F.pausedLabel}</h2>
         <div className="pf-meta" aria-live="polite" role="status">{msg}</div>
         <div className="pf-meta" style={{ fontSize: 16 }}><strong>{Math.round(stats.metres)} m</strong>{F.walkedTail}<strong>{stats.corners}</strong>{F.pointWord(stats.corners)}{stats.corners < 3 && F.walkMin}</div>
         <div className="pf-meta">{sig ? `${F.walkSignal[sig]} (about ${Math.round(stats.accuracy)} m)` : F.walkLooking}</div>

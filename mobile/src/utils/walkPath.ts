@@ -54,7 +54,14 @@ export function walkToCorners(path: Corner[]): Corner[] {
   let p = path.slice();
   while (p.length > 3 && distanceM(p[0], p[p.length - 1]) < MIN_STEP_M) p.pop(); // walked back to the start: the ring closes itself
   let tol = SIMPLIFY_M;
-  let out = dp(p, tol);
-  while (out.length > MAX_CORNERS) { tol *= 1.5; out = dp(p, tol); }
+  let out = ring(p, tol);
+  while (out.length > MAX_CORNERS) { tol *= 1.5; out = ring(p, tol); }
   return out;
+}
+
+/** Simplifies the walk as a closed ring: an open line always keeps its last point, which sits just short of the first corner. */
+function ring(p: Corner[], tol: number): Corner[] {
+  const q = dp([...p, p[0]], tol).slice(0, -1);
+  if (q.length > 3 && dp([q[q.length - 1], q[0], q[1]], tol).length < 3) q.shift(); // the walk began in the middle of an edge
+  return q;
 }
