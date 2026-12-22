@@ -2,7 +2,9 @@
 # SHAs), the token can only read the repository, and the scanners run as tools pinned by version.
 name: ci
 on:
+  # Pushes run only on main; branches are checked through their pull request (a push to a PR branch used to run everything twice).
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: "17 3 * * 1" # Mondays 11:17 in the Philippines: new advisories appear without a push
@@ -145,6 +147,8 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
   e2e:
+    # The longest job (about 20 minutes): only on main (push and the weekly run), not on every pull request, to save Actions minutes.
+    if: github.ref == 'refs/heads/main'
     # Pinned: `ubuntu-latest` moved to Ubuntu 26.04, which Playwright 1.56 cannot install browser dependencies on. Move it when Playwright supports the new release.
     runs-on: ubuntu-24.04
     timeout-minutes: 45

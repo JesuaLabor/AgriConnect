@@ -1,36 +1,36 @@
-# Dependabot proposes updates as pull requests: a weekly batch per area, security updates as soon as they exist. It also keeps the pinned
+# Dependabot proposes updates as pull requests: a monthly batch per area (fewer pull requests, fewer CI minutes), security updates as soon as they exist. It also keeps the pinned
 # GitHub Action commit SHAs and the Docker base-image digests current. Nothing is merged without a pull request and a green ci run.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /backend
-    schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
     groups:
       go-dependencies: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: npm
     directory: /web
-    schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
     groups:
       web-dependencies: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: npm
     directory: /mobile
-    schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
     groups:
       mobile-dependencies: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: npm
     directory: /e2e
-    schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 3
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
     groups:
       e2e-dependencies: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: docker
     directory: /backend
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
