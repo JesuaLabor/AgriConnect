@@ -37,3 +37,8 @@
 .pf-sform .btn { width: auto; flex: none; min-height: 44px; margin-top: 0; }
 .more-item { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; text-align: left; padding: 10px 14px; border: 1.5px solid var(--color-border); border-radius: 14px; background: var(--color-surface); color: inherit; font: inherit; cursor: pointer; }
 .more-item .pf-title { font-size: 15px; }
+
+/* the live walk path (Walk the edge) */
+:root { --walk-path: #1D4ED8; }
+.pf-track { stroke: var(--walk-path); }
+.pf-here { stroke: #fff; fill: var(--walk-path); }

@@ -12,6 +12,27 @@ export const farmsApi = {
   submit: async (id: string): Promise<Farm> => (await apiClient.post<Farm>(`/api/farms/${id}/submit`, { acceptShare: true })).data,
 };
 
+export interface AssistPayload extends FarmPayload {
+  farmerId: string;
+}
+
+/** A verifier marks a farm WITH a farmer: it is saved as the farmer's draft, and only the farmer can send it. */
+export interface AssistFarmer {
+  id: string;
+  name: string;
+  barangay?: string;
+}
+
+export const assistApi = {
+  farmers: async (q: string): Promise<AssistFarmer[]> => (await apiClient.get<AssistFarmer[]>('/api/lgu/farms/assist/farmers', { params: { q } })).data,
+  list: async (): Promise<Farm[]> => (await apiClient.get<Farm[]>('/api/lgu/farms/assist')).data,
+  create: async (p: AssistPayload): Promise<Farm> => (await apiClient.post<Farm>('/api/lgu/farms/assist', p)).data,
+  update: async (id: string, p: FarmPayload, version: number): Promise<Farm> => (await apiClient.put<Farm>(`/api/lgu/farms/assist/${id}`, { ...p, version })).data,
+  remove: async (id: string): Promise<void> => {
+    await apiClient.delete(`/api/lgu/farms/assist/${id}`);
+  },
+};
+
 export interface TeamListQuery {
   status?: Exclude<FarmStatus, 'draft'>;
   barangayCode?: string;

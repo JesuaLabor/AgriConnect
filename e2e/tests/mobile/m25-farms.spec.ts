@@ -13,6 +13,9 @@ const STAMP = Date.now().toString(36);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 let farmer = '';
 
+// The first-visit walkthrough has its own spec (m28); here it is already seen.
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { try { localStorage.setItem('agri_farm_howto_seen', '1'); } catch { /* */ } }); });
+
 const farms = async (token: string) => (await call('GET', '/farms', undefined, token)).body as { id: string; name: string; status: string; ring: [number, number][]; evidence?: unknown[]; version: number }[];
 async function axe(page: Page, label: string) {
   const bad = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 100)}`);
@@ -222,7 +225,7 @@ test('FRM-6 offline: a saved copy with a note, no outline in it, and every chang
   const card = page.getByRole('listitem').filter({ hasText: 'Evidence plot' });
   await expect(card).toBeVisible();
   await expect(card.getByRole('button', { name: /Change/ })).toBeDisabled();
-  await expect(page.getByRole('button', { name: /Mark a farm/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Mark a farm/ })).toBeEnabled(); // a new farm can still be drawn offline and kept on the phone (m28)
   await expect(page.getByText('You are offline. Connect to the internet to change your farms.')).toBeVisible();
   await page.unroute('**/api/farms');
 });
@@ -240,8 +243,8 @@ test('FRM-2 a lost answer never makes a second farm: the next Save looks first a
   await page.getByLabel('Farm name').fill('Lost answer plot');
   await drawSquare(page);
   await page.getByRole('button', { name: 'Save as a draft' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: /could not save/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Save as a draft' }).click();
+  await expect(page.getByText('Saved on this phone. When you are online, press Send now to save it to your account.')).toBeVisible(); // no answer: the work is kept, nothing is lost
+  await page.getByRole('button', { name: 'Send now' }).click();
   await expect(page).toHaveURL(/\/farms$/);
   await expect(page.getByRole('listitem').filter({ hasText: 'Lost answer plot' })).toHaveCount(1);
   expect(posts).toBe(1);
@@ -252,7 +255,7 @@ test('FRM-1 the 20-farm cap disables Mark a farm and says why', async ({ page })
   const f = await freshFarmer('frmcap');
   for (let i = 0; i < 20; i++) expect((await call('POST', '/farms', { name: `Cap ${i}`, ring: [[125.3 + i * 0.002 - 0.00045, 8.3 - 0.00045], [125.3 + i * 0.002 + 0.00045, 8.3 - 0.00045], [125.3 + i * 0.002 + 0.00045, 8.3 + 0.00045], [125.3 + i * 0.002 - 0.00045, 8.3 + 0.00045]], crops: [] }, f)).status).toBe(201);
   await openAs(page, f, '/farms');
-  await expect(page.getByRole('button', { name: /Mark a farm/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Mark a farm/ })).toBeEnabled(); // a new farm can still be drawn offline and kept on the phone (m28)
   await expect(page.getByText('You have 20 farms, the most you can keep. Delete one to add another.')).toBeVisible();
 });
 

@@ -77,6 +77,10 @@ const (
 	AuditFarmDelete           = "farm.delete"
 	AuditFarmListView         = "farm.list_view"
 	AuditFarmExport           = "farm.export"
+	AuditFarmAssistCreate     = "farm.assist_create"
+	AuditFarmAssistUpdate     = "farm.assist_update"
+	AuditFarmAssistDelete     = "farm.assist_delete"
+	AuditTenantSettings       = "tenant.settings"
 	AuditGuidePublish         = "guide.publish"
 	AuditGuideUpdate          = "guide.update"
 	AuditGuideArchive         = "guide.archive"
@@ -166,6 +170,10 @@ var AuditActions = map[string]bool{
 	AuditFarmDelete:           true,
 	AuditFarmListView:         true,
 	AuditFarmExport:           true,
+	AuditFarmAssistCreate:     true,
+	AuditFarmAssistUpdate:     true,
+	AuditFarmAssistDelete:     true,
+	AuditTenantSettings:       true,
 	AuditGuidePublish:         true,
 	AuditGuideUpdate:          true,
 	AuditGuideArchive:         true,

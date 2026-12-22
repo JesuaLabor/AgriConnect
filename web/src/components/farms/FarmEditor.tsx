@@ -5,7 +5,7 @@ import { FIELD_MAP, placeSearchUrl } from '../field/mapConfig';
 import { PlaceSearch } from '../field/PlaceSearch';
 import type { FieldMapHandle } from '../field/FieldMap';
 import { checkOutline, roughAreaHa, type Corner } from '../../utils/fieldGeometry';
-import { farmsApi } from '../../api/farms';
+import { assistApi, farmsApi } from '../../api/farms';
 import { api } from '../../api';
 import { MAX_FARM_EVIDENCE, type Farm, type FarmEvidence } from '../../types/farm';
 import { MAX_FARM_CROPS, MAX_FARM_NAME, parseCrops, textProblem } from './farmUtils';
@@ -18,9 +18,11 @@ interface Props {
   farm: Farm | null;
   onCancel: () => void;
   onSaved: (farm: Farm) => void;
+  /** A verifier marking the farm with this farmer: saved as the farmer's draft through the assist API, no files, the farmer sends it. */
+  assist?: { farmerId: string; farmerName: string };
 }
 
-export const FarmEditor: React.FC<Props> = ({ farm, onCancel, onSaved }) => {
+export const FarmEditor: React.FC<Props> = ({ farm, onCancel, onSaved, assist }) => {
   const mapRef = useRef<FieldMapHandle>(null);
   const [names, setNames] = useState(true);
   const [corners, setCorners] = useState<Corner[]>(farm ? farm.ring.map((c) => [c[0], c[1]] as Corner) : []);
@@ -70,20 +72,27 @@ export const FarmEditor: React.FC<Props> = ({ farm, onCancel, onSaved }) => {
     if (!ready || saving) return;
     setSaving(true);
     setFailure('');
-    const payload = { name: name.trim(), ring: corners, crops: parseCrops(cropsText), evidence: files.map((f) => ({ url: f.url, name: f.name })) };
+    const base = { name: name.trim(), ring: corners, crops: parseCrops(cropsText) };
+    const payload = { ...base, evidence: files.map((f) => ({ url: f.url, name: f.name })) };
     try {
-      onSaved(farm ? await farmsApi.update(farm.id, payload) : await farmsApi.create(payload));
+      if (assist) onSaved(farm ? await assistApi.update(farm.id, base, farm.version) : await assistApi.create({ ...base, farmerId: assist.farmerId }));
+      else onSaved(farm ? await farmsApi.update(farm.id, payload) : await farmsApi.create(payload));
     } catch (err) {
       const reason = axios.isAxiosError(err) && typeof err.response?.data?.error === 'string' ? err.response.data.error : '';
-      setFailure(reason || 'We could not save the farm. Check your connection and try again. Nothing was saved.');
+      const code = axios.isAxiosError(err) ? err.response?.status : undefined;
+      setFailure(assist && code === 404 ? 'The farmer has already changed or sent this farm.' : assist && code === 409 ? 'The farmer has changed this farm since you opened it. Reload to see it.' : reason || 'We could not save the farm. Check your connection and try again. Nothing was saved.');
       setSaving(false);
     }
   };
 
   return (
     <form className="farms-editor" onSubmit={save} noValidate aria-label={farm ? 'Change a farm' : 'Mark a farm'}>
-      <h2 className="farms-h" tabIndex={-1}>{farm ? 'Change this farm' : 'Mark a farm'}</h2>
-      <p className="fr-intro">Tap the corners of your farm in order, going around it. You can drag a corner to move it. Use the place search to find your barangay first.</p>
+      <h2 className="farms-h" tabIndex={-1}>{assist ? 'Mark a farm with help' : farm ? 'Change this farm' : 'Mark a farm'}</h2>
+      {assist ? (
+        <p className="fr-intro">You are marking a farm with {assist.farmerName}. Mark the corners of the farm on the map in order, going around it. {assist.farmerName} will see it in My Farms, must check it and send it themselves. You cannot send it for them.</p>
+      ) : (
+        <p className="fr-intro">Mark the corners of your farm on the map in order, going around it. You can drag a corner to move it. Use the place search to find your barangay first.</p>
+      )}
       {farm?.status === 'verified' && <div className="cal-alert fr-problem" role="note"><span>Changing the outline takes this farm back to a draft, and your municipality checks it again. Changing only the name or crops keeps it verified.</span></div>}
 
       <div className="farms-fields">
@@ -99,7 +108,7 @@ export const FarmEditor: React.FC<Props> = ({ farm, onCancel, onSaved }) => {
 
       {!FIELD_MAP.ready && <div className="cal-alert cal-alert--error fr-problem" role="alert"><span>The map is not available right now. Please try again later.</span></div>}
       {budgetUsed && <div className="cal-alert fr-problem" role="status"><span>The map pictures have stopped loading for this visit to keep the service free for everyone. Reload the page to continue.</span></div>}
-      <div className="farms-evidence">
+      {!assist && <div className="farms-evidence">
         <h3 className="farms-label">Photos and documents (optional)</h3>
         <p className="farms-meta">Add up to {MAX_FARM_EVIDENCE} photos or PDFs, such as a title, a tax declaration or a photo of the land. Only you and your municipality's farm verifiers can open them.</p>
         {files.length > 0 && (
@@ -114,7 +123,7 @@ export const FarmEditor: React.FC<Props> = ({ farm, onCancel, onSaved }) => {
         )}
         <label htmlFor="farm-files" className="farms-label">{uploading ? 'Uploading...' : 'Add a photo or PDF'}</label>
         <input id="farm-files" className="form-input" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" disabled={uploading || saving || files.length >= MAX_FARM_EVIDENCE} onChange={(e) => void attach(e)} />
-      </div>
+      </div>}
 
       {FIELD_MAP.ready && <PlaceSearch disabled={saving} onPick={(p) => mapRef.current?.goTo(p.lng, p.lat, p.bbox)} />}
       {FIELD_MAP.ready && (

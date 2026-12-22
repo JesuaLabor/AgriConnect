@@ -268,3 +268,36 @@ func TestFarmsAreScoped(t *testing.T) {
 		t.Errorf("own municipality: count %d", n)
 	}
 }
+
+func TestAssistedFarmsAreScoped(t *testing.T) {
+	ctx := context.Background()
+	sa := bson.NewObjectID()
+	r := repository.NewFarmRepository(testdb.New(t))
+	f := newFarm(bson.NewObjectID(), tenA, models.FarmDraft, [4]float64{125, 8, 125.1, 8.1})
+	f.AssistedBy = sa
+	if err := r.Create(ctx, f); err != nil {
+		t.Fatal(err)
+	}
+	set := func() bson.M { return bson.M{"name": "changed"} }
+	for name, c := range map[string]struct {
+		s     repository.Scope
+		staff bson.ObjectID
+	}{
+		"another municipality's staff (even with the right staff id)": {repository.ScopeOf(staffB), sa},
+		"a colleague of the same municipality":                        {repository.ScopeOf(staffA), bson.NewObjectID()},
+		"a member":                                                    {repository.ScopeOf(&models.User{Role: models.RoleFarmer, Status: models.StatusApproved}), sa},
+	} {
+		if _, err := r.UpdateAssisted(ctx, c.s, c.staff, f.ID, 1, set()); !errors.Is(err, repository.ErrFarmNotFound) {
+			t.Errorf("%s: update %v", name, err)
+		}
+		if _, err := r.DeleteAssisted(ctx, c.s, c.staff, f.ID); !errors.Is(err, repository.ErrFarmNotFound) {
+			t.Errorf("%s: delete %v", name, err)
+		}
+		if l, _ := r.ListAssisted(ctx, c.s, c.staff); len(l) != 0 {
+			t.Errorf("%s: list %v", name, l)
+		}
+	}
+	if l, _ := r.ListAssisted(ctx, repository.ScopeOf(staffA), sa); len(l) != 1 {
+		t.Errorf("owner list: %v", l)
+	}
+}

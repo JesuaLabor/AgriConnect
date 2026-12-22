@@ -7,6 +7,7 @@ import (
 
 	"github.com/agriconnect/backend/internal/middleware"
 	"github.com/agriconnect/backend/internal/models"
+	"github.com/agriconnect/backend/internal/repository"
 	"github.com/agriconnect/backend/internal/service"
 	"github.com/go-chi/chi/v5"
 )
@@ -29,6 +30,11 @@ func (h *FarmHandler) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, service.ErrFarmChanged):
 		writeError(w, http.StatusConflict, "this farm is with your municipality's team or was just decided, so it cannot be changed this way")
+	case errors.Is(err, repository.ErrBadCursor):
+		writeError(w, http.StatusBadRequest, "invalid cursor")
+	case errors.Is(err, service.ErrAssistSearchTooFast):
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, err.Error())
 	case errors.Is(err, service.ErrFarmTooManySubmits):
 		w.Header().Set("Retry-After", "86400")
 		writeError(w, http.StatusTooManyRequests, err.Error())
@@ -205,4 +211,73 @@ func (h *FarmHandler) Export(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	// #nosec G705 -- the bytes are a CSV or GeoJSON this API built itself from stored fields (formula-safe, never HTML), served with a fixed data type and an attachment disposition
 	_, _ = w.Write(data)
+}
+
+// Staff-assisted marking (routes under /api/lgu/farms/assist): a verifier marks a farm for a farmer; the farmer sends it.
+
+func (h *FarmHandler) AssistCreate(w http.ResponseWriter, r *http.Request) {
+	var req models.FarmAssistRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	f, err := h.svc.AssistCreate(r.Context(), middleware.GetUserID(r.Context()), req)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, f)
+}
+
+func (h *FarmHandler) AssistList(w http.ResponseWriter, r *http.Request) {
+	list, err := h.svc.AssistList(r.Context(), middleware.GetUserID(r.Context()))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (h *FarmHandler) AssistUpdate(w http.ResponseWriter, r *http.Request) {
+	var req models.FarmAssistUpdateRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	f, err := h.svc.AssistUpdate(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id"), req)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+func (h *FarmHandler) AssistDelete(w http.ResponseWriter, r *http.Request) {
+	if err := h.svc.AssistDelete(r.Context(), middleware.GetUserID(r.Context()), chi.URLParam(r, "id")); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// SetFarmTarget handles PUT /api/tenant/settings/farm-target (tenant admin).
+func (h *FarmHandler) SetFarmTarget(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Days int `json:"days"`
+	}
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	if err := h.svc.SetFarmTarget(r.Context(), middleware.GetUserID(r.Context()), req.Days); err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"days": req.Days})
+}
+
+func (h *FarmHandler) AssistFarmers(w http.ResponseWriter, r *http.Request) {
+	list, err := h.svc.AssistFarmers(r.Context(), middleware.GetUserID(r.Context()), r.URL.Query().Get("q"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
 }

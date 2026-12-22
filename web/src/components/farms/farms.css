@@ -57,3 +57,14 @@
 
 .farms-stats { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; padding: 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
 .farms-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+
+/* Walkthrough, assisted marking, turnaround target */
+.farms-howto { display: grid; gap: 8px; }
+.farms-howto p { margin: 0; font-size: 16px; }
+.farms-howto-pic { width: 100%; max-width: 280px; height: auto; justify-self: center; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 12px; }
+.farms-link { background: none; border: 0; padding: 0 4px; min-height: 44px; color: var(--color-primary); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.farms-assisted { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--farms-info-bg); color: var(--farms-info); border: 1px solid var(--farms-info); font-size: 14px; }
+.farms-people { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.farms-people .btn { width: 100%; justify-content: flex-start; text-align: left; min-height: 44px; }
+.farms-assist-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.farms-target { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }

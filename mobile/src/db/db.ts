@@ -56,6 +56,10 @@ export function slimListing(r: Record<string, any>): CachedProduceListing {
   };
 }
 
+/** A farm outline the farmer could not save for lack of connection: ONE per farm being edited ('new' for a farm not on the server yet).
+ *  Private to the person (wiped with their other offline data); never put in apiCache. */
+export interface FarmDraft { key: string; name: string; cropsText: string; ring: [number, number][]; savedAt: number; /** the server copy's version when this was saved (an existing farm), to notice a newer one later */ version?: number }
+
 // Initialize Dexie IndexedDB instance
 export const db = new Dexie('AgriConnectDB') as Dexie & {
   offlineQueue: EntityTable<OfflineQueueItem, 'id'>;
@@ -64,6 +68,7 @@ export const db = new Dexie('AgriConnectDB') as Dexie & {
   pricesCache: EntityTable<CachedPriceRecord, 'id'>;
   meta: EntityTable<{ key: string; value: string }, 'key'>;
   apiCache: EntityTable<{ key: string; json: string; savedAt: number }, 'key'>;
+  farmDrafts: EntityTable<FarmDraft, 'key'>;
 };
 
 db.version(1).stores({
@@ -83,3 +88,6 @@ db.version(3).stores({}).upgrade((tx) => tx.table('produceCache').toCollection()
 
 // v4: saved copies of the last answers for supplies, orders and conversations (see apiCache.ts), so they stay readable offline.
 db.version(4).stores({ apiCache: 'key' });
+
+// v5: a farm drawn offline waits here (see FarmDraft); it is only ever sent to the server as a draft farm, by the farmer's press.
+db.version(5).stores({ farmDrafts: 'key' });

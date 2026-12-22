@@ -7,6 +7,7 @@ DELETE /api/community/profiles/{id}/follow                  authenticated
 DELETE /api/farm-calendar/activities/{id}                   role
 DELETE /api/farms/{id}                                      role
 DELETE /api/finances/entries/{id}                           role
+DELETE /api/lgu/farms/assist/{id}                           role
 DELETE /api/market-prices/{id}                              role
 DELETE /api/platform/ai/settings                            role
 DELETE /api/platform/invites/{id}                           role
@@ -59,6 +60,8 @@ GET    /api/health                                          public
 GET    /api/internal/metrics                                public
 GET    /api/lgu/dashboard                                   role
 GET    /api/lgu/farms                                       role
+GET    /api/lgu/farms/assist                                role
+GET    /api/lgu/farms/assist/farmers                        role
 GET    /api/lgu/farms/export                                role
 GET    /api/lgu/farms/pending-count                         role
 GET    /api/lgu/farms/stats                                 role
@@ -162,6 +165,7 @@ POST   /api/guides                                          authenticated
 POST   /api/guides/{id}/archive                             authenticated
 POST   /api/guides/{id}/publish                             authenticated
 POST   /api/internal/jobs/run                               public
+POST   /api/lgu/farms/assist                                role
 POST   /api/lgu/farms/{id}/reject                           role
 POST   /api/lgu/farms/{id}/revoke                           role
 POST   /api/lgu/farms/{id}/verify                           role
@@ -213,6 +217,7 @@ PUT    /api/crop-requests/{id}/reject                       role
 PUT    /api/farm-calendar/activities/{id}                   role
 PUT    /api/farms/{id}                                      role
 PUT    /api/guides/{id}                                     authenticated
+PUT    /api/lgu/farms/assist/{id}                           role
 PUT    /api/market-prices/{id}                              role
 PUT    /api/notifications/read-all                          authenticated
 PUT    /api/notifications/{id}/read                         authenticated
@@ -237,6 +242,7 @@ PUT    /api/supply/orders/{id}/payment-status               authenticated
 PUT    /api/supply/orders/{id}/status                       authenticated
 PUT    /api/supply/products/{id}                            role
 PUT    /api/tenant/ai/settings                              role
+PUT    /api/tenant/settings/farm-target                     role
 PUT    /api/tenant/staff/{id}                               role
 PUT    /api/users/me                                        authenticated
 PUT    /api/users/me/password                               authenticated

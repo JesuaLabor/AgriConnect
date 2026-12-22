@@ -98,7 +98,7 @@ func TestApproverReminderJob(t *testing.T) {
 	// farms: one sent 4 days ago, one sent just now
 	oldFarm := f.submit(f.farmer, f.create(f.farmer, "Secret North Field", ringAt(0, 0, 100)))
 	f.submit(f.other, f.create(f.other, "Fresh Field", ringAt(500, 0, 100)))
-	if _, err := e.db.Collection("farms").UpdateOne(e.ctx, bson.M{"_id": oldFarm.ID}, bson.M{"$set": bson.M{"submitted_at": old}}); err != nil {
+	if _, err := e.db.Collection("farms").UpdateOne(e.ctx, bson.M{"_id": oldFarm.ID}, bson.M{"$set": bson.M{"submitted_at": now.AddDate(0, 0, -6)}}); err != nil {
 		t.Fatal(err)
 	}
 

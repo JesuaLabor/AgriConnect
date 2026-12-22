@@ -327,6 +327,7 @@ test('editing a verified farm: a new name keeps it verified, a new outline sends
 async function openFarms(browser: Browser, token: string, viewport?: { width: number; height: number }) {
   const ctx = await browser.newContext(viewport ? { viewport } : undefined);
   await ctx.route('**/api.mapbox.com/**', (r) => r.abort()); // no real map tiles in a test
+  await ctx.addInitScript(() => localStorage.setItem('agriconnect_farm_howto_seen', '1')); // the walkthrough has its own spec (61)
   await signIn(ctx, token);
   const page = await ctx.newPage();
   await page.goto('/farms');

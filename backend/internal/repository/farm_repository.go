@@ -35,6 +35,8 @@ func NewFarmRepository(db *mongo.Database) *FarmRepository {
 		ix("farmer_id", 1, "_id", -1),              // a farmer's own farms
 		ix("tenant_id", 1, "status", 1, "_id", -1), // the team's queue and lists
 		ix("tenant_id", 1, "place.barangay_code", 1, "_id", -1),
+		ix("tenant_id", 1, "status", 1, "submitted_at", 1, "_id", 1), // the waiting queue, oldest first
+		ix("assisted_by", 1, "_id", -1),                              // a verifier's own assisted drafts
 	})
 	_, _ = r.apps.Indexes().CreateOne(ctx, ix("tenant_id", 1, "farm_id", 1)) // covers the funnel's per-tenant application counts
 	return r
@@ -169,12 +171,32 @@ func (r *FarmRepository) ListScoped(ctx context.Context, scope Scope, f FarmFilt
 	if f.BarangayCode != "" {
 		q["place.barangay_code"] = f.BarangayCode
 	}
-	if !f.Before.IsZero() {
-		q["_id"] = bson.M{"$lt": f.Before}
-	}
 	limit := f.Limit
 	if limit <= 0 || limit > MaxPage {
 		limit = MaxPage
+	}
+	if f.Status == models.FarmSubmitted {
+		// the waiting queue is oldest first (by when it was sent); the cursor is the last farm seen
+		if !f.Before.IsZero() {
+			last, err := r.GetScoped(ctx, scope, f.Before)
+			if err != nil || last.SubmittedAt == nil || last.Status != models.FarmSubmitted {
+				return nil, ErrBadCursor // the farm the page ended on was deleted or decided: start again
+			}
+			q["$or"] = bson.A{bson.M{"submitted_at": bson.M{"$gt": *last.SubmittedAt}}, bson.M{"submitted_at": *last.SubmittedAt, "_id": bson.M{"$gt": f.Before}}}
+		}
+		cur, err := r.coll.Find(ctx, scope.Filter(q), options.Find().SetSort(bson.D{{Key: "submitted_at", Value: 1}, {Key: "_id", Value: 1}}).SetLimit(int64(limit)))
+		if err != nil {
+			return nil, fmt.Errorf("find farms: %w", err)
+		}
+		defer cur.Close(ctx)
+		out := []models.Farm{}
+		if err := cur.All(ctx, &out); err != nil {
+			return nil, fmt.Errorf("decode farms: %w", err)
+		}
+		return out, nil
+	}
+	if !f.Before.IsZero() {
+		q["_id"] = bson.M{"$lt": f.Before}
 	}
 	return r.list(ctx, scope.Filter(q), int64(limit))
 }
@@ -262,6 +284,7 @@ type VerifiedStats struct {
 	AreaHa     float64            `json:"areaHa"`
 	ByBarangay []VerifiedBarangay `json:"byBarangay"`
 	ByCrop     []VerifiedCrop     `json:"byCrop"`
+	TargetDays int                `json:"targetDays"`       // the municipality's turnaround target (set by the service)
 	Funnel     *models.FarmFunnel `json:"funnel,omitempty"` // the pilot funnel: farms by stage, applications, time to decision
 }
 
@@ -430,4 +453,40 @@ func (r *FarmRepository) CountSubmittedBefore(ctx context.Context, tenant bson.O
 		return 0, fmt.Errorf("count waiting farms: %w", err)
 	}
 	return n, nil
+}
+
+// assistedDraft is what a verifier may still touch: a draft they marked, in their municipality, that the farmer never sent (a farm that was
+// sent once carries consent_at, even when it later returned to draft).
+func assistedDraft(scope Scope, staff, id bson.ObjectID) bson.M {
+	return scope.Filter(bson.M{"_id": id, "assisted_by": staff, "status": models.FarmDraft, "consent_at": bson.M{"$exists": false}})
+}
+
+// ListAssisted returns the verifier's own assisted drafts, newest first (at most MaxPage).
+func (r *FarmRepository) ListAssisted(ctx context.Context, scope Scope, staff bson.ObjectID) ([]models.Farm, error) {
+	return r.list(ctx, scope.Filter(bson.M{"assisted_by": staff, "status": models.FarmDraft, "consent_at": bson.M{"$exists": false}}), MaxPage)
+}
+
+func withVersion(q bson.M, v int) bson.M { q["version"] = v; return q }
+
+// GetAssisted returns an assisted draft of this verifier; anything else is ErrFarmNotFound.
+func (r *FarmRepository) GetAssisted(ctx context.Context, scope Scope, staff, id bson.ObjectID) (*models.Farm, error) {
+	var f models.Farm
+	err := r.coll.FindOne(ctx, assistedDraft(scope, staff, id)).Decode(&f)
+	return one(&f, err)
+}
+
+// UpdateAssisted changes an assisted draft of this verifier (and bumps its version: a staff edit is a new shape); anything else is ErrFarmNotFound.
+func (r *FarmRepository) UpdateAssisted(ctx context.Context, scope Scope, staff, id bson.ObjectID, version int, set bson.M) (*models.Farm, error) {
+	set["updated_at"] = time.Now()
+	var f models.Farm
+	err := r.coll.FindOneAndUpdate(ctx, withVersion(assistedDraft(scope, staff, id), version), bson.M{"$set": set, "$inc": bson.M{"version": 1}},
+		options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&f)
+	return one(&f, err)
+}
+
+// DeleteAssisted removes an assisted draft of this verifier and returns it (for the evidence-free audit entry); anything else is ErrFarmNotFound.
+func (r *FarmRepository) DeleteAssisted(ctx context.Context, scope Scope, staff, id bson.ObjectID) (*models.Farm, error) {
+	var f models.Farm
+	err := r.coll.FindOneAndDelete(ctx, assistedDraft(scope, staff, id)).Decode(&f)
+	return one(&f, err)
 }

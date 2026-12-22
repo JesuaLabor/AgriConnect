@@ -300,6 +300,12 @@ func (s *FarmService) TeamStats(ctx context.Context, actorID string) (*repositor
 		return nil, err
 	}
 	st.Funnel = &models.FarmFunnel{}
+	st.TargetDays = models.DefaultFarmTargetDays
+	if s.tenants != nil {
+		if t, terr := s.tenants.FindByID(ctx, u.TenantID); terr == nil {
+			st.TargetDays = t.FarmTarget()
+		}
+	}
 	if own := f[u.TenantID]; own != nil {
 		st.Funnel = own
 	}

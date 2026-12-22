@@ -68,6 +68,10 @@ export const tenantApi = {
 
   exportData: (): Promise<DataExport> => download('/api/tenant/export'),
 
+  setFarmTarget: async (days: number): Promise<void> => {
+    await apiClient.put('/api/tenant/settings/farm-target', { days });
+  },
+
   listStaff: async (): Promise<User[]> => (await apiClient.get<User[]>('/api/tenant/staff')).data,
 
   createStaff: async (payload: CreateStaffPayload): Promise<InviteResult> =>

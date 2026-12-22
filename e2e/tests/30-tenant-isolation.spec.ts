@@ -25,7 +25,7 @@ test('a malformed id is "not found", not an error page', async () => {
   for (const [method, path] of [
     ['PUT', '/admin/users/nope/approve'], ['PUT', '/tenant/staff/nope'], ['DELETE', '/tenant/invites/nope'], ['POST', '/tenant/invites/nope/resend'],
     ['PUT', '/programs/nope/status'], ['GET', '/programs/nope/applications'], ['PUT', '/programs/applications/nope/status'], ['GET', '/programs/nope/list'],
-    ['PUT', '/market-prices/nope'], ['DELETE', '/market-prices/nope'], ['GET', '/lgu/farms/nope'], ['POST', '/lgu/farms/nope/verify'], ['POST', '/lgu/farms/nope/reject'], ['POST', '/lgu/farms/nope/revoke'], ['GET', '/guides/nope'], ['GET', '/billing/invoices/nope'],
+    ['PUT', '/market-prices/nope'], ['DELETE', '/market-prices/nope'], ['GET', '/lgu/farms/nope'], ['POST', '/lgu/farms/nope/verify'], ['POST', '/lgu/farms/nope/reject'], ['POST', '/lgu/farms/nope/revoke'], ['PUT', '/lgu/farms/assist/nope'], ['DELETE', '/lgu/farms/assist/nope'], ['GET', '/guides/nope'], ['GET', '/billing/invoices/nope'],
   ] as const) {
     await refused(`adminA: ${method} ${path}`, call(method, path, method === 'GET' ? undefined : {} /* an empty body: the id is what is wrong */, s.tokens.adminA));
   }
@@ -151,6 +151,14 @@ for (const actor of ['adminA', 'staffA', 'farmerA'] as const) {
     await refused(`${actor}: POST /lgu/farms/{B farm}/verify`, call('POST', `/lgu/farms/${B.farmId}/verify`, { version: 1 }, t), 403);
     await refused(`${actor}: POST /lgu/farms/{B farm}/reject`, call('POST', `/lgu/farms/${B.farmId}/reject`, { version: 1, reason: 'not yours' }, t), 403);
     await refused(`${actor}: GET /farms/{B farm}`, call('GET', `/farms/${B.farmId}`, undefined, t), 403);
+    // assisted marking: A's team cannot mark a farm for B's farmer, nor change or delete anything of B's by id (the farmer role and staff without the permission get 403)
+    const ring = [[125.3, 8.3], [125.3009, 8.3], [125.3009, 8.3009], [125.3, 8.3009]];
+    await refused(`${actor}: POST /lgu/farms/assist for B's farmer`, call('POST', '/lgu/farms/assist', { farmerId: B.farmerId, name: 'x', ring }, t), 403);
+    await refused(`${actor}: PUT /lgu/farms/assist/{B farm}`, call('PUT', `/lgu/farms/assist/${B.farmId}`, { name: 'x', ring }, t), 403);
+    await refused(`${actor}: DELETE /lgu/farms/assist/{B farm}`, call('DELETE', `/lgu/farms/assist/${B.farmId}`, undefined, t), 403);
+    await refused(`${actor}: GET /lgu/farms/assist/farmers`, call('GET', '/lgu/farms/assist/farmers?q=Far', undefined, t), 403, 200);
+    const farmerSearch = await call('GET', '/lgu/farms/assist/farmers?q=Far', undefined, t);
+    if (farmerSearch.status === 200) expect(JSON.stringify(farmerSearch.body)).not.toContain(B.farmerId);
     const list = await call('GET', '/lgu/farms', undefined, t);
     if (list.status === 200) expect(JSON.stringify(list.body)).not.toContain(B.farmId);
     const exp = await call('GET', '/lgu/farms/export?format=geojson&status=submitted', undefined, t);

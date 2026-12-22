@@ -444,7 +444,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             minHeight: 'auto',
           }}
           title="Messages & Inquiries"
-          aria-label="Messages"
+          aria-label={unreadCount > 0 ? `Messages, ${unreadCount > 99 ? '99+' : unreadCount} unread` : 'Messages'}
           onMouseEnter={(e) => {
             e.currentTarget.style.background = '#FFFFFF';
             e.currentTarget.style.borderColor = '#176B3A';

@@ -57,10 +57,12 @@ type Tenant struct {
 	Subscription `bson:",inline" json:"-"`
 	// AIDisabled is the Platform Admin's switch for the AI assistant of this tenant. Only the platform endpoint writes it, so
 	// a tenant admin saving their own AI settings cannot clear it.
-	AIDisabled bool          `bson:"ai_disabled,omitempty" json:"-"`
-	CreatedBy  bson.ObjectID `bson:"created_by,omitempty"   json:"createdBy,omitempty"`
-	CreatedAt  time.Time     `bson:"created_at"             json:"createdAt"`
-	UpdatedAt  time.Time     `bson:"updated_at"             json:"updatedAt"`
+	AIDisabled bool `bson:"ai_disabled,omitempty" json:"-"`
+	// FarmTargetDays is how many days a sent farm should wait for a decision at most (0 = DefaultFarmTargetDays). Only the tenant admin sets it.
+	FarmTargetDays int           `bson:"farm_target_days,omitempty" json:"-"`
+	CreatedBy      bson.ObjectID `bson:"created_by,omitempty"   json:"createdBy,omitempty"`
+	CreatedAt      time.Time     `bson:"created_at"             json:"createdAt"`
+	UpdatedAt      time.Time     `bson:"updated_at"             json:"updatedAt"`
 }
 
 // Subscription is a tenant's billing arrangement. PlanCode empty means no plan has been assigned yet.
@@ -226,4 +228,18 @@ type InviteJob struct {
 	HeartbeatAt time.Time             `bson:"heartbeat_at"   json:"-"`
 	CreatedAt   time.Time             `bson:"created_at"     json:"createdAt"`
 	Total       int                   `bson:"total"          json:"total"`
+}
+
+// DefaultFarmTargetDays is the verifiers' turnaround target when the municipality has not chosen one; the allowed range is 1 to MaxFarmTargetDays.
+const (
+	DefaultFarmTargetDays = 5
+	MaxFarmTargetDays     = 30
+)
+
+// FarmTarget is the tenant's turnaround target in days.
+func (t *Tenant) FarmTarget() int {
+	if t.FarmTargetDays <= 0 {
+		return DefaultFarmTargetDays
+	}
+	return t.FarmTargetDays
 }

@@ -167,6 +167,7 @@ func (s *FarmService) Create(ctx context.Context, farmerID string, req models.Fa
 	if err != nil {
 		return nil, err
 	}
+	// shortcut: the cap is a count then an insert, so two parallel creates can pass 20 by one or two; harmless, tighten with a counter if it matters
 	if n, err := s.repo.CountByFarmer(ctx, oid); err != nil {
 		return nil, err
 	} else if n >= models.MaxFarmsPerFarmer {
@@ -247,7 +248,8 @@ func (s *FarmService) Update(ctx context.Context, farmerID, id string, req model
 			set["status"], set["checks"] = models.FarmDraft, bson.A{}
 		}
 	}
-	updated, err := s.repo.UpdateByFarmer(ctx, oid, fid, from, set)
+	// the owner has taken the farm over: the verifier who helped no longer reaches it (assisted_at keeps the "marked with help" note)
+	updated, err := s.repo.UpdateByFarmer(ctx, oid, fid, from, set, "assisted_by")
 	if err != nil {
 		return nil, err
 	}

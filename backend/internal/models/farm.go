@@ -79,6 +79,10 @@ type Farm struct {
 	Visited      *time.Time    `bson:"visited,omitempty"       json:"visited,omitempty"`      // the day staff saw the farm on site, if they did
 	Checks       []FarmCheck   `bson:"checks,omitempty"        json:"-"`                      // the team sees these; the owner never does (a check may say another farm is nearby)
 	ConsentAt    *time.Time    `bson:"consent_at,omitempty"    json:"-"`                      // when the farmer agreed the municipality's team may see the outline
+	// AssistedBy is the verifier who marked this farm with the farmer present (a draft the farmer must send themselves). The farmer's first edit
+	// clears it, so the verifier's access ends; AssistedAt stays, and the owner sees only that the farm was assisted (MarshalJSON), never who.
+	AssistedBy bson.ObjectID `bson:"assisted_by,omitempty" json:"-"`
+	AssistedAt *time.Time    `bson:"assisted_at,omitempty" json:"-"`
 
 	// Evidence is what the farmer attached to show the farm is theirs or real: photos and PDFs kept sealed in private storage. The address is
 	// plain here; it leaves in a signed link (MarshalJSON, TeamFarm), so only the owner and the municipality's verifiers can open it.
@@ -129,7 +133,10 @@ func (f Farm) MarshalJSON() ([]byte, error) {
 	type plain Farm
 	p := plain(f)
 	p.Evidence = SignedEvidence(p.Evidence)
-	return json.Marshal(p)
+	return json.Marshal(struct {
+		plain
+		Assisted bool `json:"assisted"`
+	}{p, f.AssistedAt != nil})
 }
 
 // FarmRequest is what a farmer sends to mark or change a farm. The owner, the municipality and the place come from the stored account.
@@ -139,6 +146,18 @@ type FarmRequest struct {
 	Crops []string     `json:"crops,omitempty"`
 	// Evidence replaces the attached files when present; leaving it out keeps them as they are.
 	Evidence *[]EvidenceRef `json:"evidence,omitempty"`
+}
+
+// FarmAssistRequest is a verifier's request to mark a farm for an approved farmer of their municipality (the farmer's id plus the usual farm).
+type FarmAssistRequest struct {
+	FarmerID string `json:"farmerId"`
+	FarmRequest
+}
+
+// FarmAssistUpdateRequest is a verifier's change to an assisted draft: the version they looked at must still be the stored one.
+type FarmAssistUpdateRequest struct {
+	Version int `json:"version"`
+	FarmRequest
 }
 
 // FarmSubmitRequest sends a farm to the municipality's team. The farmer must agree that the team will see the outline.

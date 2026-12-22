@@ -56,7 +56,28 @@
 - Whether a stated lawful basis other than consent should appear for the LGU's own functions.
 - Whether the notice should be available in Tagalog or Cebuano/Bisaya. The farmer guide already is in Tagalog; the notice is English only.
 
-## 9. After sign-off
+## 9. Staff-assisted farm marking
+**Not in the notice today** (the notice says only the farmer marks and sends a farm).
+**Proposed (add to the Marked farms paragraph):**
+> A member of your municipality's team may help you mark a farm, for example by drawing it while you are with them. The farm is saved as your draft and the record notes that it was marked with help. It is not sent to your municipality until you check it and send it yourself. The team member can change or delete it only until you send it.
+
+**Why:** a person other than the owner creates the outline and the record keeps that fact (`assisted_by`, `assisted_at`). The staff member's name is not shown to the farmer or exported. The audit trail records the action (ids and counts only, never the outline). **Decision (counsel):** whether the farmer's consent must be taken before the staff member draws, not only at sending; whether the staff member needs a separate confidentiality undertaking. **Status:** proposal only, nothing built yet.
+
+## 10. Phone keeps an unsent farm outline
+**Not in the notice today.**
+**Proposed (new sentence in the Marked farms paragraph):**
+> If you are drawing a farm on the AgriConnect phone app and cannot save it (for example, you have no signal), the app keeps the unsent drawing, name and crops on your phone until it is saved or you sign out. Signing out, or a different person signing in on the same phone, erases it. It is not sent to us until you press Save.
+
+**Why:** the outline is location data held on the device in the app's local database, not on our servers, until saved. **Decision (counsel):** whether this counts as processing by us; whether phone encryption or a time limit is needed. Engineering note: the Dexie table is cleared at sign-out like the other kept data.
+
+## 11. GPS location while walking the edge
+**Not in the notice today** (only Mapbox map pictures and search text are described).
+**Proposed (new paragraph):**
+> If you choose "Walk the edge" when marking a farm, the app asks your phone for your location while you walk. It uses it only to draw the edge of your farm. The path stays on your phone until you save the farm. It is not kept when you stop, and is not used for tracking. You can refuse the permission and mark the farm by tapping the map instead.
+
+**Why:** precise device location is requested only during a walk, the same outline rules then apply as for any farm. The map pictures still come from Mapbox as in section 1. **Decision (counsel):** whether a separate, specific consent screen is needed before the phone's location permission, and the exact wording for the Android permission prompt. **Status:** proposal only, nothing built yet.
+
+## 12. After sign-off
 1. Edit `backend/internal/privacy/notice.txt` with the agreed wording.
 2. Raise `Version` in `backend/internal/privacy/privacy.go` (the privacy test checks the notice describes marked farms and their files).
 3. Update `DATA_INVENTORY.md` for any retention rule, and add a clean-up job and a test for each automatic deletion.

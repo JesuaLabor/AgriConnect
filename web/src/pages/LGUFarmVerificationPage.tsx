@@ -9,6 +9,8 @@ import { teamFarmsApi } from '../api/farms';
 import { getImageUrl } from '../api';
 import { medianText } from '../utils/farmFunnel';
 import type { TeamFarm, FarmStats } from '../types/farm';
+import { AssistPanel } from '../components/farms/AssistPanel';
+import { daysWaiting, medianVsTarget, oldestFirst, pastTargetLabel } from '../utils/farmTarget';
 import { FarmMapView } from '../components/farms/FarmMapView';
 import { CHECK_LABEL, RESULT_LABEL, STATUS_LABEL, flaggedCount, statusTone, visitProblem } from '../components/farms/farmUtils';
 import { FIELD_MAP } from '../components/field/mapConfig';
@@ -44,6 +46,7 @@ export const LGUFarmVerificationPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [assisting, setAssisting] = useState(false);
 
   const isTeam = user?.role === 'tenant_admin' || user?.role === 'lgu_staff';
 
@@ -51,7 +54,8 @@ export const LGUFarmVerificationPage: React.FC = () => {
     setFarms(null);
     setFailed(false);
     try {
-      const page = await teamFarmsApi.list({ status: t, limit: PAGE });
+      const raw = await teamFarmsApi.list({ status: t, limit: PAGE });
+      const page = t === 'submitted' ? oldestFirst(raw) : raw; // the farm that has waited longest first
       setFarms(page);
       setMore(page.length === PAGE);
       setSelectedId((cur) => (page.some((f) => f.id === cur) ? cur : page[0]?.id ?? null));
@@ -67,7 +71,7 @@ export const LGUFarmVerificationPage: React.FC = () => {
     if (!farms?.length) return;
     try {
       const next = await teamFarmsApi.list({ status: tab, limit: PAGE, before: farms[farms.length - 1].id });
-      setFarms((cur) => [...(cur ?? []), ...next]);
+      setFarms((cur) => (tab === 'submitted' ? oldestFirst([...(cur ?? []), ...next]) : [...(cur ?? []), ...next]));
       setMore(next.length === PAGE);
     } catch {
       error('Could not load more', 'Check your connection and try again.');
@@ -85,6 +89,18 @@ export const LGUFarmVerificationPage: React.FC = () => {
   }, [tab, isTeam]);
 
   if (!isTeam) return <Navigate to="/dashboard" replace />;
+
+  const target = stats?.targetDays;
+  const now = Date.now();
+  const marker = (f: TeamFarm): string | null => (f.status === 'submitted' ? pastTargetLabel(daysWaiting(f.submittedAt, now), target) : null);
+
+  if (assisting) {
+    return (
+      <div className="app-container fin-page farms-page">
+        <AssistPanel onBack={() => setAssisting(false)} />
+      </div>
+    );
+  }
 
   const close = () => {
     setDeciding(null);
@@ -147,6 +163,7 @@ export const LGUFarmVerificationPage: React.FC = () => {
           <p className="fin-sub">Farms your municipality's farmers marked on the map and sent for checking.</p>
         </div>
         <div className="farms-card-actions">
+          <button type="button" className="btn btn-primary" onClick={() => setAssisting(true)}><Icon name="users" /> Help a farmer mark a farm</button>
           <button type="button" className="btn btn-secondary" disabled={exporting} onClick={() => void download('csv')}><Icon name="download" /> Download CSV</button>
           <button type="button" className="btn btn-secondary" disabled={exporting} onClick={() => void download('geojson')}><Icon name="download" /> Download GeoJSON</button>
         </div>
@@ -169,7 +186,7 @@ export const LGUFarmVerificationPage: React.FC = () => {
               <li><span>Verified</span><span className="farms-meta">{stats.funnel.verified}</span></li>
               <li><span>Sent back</span><span className="farms-meta">{stats.funnel.sentBack}</span></li>
               <li><span>Program applications</span><span className="farms-meta">{stats.funnel.applications} ({stats.funnel.applicationsWithFarm} with a farm)</span></li>
-              <li><span>Median time to decide a farm (last 30 days)</span><span className="farms-meta">{medianText(stats.funnel)}</span></li>
+              <li><span>Median time to decide a farm (last 30 days)</span><span className="farms-meta">{medianText(stats.funnel)}{medianVsTarget(stats.funnel.medianDecisionHours, target) ? `, ${medianVsTarget(stats.funnel.medianDecisionHours, target)}` : ''}</span></li>
             </ul>
           </section>
         )}
@@ -207,6 +224,7 @@ export const LGUFarmVerificationPage: React.FC = () => {
                       <span className="farms-meta">{f.farmerName}{f.barangay ? `, ${f.barangay}` : ''} · {f.areaHa.toFixed(2)} ha</span>
                       <span>
                         <span className={`farms-chip farms-chip--${statusTone(f.status)}`}>{STATUS_LABEL[f.status]}</span>{' '}
+                        {marker(f) && <><span className="farms-chip farms-chip--warn">{marker(f)}</span>{' '}</>}
                         {flaggedCount(f.checks) > 0 && <span className="farms-chip farms-chip--warn">{flaggedCount(f.checks)} to look at</span>}
                       </span>
                     </button>

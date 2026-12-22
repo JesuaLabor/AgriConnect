@@ -387,3 +387,26 @@ func (r *UserRepository) ReplaceMFASecret(ctx context.Context, id bson.ObjectID,
 	}
 	return res.ModifiedCount == 1, nil
 }
+
+// SearchTenantFarmers finds approved farmers of one municipality whose name contains every word of q (literal, case-insensitive), at most limit.
+func (r *UserRepository) SearchTenantFarmers(ctx context.Context, tenant bson.ObjectID, q string, limit int64) ([]models.User, error) {
+	and := bson.A{}
+	for _, w := range strings.Fields(QuoteSearch(q)) {
+		re := bson.Regex{Pattern: w, Options: "i"}
+		and = append(and, bson.M{"$or": bson.A{bson.M{"first_name": re}, bson.M{"last_name": re}}})
+	}
+	if len(and) == 0 {
+		return []models.User{}, nil
+	}
+	cur, err := r.coll.Find(ctx, bson.M{"tenant_id": tenant, "role": models.RoleFarmer, "status": models.StatusApproved, "$and": and},
+		options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}, {Key: "_id", Value: -1}}).SetLimit(limit)) // the (tenant_id, created_at) index orders it
+	if err != nil {
+		return nil, fmt.Errorf("search farmers: %w", err)
+	}
+	defer cur.Close(ctx)
+	out := []models.User{}
+	if err := cur.All(ctx, &out); err != nil {
+		return nil, fmt.Errorf("decode farmers: %w", err)
+	}
+	return out, nil
+}

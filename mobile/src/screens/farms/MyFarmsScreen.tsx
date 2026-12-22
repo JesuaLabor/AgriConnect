@@ -11,6 +11,9 @@ import { Sheet } from '../../components/Sheet';
 import { Spinner } from '../../components/Spinner';
 import { StatusPill } from '../../components/StatusPill';
 import { Icon } from '../../components/Icon';
+import { HowToSheet, howToSeen } from '../../components/farms/HowToSheet';
+import { listDrafts } from '../../utils/farmDraft';
+import type { FarmDraft } from '../../db/db';
 import type { Farm } from '../../types/farm';
 import { MAX_FARMS, STATUS_LABEL, farmActions, statusTone } from '../../utils/farmUtils';
 import { FarmerOnly } from '../FarmerOnly';
@@ -38,6 +41,9 @@ const Inner: React.FC = () => {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [modalError, setModalError] = useState('');
+  const [howTo, setHowTo] = useState<'' | 'go' | 'again'>(''); // 'go' = first visit: open the editor afterwards
+  const [drafts, setDrafts] = useState<FarmDraft[]>([]);
+  useEffect(() => { void listDrafts().then(setDrafts); }, []);
   const [notice, setNotice] = useState(saved ? `"${saved}" was saved as a draft.` : '');
 
   const load = useCallback(() => {
@@ -78,7 +84,11 @@ const Inner: React.FC = () => {
       <div className="scroll-content">
         <p className="pf-meta"><Icon name="lock" /> {F.privacy}</p>
         {notice && <div className="pf-note" role="status">{notice}</div>}
-        <button type="button" className="btn btn-primary" disabled={atLimit || !write} onClick={() => navigate('/farms/new')}><Icon name="plus" /> {F.mark}</button>
+        <button type="button" className="btn btn-primary" disabled={atLimit} onClick={() => (howToSeen() ? navigate('/farms/new') : setHowTo('go'))}><Icon name="plus" /> {F.mark}</button>
+        {drafts.map((d) => (
+          <div key={d.key} className="pf-note" role="status"><Icon name="download" /> <strong>{F.draftWaiting}</strong>{d.name ? `: ${d.name}` : ''}<br />{F.draftBanner}
+            <button type="button" className="pf-link" style={{ marginLeft: 8 }} onClick={() => navigate(d.key === 'new' ? '/farms/new' : `/farms/${d.key}/edit`)}>{F.draftOpen}</button></div>
+        ))}
         {why && <p className="pf-meta" role="status">{why}</p>}
         {atLimit && <p className="pf-meta" role="status">{F.cap(MAX_FARMS)}</p>}
         <div style={{ height: 12 }} />
@@ -93,7 +103,8 @@ const Inner: React.FC = () => {
                   <li key={f.id} className="pf-card" style={{ listStyle: 'none' }}>
                     <h2 className="pf-title">{f.name}</h2>
                     <div className="pf-row" style={{ marginTop: 4 }}><Icon name={ICON[f.status]} /><StatusPill text={STATUS_LABEL[f.status]} tone={TONE[statusTone(f.status)]} /></div>
-                    <div className="pf-meta">{f.areaHa.toFixed(2)} ha{f.barangay ? `, ${f.barangay}` : ''}{f.crops?.length ? `, ${f.crops.join(', ')}` : ''}</div>
+                    <div className="pf-meta">{f.areaHa.toFixed(1)} ha{f.barangay ? `, ${f.barangay}` : ''}{f.crops?.length ? `, ${f.crops.join(', ')}` : ''}</div>
+                    {f.assisted && <div className="pf-meta"><Icon name="users" /> {F.assisted}</div>}
                     {f.evidence && f.evidence.length > 0 && <div className="pf-meta">{f.evidence.length} {f.evidence.length === 1 ? 'file' : 'files'} attached</div>}
                     {f.status === 'rejected' && <div className="pf-note pf-note--warn"><strong>{F.sentBack}</strong>{f.decisionNote ? <><br />Why: {f.decisionNote}</> : null}</div>}
                     {f.status === 'submitted' && <div className="pf-meta">{F.checking}</div>}
@@ -108,8 +119,10 @@ const Inner: React.FC = () => {
               })}
             </ul>
           )}
+        <button type="button" className="pf-link" onClick={() => setHowTo('again')}>{F.howAgain}</button>
       </div>
 
+      {howTo && <HowToSheet onClose={() => { const go = howTo === 'go'; setHowTo(''); if (go) navigate('/farms/new'); }} />}
       {sending && (
         <Sheet title={F.sendTitle} onClose={close}>
           <div style={{ padding: '0 16px 16px' }}>

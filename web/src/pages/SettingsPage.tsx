@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { AiSettingsSection } from '../components/ai/AiSettingsSection';
 import { TwoStepSettings } from '../components/auth/TwoStepSettings';
 import { SessionsSettings } from '../components/auth/SessionsSettings';
+import { FarmTargetSetting } from '../components/farms/FarmTargetSetting';
 import { MyDataSettings } from '../components/auth/MyDataSettings';
 
 export const SettingsPage: React.FC = () => {
@@ -121,6 +122,8 @@ export const SettingsPage: React.FC = () => {
             <AiSettingsSection platform={user.role === 'super_admin'} />
           </div>
         )}
+
+        {user.role === 'tenant_admin' && <FarmTargetSetting />}
 
         {/* ═══════════════════════════════════════════════════════════════ */}
         {/* Privacy & Security Section                                     */}

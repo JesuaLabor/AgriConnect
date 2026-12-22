@@ -35,7 +35,7 @@ test('saved listings from an older version lose fields the app no longer keeps',
     };
     open.onerror = () => reject(open.error);
   }));
-  expect(stored.version).toBe(40);
+  expect(stored.version).toBe(50);
   expect(stored.row).not.toBeNull();
   expect(stored.row).toMatchObject({ id: 'old1', cropName: 'Corn', farmerName: 'Old Seller' });
   expect(stored.row).not.toHaveProperty('farmerPhone');

@@ -9,7 +9,7 @@ import type { Role } from '../helpers/api';
 // screen. SERIOUS and CRITICAL findings fail the suite; the rest are listed in the test output so they can be worked down.
 // Automated checks find roughly a third of real problems: the keyboard test below and a screen-reader pass still matter.
 
-const PAGES: { name: string; path: string; role: Role | null }[] = [
+const PAGES: { name: string; path: string; role: Role | null; open?: (page: Page) => Promise<void> }[] = [
   { name: 'sign in', path: '/login', role: null },
   { name: 'register', path: '/register', role: null },
   { name: 'dashboard (farmer)', path: '/dashboard', role: 'farmerA' },
@@ -38,6 +38,8 @@ const PAGES: { name: string; path: string; role: Role | null }[] = [
   { name: 'field report', path: '/field-report', role: 'farmerA' },
   { name: 'my farms', path: '/farms', role: 'farmerA' },
   { name: 'farm verification (staff)', path: '/lgu/farms', role: 'adminA' },
+  { name: 'farm walkthrough dialog', path: '/farms', role: 'farmerA', open: async (p) => { await p.getByRole('button', { name: /Mark a farm/ }).click(); await p.getByRole('dialog', { name: 'How to mark your farm' }).waitFor(); } },
+  { name: 'farm assist: farmer search (staff)', path: '/lgu/farms', role: 'adminA', open: async (p) => { await p.getByRole('button', { name: 'Help a farmer mark a farm' }).click(); await p.getByRole('button', { name: /Mark a farm with a farmer/ }).click(); await p.getByLabel("Farmer's name").waitFor(); } },
   { name: 'price trends', path: '/price-trends', role: 'farmerA' },
   { name: 'staff and approvals (platform)', path: '/admin/approvals', role: 'super' },
   { name: 'billing (platform)', path: '/platform/billing', role: 'super' },
@@ -76,6 +78,7 @@ for (const theme of (quick ? ['light'] : ['light', 'dark']) as ('light' | 'dark'
           const page = await ctx.newPage();
           await page.goto(p.path);
           await page.waitForLoadState('networkidle');
+          await p.open?.(page);
           await page.waitForTimeout(400); // let skeletons settle
           const problems = await scan(page, p.name, theme, size.label);
           await ctx.close();

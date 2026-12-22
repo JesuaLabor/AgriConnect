@@ -28,6 +28,10 @@ export interface Farm {
   decisionNote?: string;
   visited?: string;
   evidence?: FarmEvidence[];
+  /** True when a municipality verifier drew it with the farmer. The farmer still checks and sends it. */
+  assisted?: boolean;
+  /** Set on the verifier's own list of assisted drafts. */
+  farmerName?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -54,6 +58,8 @@ export interface FarmFunnel {
 
 /** The municipality's verified farms in numbers (never names or outlines). */
 export interface FarmStats {
+  /** Days the municipality aims to decide a sent farm in (1 to 30). */
+  targetDays?: number;
   funnel?: FarmFunnel;
   farms: number;
   areaHa: number;

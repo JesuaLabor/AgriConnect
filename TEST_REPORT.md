@@ -145,3 +145,24 @@ Scope: PILOT_READINESS_PLAN.md B2 (orphan RSBSA card sweep), B3 (approver remind
 Mutation checks (reported by the developers, each restored afterwards): orphan age, referenced check, kind filter, tenant usable, window claim, permission, tenant and age filters in the reminder counts, card-too-old check, `submitted_docs` index, cursor bound keys, application paging cursor, funnel tenant scope. One planned mutant (flipping `cardMaxAge`) did not apply and is not covered.
 
 Not run: govulncheck and npm audit (no dependency changed), staging, real devices.
+
+## Gate for GEOTAG_ADOPTION_PLAN (G1 to G6) (2026-12-22)
+
+| Check | Result |
+|---|---|
+| Backend `go build`, `go vet`, `go test ./... -count=1` with `TEST_MONGO_URI` (in-memory mongod) | pass, 751 test runs, 0 FAIL, 0 SKIP lines |
+| `govulncheck` v1.9.0 | 0 vulnerabilities affecting the code (1 in a required module, not called) |
+| Web oxlint, `tsc -b`, unit (58), build | pass |
+| Mobile `tsc -b`, unit (33), build | pass |
+| Guards: emoji, close buttons, no-danger, tokens `--check`, bundles (web 104 files, mobile 15 files) | pass |
+| Full e2e (`npm test`) | 510 passed, 3 skipped (two-copy only), 2 failed (below) |
+| Failed files rerun once | `61-farm-assist` passed (6/6 with its neighbours): flaky. `m7-local-data` failed again: deterministic |
+| Two copies (`E2E_COPIES=2`, spec 39) | 3 passed |
+
+Failures:
+1. `e2e/tests/mobile/m7-local-data.spec.ts:38` expects the IndexedDB version to be 40; it is 50. Cause: `mobile/src/db/db.ts:93` added `db.version(5)` (`farmDrafts`, G3). OUTDATED TEST, not a product bug. Owner: test-engineer (change to 50).
+2. `61-farm-assist.spec.ts:244` (axe, once): `label-content-name-mismatch: .header-chat-btn` on the first run, clean on the rerun. Intermittent; the header chat button is not new code in this plan, so it may be older or timing related (aria-label versus visible text, WCAG 2.5.3). Owner: web frontend-dev to confirm the label contains its visible text; watch for a repeat.
+
+Not run: the browser pass in Chrome at phone width (plan step 5), real devices, staging. Mutation checks were not re-run here (developers' claim).
+
+Verdict: PASS WITH CONDITIONS. All Must gates are green except the one outdated test (fix before commit) and one intermittent axe finding to confirm.

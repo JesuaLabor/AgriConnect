@@ -19,6 +19,9 @@ interface Props {
   onAdd: (c: Corner) => void;
   onMove: (index: number, c: Corner) => void;
   onBudget?: () => void;
+  /** While walking the edge: the accepted points (a line) and where the person is now (a dot). Drawn on the plain map background too. */
+  track?: Corner[];
+  here?: Corner | null;
 }
 
 // Per visit (until the page is reloaded), not per mounted map: leaving and coming back must not reset the free-tier allowance.
@@ -27,7 +30,7 @@ let tilesLoaded = 0;
 const toLatLng = (c: Corner): L.LatLngTuple => [c[1], c[0]];
 const fromLatLng = (p: L.LatLng): Corner => [p.lng, p.lat];
 
-export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ corners, invalid, disabled, names = true, onAdd, onMove, onBudget }, ref) {
+export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ corners, invalid, disabled, names = true, onAdd, onMove, onBudget, track = [], here = null }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const shape = useRef<L.Polygon | L.Polyline | null>(null);
@@ -86,10 +89,24 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap({ co
     });
   }, [corners, invalid, disabled]);
 
+  const line = useRef<L.Polyline | null>(null);
+  const dot = useRef<L.CircleMarker | null>(null);
+  const followed = useRef(false);
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    line.current?.remove(); dot.current?.remove(); line.current = dot.current = null;
+    if (track.length > 1) line.current = L.polyline(track.map(toLatLng), { weight: 5, className: 'pf-track' }).addTo(m);
+    if (here) {
+      dot.current = L.circleMarker(toLatLng(here), { radius: 9, weight: 3, fillOpacity: 1, className: 'pf-here' }).addTo(m);
+      if (!followed.current) { followed.current = true; m.setView(toLatLng(here), Math.max(m.getZoom(), 18)); } else if (!m.getBounds().contains(toLatLng(here))) m.panTo(toLatLng(here));
+    } else followed.current = false;
+  }, [track, here]);
+
   return (
     <div className="pf-map" ref={host} role="region" tabIndex={0}
-      aria-label="Map. Move the map so the cross is on a corner of your farm, then press Add a corner here. Arrow keys move the map, plus and minus zoom.">
-      <div className="pf-cross" aria-hidden="true" />
+      aria-label={disabled && track.length > 0 ? 'Map showing the path you have walked.' : 'Map. Move the map so the cross is on a corner of your farm, then press Add a corner here. Arrow keys move the map, plus and minus zoom.'}>
+      {!disabled && <div className="pf-cross" aria-hidden="true" />}
     </div>
   );
 });

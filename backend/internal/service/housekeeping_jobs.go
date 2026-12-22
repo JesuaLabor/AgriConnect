@@ -101,13 +101,14 @@ func (j approverReminderJob) Run(ctx context.Context, now time.Time) (map[string
 				out["registrations"]++
 			}
 		}
-		farms, err := j.farms.CountSubmittedBefore(ctx, t.ID, cutoff)
+		target := t.FarmTarget()
+		farms, err := j.farms.CountSubmittedBefore(ctx, t.ID, now.AddDate(0, 0, -target))
 		if err != nil {
 			return out, err
 		}
 		if farms > 0 {
 			if sent, err := j.remind(ctx, t, "approvers_farms", now, models.PermFarmsVerify, "/lgu/farms",
-				"Farms are waiting", fmt.Sprintf("Farms waiting more than 3 days for verification: %d.", farms)); err != nil {
+				"Farms are waiting", fmt.Sprintf("Farms waiting more than %d days for verification: %d.", target, farms)); err != nil {
 				return out, err
 			} else if sent {
 				out["farms"]++

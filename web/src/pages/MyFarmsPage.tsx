@@ -7,6 +7,8 @@ import { Modal } from '../components/tenant/TenantUi';
 import { farmsApi } from '../api/farms';
 import type { Farm } from '../types/farm';
 import { FarmEditor } from '../components/farms/FarmEditor';
+import { HowToDialog } from '../components/farms/HowToDialog';
+import { howToSeen, markHowToSeen } from '../components/farms/howTo';
 import { MAX_FARMS, STATUS_LABEL, farmActions, statusTone } from '../components/farms/farmUtils';
 import { withRetryHint } from '../utils/retryAfter';
 import '../components/calendar/calendar.css';
@@ -30,6 +32,8 @@ export const MyFarmsPage: React.FC = () => {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [modalError, setModalError] = useState('');
+  // 'first' opens the editor afterwards; 'again' only closes
+  const [howTo, setHowTo] = useState<'first' | 'again' | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -91,6 +95,16 @@ export const MyFarmsPage: React.FC = () => {
     }
   };
 
+  const startMarking = () => {
+    if (howToSeen()) setEditing('new');
+    else setHowTo('first');
+  };
+  const howToDone = () => {
+    markHowToSeen();
+    if (howTo === 'first') setEditing('new');
+    setHowTo(null);
+  };
+
   if (editing) {
     return (
       <div className="app-container fin-page farms-page">
@@ -116,8 +130,9 @@ export const MyFarmsPage: React.FC = () => {
           <h1 className="fin-title">My Farms</h1>
           <p className="fin-sub">Mark your farm on the map and send it to your municipality to be verified.</p>
         </div>
-        <button type="button" className="btn btn-primary" disabled={atLimit} onClick={() => setEditing('new')}><Icon name="plus" /> Mark a farm</button>
+        <button type="button" className="btn btn-primary" disabled={atLimit} onClick={startMarking}><Icon name="plus" /> Mark a farm</button>
       </div>
+      <p className="farms-note"><button type="button" className="farms-link" onClick={() => setHowTo('again')}>Show me again how to mark a farm</button></p>
       <p className="fr-privacy"><Icon name="lock" /> A farm is private to you until you send it. Once you send it, only your municipality's team can see the outline.</p>
       {atLimit && <p className="farms-note" role="status">You have {MAX_FARMS} farms, the most you can keep. Delete one to add another.</p>}
 
@@ -139,6 +154,7 @@ export const MyFarmsPage: React.FC = () => {
                   <h2 className="farms-card-name">{f.name}</h2>
                   <span className={`farms-chip farms-chip--${statusTone(f.status)}`}>{STATUS_LABEL[f.status]}</span>
                 </div>
+                {f.assisted && <p className="farms-assisted">Marked with help from your municipality. Check the outline, then send it when you are ready. Nobody sends it for you.</p>}
                 <p className="farms-meta">{f.areaHa.toFixed(2)} ha{f.barangay ? `, ${f.barangay}` : ''}{f.crops?.length ? `, ${f.crops.join(', ')}` : ''}</p>
                 {f.evidence && f.evidence.length > 0 && <p className="farms-meta">{f.evidence.length} {f.evidence.length === 1 ? 'file' : 'files'} attached</p>}
                 {f.status === 'rejected' && f.decisionNote && <p className="farms-reason"><strong>Why it was sent back:</strong> {f.decisionNote}</p>}
@@ -154,6 +170,8 @@ export const MyFarmsPage: React.FC = () => {
           })}
         </ul>
       )}
+
+      {howTo && <HowToDialog first={howTo === 'first'} onDone={howToDone} />}
 
       {sending && (
         <Modal
