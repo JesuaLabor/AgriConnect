@@ -1073,7 +1073,7 @@ func TestListUsersPages(t *testing.T) {
 		e.place(e.mk(fmt.Sprintf("page%d@x.com", i), "Pg", models.RoleFarmer, models.StatusApproved, "Region X - Northern Mindanao", "Bukidnon", "Malaybalay"), e.tenantA, nil)
 	}
 	list := func(page repository.Page) []models.User {
-		got, err := e.admin.ListUsersPage(e.ctx, adminA.ID.Hex(), "farmer", "", "", "", "", "", "", page)
+		got, err := e.admin.ListUsersPage(e.ctx, adminA.ID.Hex(), "farmer", "", "", "", "", "", "", "", page)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1111,7 +1111,72 @@ func TestListUsersPages(t *testing.T) {
 			t.Fatalf("page order differs from list order at %d: %s vs %s", i, order[i], u.Email)
 		}
 	}
-	if _, err := e.admin.ListUsersPage(e.ctx, adminA.ID.Hex(), "farmer", "", "", "", "", "", "", repository.Page{Limit: 3, Before: "nope"}); !errors.Is(err, repository.ErrBadCursor) {
+	if _, err := e.admin.ListUsersPage(e.ctx, adminA.ID.Hex(), "farmer", "", "", "", "", "", "", "", repository.Page{Limit: 3, Before: "nope"}); !errors.Is(err, repository.ErrBadCursor) {
 		t.Errorf("bad cursor: %v", err)
+	}
+}
+
+// The approvals search runs in the database, inside the admin's own tenant, and matches text literally.
+func TestListUsersSearch(t *testing.T) {
+	e := newAuditEnv(t)
+	adminA := e.adminOf(e.tenantA, "srch-admin@x.com")
+	mine := e.place(e.mk("maria.dela@x.com", "Maria", models.RoleFarmer, models.StatusApproved, "Region X - Northern Mindanao", "Bukidnon", "Malaybalay"), e.tenantA, nil)
+	other := e.place(e.mk("maria.other@x.com", "Maria", models.RoleFarmer, models.StatusApproved, "Region X - Northern Mindanao", "Bukidnon", "Malaybalay"), e.tenantB, nil)
+	if err := e.users.Update(e.ctx, mine.ID, bson.M{"last_name": "Santos", "phone": "+639171234567"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.users.Update(e.ctx, other.ID, bson.M{"last_name": "Santos", "phone": "+639171234568"}); err != nil {
+		t.Fatal(err)
+	}
+	search := func(q string) []models.User {
+		got, err := e.admin.ListUsersPage(e.ctx, adminA.ID.Hex(), "farmer", "", "", "", "", "", "", q, repository.Page{})
+		if err != nil {
+			t.Fatalf("%q: %v", q, err)
+		}
+		return got
+	}
+	for _, q := range []string{"sant", "dela@x", "maria santos", "SANTOS maria", "09171234567", "  sant  "} {
+		if got := search(q); len(got) != 1 || got[0].ID != mine.ID {
+			t.Errorf("%q found %d accounts, want only the own-tenant one", q, len(got))
+		}
+	}
+	for _, q := range []string{".*", "((", "[[", "nobody"} {
+		if got := search(q); len(got) != 0 {
+			t.Errorf("%q matched %d accounts, want none (literal text)", q, len(got))
+		}
+	}
+	// A one-letter query adds no filter (all own-tenant farmers come back), and words past the fifth are ignored.
+	all := len(search(""))
+	if got := len(search("s")); got != all {
+		t.Errorf("one-letter query filtered: %d of %d", got, all)
+	}
+	if got := search("maria santos sa an ma nobody"); len(got) != 1 || got[0].ID != mine.ID {
+		t.Errorf("only the first 5 words count: found %d", len(got))
+	}
+	// Paging with a search: a newer Santos and a non-matching account of the same tenant.
+	time.Sleep(20 * time.Millisecond)
+	newer := e.place(e.mk("pedro.s@x.com", "Pedro", models.RoleFarmer, models.StatusApproved, "Region X - Northern Mindanao", "Bukidnon", "Malaybalay"), e.tenantA, nil)
+	if err := e.users.Update(e.ctx, newer.ID, bson.M{"last_name": "Santos"}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	e.place(e.mk("juan.cruz@x.com", "Juan", models.RoleFarmer, models.StatusApproved, "Region X - Northern Mindanao", "Bukidnon", "Malaybalay"), e.tenantA, nil)
+	pg := func(p repository.Page) []models.User {
+		got, err := e.admin.ListUsersPage(e.ctx, adminA.ID.Hex(), "farmer", "", "", "", "", "", "", "santos", p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	first := pg(repository.Page{Limit: 1})
+	if len(first) != 1 || first[0].ID != newer.ID {
+		t.Fatalf("first page: %+v", first)
+	}
+	second := pg(repository.Page{Limit: 1, Before: newer.ID.Hex()})
+	if len(second) != 1 || second[0].ID != mine.ID {
+		t.Fatalf("page before the newer Santos: %+v", second)
+	}
+	if rest := pg(repository.Page{Limit: 1, Before: mine.ID.Hex()}); len(rest) != 0 {
+		t.Errorf("after the last match: %+v", rest)
 	}
 }

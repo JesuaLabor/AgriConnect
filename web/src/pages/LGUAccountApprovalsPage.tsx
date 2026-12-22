@@ -27,6 +27,12 @@ export const LGUAccountApprovalsPage: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('pending');
   const [search, setSearch] = useState('');
+  const [query, setQuery] = useState(''); // the search text the server is asked for, after a short pause in typing
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const q = query.trim().length >= 2 ? query.trim() : undefined; // the server ignores a 1-letter word, so it counts as no search
 
   const fetchUsers = useCallback(async () => {
     const gen = ++listGen.current;
@@ -35,6 +41,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
       const data = await adminApi.listUsers({
         role: roleFilter !== 'all' ? roleFilter : undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
+        q,
         limit: USERS_PAGE,
       });
       if (gen !== listGen.current) return;
@@ -50,9 +57,9 @@ export const LGUAccountApprovalsPage: React.FC = () => {
     } finally {
       if (gen === listGen.current) setLoading(false);
     }
-  }, [roleFilter, statusFilter, toastError]);
+  }, [roleFilter, statusFilter, q, toastError]);
 
-  // Older accounts, one page at a time. Role and status go to the server; the search box and the counts work on the accounts loaded so far.
+  // Older accounts, one page at a time. Role, status and the search text go to the server; only the counts work on the accounts loaded so far.
   const loadMore = async () => {
     if (loadingMore) return;
     const gen = listGen.current;
@@ -61,6 +68,7 @@ export const LGUAccountApprovalsPage: React.FC = () => {
       const more = await adminApi.listUsers({
         role: roleFilter !== 'all' ? roleFilter : undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
+        q,
         limit: USERS_PAGE,
         before: users[users.length - 1]?.id,
       });
@@ -137,22 +145,11 @@ export const LGUAccountApprovalsPage: React.FC = () => {
     }
   };
 
-  const filteredUsers = users.filter((u) => {
-    if (statusFilter !== 'all' && u.status !== statusFilter) return false;
-    if (!search.trim()) return true;
-    const term = search.toLowerCase();
-    const fullName = `${u.firstName || ''} ${u.lastName || ''}`.toLowerCase();
-    return (
-      fullName.includes(term) ||
-      u.email.toLowerCase().includes(term) ||
-      (u.municipality && u.municipality.toLowerCase().includes(term)) ||
-      (u.phone && u.phone.includes(term))
-    );
-  });
+  const filteredUsers = users.filter((u) => statusFilter === 'all' || u.status === statusFilter);
 
   // Calculate glanceable statistics
   // Only numbers we know: a status other than the chosen filter is not loaded, so it shows a dash; a full page shows "N+".
-  const known = (status: string) => (statusFilter === 'all' || statusFilter === status ? `${users.filter((u) => u.status === status).length}${hasMore ? '+' : ''}` : '-');
+  const known = (status: string) => (!q && (statusFilter === 'all' || statusFilter === status) ? `${users.filter((u) => u.status === status).length}${hasMore ? '+' : ''}` : '-');
   const pendingCount = known('pending');
   const approvedCount = known('approved');
   const suspendedCount = known('suspended');
@@ -431,7 +428,9 @@ export const LGUAccountApprovalsPage: React.FC = () => {
             No Matching Accounts Found
           </h3>
           <p style={{ fontSize: '13px', color: '#64748B', margin: 0 }}>
-            {statusFilter === 'pending'
+            {q
+              ? 'No accounts match your search.'
+              : statusFilter === 'pending'
               ? 'Great! There are no pending account applications requiring review in your jurisdiction.'
               : statusFilter === 'suspended'
               ? 'There are no currently suspended accounts in your jurisdiction.'

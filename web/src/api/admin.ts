@@ -4,6 +4,8 @@ import type { User } from '../types/auth';
 export interface ListUsersParams {
   role?: string;
   status?: string;
+  /** Text search on the server (name, email, place, phone). */
+  q?: string;
   /** PSGC codes (never names): the Platform Admin narrows the list by place. */
   regionCode?: string;
   provinceCode?: string;

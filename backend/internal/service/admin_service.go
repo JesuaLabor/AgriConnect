@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/agriconnect/backend/internal/models"
@@ -43,11 +44,11 @@ func NewAdminService(userRepo *repository.UserRepository, audit *AuditService) *
 // Admin sees everyone and may narrow by place or tenant (tenantFilter: a tenant ID, or "none" for accounts
 // that belong to no tenant yet).
 func (s *AdminService) ListUsers(ctx context.Context, requesterID string, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter string) ([]models.User, error) {
-	return s.ListUsersPage(ctx, requesterID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter, repository.Page{})
+	return s.ListUsersPage(ctx, requesterID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter, "", repository.Page{})
 }
 
 // ListUsersPage is ListUsers one page at a time (newest first; no limit = the newest repository.MaxUnpaged accounts).
-func (s *AdminService) ListUsersPage(ctx context.Context, requesterID string, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter string, page repository.Page) ([]models.User, error) {
+func (s *AdminService) ListUsersPage(ctx context.Context, requesterID string, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter, search string, page repository.Page) ([]models.User, error) {
 	reqOID, err := bson.ObjectIDFromHex(requesterID)
 	if err != nil {
 		return nil, errors.New("invalid requester ID")
@@ -127,7 +128,38 @@ func (s *AdminService) ListUsersPage(ctx context.Context, requesterID string, ro
 		return nil, errors.New("insufficient permissions")
 	}
 
+	addUserSearch(filter, search)
 	return s.userRepo.FindUsersPage(ctx, filter, page)
+}
+
+// addUserSearch narrows filter to accounts where every word (at most 5) is contained, case-insensitively and
+// literally, in the name, e-mail, place or phone. It only adds an $and clause, so tenant scope is never widened.
+func addUserSearch(filter bson.M, search string) {
+	var words []string
+	for _, w := range strings.Fields(search) {
+		if len([]rune(w)) >= 2 { // a single letter would match nearly everyone
+			words = append(words, repository.QuoteSearch(w))
+		}
+	}
+	if len(words) > 5 {
+		words = words[:5]
+	}
+	re := func(p string) bson.Regex { return bson.Regex{Pattern: p, Options: "i"} }
+	and, _ := filter["$and"].(bson.A)
+	for _, w := range words {
+		or := bson.A{}
+		for _, f := range []string{"first_name", "last_name", "email", "municipality", "barangay", "phone"} {
+			or = append(or, bson.M{f: re(w)})
+		}
+		// Phones are stored as +63...: a local 09xx number also matches its +639xx form.
+		if strings.HasPrefix(w, "0") && strings.Trim(w, "0123456789") == "" {
+			or = append(or, bson.M{"phone": re("63" + w[1:])})
+		}
+		and = append(and, bson.M{"$or": or})
+	}
+	if len(and) > 0 {
+		filter["$and"] = and
+	}
 }
 
 // ApproveUser approves a pending account (or reactivates a deactivated one) if the requester is authorized.

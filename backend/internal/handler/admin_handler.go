@@ -38,7 +38,7 @@ func (h *AdminHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	tenantFilter := r.URL.Query().Get("tenantId")
 
 	q := r.URL.Query()
-	users, err := h.adminService.ListUsersPage(r.Context(), userID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter, repository.PageFrom(q.Get("limit"), q.Get("before")))
+	users, err := h.adminService.ListUsersPage(r.Context(), userID, roleFilter, statusFilter, regionFilter, provinceFilter, municipalityFilter, barangayFilter, tenantFilter, q.Get("q"), repository.PageFrom(q.Get("limit"), q.Get("before")))
 	if errors.Is(err, repository.ErrBadCursor) {
 		writeError(w, http.StatusBadRequest, "invalid cursor")
 		return
