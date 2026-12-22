@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Makes every phone-app icon and splash image from the web app's PWA icon (web/public/pwa-512x512.png and pwa-maskable-512x512.png), so the
 # installed app, the home-screen icon and the splash all show the same logo as the web app. Needs ImageMagick (magick).
-# Writes: the Capacitor Android project (mobile/android/.../res), the old phone PWA's icons (mobile/public) and the Expo app's assets (app/assets).
+# Writes: the Capacitor Android project (mobile/android/.../res), the old phone PWA's icons (mobile/public).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LOGO=web/public/pwa-512x512.png
@@ -51,15 +51,4 @@ cp "$LOGO" mobile/public/icons/icon-512.png
 cp "$MASK" mobile/public/icons/icon-maskable-512.png
 magick "$MASK" -resize 180x180 mobile/public/apple-touch-icon.png
 
-# --- the Expo app (app/assets)
-A=app/assets
-canvas 1024 78 "$A/icon.png" square
-canvas 1024 61 "$A/android-icon-foreground.png" none
-magick -size 1024x1024 "xc:$BG" "$A/android-icon-background.png"
-# the themed (monochrome) icon: the dark parts of the logo as a white shape on a transparent background
-M=$(mktemp --suffix=.png)
-magick "$LOGO" -background white -alpha remove -colorspace Gray -negate -threshold 28% -resize 624x624 -background black -gravity center -extent 1024x1024 "$M"
-magick -size 1024x1024 xc:white "$M" -alpha off -compose CopyOpacity -composite "$A/android-icon-monochrome.png"
-rm -f "$M"
-magick "$LOGO" -resize 1024x1024 "$A/splash-icon.png"
 echo "icons written"
