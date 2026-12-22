@@ -36,8 +36,11 @@ func (c *memCounter) Fail(_ context.Context, key string, _ time.Duration, _ time
 }
 
 // notNearMinuteEnd waits out the last seconds of a clock minute, so a test of a one-minute window is not split by the window changing.
-func notNearMinuteEnd() {
-	if s := time.Now().Second(); s > 48 {
+func notNearMinuteEnd() { secondsLeftInMinute(12) }
+
+// secondsLeftInMinute waits for the next minute unless at least need seconds remain in this one.
+func secondsLeftInMinute(need int) {
+	if s := time.Now().Second(); s > 60-need {
 		time.Sleep(time.Duration(61-s) * time.Second)
 	}
 }
@@ -231,7 +234,6 @@ func TestChatLimitRefusalsAreReportedByKind(t *testing.T) {
 // The wiring used in production: Redis counts, MongoDB behind it. When Redis goes away the limit still holds (counted by MongoDB from then
 // on, so the person gets a fresh allowance once at the switch, and is limited again after it).
 func TestChatLimitStillRefusesWhenRedisGoesAway(t *testing.T) {
-	notNearMinuteEnd() // this one takes several seconds (Redis timeouts)
 	e, a, b := chatEnv(t)
 	mr := miniredis.RunT(t)
 	rc, err := redisx.Connect("redis://" + mr.Addr())
@@ -242,6 +244,8 @@ func TestChatLimitStillRefusesWhenRedisGoesAway(t *testing.T) {
 	e.chat.SetLimits(cluster.New(rc).CounterStore(repository.NewLoginAttemptRepository(e.db)), ChatLimits{MessagesPerMinute: 2, NewChatsPerDay: 100, NewChatsPerDayStaff: 100})
 	conv := openChat(t, e, a, b, "")
 	send := func() error { _, err := e.chat.SendMessage(e.ctx, conv.ID.Hex(), a.ID.Hex(), "hi", nil); return err }
+	// Each phase must stay inside one counting minute; under -race with parallel tests a phase can take far longer than alone.
+	secondsLeftInMinute(15)
 	for i := 0; i < 2; i++ {
 		if err := send(); err != nil {
 			t.Fatalf("message %d with Redis: %v", i+1, err)
@@ -250,7 +254,8 @@ func TestChatLimitStillRefusesWhenRedisGoesAway(t *testing.T) {
 	if err := send(); !errors.Is(err, ErrChatTooFast) {
 		t.Fatalf("third message with Redis: %v", err)
 	}
-	mr.Close() // Redis goes away
+	mr.Close()              // Redis goes away
+	secondsLeftInMinute(30) // the first sends wait out Redis timeouts
 	for i := 0; i < 2; i++ {
 		if err := send(); err != nil {
 			t.Fatalf("message %d after the switch: %v", i+1, err)
